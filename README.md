@@ -304,10 +304,13 @@ and a second rollback. Existing byte-identical test evidence was reused.
 
 The DHCP-corrected candidate completed installation, confirmed Wi-Fi address
 persistence across reboot, rollback and another healthy reboot on the maintainer's
-printer. Current credentials, RFID and calibrations were preserved. The final
-credential/progress integration and the matching 1.2.31 manual display kit still
-require their remaining release checks; prior physical results are retained as
-separate evidence rather than attributed to untested bytes.
+printer. Current credentials, RFID and calibrations were preserved. A private
+1.2.31 candidate also completed a real panel-initiated installation through the
+protected cumulative dispatcher, displayed installer progress and remained
+healthy after reboot. These results apply to that exact tested candidate.
+The final signed build including the Ember correction, its matching manual
+display kit and the remaining rollback and release checks are still pending.
+Earlier results are retained separately rather than attributed to new bytes.
 
 The managed updater checks recognised components, stages the panel separately
 and retains rollback evidence. Updates remain notified through the bell;
