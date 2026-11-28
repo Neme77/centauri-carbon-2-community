@@ -57,6 +57,8 @@
 #define SPOOLMAN_REQUEST_MAX_MS 15000LL  /* whole request, connect to last byte (the 5 s timeout alone restarts per read) */
 #define SPOOLMAN_CYCLE_MAX_MS 90000LL    /* whole sync cycle; what is left over is picked up by the next one */
 #define SPOOLMAN_ORPHAN_MAX 8         /* linked spools reported as gone from Spoolman */
+#define SPOOLMAN_SLOT_TEXT_MAX 31     /* a slot field value read from Spoolman; a longer one is "something else" */
+#define SPOOLMAN_SLOT_FOREIGN_MAX 16  /* unlinked Spoolman spools still carrying a slot label, cleared per cycle */
 
 /* spoolman_request() results below 100 (otherwise the HTTP status). */
 #define SPOOLMAN_E_NOSEND (-1)    /* nothing was delivered (connect or send failed): the server cannot have acted */
@@ -82,6 +84,10 @@ typedef struct {
     double remaining, used, net, density, tare;
     int have_remaining, have_used;
     int archived;       /* Spoolman's own flag; the list never contains archived spools, a single spool can be one */
+    /* The slot extra field (spoolman_slot_parse_key), when the sync writes it: slot_read once the spool's `extra` object
+     * was there; `slot` is the decoded choice ("" = no value); slot_other = a value that is not a short plain string. */
+    int slot_read, slot_other;
+    char slot[SPOOLMAN_SLOT_TEXT_MAX + 1];
 } spoolman_spool;
 
 typedef struct {
@@ -112,6 +118,7 @@ typedef struct {
     char spool_id[SPOOL_ID_LEN + 1];
     char spoolman_id[SPOOLMAN_ID_MAX + 1];
     unsigned gen;
+    int slot;          /* the slot the spool sits in (0..3 Canvas, 4 external), -1 none: what its slot field should say */
     double send;       /* grams to hand to /use now (already moved to spoolman_inflight); 0 = pull only */
     int reconcile;     /* an earlier request is still unresolved: settle it, send nothing new */
     double inflight, base;
@@ -126,6 +133,9 @@ typedef struct {
     int known_count;                                      /* every spoolman_id already linked locally */
     int free_slots;                                       /* room left in the local library for new spools */
     char known_ids[SPOOLS_MAX][SPOOLMAN_ID_MAX + 1];
+    int slot_sync;                                        /* write the slot field this cycle (the setting is on) */
+    int slot_skip;                                        /* ... but not now: SPOOLMAN_SLOT_TRACKING_OFF or _WAITING; 0 = write */
+    char slot_key[SPOOLMAN_SLOT_KEY_MAX + 1];
 } spoolman_job_batch;
 
 /* http://IPv4[:port][/base] only: no TLS stack is linked in, and no name is ever resolved. */
@@ -477,6 +487,39 @@ static int spoolman_number(const char *obj, const char *end, const char *key, do
     return 1;
 }
 
+/* ---- the slot field: where each linked spool is, written to a Spoolman spool extra field ------------------ */
+
+/* The choices of the field, by slot. They are values stored in Spoolman, not page text: never translated. */
+static const char *const spoolman_slot_labels[SPOOL_SLOTS] = {"Canvas 1", "Canvas 2", "Canvas 3", "Canvas 4", "External"};
+
+static int spoolman_slot_label_index(const char *text) {
+    for (int i = 0; i < SPOOL_SLOTS; ++i) if (!strcmp(text, spoolman_slot_labels[i])) return i;
+    return -1;
+}
+
+/* The key spoolman_parse_spool() reads from a spool's `extra`, or NULL. Per thread: only the sync worker sets it, for the
+ * cycle it runs (the catalog worker and the main thread never read the field). */
+static _Thread_local const char *spoolman_slot_parse_key;
+
+/* Spoolman keeps an extra field value as JSON text inside a JSON string: a choice "Canvas 1" arrives as
+ * "extra":{"cc2_slot":"\"Canvas 1\""}. A null or missing member is no value. */
+static void spoolman_parse_slot(const char *obj, const char *end, spoolman_spool *e) {
+    const char *xe, *extra = json_member_object(obj, end, "extra", '{', &xe);
+    if (!extra) return;
+    e->slot_read = 1;
+    const char *value = json_member(extra, xe, spoolman_slot_parse_key);
+    if (!value || !strncmp(value, "null", 4)) return;
+    const char *raw; int length;
+    char outer[SPOOLMAN_SLOT_TEXT_MAX * 2 + 8];
+    size_t n;
+    if (!json_member_raw_string(extra, xe, spoolman_slot_parse_key, &raw, &length) || length < 0 ||
+        !spoolman_unescape(raw, length, outer, sizeof(outer)) || (n = strlen(outer)) < 2 || outer[0] != '"' ||
+        outer[n - 1] != '"' || !json_string_end(outer, outer + n) || json_string_end(outer, outer + n) != outer + n ||
+        !spoolman_unescape(outer + 1, (int)n - 2, e->slot, sizeof(e->slot))) {
+        e->slot[0] = 0; e->slot_other = 1;
+    }
+}
+
 static int spoolman_parse_spool(const char *obj, const char *end, spoolman_spool *e) {
     memset(e, 0, sizeof(*e));
     double id;
@@ -525,6 +568,7 @@ static int spoolman_parse_spool(const char *obj, const char *end, spoolman_spool
     e->net = net >= 1 && net <= 20000 ? net : 0;
     /* The empty spool's weight, as Spoolman resolves it: the spool's, else the filament's, else the maker's. */
     e->tare = have_spool_tare ? spool_tare : have_filament_tare ? filament_tare : have_vendor_tare ? vendor_tare : 0;
+    if (spoolman_slot_parse_key) spoolman_parse_slot(obj, end, e);
     return 1;
 }
 
@@ -636,7 +680,39 @@ typedef struct {
     int orphans;                    /* linked spools Spoolman answered 404 for while its list answered */
     int probe;                      /* 0 = the list was not asked yet, 1 = it answers, 2 = it does not (once per cycle) */
     char orphan_ids[SPOOLMAN_ORPHAN_MAX][SPOOLMAN_ID_MAX + 1];
+    /* The slot field (separate from `reason`: a field Spoolman does not have is not a failed sync). */
+    int slot_result, slot_http;     /* SPOOLMAN_SLOT_*: the first thing that stopped it, or OK; an HTTP status if it had one */
+    int slot_written, slot_cleared; /* values set and values removed in this cycle */
+    int slot_pending;               /* values that differ and were not written (stopped, out of time, settings changed) */
+    char slot_choice[16];           /* CHOICE_MISSING: the first label the field does not offer */
 } spoolman_status_t;
+
+enum {
+    SPOOLMAN_SLOT_OFF,               /* the setting is off (no cycle wrote with it on) */
+    SPOOLMAN_SLOT_NEVER,             /* on, but no cycle ran with it yet: only in GET /api/spoolman */
+    SPOOLMAN_SLOT_OK,                /* every value that was read is what it should be */
+    SPOOLMAN_SLOT_TRACKING_OFF,      /* spool tracking is off: the printer does not follow the trays, nothing is written */
+    SPOOLMAN_SLOT_WAITING,           /* the address changed and the old connections wait for the user's choice */
+    SPOOLMAN_SLOT_FIELD_MISSING,     /* Spoolman has no spool extra field with the key */
+    SPOOLMAN_SLOT_FIELD_TYPE,        /* ... it has one, but not a single choice field */
+    SPOOLMAN_SLOT_CHOICE_MISSING,    /* ... a choice field without one of the labels */
+    SPOOLMAN_SLOT_CLEAR_UNSUPPORTED, /* Spoolman refuses null for a value (before 0.26): values are set but never cleared */
+    SPOOLMAN_SLOT_REFUSED,           /* Spoolman refused a write, or answered with something else than was written */
+    SPOOLMAN_SLOT_FAILED             /* no usable answer (network, timeout, 5xx): written again next cycle */
+};
+static const char *const spoolman_slot_result_name[] = {
+    "off", "never", "ok", "tracking_off", "waiting", "field_missing", "field_type", "choice_missing", "clear_unsupported",
+    "refused", "failed"
+};
+
+/* The settings generation as the main thread last set it: a slot write for a server the user has left is not sent. */
+static atomic_uint spoolman_live_epoch;
+
+static void spoolman_slot_note(spoolman_status_t *cy, int result, int http) {
+    if (cy->slot_result != SPOOLMAN_SLOT_OK) return;
+    cy->slot_result = result;
+    cy->slot_http = http > 0 ? http : 0;
+}
 
 static pthread_mutex_t spoolman_status_mutex = PTHREAD_MUTEX_INITIALIZER;
 static spoolman_status_t spoolman_status;
@@ -661,6 +737,12 @@ static void spoolman_status_commit(const spoolman_status_t *now) {
         spoolman_log_count++;
         if (now->http) fprintf(stderr, "Spoolman sync: %s (HTTP %d)\n", spoolman_reason_name[now->reason], now->http);
         else fprintf(stderr, "Spoolman sync: %s\n", spoolman_reason_name[now->reason]);
+    }
+    if (old.slot_result != now->slot_result &&
+        (old.slot_result > SPOOLMAN_SLOT_OK || now->slot_result > SPOOLMAN_SLOT_OK)) {
+        spoolman_log_count++;
+        if (now->slot_http) fprintf(stderr, "Spoolman slot field: %s (HTTP %d)\n", spoolman_slot_result_name[now->slot_result], now->slot_http);
+        else fprintf(stderr, "Spoolman slot field: %s\n", spoolman_slot_result_name[now->slot_result]);
     }
     int orphans_changed = old.orphans != now->orphans;
     for (int i = 0; !orphans_changed && i < now->orphans && i < SPOOLMAN_ORPHAN_MAX; ++i)
@@ -765,6 +847,8 @@ typedef struct {
     spoolman_spool *listed;
     char *found;
     int staged, found_count;
+    char (*labelled)[SPOOLMAN_ID_MAX + 1];  /* unlinked spools whose slot field holds one of the labels (may be NULL) */
+    int labelled_count;
 } spoolman_pass;
 
 static int spoolman_pass_spool(const spoolman_spool *e, void *ctx) {
@@ -774,6 +858,10 @@ static int spoolman_pass_spool(const spoolman_spool *e, void *ctx) {
     int linked = -1;
     for (int k = 0; k < batch->known_count; ++k)
         if (!strcmp(batch->known_ids[k], e->spoolman_id)) { linked = k; break; }
+    /* Not on this printer, yet its slot field says it is: the key belongs to this printer, so the value is stale. */
+    if (linked < 0 && ps->labelled && e->slot_read && !e->slot_other && spoolman_slot_label_index(e->slot) >= 0 &&
+        ps->labelled_count < SPOOLMAN_SLOT_FOREIGN_MAX)
+        snprintf(ps->labelled[ps->labelled_count++], SPOOLMAN_ID_MAX + 1, "%s", e->spoolman_id);
     if (linked >= 0) {
         if (!ps->found[linked]) { ps->listed[linked] = *e; ps->found[linked] = 1; ps->found_count++; }
     } else if (e->archived) {
@@ -793,15 +881,17 @@ static int spoolman_pass_spool(const spoolman_spool *e, void *ctx) {
     return ps->staged >= batch->free_slots && ps->found_count == batch->known_count;
 }
 
-static void spoolman_list_pass(const char *host, int port, const char *base, const spoolman_job_batch *batch,
-                               long long deadline, spoolman_status_t *cy, spoolman_spool *listed, char *found) {
-    spoolman_pass ps = {batch, cy, listed, found, 0, 0};
+static int spoolman_list_pass(const char *host, int port, const char *base, const spoolman_job_batch *batch,
+                              long long deadline, spoolman_status_t *cy, spoolman_spool *listed, char *found,
+                              char (*labelled)[SPOOLMAN_ID_MAX + 1]) {
+    spoolman_pass ps = {batch, cy, listed, found, 0, 0, labelled, 0};
     spoolman_read_pages(host, port, base, batch->basic_auth, deadline, cy, spoolman_pass_spool, &ps);
+    return ps.labelled_count;
 }
 
 /* One job that sends or settles usage: unchanged accounting, see the top of this file. */
 static void spoolman_run_job(const spoolman_job_batch *batch, int index, const char *host, int port, const char *base,
-                             spoolman_status_t *cy, const spoolman_spool *listed_entry) {
+                             spoolman_status_t *cy, const spoolman_spool *listed_entry, spoolman_spool *fresh) {
     spoolman_result r; memset(&r, 0, sizeof(r));
     const spoolman_job *job = &batch->jobs[index];
     snprintf(r.spool_id, sizeof(r.spool_id), "%s", job->spool_id);
@@ -863,6 +953,7 @@ static void spoolman_run_job(const spoolman_job_batch *batch, int index, const c
             }
         }
     }
+    if (pull && fresh) *fresh = *pull;      /* the newest read of the spool, for the slot field */
     if (pull) {
         r.have_pull = 1; r.spool = *pull;
         if (pull->archived) cy->archived_linked++;
@@ -870,6 +961,131 @@ static void spoolman_run_job(const spoolman_job_batch *batch, int index, const c
     }
     /* A spool that could not be read is reported too (nothing changes): it ends a run of 404 answers. */
     if (r.outcome != SPOOLMAN_NONE || r.have_pull || r.missing || !have_before) spoolman_stage(&r);
+}
+
+/* Does Spoolman have the slot field, as a single choice field offering every label? GET /api/v1/field/spool. Returns
+ * SPOOLMAN_SLOT_OK, or what is wrong (FIELD_MISSING, FIELD_TYPE, CHOICE_MISSING with `missing`, FAILED with `*code`). */
+static int spoolman_slot_field_check(const char *host, int port, const char *base, const char *auth, const char *key,
+                                     char missing[16], int *code) {
+    char path[SPOOLMAN_PATH_MAX + 64], *reply = malloc(SPOOLMAN_BODY_MAX);
+    snprintf(path, sizeof(path), "%s/api/v1/field/spool", base);
+    int status = reply ? spoolman_request(host, port, auth, "GET", path, NULL, reply, SPOOLMAN_BODY_MAX) : SPOOLMAN_E_NOSEND;
+    *code = status;
+    missing[0] = 0;
+    int result = SPOOLMAN_SLOT_FAILED;
+    const char *end = reply ? reply + strlen(reply) : NULL, *list = reply ? json_skip_space(reply, end) : NULL;
+    const char *list_end = status == 200 && list < end && *list == '[' ? json_container_end(list, end) : NULL;
+    if (list_end) {
+        result = SPOOLMAN_SLOT_FIELD_MISSING;
+        for (const char *f = json_next_element(list, list_end); f;) {
+            const char *f_end = json_container_end(f, list_end);
+            if (!f_end) { result = SPOOLMAN_SLOT_FAILED; break; }
+            const char *raw; int length;
+            if (json_member_raw_string(f, f_end, "key", &raw, &length) && (size_t)length == strlen(key) && !memcmp(raw, key, (size_t)length)) {
+                int multi = 0;
+                const char *ce, *choices = json_member_object(f, f_end, "choices", '[', &ce);
+                if (!json_member_raw_string(f, f_end, "field_type", &raw, &length) || length != 6 || memcmp(raw, "choice", 6) ||
+                    (spools_bool_member(f, f_end, "multi_choice", &multi) && multi) || !choices) {
+                    result = SPOOLMAN_SLOT_FIELD_TYPE;
+                    break;
+                }
+                int offered[SPOOL_SLOTS] = {0};
+                for (const char *c = json_skip_space(choices + 1, ce); c < ce && *c == '"';) {
+                    const char *c_end = json_string_end(c, ce);
+                    if (!c_end) break;
+                    char text[SPOOLMAN_SLOT_TEXT_MAX + 1];
+                    if (spoolman_unescape(c + 1, (int)(c_end - c - 2), text, sizeof(text))) {
+                        int k = spoolman_slot_label_index(text);
+                        if (k >= 0) offered[k] = 1;
+                    }
+                    c = json_skip_space(c_end, ce);
+                    if (c < ce && *c == ',') c = json_skip_space(c + 1, ce);
+                }
+                result = SPOOLMAN_SLOT_OK;
+                for (int k = 0; k < SPOOL_SLOTS; ++k)
+                    if (!offered[k]) { result = SPOOLMAN_SLOT_CHOICE_MISSING; snprintf(missing, 16, "%s", spoolman_slot_labels[k]); break; }
+                break;
+            }
+            f = json_next_element(f_end, list_end);
+        }
+    }
+    free(reply);
+    return result;
+}
+
+/* One value written: PATCH /api/v1/spool/{id} with only the slot key in `extra`. Spoolman (0.22 and later) merges `extra`
+ * per key, so the spool's other extra fields are not part of the request and cannot be lost or overwritten with an old
+ * copy; null removes the value (0.26 and later; before, 422). The reply is the spool: it must say what was written.
+ * Returns the HTTP status, a SPOOLMAN_E_* code, or 0 for a 200 whose reply does not show the value. */
+static int spoolman_slot_write(const char *host, int port, const char *base, const char *auth, const char *key,
+                               const char *spoolman_id, int slot) {
+    char path[SPOOLMAN_PATH_MAX + 64], body[SPOOLMAN_SLOT_KEY_MAX + 64], *reply = malloc(SPOOLMAN_BODY_MAX);
+    if (!reply) return SPOOLMAN_E_NOSEND;
+    snprintf(path, sizeof(path), "%s/api/v1/spool/%s", base, spoolman_id);
+    if (slot >= 0) snprintf(body, sizeof(body), "{\"extra\":{\"%s\":\"\\\"%s\\\"\"}}", key, spoolman_slot_labels[slot]);
+    else snprintf(body, sizeof(body), "{\"extra\":{\"%s\":null}}", key);
+    int status = spoolman_request(host, port, auth, "PATCH", path, body, reply, SPOOLMAN_BODY_MAX);
+    if (status == 200) {
+        spoolman_spool after;
+        if (!spoolman_parse_one(reply, &after) || strcmp(after.spoolman_id, spoolman_id) || !after.slot_read || after.slot_other ||
+            strcmp(after.slot, slot >= 0 ? spoolman_slot_labels[slot] : "")) status = 0;
+    }
+    free(reply);
+    return status;
+}
+
+/* 4. The slot field: for every linked spool read in this cycle, the label of the slot it sits in, or no value when it sits
+ * in none (only a value that is one of the labels is removed: a choice the user added is theirs). Unlinked spools that
+ * still carry a label lose it. Nothing is written for a spool that was not read in this cycle, and only what differs
+ * is written, so a cycle after a write writes nothing and a missed write is made by the next cycle. */
+static void spoolman_slot_pass(const spoolman_job_batch *batch, const char *host, int port, const char *base, long long deadline,
+                               spoolman_status_t *cy, const spoolman_spool *current, const char *have,
+                               char (*labelled)[SPOOLMAN_ID_MAX + 1], int labelled_count) {
+    if (!batch->slot_sync) return;
+    if (batch->slot_skip) { cy->slot_result = batch->slot_skip; return; }
+    cy->slot_result = SPOOLMAN_SLOT_OK;
+    int checked = 0, no_clear = 0, stop = 0;
+    for (int n = 0; n < batch->count + labelled_count; ++n) {
+        const char *sid;
+        int want;
+        if (n < batch->count) {
+            const spoolman_spool *e = &current[n];
+            if (!have[n] || !e->slot_read) continue;
+            want = batch->jobs[n].slot;
+            if (want >= 0 ? !e->slot_other && !strcmp(e->slot, spoolman_slot_labels[want])
+                          : e->slot_other || spoolman_slot_label_index(e->slot) < 0) continue;
+            sid = batch->jobs[n].spoolman_id;
+        } else { sid = labelled[n - batch->count]; want = -1; }
+        if (stop || (want < 0 && no_clear)) { cy->slot_pending++; continue; }
+        /* Not for a server the user has left, not while paused, not past the cycle's time. */
+        if (atomic_load(&spoolman_live_epoch) != batch->epoch || atomic_load(&spoolman_paused) || monotonic_ms() >= deadline) {
+            stop = 1; cy->slot_pending++; continue;
+        }
+        if (!checked) {
+            char missing[16]; int code;
+            int field = spoolman_slot_field_check(host, port, base, batch->basic_auth, batch->slot_key, missing, &code);
+            checked = 1;
+            if (field != SPOOLMAN_SLOT_OK) {
+                spoolman_slot_note(cy, field, field == SPOOLMAN_SLOT_FAILED ? code : 0);
+                snprintf(cy->slot_choice, sizeof(cy->slot_choice), "%s", missing);
+                stop = 1; cy->slot_pending++; continue;
+            }
+        }
+        int status = spoolman_slot_write(host, port, base, batch->basic_auth, batch->slot_key, sid, want);
+        if (status == 200) { if (want >= 0) cy->slot_written++; else cy->slot_cleared++; }
+        else if (status == 404) { /* gone from Spoolman: the sync's own 404 handling deals with the link */ }
+        else if (want < 0 && status == 422) {
+            /* Spoolman before 0.26 cannot remove a value: setting still works, removing is not tried again this cycle. */
+            spoolman_slot_note(cy, SPOOLMAN_SLOT_CLEAR_UNSUPPORTED, status);
+            no_clear = 1; cy->slot_pending++;
+        } else if (status == 0 || (status >= 400 && status < 500)) {
+            spoolman_slot_note(cy, SPOOLMAN_SLOT_REFUSED, status);
+            stop = 1; cy->slot_pending++;
+        } else {
+            spoolman_slot_note(cy, SPOOLMAN_SLOT_FAILED, status);
+            stop = 1; cy->slot_pending++;
+        }
+    }
 }
 
 /* Runs off the main thread. Only touches spoolman_outbox (its own mutex) and
@@ -880,6 +1096,9 @@ static void *spoolman_worker(void *arg) {
     int port;
     spoolman_status_t cy; memset(&cy, 0, sizeof(cy));
     cy.epoch = batch->epoch; cy.reason = SPOOLMAN_R_OK;
+    /* The slot field is read from every spool this cycle reads, only while it is to be written. */
+    const int slot_writes = batch->slot_sync && !batch->slot_skip;
+    spoolman_slot_parse_key = slot_writes ? batch->slot_key : NULL;
     if (!spoolman_parse_url(batch->url, host, sizeof(host), &port, base, sizeof(base))) {
         cy.reason = SPOOLMAN_R_BAD_URL;
         /* Nothing can be sent: the grams the tick already moved to in-flight go back to unsent, not into limbo. */
@@ -894,6 +1113,10 @@ static void *spoolman_worker(void *arg) {
     } else {
         const long long deadline = monotonic_ms() + spoolman_cycle_max_ms;
         int count = batch->count, start = 0, stopped = -1;
+        /* Only for the slot field: the newest read of each linked spool in this cycle. */
+        spoolman_spool *fresh = slot_writes && count ? calloc((size_t)count, sizeof(*fresh)) : NULL;
+        char *have_fresh = slot_writes && count ? calloc((size_t)count, 1) : NULL;
+        if (!have_fresh) { free(fresh); fresh = NULL; }
         pthread_mutex_lock(&spoolman_outbox_mutex);
         if (count > 0) start = spoolman_rotate % count;
         pthread_mutex_unlock(&spoolman_outbox_mutex);
@@ -914,12 +1137,16 @@ static void *spoolman_worker(void *arg) {
                 spoolman_note(&cy, SPOOLMAN_E_TIMEOUT);
                 continue;
             }
-            spoolman_run_job(batch, i, host, port, base, &cy, NULL);
+            spoolman_run_job(batch, i, host, port, base, &cy, NULL, fresh ? &fresh[i] : NULL);
+            if (fresh) have_fresh[i] = fresh[i].spoolman_id[0] != 0;
         }
         /* 2. The list: new spools to import, and the current state of the linked ones. */
         spoolman_spool *listed = batch->known_count ? malloc(sizeof(*listed) * (size_t)batch->known_count) : NULL;
         char found[SPOOLS_MAX]; memset(found, 0, sizeof(found));
-        if (listed || !batch->known_count) spoolman_list_pass(host, port, base, batch, deadline, &cy, listed, found);
+        char (*labelled)[SPOOLMAN_ID_MAX + 1] = slot_writes ? calloc(SPOOLMAN_SLOT_FOREIGN_MAX, SPOOLMAN_ID_MAX + 1) : NULL;
+        int labelled_count = 0;
+        if (listed || !batch->known_count)
+            labelled_count = spoolman_list_pass(host, port, base, batch, deadline, &cy, listed, found, labelled);
         /* 3. The linked spools that only want a refresh: from the list when they are in it, else one request each. */
         for (int n = 0; n < count; ++n) {
             int i = (start + n) % count;
@@ -928,13 +1155,23 @@ static void *spoolman_worker(void *arg) {
             int k = -1;
             for (int j = 0; j < batch->known_count; ++j)
                 if (!strcmp(batch->known_ids[j], batch->jobs[i].spoolman_id)) { k = j; break; }
-            spoolman_run_job(batch, i, host, port, base, &cy, k >= 0 && found[k] ? &listed[k] : NULL);
+            spoolman_run_job(batch, i, host, port, base, &cy, k >= 0 && found[k] ? &listed[k] : NULL, fresh ? &fresh[i] : NULL);
+            if (fresh) have_fresh[i] = fresh[i].spoolman_id[0] != 0;
         }
-        free(listed);
+        /* 4. The slot field, from the newest read of each spool: the list (read after step 1), else the spool's own read. */
+        if (slot_writes && count && !fresh) cy.slot_result = SPOOLMAN_SLOT_FAILED;   /* no memory to compare: next cycle */
+        else if (batch->slot_sync) {
+            for (int i = 0; i < count && fresh; ++i)
+                for (int j = 0; j < batch->known_count; ++j)
+                    if (found[j] && !strcmp(batch->known_ids[j], batch->jobs[i].spoolman_id)) { fresh[i] = listed[j]; have_fresh[i] = 1; break; }
+            spoolman_slot_pass(batch, host, port, base, deadline, &cy, fresh, have_fresh, labelled, labelled_count);
+        }
+        free(listed); free(labelled); free(fresh); free(have_fresh);
         pthread_mutex_lock(&spoolman_outbox_mutex);
         spoolman_rotate = stopped >= 0 ? stopped : 0;
         pthread_mutex_unlock(&spoolman_outbox_mutex);
     }
+    spoolman_slot_parse_key = NULL;
     cy.time = (long long)spools_wall(NULL);
     spoolman_status_commit(&cy);
     pthread_mutex_lock(&spoolman_outbox_mutex);
@@ -1163,6 +1400,7 @@ static void spoolman_keep_old_response(int fd) {
  * set) and either has unsent usage or is simply due a refresh. */
 static int spoolman_tick_ex(long long now, int force) {
     atomic_store(&spoolman_paused, !spools.spoolman_enabled);
+    atomic_store(&spoolman_live_epoch, spoolman_epoch);
     pthread_mutex_lock(&spoolman_outbox_mutex);
     /* Taken out of the outbox only once copied: without the memory for it the results wait there for the next tick. */
     const int waiting = spoolman_outbox_count;
@@ -1269,6 +1507,10 @@ static int spoolman_tick_ex(long long now, int force) {
     /* While old connections wait for the user's decision, nothing is sent: the Spoolman spool of a number may be
      * another one on the new server. New usage is only collected (it stays unsent) and is dealt with after the choice. */
     const int hold_sending = spoolman_stale_count() > 0;
+    /* The slot field: only from what the printer follows (tracking on), and not while the old connections wait. */
+    batch->slot_sync = spools.spoolman_slot_sync;
+    batch->slot_skip = !spools.enabled ? SPOOLMAN_SLOT_TRACKING_OFF : hold_sending ? SPOOLMAN_SLOT_WAITING : 0;
+    snprintf(batch->slot_key, sizeof(batch->slot_key), "%s", spoolman_slot_key_of(&spools));
     for (int i = 0; i < spools.count && batch->count < SPOOLS_MAX; ++i) {
         spool_entry *sp = &spools.spools[i];
         if (!sp->spoolman_id[0]) continue;
@@ -1289,6 +1531,9 @@ static int spoolman_tick_ex(long long now, int force) {
             moved = 1;
         }
         batch->jobs[job].gen = sp->spoolman_gen;
+        batch->jobs[job].slot = -1;
+        for (int k = 0; k < SPOOL_SLOTS; ++k)
+            if (!strcmp(spools.slots[k].spool, sp->id)) { batch->jobs[job].slot = k; break; }
         snprintf(batch->jobs[job].spool_id, sizeof(batch->jobs[job].spool_id), "%s", sp->id);
         snprintf(batch->jobs[job].spoolman_id, sizeof(batch->jobs[job].spoolman_id), "%s", sp->spoolman_id);
         batch->count++;
@@ -1359,6 +1604,11 @@ static void spoolman_config_response(int fd, const char *body, size_t length) {
     const char *url = spool_form_get(&f, "url"), *auth = spool_form_get(&f, "basic_auth");
     const char *enabled = spool_form_get(&f, "enabled");
     if (enabled && strcmp(enabled, "0") && strcmp(enabled, "1")) { spools_fail_code(fd, 400, "spoolman_bad_flag", "Invalid enabled flag"); return; }
+    const char *slot_sync = spool_form_get(&f, "slot_sync"), *slot_key = spool_form_get(&f, "slot_key");
+    if (slot_sync && strcmp(slot_sync, "0") && strcmp(slot_sync, "1")) { spools_fail_code(fd, 400, "spoolman_bad_flag", "Invalid slot_sync flag"); return; }
+    if (slot_key && slot_key[0] && !spoolman_slot_key_ok(slot_key)) {
+        spools_fail_code(fd, 400, "spoolman_bad_slot_key", "Invalid Spoolman field key: 1 to 64 lowercase letters, digits or _"); return;
+    }
     if (url && url[0]) {
         char host[SPOOLMAN_HOST_MAX], base[SPOOLMAN_PATH_MAX];
         int port;
@@ -1376,6 +1626,11 @@ static void spoolman_config_response(int fd, const char *body, size_t length) {
     int changed = url_changed || (auth && strcmp(auth, spools.spoolman_basic_auth));
     int toggled = enabled && spools.spoolman_enabled != (enabled[0] == '1');
     if (enabled) spools.spoolman_enabled = enabled[0] == '1';
+    /* The slot field settings are not a change of server: no new generation, nothing goes on the list. */
+    const char *slot_key_now = slot_key ? (slot_key[0] ? slot_key : SPOOLMAN_SLOT_KEY_DEFAULT) : spoolman_slot_key_of(&spools);
+    int slot_changed = (slot_sync && spools.spoolman_slot_sync != (slot_sync[0] == '1')) || strcmp(slot_key_now, spoolman_slot_key_of(&spools));
+    if (slot_sync) spools.spoolman_slot_sync = slot_sync[0] == '1';
+    if (slot_key) snprintf(spools.spoolman_slot_key, sizeof(spools.spoolman_slot_key), "%s", slot_key);
     if (url) snprintf(spools.spoolman_url, sizeof(spools.spoolman_url), "%s", url);
     if (auth) snprintf(spools.spoolman_basic_auth, sizeof(spools.spoolman_basic_auth), "%s", auth);
     if (changed) {
@@ -1413,8 +1668,10 @@ static void spoolman_config_response(int fd, const char *body, size_t length) {
     }
     if (spools_commit(fd, before)) {
         atomic_store(&spoolman_paused, !spools.spoolman_enabled);
+        atomic_store(&spoolman_live_epoch, spoolman_epoch);
         /* A new address or login is looked at at once, not up to two minutes later (the status page says "not synchronised yet" until then). */
-        if ((toggled || changed) && spools.spoolman_enabled) spoolman_last_tick_ms = -SPOOLMAN_TICK_MS; /* the clock is the uptime: 0 would wait for the first two minutes */
+        if ((toggled || changed || (slot_changed && spools.spoolman_slot_sync)) && spools.spoolman_enabled)
+            spoolman_last_tick_ms = -SPOOLMAN_TICK_MS; /* the clock is the uptime: 0 would wait for the first two minutes */
         spools_reply(fd, 200, "{\"ok\":true}\n");
     }
 }
@@ -1436,7 +1693,7 @@ static void spoolman_status_response(int fd) {
         if (sp->spoolman_unsent > 0) { unsent++; grams += sp->spoolman_unsent; }
         if (sp->spoolman_inflight > 0) inflight++;
     }
-    char text[1536];
+    char text[2560];
     int n = snprintf(text, sizeof(text),
         "{\"busy\":%s,\"enabled\":%s,\"configured\":%s,\"last_sync\":%lld,\"result\":\"%s\",\"http\":%d,"
         "\"unsent_spools\":%d,\"unsent_grams\":%.2f,\"inflight_spools\":%d,\"held_entries\":%d,\"held_grams\":%.2f,"
@@ -1448,7 +1705,15 @@ static void spoolman_status_response(int fd) {
         st.linked_no_weight);
     for (int i = 0; i < st.orphans && i < SPOOLMAN_ORPHAN_MAX && n > 0 && (size_t)n < sizeof(text) - 64; ++i)
         n += snprintf(text + n, sizeof(text) - (size_t)n, "%s\"%s\"", i ? "," : "", st.orphan_ids[i]);
-    snprintf(text + n, sizeof(text) - (size_t)n, "],\"orphaned_count\":%d}\n", st.orphans);
+    /* The slot field: "off" while the setting is off, "never" until a cycle ran with it on. The key and the choice are
+     * plain ASCII (spoolman_slot_key_ok, the labels): nothing to escape. */
+    int slot_result = !spools.spoolman_slot_sync ? SPOOLMAN_SLOT_OFF : st.slot_result == SPOOLMAN_SLOT_OFF ? SPOOLMAN_SLOT_NEVER : st.slot_result;
+    if (n > 0 && (size_t)n < sizeof(text))
+        snprintf(text + n, sizeof(text) - (size_t)n,
+            "],\"orphaned_count\":%d,\"slot\":{\"enabled\":%s,\"key\":\"%s\",\"result\":\"%s\",\"http\":%d,\"choice\":\"%s\","
+            "\"written\":%d,\"cleared\":%d,\"pending\":%d}}\n", st.orphans, spools.spoolman_slot_sync ? "true" : "false",
+            spoolman_slot_key_of(&spools), spoolman_slot_result_name[slot_result], slot_result == SPOOLMAN_SLOT_OFF ? 0 : st.slot_http,
+            slot_result == SPOOLMAN_SLOT_CHOICE_MISSING ? st.slot_choice : "", st.slot_written, st.slot_cleared, st.slot_pending);
     respond(fd, 200, "OK", "application/json; charset=utf-8", text, strlen(text));
 }
 

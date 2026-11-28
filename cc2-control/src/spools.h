@@ -122,6 +122,8 @@ typedef struct {
 
 #define SPOOLMAN_URL_MAX 255
 #define SPOOLMAN_AUTH_MAX 127   /* "user:pass" for a reverse proxy; Spoolman itself needs no key */
+#define SPOOLMAN_SLOT_KEY_MAX 64            /* Spoolman's own limit for an extra field key: ^[a-z0-9_]+$, 1..64 */
+#define SPOOLMAN_SLOT_KEY_DEFAULT "cc2_slot"
 
 typedef struct {
     int enabled, count, log_count;
@@ -135,6 +137,10 @@ typedef struct {
     spoolman_held_entry held[SPOOLMAN_HELD_MAX];   /* not part of a backup: it belongs to this printer's Spoolman link */
     int held_count;
     unsigned held_last_id;
+    /* Optional: write the Canvas slot of each linked spool into a Spoolman spool extra field (spoolman.h). Off by
+     * default; saved with the library, not with a backup. An empty key means SPOOLMAN_SLOT_KEY_DEFAULT. */
+    int spoolman_slot_sync;
+    char spoolman_slot_key[SPOOLMAN_SLOT_KEY_MAX + 1];
 } spool_store;
 
 static spool_store spools;
@@ -189,6 +195,20 @@ static int spoolman_hold(const spool_entry *sp, double grams, int reason) {
     h->time = now;
     h->reason = reason;
     return 1;
+}
+
+/* A Spoolman extra field key as Spoolman accepts it: lowercase letters, digits and underscores, 1 to 64 of them. */
+static int spoolman_slot_key_ok(const char *key) {
+    size_t n = strlen(key);
+    if (!n || n > SPOOLMAN_SLOT_KEY_MAX) return 0;
+    for (size_t i = 0; i < n; ++i)
+        if (!((key[i] >= 'a' && key[i] <= 'z') || (key[i] >= '0' && key[i] <= '9') || key[i] == '_')) return 0;
+    return 1;
+}
+
+/* The key the slots are written to: the one set, else the default. */
+static const char *spoolman_slot_key_of(const spool_store *store) {
+    return store->spoolman_slot_key[0] ? store->spoolman_slot_key : SPOOLMAN_SLOT_KEY_DEFAULT;
 }
 
 /* ---- values ------------------------------------------------------------------------ */
@@ -744,6 +764,9 @@ static char *spools_encode_ex(const spool_store *store, size_t *length, int back
     json_builder_printf(&b, ",\"spoolman_basic_auth\":");
     json_builder_string(&b, backup ? "" : store->spoolman_basic_auth);
     if (!backup) {
+        /* Not in a backup: bk_spools() accepts only the keys it knows, and a restored backup starts with it off. */
+        json_builder_printf(&b, ",\"spoolman_slot_sync\":%s,\"spoolman_slot_key\":", store->spoolman_slot_sync ? "true" : "false");
+        json_builder_string(&b, spoolman_slot_key_of(store));
         json_builder_printf(&b, ",\"spoolman_held_last_id\":%u,\"spoolman_held\":[", store->held_last_id);
         for (int i = 0; i < store->held_count; ++i) {
             const spoolman_held_entry *h = &store->held[i];
@@ -1100,6 +1123,15 @@ static void spools_load(void) {
                 }
                 item = json_next_element(item_end, held_end);
             }
+            /* Also optional: a file from before the slot field has neither key (off, default key). A key that is not
+             * one Spoolman accepts is replaced by the default rather than failing the whole library. */
+            if (json_member(root, root_end, "spoolman_slot_sync") &&
+                !spools_bool_member(root, root_end, "spoolman_slot_sync", &spools.spoolman_slot_sync)) ok = 0;
+            if (json_member_raw_string(root, root_end, "spoolman_slot_key", &text2, &len2) && len2 > 0 &&
+                len2 <= SPOOLMAN_SLOT_KEY_MAX) {
+                memcpy(spools.spoolman_slot_key, text2, (size_t)len2); spools.spoolman_slot_key[len2] = 0;
+                if (!spoolman_slot_key_ok(spools.spoolman_slot_key)) spools.spoolman_slot_key[0] = 0;
+            }
             /* Existing configured installations stay enabled; fresh installs are off. */
             if (!json_member(root, root_end, "spoolman_enabled"))
                 spools.spoolman_enabled = spools.spoolman_url[0] != 0;
@@ -1273,6 +1305,8 @@ static void spools_get_response(int fd, const mqtt_client *mqtt) {
     json_builder_printf(&b, ",\"spoolman_enabled\":%s", spools.spoolman_enabled ? "true" : "false");
     json_builder_printf(&b, ",\"spoolman_has_auth\":%s", spools.spoolman_basic_auth[0] ? "true" : "false");
     json_builder_printf(&b, ",\"spoolman_gen\":%u", spoolman_generation());
+    json_builder_printf(&b, ",\"spoolman_slot_sync\":%s,\"spoolman_slot_key\":", spools.spoolman_slot_sync ? "true" : "false");
+    json_builder_string(&b, spoolman_slot_key_of(&spools));
     json_builder_printf(&b, ",\"spoolman_stale_links\":%d,\"spoolman_held\":[", spoolman_stale_count());
     for (int i = 0; i < spools.held_count; ++i) {
         const spoolman_held_entry *h = &spools.held[i];
