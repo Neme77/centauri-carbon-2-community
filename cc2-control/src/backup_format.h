@@ -379,8 +379,11 @@ static int bk_spools(const char *o,const char *end,spool_store *s) {
 }
 
 static int bk_preferences(const char *o,const char *end,char out[512]) {
-    if(!bk_keys(o,end,",language,theme,quick1,quick2,quick3,quick4,camera_persistent,"))return 0;
-    char lang[9],theme_code[25],quick[4][32];
+    if(!bk_keys(o,end,",language,theme,quick1,quick2,quick3,quick4,camera_persistent,printer_name,"))return 0;
+    char lang[9],theme_code[25],quick[4][32],name[PRINTER_NAME_MAX+1]="",name_member[PRINTER_NAME_MAX+24]="";
+    /* Optional, and written back only when it is not the default, so a backup without a name still restores on older versions. */
+    if(json_member(o,end,"printer_name")&&(!bk_text(o,end,"printer_name",name,sizeof(name))||!printer_name_valid(name,strlen(name))))return 0;
+    if(name[0]&&strcmp(name,PRINTER_NAME_DEFAULT))snprintf(name_member,sizeof(name_member),",\"printer_name\":\"%s\"",name);
     int camera;
     if(!bk_text(o,end,"language",lang,sizeof(lang)) ||
         (*lang&&(strlen(lang)!=2||!isalpha((unsigned char)lang[0])||!isalpha((unsigned char)lang[1])||
@@ -391,8 +394,8 @@ static int bk_preferences(const char *o,const char *end,char out[512]) {
         key[5]=(char)('1'+i);
         if(!bk_text(o,end,key,quick[i],sizeof(quick[i])) || !quick_action_valid(quick[i]))return 0;
     }
-    snprintf(out,512,"{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s}\n",
-        lang,theme_code,quick[0],quick[1],quick[2],quick[3],camera?"true":"false");
+    snprintf(out,512,"{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s%s}\n",
+        lang,theme_code,quick[0],quick[1],quick[2],quick[3],camera?"true":"false",name_member);
     return 1;
 }
 
