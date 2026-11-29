@@ -23,6 +23,7 @@ Example response:
   "cc2_control": "1.1.31",
   "api_version": 1,
   "printer_uuid": "...",
+  "printer_name": "CC2",
   "services": {
     "cc2_control": 8081,
     "moonraker_compat": 7125
@@ -62,6 +63,20 @@ Example response:
   }
 }
 ```
+
+`printer_name` is the name set in Settings → Appearance (see *Printer name* below); `CC2` until one is set. The
+OrcaSlicer/Moonraker compatibility answer `/server/info` keeps its fixed `"hostname":"CC2"`.
+
+## Printer name
+
+One name per printer, for a farm of several CC2s. `PUT /api/preferences` with `{"printer_name":"..."}` saves it with the
+other UI preferences; `GET /api/preferences` and `GET /api/v1/system/info` report it (`CC2` until one is set). It is 1 to 24
+ASCII letters, digits, spaces, `-`, `_` or `.`, with no space at either end and no two in a row (otherwise `400`
+"Unsupported UI preference"), so it can be shown in a page and used in a Spoolman choice as it is. The page shows a name
+other than `CC2` in the browser tab title and in the header. The preferences file, and a backup's preferences, carry the
+name only when it is not `CC2`: a backup without one restores on older versions, a backup with one is refused by versions
+that do not know the key. A changed name (saved, or restored from a backup) retires the old name's Spoolman slot labels
+(see *Spoolman sync*).
 
 ## Compatibility contract
 
@@ -1291,7 +1306,9 @@ reach the printer.
   `basic_auth` is `user:pass` for a reverse proxy some self-hosters put in front of Spoolman; Spoolman
   itself needs no key. `GET /api/spools` reports `spoolman_url` and `spoolman_has_auth` (never the secret
   itself).
-- The slot field (see docs/SPOOLMAN.md). `POST /api/spoolman` also takes `slot_sync` (`0` or `1`, otherwise `400`
+- The slot field (see docs/SPOOLMAN.md). The labels are the printer name (above) and the place: `<name> Canvas 1` to
+  `<name> Canvas 4` and `<name> External` (`CC2 Canvas 1` by default), so several printers can share one field; a value is
+  removed only when it is one of this printer's labels. `POST /api/spoolman` also takes `slot_sync` (`0` or `1`, otherwise `400`
   `spoolman_bad_flag`) and `slot_key` (the Spoolman spool extra field key, 1 to 64 of `a-z`, `0-9` and `_` as Spoolman
   requires, otherwise `400` `spoolman_bad_slot_key`; empty means the default `cc2_slot`). Neither is a change of server:
   no new generation, nothing moves to the list of unsent usage. Switching it on or changing the key starts the next cycle
@@ -1300,6 +1317,16 @@ reach the printer.
   `{"extra":{"<key>":"\"Canvas 1\""}}` (`Canvas 1` to `Canvas 4`, `External`) or `{"extra":{"<key>":null}}` when they
   differ; a Spoolman spool not linked here that holds one of these labels is cleared too. Before the first write of a cycle
   it reads `GET /api/v1/field/spool` and writes nothing unless the key is a single choice field offering all five labels.
+  A new key, or a new printer name, puts the old key/name pair on a list (at most 4, saved with the library, not in a
+  backup); the following cycles remove that pair's labels under its key (one other key is read per cycle), and drop the
+  pair once a cycle that read every linked spool and the whole list found none of them left, or once the old key's field
+  is gone from Spoolman.
+- `POST /api/spoolman/slot-field` (Create field in Spoolman): `202` once it runs; a request while one runs joins it;
+  `409` `spoolman_off`, `400` `spoolman_no_url` / `spoolman_bad_url`. It reads `GET /api/v1/field/spool`; without the key it
+  sends `POST /api/v1/field/spool/{key}` with `{"name":"CC2 slot","field_type":"choice","multi_choice":false,"choices":[the five
+  labels]}`; with a single choice field that lacks some labels it sends the same request with the field's own name, order,
+  default and choices, and the missing labels added at the end (Spoolman only adds choices: it refuses to remove one or to
+  change the type). The reply must list the field with every label. Afterwards the next sync cycle starts at once.
 - Link a spool to Spoolman's own numeric spool id with `/api/spools/save` `spoolman_id` (digits only; a
   Spoolman spool can be linked to one local spool only, otherwise `409`; changing or emptying the id discards
   anything still queued or in flight for the old link, and replies to requests started under the old link are
@@ -1346,13 +1373,17 @@ reach the printer.
   a linked one keeps its weight and still takes the other fields.
 - `GET /api/spoolman` reports the last cycle: `{enabled, configured, last_sync, result, http, unsent_spools,
   unsent_grams, inflight_spools, held_entries, held_grams, list:{pages, read, new, unreadable, no_weight, library_full, too_large,
-  no_material, no_colour}, archived_linked, linked_no_weight, orphaned:[ids], orphaned_count, slot:{enabled, key, result,
-  http, choice, written, cleared, pending}}`. `slot.result` is the slot field's own outcome, separate from `result`: `off`,
+  no_material, no_colour}, archived_linked, linked_no_weight, orphaned:[ids], orphaned_count, slot:{enabled, key, name,
+  labels:[5], result, http, choice, written, cleared, pending, retired, create:{busy, result, http, added}}}`. `slot.result` is the slot field's own outcome, separate from `result`: `off`,
   `never` (on, no cycle has run with it yet), `ok`, `tracking_off`, `waiting` (the old-connections question is open),
   `field_missing`, `field_type` (not a single choice field), `choice_missing` (`choice` names the first missing label),
   `clear_unsupported` (Spoolman before 0.26 answers 422 to null), `refused` (a 4xx, or a 200 that does not show the value;
   `http` has the status) or `failed` (no usable answer or a 5xx; written again next cycle). `written` and `cleared` count
-  the values set and removed in the last cycle, `pending` those that differ and were not written. `result` is `ok`, `unreachable`,
+  the values set and removed in the last cycle, `pending` those that differ and were not written, `retired` the old
+  key/name pairs still being cleaned. `create` is the last Create field in Spoolman for the current server settings:
+  `result` `none`, `created`, `updated` (`added` labels), `already`, `field_type` (the key is a field of another type, or a
+  multiple choice one: Spoolman cannot change it), `refused` (a 4xx, with `http`, or a reply without the labels) or `failed`
+  (no usable answer). `result` is `ok`, `unreachable`,
   `unauthorized` (401), `forbidden` (403), `not_found`, `server_error`, `refused`, `bad_reply`, `too_large`, `timeout`,
   `bad_url`, or `never` before the first cycle. `list.read` counts the spools the cycle looked at: it stops after the page on which the library is full and every linked spool has been seen, so with a full library it is lower than the number of spools in Spoolman, and `library_full` counts only the spools seen before it stopped. A linked spool Spoolman answers 404 for is listed in `orphaned`, but only while Spoolman's list answers in that cycle (a wrong base path says 404 for everything); only when it answers 404 in two cycles in a row does its usage go on the list of unsent usage (`held_entries`, `held_grams`); one 404, or an error answer in between, leaves it queued and starts the count again. A log line
   is written only when the result or the orphaned set changes.
