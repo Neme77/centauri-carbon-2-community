@@ -17,6 +17,8 @@ import subprocess
 import tempfile
 import threading
 import time
+from urllib.error import URLError
+from urllib.request import urlopen
 
 from test_stage_worker import fixture,put,spawn,MODULES,PATHS
 from test_post_boot import Server,Handler
@@ -91,7 +93,37 @@ class Canvas:
         except Exception as error:self.errors.append(repr(error))
     def close(self):self.stop.set();self.thread.join(timeout=3)
 
-def run(architectures=None,cases=CASES):
+def panel_fixture(folder, component, coordinator, profile, flags):
+    """Run the actual panel HTTP service alongside the inert pinned app."""
+    src=HERE.parents[2]/'cc2-control/src'
+    api=folder/'base-api';api.mkdir(mode=0o700)
+    executable=folder/'panel-probe'
+    defines={'CC2_RFID_NATIVE_ROOT':str(component),'CC2_BASE_API_ROOT':str(api),
+             'CC2_MAINTENANCE_LOCK':str(folder/'install.lock')}
+    subprocess.run(['gcc',*flags,'-pthread','-DCC2_NETWORK_STATUS_LIBRARY',
+                    *['-D'+key+'='+json.dumps(value) for key,value in defines.items()],
+                    *[src/(name+'.c') for name in ('main','mqtt','console','control','panda','uds','network_status')],
+                    '-lm','-o',executable],check=True,timeout=120)
+    worker=coordinator.read_bytes()
+    put(api/'coordinator',worker,0o700)
+    put(api/'app-integration.json',json.dumps(dict(protocol=1,app_sha256=sha(executable.read_bytes()),
+        coordinator_sha256=sha(worker),capture_sha256=sha(b'unused'),profile_sha256=sha(profile))).encode())
+    return executable
+
+def panel_status():
+    deadline=time.monotonic()+12
+    while time.monotonic()<deadline:
+        try:
+            with urlopen('http://127.0.0.1:8092/api/rfid/lifecycle',timeout=1) as response:
+                status=json.load(response)
+            if not status['busy']:
+                return status
+        except URLError:
+            pass
+        time.sleep(.1)
+    raise AssertionError('No settled lifecycle status from panel fixture')
+
+def run(architectures=None,cases=CASES,panel_restart=False):
     stock=Path(os.environ.get('CC2_TEST_STOCK_CANVAS','/stock-canvas.bin')).read_bytes();patched=stock[:0x88d4]+bytes.fromhex('22e000bf')+stock[0x88d8:]
     flags=['-O2','-std=c11','-Wall','-Wextra','-Wpedantic','-Werror','-D_POSIX_C_SOURCE=200809L']
     count=0
@@ -213,6 +245,13 @@ static void fixture_fault(const char *point,unsigned index){
                                 assert invoke(action).returncode!=0
                                 still_staged()
                                 put(component/'original-stock-44.bin',stock)
+                                check_panel=panel_restart and arch=='host' and case=='rollback-failed'
+                                if check_panel:
+                                    panel=panel_fixture(folder,component,coordinator,profile,flags)
+                                    command=[panel,'--port','8092','--panda-port','0','--config',folder/'no-mqtt']
+                                    first_panel=subprocess.Popen(command,cwd=folder,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                                    processes.append(first_panel)
+                                    assert panel_status()['phase']==1
                                 if case=='rollback-failed':
                                     inject('renamed',7,targets[6])
                                 elif case=='rollback-interrupted':
@@ -229,8 +268,29 @@ static void fixture_fault(const char *point,unsigned index){
                                     assert 'staged_host_abort_incomplete' in stopped.stderr
                                     assert targets[7].read_bytes()==old[7] and targets[6].is_symlink()
                                     assert invoke('--remove-host').returncode!=0
+                                    if check_panel:
+                                        previous_boot=boot_file.read_bytes()
+                                        first_panel.terminate();first_panel.wait(timeout=5)
+                                        restarted=subprocess.Popen(command,cwd=folder,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                                        processes.append(restarted)
+                                        assert restarted.pid!=first_panel.pid
+                                        failed=panel_status()
+                                        assert failed['phase']==9 and failed['result']==0 and not failed['host_restore_blocked'],failed
+                                        assert not failed['reboot_required'],('premature reboot after CC2 process restart',failed)
+                                        assert failed['host_restore_incomplete'],failed
+                                        assert boot_file.read_bytes()==previous_boot
                                     remove_fault(targets[6])
                                     assert invoke('--remove-host').returncode==0
+                                    if check_panel:
+                                        deadline=time.monotonic()+10
+                                        while time.monotonic()<deadline:
+                                            success=panel_status()
+                                            if success['reboot_required']:break
+                                            time.sleep(.2)
+                                        assert success['phase']==9 and success['reboot_required'] and not success['host_restore_incomplete'],success
+                                        assert boot_file.read_bytes()==previous_boot
+                                        restarted.terminate();restarted.wait(timeout=5)
+                                        print('PANEL_RESTART_EVIDENCE='+json.dumps([failed,success]),flush=True)
                                 if case=='rollback-interrupted':
                                     assert targets[7].read_bytes()==old[7] and targets[0].read_bytes()==new[0]
                                     assert invoke('--remove-host').returncode!=0

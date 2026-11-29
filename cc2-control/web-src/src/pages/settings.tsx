@@ -204,7 +204,8 @@ const CanvasFirmware = () => {
   const hostRestoreFailed = rfidHostRestoreFailed(data)
   const available = data.metadata_valid && !data.recovery_required && !data.reboot_required
   const cancelGeneration = data.metadata_valid && !data.recovery_required && data.phase === 1 && data.cancel_generation
-  const retryHostRestore = hostRestoreFailed && data.reboot_required && !data.host_restore_blocked
+  const retryHostRestore =
+    hostRestoreFailed && (data.host_restore_incomplete || data.reboot_required) && !data.host_restore_blocked
   const action = retryHostRestore
     ? 'remove'
     : available &&

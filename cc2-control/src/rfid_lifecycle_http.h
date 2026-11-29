@@ -3,7 +3,14 @@
 #ifndef CC2_RFID_LIFECYCLE_HTTP_H
 #define CC2_RFID_LIFECYCLE_HTTP_H
 #include "rfid_lifecycle_protocol.h"
-static struct {pid_t child;double next;unsigned failures;int result;uint64_t generation;} rfid_native_job;
+static struct {pid_t child;double next;unsigned failures;int result;} rfid_native_job;
+static struct {
+    pid_t child;
+    double deadline,checked;
+    uint64_t generation;
+    char coordinator[65];
+    int restored;
+} rfid_host_probe;
 
 static int rn_reboot(rfid_runtime mode){
     return mode.mode==1&&!mode.new_boot&&(mode.phase==1||mode.phase==4||mode.phase==7||mode.phase==9);
@@ -67,20 +74,25 @@ static int rn_abort_supported(rfid_runtime mode){
     memcpy(inspected,mode.coordinator,sizeof(inspected));supported=found;
     return supported;
 }
-static int rn_start(const char *action){
-    if(rfid_native_job.child)return 0;
-    rfid_runtime mode=rfid_runtime_get(1);if(mode.mode!=1)return 0;
+static pid_t rn_launch(rfid_runtime mode,const char *action,int probe){
+    if(mode.mode!=1)return 0;
     char path[512],program[512];int helper=rn_coordinator(mode,program);
     if(helper<0)return 0;
     struct rlimit limit;if(getrlimit(RLIMIT_NOFILE,&limit)||limit.rlim_cur>1048576){close(helper);return 0;}
-    struct stat st;int okay;
-    int n=snprintf(path,sizeof(path),"%s/application-action.log",CC2_RFID_NATIVE_ROOT);
-    if(n<1||(size_t)n>=sizeof(path)){close(helper);return 0;}
-    int log=open(path,O_WRONLY|O_CREAT|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK,0600);
+    int log;
+    if(probe){
+        log=open("/dev/null",O_WRONLY|O_CLOEXEC);
+    }else{
+        int n=snprintf(path,sizeof(path),"%s/application-action.log",CC2_RFID_NATIVE_ROOT);
+        if(n<1||(size_t)n>=sizeof(path)){close(helper);return 0;}
+        log=open(path,O_WRONLY|O_CREAT|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK,0600);
+        struct stat st;
+        if(log>=0&&(fstat(log,&st)||!S_ISREG(st.st_mode)||st.st_uid!=CC2_RFID_OWNER_UID||st.st_nlink!=1||
+           (st.st_mode&0777)!=0600||ftruncate(log,0))){
+            close(log);log=-1;
+        }
+    }
     if(log<0){close(helper);return 0;}
-    okay=!fstat(log,&st)&&S_ISREG(st.st_mode)&&st.st_uid==CC2_RFID_OWNER_UID&&st.st_nlink==1&&
-        (st.st_mode&0777)==0600&&!ftruncate(log,0);
-    if(!okay){close(log);close(helper);return 0;}
     pid_t child=fork();
     if(!child){
         if(setsid()<0||dup2(log,STDOUT_FILENO)<0||dup2(log,STDERR_FILENO)<0)_exit(125);
@@ -89,9 +101,49 @@ static int rn_start(const char *action){
         char *const environment[]={"PATH=/usr/sbin:/usr/bin:/sbin:/bin","LANG=C",NULL};
         fexecve(helper,args,environment);_exit(125);
     }
-    close(log);close(helper);if(child<0)return 0;
+    close(log);close(helper);return child>0?child:0;
+}
+static int rn_start(const char *action){
+    if(rfid_native_job.child)return 0;
+    pid_t child=rn_launch(rfid_runtime_get(1),action,0);
+    if(!child)return 0;
+    rfid_host_probe.generation=0;
     rfid_cancel("cancelled");rfid_native_job.child=child;rfid_native_job.result=-1;
-    rfid_native_job.generation=mode.generation;return 1;
+    return 1;
+}
+static void rn_probe_tick(double now){
+    if(!rfid_host_probe.child)return;
+    int status=0;pid_t done=waitpid(rfid_host_probe.child,&status,WNOHANG);
+    if(!done){
+        if(now>=rfid_host_probe.deadline)(void)kill(rfid_host_probe.child,SIGKILL);
+        return;
+    }
+    if(done<0&&errno==EINTR)return;
+    rfid_host_probe.child=0;
+    rfid_host_probe.checked=now;
+    rfid_host_probe.restored=done>0&&WIFEXITED(status)&&WEXITSTATUS(status)==0;
+}
+/* Only poll on demand. Bind the read-only proof to both the observed journal
+ * generation and the pinned coordinator, and refresh after a rollback attempt.
+ * Successful removal is monotonic within the same phase-9 generation. */
+static int rn_host_restored(rfid_runtime mode,int barrier){
+    if(barrier||rfid_native_job.child){
+        rfid_host_probe.generation=0;
+        return 0;
+    }
+    double now=rfid_now();
+    if(rfid_host_probe.child)return 0;
+    if(rfid_host_probe.generation==mode.generation&&!strcmp(rfid_host_probe.coordinator,mode.coordinator)&&
+       (rfid_host_probe.restored||now-rfid_host_probe.checked<5))return rfid_host_probe.restored;
+    char action[64];
+    snprintf(action,sizeof(action),CC2_RFID_HOST_RESTORED_OPTION "%llu",(unsigned long long)mode.generation);
+    rfid_host_probe.child=rn_launch(mode,action,1);
+    rfid_host_probe.deadline=now+5;
+    rfid_host_probe.checked=now;
+    rfid_host_probe.generation=mode.generation;
+    memcpy(rfid_host_probe.coordinator,mode.coordinator,sizeof(rfid_host_probe.coordinator));
+    rfid_host_probe.restored=0;
+    return 0;
 }
 static const char *rn_automatic(rfid_runtime mode,int strict){
     if(mode.mode!=1||rn_reboot(mode))return NULL;
@@ -106,6 +158,7 @@ static int rn_resume_required(rfid_runtime mode){
 }
 static void rfid_native_tick(console_state *console){
     double now=rfid_now();
+    rn_probe_tick(now);
     if(rfid_native_job.child){
         int status=0;pid_t done=waitpid(rfid_native_job.child,&status,WNOHANG);
         if(!done||(done<0&&errno==EINTR))return;
@@ -129,11 +182,20 @@ static void rfid_native_status_response(int fd){
     char generation[24]="";
     if(mode.mode==1&&mode.phase==1&&rn_abort_supported(mode))
         snprintf(generation,sizeof(generation),"%llu",(unsigned long long)mode.generation);
+    int reboot=rn_reboot(mode),busy=rfid_native_job.child!=0;
+    int barrier=mode.phase==9&&maintenance_barrier_active(),incomplete=0;
+    if(reboot&&mode.phase==9){
+        reboot=rn_host_restored(mode,barrier);
+        busy=busy||(!barrier&&rfid_host_probe.child!=0);
+        incomplete=!reboot&&!busy&&!barrier;
+    }else{
+        rfid_host_probe.generation=0;
+    }
     char body[512];int n=snprintf(body,sizeof(body),
-        "{\"installed\":%s,\"metadata_valid\":%s,\"app_binding_sha256\":\"%s\",\"phase\":%d,\"generation\":%llu,\"cancel_generation\":\"%s\",\"host_restore_blocked\":%s,\"busy\":%s,\"reboot_required\":%s,\"recovery_required\":%s,\"result\":%d,\"retry_required\":%s,\"activation_requested\":false,\"physical_flash_readback\":false}\n",
+        "{\"installed\":%s,\"metadata_valid\":%s,\"app_binding_sha256\":\"%s\",\"phase\":%d,\"generation\":%llu,\"cancel_generation\":\"%s\",\"host_restore_blocked\":%s,\"host_restore_incomplete\":%s,\"busy\":%s,\"reboot_required\":%s,\"recovery_required\":%s,\"result\":%d,\"retry_required\":%s,\"activation_requested\":false,\"physical_flash_readback\":false}\n",
         mode.mode?"true":"false",mode.mode==1?"true":"false",mode.app,mode.phase,(unsigned long long)mode.generation,generation,
-        mode.phase==9&&maintenance_barrier_active()?"true":"false",
-        rfid_native_job.child?"true":"false",rn_reboot(mode)?"true":"false",
+        barrier?"true":"false",incomplete?"true":"false",
+        busy?"true":"false",reboot?"true":"false",
         mode.mode<0||mode.phase==-2||mode.phase==3||mode.phase==6?"true":"false",rfid_native_job.result,
         rfid_native_job.failures>=3||rn_resume_required(mode)?"true":"false");
     respond(fd,200,"OK","application/json; charset=utf-8",body,(size_t)n);

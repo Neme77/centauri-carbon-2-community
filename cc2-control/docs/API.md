@@ -1720,6 +1720,9 @@ None of these changes anything, and none asks for a LAN code.
   cold/idle evidence. Cancellation has no Canvas firmware transfer. In phase 9 a failed operation can be
   retried with `remove` while still on the same boot. `host_restore_blocked` signals that the maintenance
   barrier is still present, so the panel withholds retry and reboot instructions and points to the operation log.
+  In phase 9 on the same boot, a read-only check by the pinned coordinator must confirm restoration before
+  the API sets `reboot_required`. `busy` also covers the pending check. `host_restore_incomplete` means
+  the check could not confirm restoration. These states do not depend on the previous panel process's exit code.
 - `GET /api/rfid/lifecycle/scan-readiness`, `GET /api/rfid/lifecycle/restore-readiness` and
   `GET /api/rfid/lifecycle/host-restore-readiness` answer `200` with `{"ready":true}` or `{"ready":false}`, for the
   installer's RFID lifecycle check. All need the maintenance barrier and an idle, cold printer read natively

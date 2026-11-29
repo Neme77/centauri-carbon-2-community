@@ -123,6 +123,8 @@ int VC_ENTRY(int argc,char **argv){
     if(!strcmp(argv[1],"--install-filter"))return vc_transfer(1);
     if(!strcmp(argv[1],"--restore-original"))return vc_transfer(0);
     if(!strcmp(argv[1],"--advance"))return vc_advance();
+    if(!strncmp(argv[1],CC2_RFID_HOST_RESTORED_OPTION,sizeof(CC2_RFID_HOST_RESTORED_OPTION)-1))
+        return vc_check_host_restored(argv[1]);
     if(!strcmp(argv[1],"--status"))return vc_status();
     fprintf(stderr,"STOP: unsupported_coordinator_action\n");return 1;
 }

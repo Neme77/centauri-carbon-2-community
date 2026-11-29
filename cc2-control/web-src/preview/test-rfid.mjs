@@ -181,6 +181,21 @@ try {
  await page.evaluate(()=>Object.assign(window.__RFID_NATIVE,{busy:false,result:0}))
  await restoreFailure.waitFor({state:'detached'})
  await notice.getByText(labels['rfid.lifecycle_host_reboot'],{exact:true}).waitFor()
+ // The optional trace contains real HTTP responses from the restarted Linux panel.
+ const restartStates=process.env.CC2_RFID_RESTART_EVIDENCE
+  ? JSON.parse(await readFile(process.env.CC2_RFID_RESTART_EVIDENCE,'utf8'))
+  : [
+   {phase:9,result:0,busy:false,reboot_required:false,host_restore_incomplete:true,host_restore_blocked:false},
+   {phase:9,result:0,busy:false,reboot_required:true,host_restore_incomplete:false,host_restore_blocked:false},
+  ]
+ await page.evaluate(state=>Object.assign(window.__RFID_NATIVE,state),restartStates[0])
+ await restoreFailure.waitFor()
+ await notice.waitFor({state:'detached'})
+ await retry.waitFor()
+ await page.evaluate(state=>Object.assign(window.__RFID_NATIVE,state),restartStates[1])
+ await restoreFailure.waitFor({state:'detached'})
+ await notice.getByText(labels['rfid.lifecycle_host_reboot'],{exact:true}).waitFor()
+ await retry.waitFor({state:'detached'})
  await page.evaluate(()=>Object.assign(window.__RFID_NATIVE,{phase:10,reboot_required:false}))
  await notice.waitFor({state:'detached'})
  await install.waitFor()

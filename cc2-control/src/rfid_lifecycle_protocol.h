@@ -4,4 +4,6 @@
 /* The pinned coordinator implements this generation-bound option. */
 #define CC2_RFID_ABORT_OPTION "--abort-staged-host="
 
+#define CC2_RFID_HOST_RESTORED_OPTION "--check-host-restored="
+
 #endif

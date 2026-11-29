@@ -61,6 +61,7 @@ int main(int argc,char **argv){
         return 0;
     }
     if(argc==2&&!strcmp(argv[1],"--remove-host"))return 0;
+    if(argc==2&&!strcmp(argv[1],CC2_RFID_HOST_RESTORED_OPTION "3"))return 0;
     assert(argc==1||argc==2);const char *program=argc==2?argv[1]:"/bin/true";
     char root[]="/tmp/cc2-rfid-job-XXXXXX";assert(mkdtemp(root));
     assert(snprintf(native_root,sizeof(native_root),"%s/native",root)>0);
@@ -122,8 +123,12 @@ int main(int argc,char **argv){
     rfid_native_action_response(-1,&console,"cancel:3",8);assert(reply==409&&!rfid_native_job.child);
     held_barrier=1;rfid_native_status_response(-1);
     assert(strstr(reply_body,"\"host_restore_blocked\":true"));
+    deadline=rfid_now()+5;
     held_barrier=0;rfid_native_status_response(-1);
-    assert(strstr(reply_body,"\"host_restore_blocked\":false"));
+    assert(strstr(reply_body,"\"host_restore_blocked\":false")&&strstr(reply_body,"\"busy\":true")&&
+           strstr(reply_body,"\"reboot_required\":false"));
+    while(rfid_host_probe.child&&rfid_now()<deadline){rfid_native_tick(&console);struct timespec pause={0,10000000};nanosleep(&pause,NULL);}
+    rfid_native_status_response(-1);assert(strstr(reply_body,"\"reboot_required\":true"));
     rfid_native_action_response(-1,&console,"remove",6);assert(reply==202&&rfid_native_job.child);
     deadline=rfid_now()+5;
     while(rfid_native_job.child&&rfid_now()<deadline){rfid_native_tick(&console);struct timespec pause={0,10000000};nanosleep(&pause,NULL);}

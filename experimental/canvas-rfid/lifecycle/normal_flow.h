@@ -23,12 +23,18 @@ static int vc_summary_read(struct vc_summary *summary){
     /* Status is journal evidence, never activation/reboot permission. Avoid
      * hashing the 29MB native executable on every UI poll. All mutating/verify
      * paths independently validate the full profile under exclusive ownership. */
-    int okay=cl_private(view.directory,1,0)&&cl_store_read(&view,&summary->record)&&
-        vc_profile_bound(&summary->record)&&vc_boot(boot)&&
-        vc_lock_busy(view.directory,"lifecycle.lock",0,&summary->busy)&&vc_lock_busy(view.directory,"worker.lock",1,&summary->busy);
+    int okay=cl_private(view.directory,1,0);
+    int lock=okay?openat(view.directory,"lifecycle.lock",O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK):-1;
+    okay=okay&&cl_private(lock,0,0);
+    if(okay&&flock(lock,LOCK_SH|LOCK_NB)){
+        if(errno==EWOULDBLOCK||errno==EAGAIN)summary->busy=1;else okay=0;
+    }
+    okay=okay&&cl_store_read(&view,&summary->record)&&vc_profile_bound(&summary->record)&&vc_boot(boot)&&
+        vc_lock_busy(view.directory,"worker.lock",1,&summary->busy);
     if(okay){summary->new_boot=strcmp(summary->record.boot,boot)!=0;summary->barrier=maintenance_barrier_active();}
     if(okay&&!summary->busy&&!summary->barrier&&!summary->new_boot&&summary->record.phase==CL_HOST_REMOVE_INTENT)
         summary->host_restored=SC_IMMUTABLE_BOOT||vc_targets_state(&view,0);
+    if(lock>=0)close(lock);
     cl_store_close(&view);return okay;
 }
 static int vc_needs_reboot(const struct vc_summary *summary){
@@ -36,6 +42,16 @@ static int vc_needs_reboot(const struct vc_summary *summary){
     unsigned phase=summary->record.phase;
     return phase==CL_HOST_STAGED||phase==CL_FILTER_ACKED||phase==CL_STOCK_ACKED||
         (phase==CL_HOST_REMOVE_INTENT&&summary->host_restored);
+}
+/* Read-only status for the panel. The journal generation alone is not proof
+ * that the mutable startup transaction finished before the process exited. */
+static int vc_check_host_restored(const char *request){
+    struct vc_summary summary;char expected[64];
+    if(!vc_summary_read(&summary)||summary.record.phase!=CL_HOST_REMOVE_INTENT||
+       summary.barrier||!vc_needs_reboot(&summary))return 1;
+    snprintf(expected,sizeof(expected),CC2_RFID_HOST_RESTORED_OPTION "%llu",
+             (unsigned long long)summary.record.generation);
+    return strcmp(request,expected)!=0;
 }
 static int vc_status(void){
     struct vc_summary summary;
