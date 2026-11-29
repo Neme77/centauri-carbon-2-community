@@ -1801,7 +1801,10 @@ static int spoolman_tick_ex(long long now, int force) {
     snprintf(batch->slot_key, sizeof(batch->slot_key), "%s", spoolman_slot_key_of(&spools));
     snprintf(batch->slot_name, sizeof(batch->slot_name), "%s", printer_name_get());
     spoolman_slot_labels_for(batch->slot_name, batch->slot_labels);
-    for (int i = 0; i < spools.slot_retired_count && batch->retired_count < SPOOLMAN_SLOT_RETIRED_MAX; ++i) {
+    /* Earlier pairs only while the field is written this cycle: otherwise spoolman_slot_pass() returns at once, nothing
+     * would retire them, and they would only make every cycle read the whole list (spoolman_pass_spool). They wait. */
+    for (int i = 0; !batch->slot_skip && batch->slot_sync && i < spools.slot_retired_count &&
+                    batch->retired_count < SPOOLMAN_SLOT_RETIRED_MAX; ++i) {
         const spoolman_slot_identity *r = &spools.slot_retired[i];
         if (!strcmp(r->key, batch->slot_key) && !strcmp(r->name, batch->slot_name)) continue;   /* the pair in use again */
         snprintf(batch->retired[batch->retired_count].key, sizeof(batch->retired[0].key), "%s", r->key);
@@ -1931,6 +1934,7 @@ static void spoolman_config_response(int fd, const char *body, size_t length) {
     /* A new key: what this printer wrote under the old one is removed by the next cycles. */
     if (strcmp(slot_key_now, spoolman_slot_key_of(&spools))) spoolman_slot_identity_changed(spoolman_slot_key_of(&spools), printer_name_get());
     if (slot_sync) spools.spoolman_slot_sync = slot_sync[0] == '1';
+    if (spools.spoolman_slot_sync) spools.spoolman_slot_used = 1;
     if (slot_key) snprintf(spools.spoolman_slot_key, sizeof(spools.spoolman_slot_key), "%s", slot_key);
     if (url) snprintf(spools.spoolman_url, sizeof(spools.spoolman_url), "%s", url);
     if (auth) snprintf(spools.spoolman_basic_auth, sizeof(spools.spoolman_basic_auth), "%s", auth);

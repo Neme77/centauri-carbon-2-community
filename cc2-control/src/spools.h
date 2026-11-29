@@ -151,6 +151,7 @@ typedef struct {
     char spoolman_slot_key[SPOOLMAN_SLOT_KEY_MAX + 1];
     spoolman_slot_identity slot_retired[SPOOLMAN_SLOT_RETIRED_MAX];
     int slot_retired_count;
+    int spoolman_slot_used;   /* the slot field has been switched on at some time: it may have written values; saved */
 } spool_store;
 
 static spool_store spools;
@@ -392,8 +393,9 @@ static void spools_touch(int urgent) {
 /* The key or the printer name changed: what this printer wrote under the old pair is removed by the next cycles
  * (spoolman.h). The oldest pair goes when the list is full; a pair already on it is not added twice. */
 static void spoolman_slot_identity_changed(const char *key, const char *name) {
-    /* Without a Spoolman address nothing was written there, and the library need not change. */
-    if (!spools_available || !spools.spoolman_url[0]) return;
+    /* Without a Spoolman address, or while the slot field has never been on, nothing was written there and the library
+     * need not change. */
+    if (!spools_available || !spools.spoolman_url[0] || !(spools.spoolman_slot_sync || spools.spoolman_slot_used)) return;
     for (int i = 0; i < spools.slot_retired_count; ++i)
         if (!strcmp(spools.slot_retired[i].key, key) && !strcmp(spools.slot_retired[i].name, name)) return;
     if (spools.slot_retired_count == SPOOLMAN_SLOT_RETIRED_MAX) {
@@ -798,7 +800,7 @@ static char *spools_encode_ex(const spool_store *store, size_t *length, int back
         for (int i = 0; i < store->slot_retired_count; ++i)   /* both texts are plain ASCII: nothing to escape */
             json_builder_printf(&b, "%s{\"key\":\"%s\",\"name\":\"%s\"}", i ? "," : "", store->slot_retired[i].key,
                                 store->slot_retired[i].name);
-        json_builder_printf(&b, "]");
+        json_builder_printf(&b, "],\"spoolman_slot_used\":%s", store->spoolman_slot_used ? "true" : "false");
         json_builder_printf(&b, ",\"spoolman_held_last_id\":%u,\"spoolman_held\":[", store->held_last_id);
         for (int i = 0; i < store->held_count; ++i) {
             const spoolman_held_entry *h = &store->held[i];
@@ -1159,6 +1161,9 @@ static void spools_load(void) {
              * one Spoolman accepts is replaced by the default rather than failing the whole library. */
             if (json_member(root, root_end, "spoolman_slot_sync") &&
                 !spools_bool_member(root, root_end, "spoolman_slot_sync", &spools.spoolman_slot_sync)) ok = 0;
+            if (json_member(root, root_end, "spoolman_slot_used") &&
+                !spools_bool_member(root, root_end, "spoolman_slot_used", &spools.spoolman_slot_used)) ok = 0;
+            if (spools.spoolman_slot_sync) spools.spoolman_slot_used = 1;   /* a file from before the flag */
             if (json_member_raw_string(root, root_end, "spoolman_slot_key", &text2, &len2) && len2 > 0 &&
                 len2 <= SPOOLMAN_SLOT_KEY_MAX) {
                 memcpy(spools.spoolman_slot_key, text2, (size_t)len2); spools.spoolman_slot_key[len2] = 0;

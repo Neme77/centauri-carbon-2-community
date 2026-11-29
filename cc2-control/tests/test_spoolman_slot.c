@@ -19,7 +19,7 @@ static void sleep_ms(long ms) { struct timespec ts = {ms / 1000, (ms % 1000) * 1
 
 /* ---- the fake Spoolman --------------------------------------------------------------------------------------- */
 
-#define FK_MAX 16
+#define FK_MAX 32
 typedef struct {
     long long id;
     int weightless;      /* weightless: no weight at all, so the sync never imports it (it stays unlinked) */
@@ -1041,6 +1041,53 @@ static void test_create_field_answers(void) {
     puts("PASS: Create field: a new single choice field with the five labels; an existing one keeps name, order, default and choices and gets the missing labels; wrong type, refusal, down, disabled and no address are told");
 }
 
+/* Review of #460: a rename while the slot field is off must not make every cycle read the whole Spoolman list. With a
+ * full library the sync stops after the page on which it has seen every linked spool; an earlier key/name pair to
+ * clean turns that off, so a pair that nothing retires (the field is off) would cost a full read every two minutes. */
+static int list_reads_in_one_cycle(void) {
+    fk_zero_counts(); cycle();
+    return fk_count(&fk.lists);
+}
+static void test_rename_with_the_field_off_reads_no_more(void) {
+    prefs_setup();
+    fk_start();
+    fk_add(1, "", "");
+    for (int i = 0; i < 25; ++i) { fk_spool *w = fk_add(100 + i, "", ""); w->weightless = 1; }   /* two pages of 20 */
+    setup_printer();
+    spools.spoolman_slot_sync = 0;
+    add_linked("aaaaaaaaaaaaaaa1", "1");
+    while (spools.count < SPOOLS_MAX) {                                   /* a full library: nothing is imported */
+        spool_entry *sp = &spools.spools[spools.count];
+        memset(sp, 0, sizeof(*sp));
+        snprintf(sp->id, sizeof(sp->id), "%016x", 0xb0000 + spools.count);
+        snprintf(sp->material, sizeof(sp->material), "PLA"); snprintf(sp->color, sizeof(sp->color), "#123456");
+        sp->diameter = 1.75; sp->density = 1.24; sp->net = 1000; sp->remaining = 500; sp->spoolman_base = -1;
+        spools.count++;
+    }
+    assert(list_reads_in_one_cycle() == 1);                              /* stops after the first page */
+    /* The field was never on: a rename records nothing. */
+    assert(prefs_put("{\"printer_name\":\"Left\"}") == 200 && spools.slot_retired_count == 0);
+    assert(list_reads_in_one_cycle() == 1);
+    /* It was on once (it may have written), then switched off: the pair is kept for later, and costs nothing now. */
+    assert(call(spoolman_config_response, "slot_sync=1") == 200 && spools.spoolman_slot_used);
+    assert(call(spoolman_config_response, "slot_sync=0") == 200 && spools.spoolman_slot_used && !spools.spoolman_slot_sync);
+    assert(prefs_put("{\"printer_name\":\"Right\"}") == 200 && spools.slot_retired_count == 1);
+    assert(list_reads_in_one_cycle() == 1 && fk_count(&fk.field_gets) == 0 && fk_count(&fk.patches) == 0);
+    assert(list_reads_in_one_cycle() == 1 && spools.slot_retired_count == 1);
+    /* On, but not writing this cycle (spool tracking off): the same. */
+    spools.spoolman_slot_sync = 1; spools.enabled = 0;
+    assert(list_reads_in_one_cycle() == 1 && spools.slot_retired_count == 1);
+    spools.enabled = 1;
+    /* Writing again: one full read cleans the pair up (nothing of it is left), then the early stop is back. */
+    assert(list_reads_in_one_cycle() == 2 && spools.slot_retired_count == 0);
+    assert(list_reads_in_one_cycle() == 1);
+    /* The flag survives a restart. */
+    assert(spools_save() == 0); spools_load();
+    assert(spools_available && spools.spoolman_slot_used);
+    fk_finish(); unlink(prefs_path); teardown();
+    puts("PASS: a rename while the slot field is off records nothing (never on) or only waits (on before): no full list read per cycle; once writing, one full read cleans up");
+}
+
 int main(void) {
     setvbuf(stdout, NULL, _IOLBF, 1024);
     spools_clock = clock_fake; spools_wall = wall_fake;
@@ -1061,5 +1108,6 @@ int main(void) {
     test_key_change_moves_values();
     test_retired_key_without_field_is_dropped();
     test_create_field_answers();
+    test_rename_with_the_field_off_reads_no_more();
     return 0;
 }
