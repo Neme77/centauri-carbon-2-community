@@ -22,6 +22,8 @@ try {
   const lib = { slot_sync: false, slot_key: 'cc2_slot', known: true }
   const slot = { result: 'off', http: 0, choice: '' }
   const sync = { result: 'ok' }
+  const create = { busy: false, result: 'none', http: 0, added: 0 }
+  let createPosts = 0
   const posts = []
   let postAnswer = null
   const context = await browser.newContext({ viewport: { width: 1440, height: 1400 } })
@@ -39,7 +41,7 @@ try {
       return r.fulfill({
         json: {
           enabled: true, configured: true, last_sync: 1790000000, result: sync.result, http: 0, list: {},
-          ...(lib.known ? { slot: { enabled: lib.slot_sync, key: lib.slot_key, written: 0, cleared: 0, pending: 0, ...slot, result: !lib.slot_sync ? 'off' : slot.result === 'off' ? 'never' : slot.result } } : {}),
+          ...(lib.known ? { slot: { enabled: lib.slot_sync, key: lib.slot_key, name: 'CC2', labels: ['CC2 Canvas 1', 'CC2 Canvas 2', 'CC2 Canvas 3', 'CC2 Canvas 4', 'CC2 External'], retired: 0, create: { ...create }, written: 0, cleared: 0, pending: 0, ...slot, result: !lib.slot_sync ? 'off' : slot.result === 'off' ? 'never' : slot.result } } : {}),
         },
       })
     const form = Object.fromEntries(r.request().postData().split('\n').map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]))
@@ -48,6 +50,11 @@ try {
     if (form.slot_sync !== undefined) lib.slot_sync = form.slot_sync === '1'
     if (form.slot_key !== undefined) lib.slot_key = form.slot_key || 'cc2_slot'
     return r.fulfill({ json: { ok: true } })
+  })
+  await page.route('**/api/spoolman/slot-field', r => {
+    createPosts++
+    Object.assign(create, { busy: false, result: 'created', http: 200, added: 5 })
+    return r.fulfill({ status: 202, json: { ok: true } })
   })
   const open = async () => {
     await page.goto(origin + '#spools')
@@ -148,6 +155,39 @@ try {
   await keyInput.fill('printer_two')
   await save.click()
   await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'))
+
+  // 4d. The labels this printer writes, the warning while a new key is typed, and Create field in Spoolman.
+  const createButton = page.getByRole('button', { name: en['spools.sm_slot_create'], exact: true })
+  const createLine = page.locator('[data-spoolman-create-status]')
+  await page.reload()
+  await page.locator('[data-spoolman-slot-labels]').filter({ hasText: fill('spools.sm_slot_labels', { first: 'CC2 Canvas 1', last: 'CC2 External' }) }).waitFor()
+  assert.equal(await page.locator('[data-spoolman-slot-key-moved]').count(), 0)
+  await keyInput.fill('printer_three')
+  await page.locator('[data-spoolman-slot-key-moved]').filter({ hasText: en['spools.sm_slot_key_moved'] }).waitFor()
+  assert.ok(await createButton.isDisabled())                // unsaved changes: Save first
+  await keyInput.fill('printer_two')
+  assert.equal(await page.locator('[data-spoolman-slot-key-moved]').count(), 0)
+  assert.ok(await createButton.isEnabled())
+  await createButton.click()
+  await createLine.filter({ hasText: fill('spools.sm_slot_create_created', { key: 'printer_two' }) }).waitFor()
+  assert.equal(createPosts, 1)
+  for (const [result, extra, key] of [
+    ['updated', { added: 3 }, 'spools.sm_slot_create_updated'],
+    ['already', {}, 'spools.sm_slot_create_already'],
+    ['field_type', {}, 'spools.sm_slot_create_field_type'],
+    ['refused', { http: 400 }, 'spools.sm_slot_create_refused'],
+    ['failed', {}, 'spools.sm_slot_create_failed'],
+  ]) {
+    Object.assign(create, { busy: false, result, http: 0, added: 0, ...extra })
+    await page.reload()
+    await createLine.filter({ hasText: fill(key, { key: 'printer_two', n: extra.added ?? 0, http: extra.http ?? 0 }) }).waitFor()
+    assert.equal((await createLine.getAttribute('class')).includes('border-amber'), !['updated', 'already'].includes(result), result)
+  }
+  Object.assign(create, { busy: true, result: 'none' })
+  await page.reload()
+  await createLine.filter({ hasText: en['spools.sm_slot_create_busy'] }).waitFor()
+  assert.ok(await createButton.isDisabled())
+  Object.assign(create, { busy: false, result: 'none' })
 
   // 5. Switched off again: saved as off, the line goes.
   await page.reload()

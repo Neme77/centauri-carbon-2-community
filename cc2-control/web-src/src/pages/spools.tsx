@@ -48,6 +48,8 @@ import {
   spoolLabel,
   spoolmanLine,
   spoolmanSlotLine,
+  spoolmanCreateLine,
+  createSlotField,
   spoolmanState,
   spools,
 } from '@/lib/spools'
@@ -183,6 +185,23 @@ const SpoolmanSlotLine = () => {
   )
 }
 
+// What the last "Create field in Spoolman" did.
+const SpoolmanCreateLine = () => {
+  const { data } = spoolmanState.use()
+  const line = spoolmanCreateLine(data)
+  if (!line) return null
+  return (
+    <div
+      role="status"
+      data-spoolman-create-status
+      class={cn('text-xs', line.ok ? 'text-muted' : 'rounded-md border border-amber bg-amber/10 p-2.5 text-amber')}
+    >
+      <span aria-hidden="true">{line.ok ? '✓ ' : '⚠ '}</span>
+      {tpl(line.text, line.vars)}
+    </div>
+  )
+}
+
 const SpoolmanCard = ({ lib, busy, act }: { lib: SpoolLibrary; busy: boolean; act: Act }) => {
   const [url, setUrl] = useState(lib.spoolman_url)
   const [auth, setAuth] = useState('')
@@ -196,7 +215,7 @@ const SpoolmanCard = ({ lib, busy, act }: { lib: SpoolLibrary; busy: boolean; ac
     (slotOn !== !!lib.spoolman_slot_sync || (slotKey.trim() || 'cc2_slot') !== (lib.spoolman_slot_key ?? 'cc2_slot'))
   // The printer's own memory only: no request to Spoolman. While this card is on the page.
   const status = spoolmanState.use().data
-  usePoll(refreshSpoolmanStatus, status?.busy ? 2000 : 15000)
+  usePoll(refreshSpoolmanStatus, status?.busy || status?.slot?.create?.busy ? 2000 : 15000)
   const wasBusy = useRef(false)
   useEffect(() => {
     if (wasBusy.current && !status?.busy) void refreshSpools()
@@ -263,7 +282,46 @@ const SpoolmanCard = ({ lib, busy, act }: { lib: SpoolLibrary; busy: boolean; ac
               onInput={e => setSlotKey(e.currentTarget.value)}
             />
           </label>
+          {slotOn && slotKey.trim() && (slotKey.trim() || 'cc2_slot') !== (lib.spoolman_slot_key ?? 'cc2_slot') && (
+            <p class="text-xs text-amber" data-spoolman-slot-key-moved>
+              {t('spools.sm_slot_key_moved')}
+            </p>
+          )}
+          {!!status?.slot?.labels?.length && (
+            <p class="text-xs text-muted" data-spoolman-slot-labels>
+              {tpl('spools.sm_slot_labels', {
+                first: status.slot.labels[0],
+                last: status.slot.labels[status.slot.labels.length - 1],
+              })}
+            </p>
+          )}
           <SpoolmanSlotLine />
+          {!!status?.slot?.retired && slotOn && (
+            <p class="text-xs text-muted">{tpl('spools.sm_slot_retired', { n: status.slot.retired })}</p>
+          )}
+          <div class="flex flex-wrap items-center gap-2">
+            <Button
+              disabled={
+                busy ||
+                !!status?.slot?.create?.busy ||
+                !lib.spoolman_enabled ||
+                !lib.spoolman_url ||
+                url !== lib.spoolman_url ||
+                slotEdited
+              }
+              aria-busy={!!status?.slot?.create?.busy}
+              onClick={() =>
+                act(async () => {
+                  await createSlotField()
+                  await refreshSpoolmanStatus()
+                })
+              }
+            >
+              {t('spools.sm_slot_create')}
+            </Button>
+            <span class="text-xs text-muted">{t('spools.sm_slot_create_hint')}</span>
+          </div>
+          <SpoolmanCreateLine />
         </div>
       )}
       <div class="mt-3 flex flex-wrap gap-2">

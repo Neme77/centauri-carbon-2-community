@@ -455,7 +455,19 @@ export type SpoolmanStatus = {
   list?: { no_weight?: number; library_full?: number }
   // The slot field (absent on older backends). result: off | never | ok | tracking_off | waiting | field_missing |
   // field_type | choice_missing | clear_unsupported | refused | failed
-  slot?: { enabled: boolean; key: string; result: string; http: number; choice: string; pending: number }
+  slot?: {
+    enabled: boolean
+    key: string
+    name?: string
+    labels?: string[] // this printer's five labels, "<name> Canvas 1" .. "<name> External"
+    result: string
+    http: number
+    choice: string
+    pending: number
+    retired?: number // earlier key/name pairs whose values are still being removed
+    // "Create field in Spoolman": none | created | updated | already | field_type | refused | failed
+    create?: { busy: boolean; result: string; http: number; added: number }
+  }
 }
 export const spoolmanState = store({ data: null as SpoolmanStatus | null })
 export async function refreshSpoolmanStatus() {
@@ -517,6 +529,25 @@ export function spoolmanSlotLine(s: SpoolmanStatus | null) {
   // "Up to date" only when the sync itself read Spoolman: a cycle that could not read it compared nothing.
   if (!line || (s.slot.result === 'ok' && s.result !== 'ok')) return null
   return { ...line, vars: { key: s.slot.key, choice: s.slot.choice, http: s.slot.http } }
+}
+
+// "Create field in Spoolman": the printer makes the field, or adds this printer's missing labels to it (202, then the
+// result shows in GET /api/spoolman, slot.create).
+export const createSlotField = () => post('/api/spoolman/slot-field')
+const CREATE_LINES: Record<string, { ok: boolean; text: Key }> = {
+  created: { ok: true, text: 'spools.sm_slot_create_created' },
+  updated: { ok: true, text: 'spools.sm_slot_create_updated' },
+  already: { ok: true, text: 'spools.sm_slot_create_already' },
+  field_type: { ok: false, text: 'spools.sm_slot_create_field_type' },
+  refused: { ok: false, text: 'spools.sm_slot_create_refused' },
+  failed: { ok: false, text: 'spools.sm_slot_create_failed' },
+}
+export function spoolmanCreateLine(s: SpoolmanStatus | null) {
+  const c = s?.slot?.create
+  if (!c) return null
+  if (c.busy) return { ok: true, text: 'spools.sm_slot_create_busy' as Key, vars: { key: '', n: 0, http: 0 } }
+  const line = CREATE_LINES[c.result]
+  return line ? { ...line, vars: { key: s?.slot?.key ?? '', n: c.added, http: c.http } } : null
 }
 
 // The printer's refusals of the Spoolman functions carry a stable `code` (docs/API.md); the English `error` stays for
