@@ -1291,6 +1291,15 @@ reach the printer.
   `basic_auth` is `user:pass` for a reverse proxy some self-hosters put in front of Spoolman; Spoolman
   itself needs no key. `GET /api/spools` reports `spoolman_url` and `spoolman_has_auth` (never the secret
   itself).
+- The slot field (see docs/SPOOLMAN.md). `POST /api/spoolman` also takes `slot_sync` (`0` or `1`, otherwise `400`
+  `spoolman_bad_flag`) and `slot_key` (the Spoolman spool extra field key, 1 to 64 of `a-z`, `0-9` and `_` as Spoolman
+  requires, otherwise `400` `spoolman_bad_slot_key`; empty means the default `cc2_slot`). Neither is a change of server:
+  no new generation, nothing moves to the list of unsent usage. Switching it on or changing the key starts the next cycle
+  at once. `GET /api/spools` reports `spoolman_slot_sync` and `spoolman_slot_key` (the key in use). When it is on, each
+  cycle compares every linked spool it read with the slot it sits in and sends `PATCH /api/v1/spool/{id}` with only
+  `{"extra":{"<key>":"\"Canvas 1\""}}` (`Canvas 1` to `Canvas 4`, `External`) or `{"extra":{"<key>":null}}` when they
+  differ; a Spoolman spool not linked here that holds one of these labels is cleared too. Before the first write of a cycle
+  it reads `GET /api/v1/field/spool` and writes nothing unless the key is a single choice field offering all five labels.
 - Link a spool to Spoolman's own numeric spool id with `/api/spools/save` `spoolman_id` (digits only; a
   Spoolman spool can be linked to one local spool only, otherwise `409`; changing or emptying the id discards
   anything still queued or in flight for the old link, and replies to requests started under the old link are
@@ -1337,7 +1346,13 @@ reach the printer.
   a linked one keeps its weight and still takes the other fields.
 - `GET /api/spoolman` reports the last cycle: `{enabled, configured, last_sync, result, http, unsent_spools,
   unsent_grams, inflight_spools, held_entries, held_grams, list:{pages, read, new, unreadable, no_weight, library_full, too_large,
-  no_material, no_colour}, archived_linked, linked_no_weight, orphaned:[ids], orphaned_count}`. `result` is `ok`, `unreachable`,
+  no_material, no_colour}, archived_linked, linked_no_weight, orphaned:[ids], orphaned_count, slot:{enabled, key, result,
+  http, choice, written, cleared, pending}}`. `slot.result` is the slot field's own outcome, separate from `result`: `off`,
+  `never` (on, no cycle has run with it yet), `ok`, `tracking_off`, `waiting` (the old-connections question is open),
+  `field_missing`, `field_type` (not a single choice field), `choice_missing` (`choice` names the first missing label),
+  `clear_unsupported` (Spoolman before 0.26 answers 422 to null), `refused` (a 4xx, or a 200 that does not show the value;
+  `http` has the status) or `failed` (no usable answer or a 5xx; written again next cycle). `written` and `cleared` count
+  the values set and removed in the last cycle, `pending` those that differ and were not written. `result` is `ok`, `unreachable`,
   `unauthorized` (401), `forbidden` (403), `not_found`, `server_error`, `refused`, `bad_reply`, `too_large`, `timeout`,
   `bad_url`, or `never` before the first cycle. `list.read` counts the spools the cycle looked at: it stops after the page on which the library is full and every linked spool has been seen, so with a full library it is lower than the number of spools in Spoolman, and `library_full` counts only the spools seen before it stopped. A linked spool Spoolman answers 404 for is listed in `orphaned`, but only while Spoolman's list answers in that cycle (a wrong base path says 404 for everything); only when it answers 404 in two cycles in a row does its usage go on the list of unsent usage (`held_entries`, `held_grams`); one 404, or an error answer in between, leaves it queued and starts the count again. A log line
   is written only when the result or the orphaned set changes.
