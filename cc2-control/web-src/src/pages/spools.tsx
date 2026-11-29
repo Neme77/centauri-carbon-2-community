@@ -188,10 +188,12 @@ const SpoolmanCard = ({ lib, busy, act }: { lib: SpoolLibrary; busy: boolean; ac
   const [auth, setAuth] = useState('')
   const [slotOn, setSlotOn] = useState(!!lib.spoolman_slot_sync)
   const [slotKey, setSlotKey] = useState(lib.spoolman_slot_key ?? 'cc2_slot')
-  // Only a backend that knows the slot field reports it; an older one gets no switch it would not keep.
+  // Only a backend that knows the slot field reports it; an older one gets no switch it would not keep. An empty key is
+  // the default one, as the printer stores it.
   const slotKnown = lib.spoolman_slot_sync !== undefined
   const slotEdited =
-    slotKnown && (slotOn !== !!lib.spoolman_slot_sync || slotKey.trim() !== (lib.spoolman_slot_key ?? ''))
+    slotKnown &&
+    (slotOn !== !!lib.spoolman_slot_sync || (slotKey.trim() || 'cc2_slot') !== (lib.spoolman_slot_key ?? 'cc2_slot'))
   // The printer's own memory only: no request to Spoolman. While this card is on the page.
   const status = spoolmanState.use().data
   usePoll(refreshSpoolmanStatus, status?.busy ? 2000 : 15000)

@@ -21,6 +21,7 @@ try {
   const errors = []
   const lib = { slot_sync: false, slot_key: 'cc2_slot', known: true }
   const slot = { result: 'off', http: 0, choice: '' }
+  const sync = { result: 'ok' }
   const posts = []
   let postAnswer = null
   const context = await browser.newContext({ viewport: { width: 1440, height: 1400 } })
@@ -37,7 +38,7 @@ try {
     if (r.request().method() === 'GET')
       return r.fulfill({
         json: {
-          enabled: true, configured: true, last_sync: 1790000000, result: 'ok', http: 0, list: {},
+          enabled: true, configured: true, last_sync: 1790000000, result: sync.result, http: 0, list: {},
           ...(lib.known ? { slot: { enabled: lib.slot_sync, key: lib.slot_key, written: 0, cleared: 0, pending: 0, ...slot, result: !lib.slot_sync ? 'off' : slot.result === 'off' ? 'never' : slot.result } } : {}),
         },
       })
@@ -119,6 +120,34 @@ try {
   await page.getByText(en['spools.err_bad_slot_key']).first().waitFor()
   assert.equal(lib.slot_key, 'printer_two')
   postAnswer = null
+
+  // 4b. An empty key is saved as the default: nothing is left unsaved, so "Synchronize spools" is available again.
+  await page.reload()
+  await keyInput.waitFor()
+  await keyInput.fill('')
+  assert.ok(await syncNow.isDisabled())
+  await save.click()
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'))
+  assert.equal(posts.at(-1).slot_key, '')
+  assert.equal(lib.slot_key, 'cc2_slot')
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent.trim() && !b.disabled && b.getAttribute('aria-busy') === 'false'))
+  assert.ok(await syncNow.isEnabled())
+
+  // 4c. The sync itself could not read Spoolman: no "up to date" line for the field (nothing was compared); a problem
+  // of the field is still shown.
+  Object.assign(slot, { result: 'ok', http: 0, choice: '' })
+  sync.result = 'unreachable'
+  await page.reload()
+  await page.locator('[data-spoolman-status]').filter({ hasText: en['spools.sm_unreachable'] }).waitFor()
+  assert.equal(await line.count(), 0)
+  Object.assign(slot, { result: 'field_missing' })
+  await page.reload()
+  await line.filter({ hasText: fill('spools.sm_slot_field_missing', { key: 'cc2_slot' }) }).waitFor()
+  sync.result = 'ok'
+  slot.result = 'ok'
+  await keyInput.fill('printer_two')
+  await save.click()
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'))
 
   // 5. Switched off again: saved as off, the line goes.
   await page.reload()

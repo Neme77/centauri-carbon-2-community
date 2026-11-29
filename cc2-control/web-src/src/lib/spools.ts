@@ -514,7 +514,9 @@ const SLOT_LINES: Record<string, { ok: boolean; text: Key; hint?: Key }> = {
 export function spoolmanSlotLine(s: SpoolmanStatus | null) {
   if (!s?.enabled || !s.configured || !s.slot?.enabled) return null
   const line = SLOT_LINES[s.slot.result]
-  return line ? { ...line, vars: { key: s.slot.key, choice: s.slot.choice, http: s.slot.http } } : null
+  // "Up to date" only when the sync itself read Spoolman: a cycle that could not read it compared nothing.
+  if (!line || (s.slot.result === 'ok' && s.result !== 'ok')) return null
+  return { ...line, vars: { key: s.slot.key, choice: s.slot.choice, http: s.slot.http } }
 }
 
 // The printer's refusals of the Spoolman functions carry a stable `code` (docs/API.md); the English `error` stays for
