@@ -334,6 +334,14 @@ try {
   await page.getByRole('button', { name: 'Turn off spool tracking' }).click()
   await toast('Spool tracking is off.')
   assert.deepEqual(posts.at(-1), ['/api/spools/enable', 'off'])
+  // With tracking off the print dialog's slot cards carry no spool meter and nothing breaks.
+  await page.goto(`${origin}/#files`)
+  await page.getByRole('button', { name: 'Print', exact: true }).first().click()
+  dialog = page.getByRole('dialog')
+  await dialog.locator('[data-feed-slot="0"]').waitFor()
+  assert.equal(await dialog.locator('[data-feed-slot]').count(), 4)
+  assert.equal(await dialog.locator('[data-feed-slot-spool]').count(), 0, 'no spool meter with tracking off')
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   assert.deepEqual(errors, [])
   console.log(
     'PASS: spool tracking switch, inventory by manufacturer/kind/colour, new and copied spool, weigh-in, slot question on any page, print check, suggestions for a line with a maker prefix (RAPID PLA+ finds PLA+ and makes a new spool PLA+, PLA Matte leaves out PLA Silk)'
