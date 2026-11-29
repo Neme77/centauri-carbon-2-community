@@ -5,7 +5,7 @@ import { ls } from '@/lib/store'
 import { Card, CardHead, Page } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Tag } from '@/components/ui/badge'
-import { Input, Select } from '@/components/ui/field'
+import { Input, Select, Switch } from '@/components/ui/field'
 import { Dialog, DialogTitle } from '@/components/ui/dialog'
 import { Notice, Warn } from '@/components/shared'
 import { SpoolmanHeld } from '@/components/spoolman-held'
@@ -47,6 +47,7 @@ import {
   spoolHierarchy,
   spoolLabel,
   spoolmanLine,
+  spoolmanSlotLine,
   spoolmanState,
   spools,
 } from '@/lib/spools'
@@ -154,7 +155,29 @@ const SpoolmanStatusLine = () => {
           <span aria-hidden="true">{line.ok ? '✓ ' : '⚠ '}</span>
           {tpl(line.text, vars)}
         </span>
-        {line.hint && <span class="opacity-85">{t(line.hint)}</span>}
+        {line.hint && <span>{t(line.hint)}</span>}
+      </div>
+    </div>
+  )
+}
+
+// The slot field's own line, under the switch: what the last sync did with it. Not part of the sync's line above it.
+const SpoolmanSlotLine = () => {
+  const { data } = spoolmanState.use()
+  const line = spoolmanSlotLine(data)
+  if (!line) return null
+  return (
+    <div
+      role="status"
+      data-spoolman-slot-status
+      class={cn('text-xs', line.ok ? 'text-muted' : 'rounded-md border border-amber bg-amber/10 p-2.5 text-amber')}
+    >
+      <div class="grid gap-0.5">
+        <span>
+          <span aria-hidden="true">{line.ok ? '✓ ' : '⚠ '}</span>
+          {tpl(line.text, line.vars)}
+        </span>
+        {line.hint && <span>{t(line.hint)}</span>}
       </div>
     </div>
   )
@@ -163,6 +186,12 @@ const SpoolmanStatusLine = () => {
 const SpoolmanCard = ({ lib, busy, act }: { lib: SpoolLibrary; busy: boolean; act: Act }) => {
   const [url, setUrl] = useState(lib.spoolman_url)
   const [auth, setAuth] = useState('')
+  const [slotOn, setSlotOn] = useState(!!lib.spoolman_slot_sync)
+  const [slotKey, setSlotKey] = useState(lib.spoolman_slot_key ?? 'cc2_slot')
+  // Only a backend that knows the slot field reports it; an older one gets no switch it would not keep.
+  const slotKnown = lib.spoolman_slot_sync !== undefined
+  const slotEdited =
+    slotKnown && (slotOn !== !!lib.spoolman_slot_sync || slotKey.trim() !== (lib.spoolman_slot_key ?? ''))
   // The printer's own memory only: no request to Spoolman. While this card is on the page.
   const status = spoolmanState.use().data
   usePoll(refreshSpoolmanStatus, status?.busy ? 2000 : 15000)
@@ -215,13 +244,37 @@ const SpoolmanCard = ({ lib, busy, act }: { lib: SpoolLibrary; busy: boolean; ac
         </label>
       </div>
       <SpoolmanStatusLine />
+      {slotKnown && (
+        <div class="mt-3 grid gap-2 rounded-md border border-edge p-2.5" data-spoolman-slot>
+          <div class="flex items-center justify-between gap-2">
+            <span>{t('spools.sm_slot')}</span>
+            <Switch on={slotOn} label={t('spools.sm_slot')} onClick={busy ? undefined : () => setSlotOn(!slotOn)} />
+          </div>
+          <p class="text-xs text-muted">{t('spools.sm_slot_hint')}</p>
+          <label class="grid content-start gap-1 text-xs cc2-sm:max-w-xs">
+            <span class="text-muted">{t('spools.sm_slot_key')}</span>
+            <Input
+              placeholder="cc2_slot"
+              value={slotKey}
+              disabled={!slotOn}
+              aria-label={t('spools.sm_slot_key')}
+              onInput={e => setSlotKey(e.currentTarget.value)}
+            />
+          </label>
+          <SpoolmanSlotLine />
+        </div>
+      )}
       <div class="mt-3 flex flex-wrap gap-2">
         <Button
           variant="primary"
           disabled={busy}
           onClick={() =>
             act(async () => {
-              await saveSpoolmanConfig({ url, ...(auth ? { basic_auth: auth } : {}) })
+              await saveSpoolmanConfig({
+                url,
+                ...(auth ? { basic_auth: auth } : {}),
+                ...(slotKnown ? { slot_sync: slotOn, slot_key: slotKey } : {}),
+              })
               // The printer starts a sync at once; the line shows "not synchronised yet" until it has finished.
               void refreshSpoolmanStatus()
               stopLater()
@@ -234,7 +287,13 @@ const SpoolmanCard = ({ lib, busy, act }: { lib: SpoolLibrary; busy: boolean; ac
         </Button>
         <Button
           disabled={
-            busy || !!status?.busy || !lib.spoolman_enabled || !lib.spoolman_url || url !== lib.spoolman_url || !!auth
+            busy ||
+            !!status?.busy ||
+            !lib.spoolman_enabled ||
+            !lib.spoolman_url ||
+            url !== lib.spoolman_url ||
+            !!auth ||
+            slotEdited
           }
           aria-busy={!!status?.busy}
           onClick={() =>

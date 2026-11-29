@@ -642,7 +642,9 @@ export function previewPlugin(): Plugin {
   let spoolsOn = false
   let spoolmanOn = false,
     spoolmanUrl = '',
-    spoolmanHasAuth = false
+    spoolmanHasAuth = false,
+    spoolmanSlotSync = false,
+    spoolmanSlotKey = 'cc2_slot'
   let spoolRevision = 1
   let spoolList: PreviewSpool[] = []
   let spoolSlots: { spool: string; last: string; question: string; question_since: number }[] = []
@@ -714,6 +716,8 @@ export function previewPlugin(): Plugin {
       spoolman_enabled: spoolmanOn,
       spoolman_url: spoolmanUrl,
       spoolman_has_auth: spoolmanHasAuth,
+      spoolman_slot_sync: spoolmanSlotSync,
+      spoolman_slot_key: spoolmanSlotKey,
       revision: spoolRevision,
       canvas: true,
       active_tray: active ? 0 : -1,
@@ -1136,6 +1140,16 @@ export function previewPlugin(): Plugin {
                 result: 'never',
                 http: 0,
                 list: { no_weight: 0, library_full: 0 },
+                slot: {
+                  enabled: spoolmanSlotSync,
+                  key: spoolmanSlotKey,
+                  result: spoolmanSlotSync ? 'never' : 'off',
+                  http: 0,
+                  choice: '',
+                  written: 0,
+                  cleared: 0,
+                  pending: 0,
+                },
               })
             case '/api/history':
               return reply({
@@ -1471,6 +1485,10 @@ export function previewPlugin(): Plugin {
               if (form.enabled !== undefined) spoolmanOn = form.enabled === '1'
               if (form.url !== undefined) spoolmanUrl = form.url
               if (form.basic_auth !== undefined) spoolmanHasAuth = Boolean(form.basic_auth)
+              if (form.slot_key !== undefined && form.slot_key && !/^[a-z0-9_]{1,64}$/.test(form.slot_key))
+                return reply({ ok: false, error: 'Invalid Spoolman field key', code: 'spoolman_bad_slot_key' }, 400)
+              if (form.slot_sync !== undefined) spoolmanSlotSync = form.slot_sync === '1'
+              if (form.slot_key !== undefined) spoolmanSlotKey = form.slot_key || 'cc2_slot'
               spoolRevision++
               return reply({ ok: true, simulated: true })
             }
