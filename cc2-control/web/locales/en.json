@@ -1663,6 +1663,7 @@
   "rfid.lifecycle_activate_confirm": "Activate Canvas RFID?\n– CC2 Control stays locked until it is complete. Only the display and emergency stop still work.\n– This takes two full printer reboots and a second confirmation.\n– From the transfer to the Canvas until the next reboot, the printer cannot be used.\n– Once RFID is active, restoring the original firmware requires a second transfer and two more reboots.",
   "rfid.lifecycle_cancel": "Cancel RFID preparation",
   "rfid.lifecycle_cancel_confirm": "Cancel RFID preparation? Keep the idle, cold printer powered and wait for the reboot notice. The Canvas firmware stays unchanged.",
+  "rfid.lifecycle_host_restore_failed": "Startup restoration is incomplete. Keep the printer idle and check the RFID operation log before retrying.",
   "rfid.lifecycle_host_reboot": "With the printer idle, perform a full reboot to finish verifying the original startup configuration.",
   "rfid.lifecycle_recovery": "RFID recovery requires attention. Keep the original backup and operation log; do not retry a firmware transfer or remove the host protection.",
   "rfid.lifecycle_working": "RFID preparation or verification is running. Keep the printer powered and connected; wait before restarting.",

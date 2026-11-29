@@ -6,6 +6,7 @@ type Lifecycle = {
   metadata_valid: boolean
   phase: number
   cancel_generation?: string
+  host_restore_blocked?: boolean
   busy: boolean
   result?: number
   reboot_required: boolean
@@ -27,5 +28,21 @@ export function refreshRfidLifecycle() {
   return pending
 }
 
+export const rfidHostRestoreFailed = (state: Lifecycle | null) =>
+  Boolean(
+    state?.installed &&
+      state.metadata_valid &&
+      state.phase === 9 &&
+      !state.busy &&
+      (state.result === 1 || state.host_restore_blocked)
+  )
+
 export const rfidRebootRequired = (state: Lifecycle | null) =>
-  Boolean(state?.installed && state.metadata_valid && state.reboot_required && !state.busy && !state.recovery_required)
+  Boolean(
+    state?.installed &&
+      state.metadata_valid &&
+      state.reboot_required &&
+      !state.busy &&
+      !state.recovery_required &&
+      !rfidHostRestoreFailed(state)
+  )

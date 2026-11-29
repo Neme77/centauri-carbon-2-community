@@ -2,7 +2,7 @@ import { PrintCompleted } from '@/components/print-completed'
 import { ChamberReady } from '@/components/chamber-ready'
 import { RunoutContinue } from '@/components/runout-continue'
 import { usePoll } from '@/lib/poll'
-import { refreshRfidLifecycle, rfidLifecycle, rfidRebootRequired } from '@/lib/rfid-lifecycle'
+import { refreshRfidLifecycle, rfidHostRestoreFailed, rfidLifecycle, rfidRebootRequired } from '@/lib/rfid-lifecycle'
 import { i18n, t } from '@/lib/i18n'
 import { menu, nav, printer } from '@/lib/state'
 import { miniplayerOpen } from '@/lib/miniplayer'
@@ -67,6 +67,15 @@ export const App = () => {
         class={`cc2-main ml-15.5 mt-17 p-3 transition-[margin,padding,opacity] md:p-4 ${collapsed ? 'cc2-main-collapsed' : 'md:ml-52'}`}
       >
         <PrintCompleted />
+        {rfidHostRestoreFailed(lifecycle) && (
+          <p
+            role="status"
+            data-rfid-host-restore-failed
+            class="mb-3 rounded-md border border-edge bg-field p-3 text-sm text-amber"
+          >
+            {t('rfid.lifecycle_host_restore_failed')}
+          </p>
+        )}
         {rfidRebootRequired(lifecycle) && (
           <p role="status" data-rfid-reboot class="mb-3 rounded-md border border-edge bg-field p-3 text-sm text-amber">
             {t(

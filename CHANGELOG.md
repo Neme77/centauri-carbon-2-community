@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Cancel a prepared Canvas RFID activation on a compatible base before continuing validation. Restore the original startup configuration without a Canvas firmware transfer (#388, **lpgamerzockt-ops**).
+- Cancel a prepared Canvas RFID activation on a compatible base before continuing validation. Restore the original startup configuration without a Canvas firmware transfer, including after interrupted preparation. The panel reports an incomplete restoration and offers a retry when maintenance permits (#388, **lpgamerzockt-ops**).
 
 - Two new colour themes, **Ember** (dark: warm charcoal with a glowing copper accent) and **Rose** (light: pale rose paper with a deep raspberry accent). Every text colour is at least 4.5:1 on its backgrounds. Requested and tested by **Neme77**, implemented with Claude Code (#453).
 

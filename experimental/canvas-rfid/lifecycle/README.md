@@ -33,7 +33,10 @@ panel offers cancellation in `HOST_STAGED` before validation starts a transfer.
 The qualified coordinator admits the action only with a matching journal
 generation, its maintenance barrier, valid backups and fresh cold/idle
 observations. It records `HOST_REMOVE_INTENT` before restoring mutable startup
-files. Immutable boot selects the original host route from that same phase.
+files. Before the commit, the coordinator verifies every old/new snapshot and
+accepts only exact original or staged target bytes and modes. If staging stopped
+before the ready receipt, snapshot preparation can be completed while all targets
+are still original. Immutable boot selects the original host route from that same phase.
 A complete reboot and the existing stock-host verification converge on
 `DISABLED`. An interrupted rollback resumes through the existing removal
 path. The coordinator performs no Canvas transfer during cancellation.

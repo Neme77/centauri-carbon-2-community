@@ -22,7 +22,8 @@ from test_stage_worker import fixture,put,spawn,MODULES,PATHS
 from test_post_boot import Server,Handler
 HERE=Path(__file__).resolve().parent
 sha=lambda b:hashlib.sha256(b).hexdigest()
-ABORT_CASES = ('abort-staged', 'abort-guarded')
+ABORT_CASES = ('abort-staged', 'abort-guarded', 'partial-snapshots', 'partial-applied',
+               'rollback-failed', 'rollback-interrupted')
 CASES=['install','cycle','bad-offset','cancel','guard-refused','wrong-phase','changed-worker','busy',*ABORT_CASES]
 
 def crc(data):
@@ -97,6 +98,21 @@ def run(architectures=None,cases=CASES):
     with tempfile.TemporaryDirectory(prefix='cc2-coordinated-flow-') as temporary:
         root=Path(temporary);dummy=root/'dummy';dummy_source=root/'dummy.c'
         dummy_source.write_text('#include <fcntl.h>\n#include <stdio.h>\n#include <sys/mman.h>\n#include <unistd.h>\nint main(int n,char**v){for(int i=1;i<n;i++){int f=open(v[i],O_RDONLY);if(f<0||mmap(0,4096,PROT_READ,MAP_PRIVATE,f,0)==MAP_FAILED)return 2;close(f);}puts("READY");fflush(stdout);for(;;)pause();}\n')
+        fault=root/'fault.h'
+        fault.write_text(r'''#define _GNU_SOURCE
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <stdio.h>
+static void fixture_fault(const char *point,unsigned index){
+    const char *phase=getenv("TX_FIXTURE_POINT"),*at=getenv("TX_FIXTURE_INDEX");
+    if(!phase||!at||strcmp(phase,point)||index!=strtoul(at,NULL,10))return;
+    const char *target=getenv("TX_FIXTURE_TARGET"),*saved=getenv("TX_FIXTURE_SAVED");
+    if(!target)_exit(91);
+    if(!saved||rename(target,saved)||symlink("/nonexistent-test-target",target))_exit(92);
+}
+#define TX_FAULT(point,index) fixture_fault(point,index)
+''')
         subprocess.run(['gcc',*flags,dummy_source,'-o',dummy],check=True,timeout=60);dummy_bytes=dummy.read_bytes()
         with Server(('127.0.0.1',0),Handler) as server:
             server.mode='host';http_thread=threading.Thread(target=server.serve_forever,daemon=True);http_thread.start()
@@ -131,6 +147,7 @@ def run(architectures=None,cases=CASES):
                             coordinator=folder/'coordinator'
                             subprocess.run([compiler,*flags,*extra,'-DVC_PORT='+str(server.server_address[1]),
                                 *['-D'+key+'='+json.dumps(value) for key,value in config.items()],
+                                *(['-include',str(fault)] if case in ABORT_CASES else []),
                                 '-I'+str(HERE.parent/'host'),HERE/'coordinator.c','-lm','-o',coordinator],check=True,timeout=120)
                             a=spawn(app,[]);processes.append(a)
                             n=spawn(native,[tree/p[1:] for p in MODULES]);processes.append(n)
@@ -138,8 +155,25 @@ def run(architectures=None,cases=CASES):
                             env=dict(os.environ,SC_CASE='ready',SC_TRACE=str(folder/'fresh-count'))
                             def invoke(action,timeout=30):
                                 return subprocess.run([*runner,coordinator,action],env=env,capture_output=True,text=True,timeout=timeout)
-                            staged=invoke('--stage-host');assert staged.returncode==0,(arch,case,staged.stdout,staged.stderr)
-                            if case!='abort-staged':
+                            def inject(point,index,target=None):
+                                env.update(TX_FIXTURE_POINT=point,TX_FIXTURE_INDEX=str(index))
+                                if target is not None:
+                                    env.update(TX_FIXTURE_TARGET=str(target),TX_FIXTURE_SAVED=str(folder/'saved'))
+                            def remove_fault(target=None):
+                                for key in ('POINT','INDEX','TARGET','SAVED'):
+                                    env.pop('TX_FIXTURE_'+key,None)
+                                if target is not None:
+                                    assert target.is_symlink()
+                                    target.unlink();(folder/'saved').rename(target)
+                            if case in ('partial-snapshots','partial-applied'):
+                                target=tree/PATHS[1][1:]
+                                inject('snapshot' if case=='partial-snapshots' else 'renamed',0,target)
+                                staged=invoke('--stage-host')
+                                assert staged.returncode==1 and not (folder/'install.lock').exists(),(case,staged.stderr)
+                                remove_fault(target)
+                            else:
+                                staged=invoke('--stage-host');assert staged.returncode==0,(arch,case,staged.stdout,staged.stderr)
+                            if case not in ABORT_CASES or case=='abort-guarded':
                                 n.terminate();n.wait(timeout=5)
                                 n=spawn(native,[tree/p[1:] for p in MODULES[:3]]+[component/'libcc2-rfid.so']);processes.append(n)
                                 put(folder/'ready',struct.pack('<8sQQQII',b'CC2RF1\0\0',456,0,0,n.pid,1))
@@ -150,10 +184,22 @@ def run(architectures=None,cases=CASES):
                                 action=f'--abort-staged-host={generation}'
                                 targets=[tree/path[1:] for path in PATHS]
                                 original_modes=[path.stat().st_mode for path in targets]
+                                staged_bytes=[path.read_bytes() for path in targets]
+                                ready=component/'startup-tx/ready'
+                                if case=='partial-snapshots':
+                                    assert staged_bytes==old and not ready.exists()
+                                    assert (component/'startup-tx/0.old').exists()
+                                if case=='partial-applied':
+                                    assert staged_bytes==new[:1]+old[1:] and ready.is_file()
+                                    ready.rename(ready.with_name('ready-saved'))
+                                    assert invoke(action).returncode==1
+                                    assert (component/'lifecycle').read_bytes()==before
+                                    assert [path.read_bytes() for path in targets]==staged_bytes
+                                    ready.with_name('ready-saved').rename(ready)
 
                                 def still_staged():
                                     assert (component/'lifecycle').read_bytes()==before
-                                    assert [path.read_bytes() for path in targets]==new
+                                    assert [path.read_bytes() for path in targets]==staged_bytes
                                     assert not memory.frames
 
                                 assert invoke(f'--abort-staged-host={generation+1}').returncode!=0
@@ -167,15 +213,35 @@ def run(architectures=None,cases=CASES):
                                 assert invoke(action).returncode!=0
                                 still_staged()
                                 put(component/'original-stock-44.bin',stock)
+                                if case=='rollback-failed':
+                                    inject('renamed',7,targets[6])
+                                elif case=='rollback-interrupted':
+                                    inject('renamed',7)
                                 stopped=invoke(action)
-                                assert stopped.returncode==0,(arch,case,stopped.stdout,stopped.stderr)
+                                expected={'rollback-failed':1,'rollback-interrupted':91}.get(case,0)
+                                assert stopped.returncode==expected,(arch,case,stopped.stdout,stopped.stderr)
                                 after=(component/'lifecycle').read_bytes()
                                 assert after[16]==9 and int.from_bytes(after[24:32],'little')==generation+1
-                                assert [path.read_bytes() for path in targets]==old
-                                assert [path.stat().st_mode for path in targets]==original_modes
-                                assert invoke(action).returncode!=0 and invoke('--advance').returncode==0
-                                assert (component/'lifecycle').read_bytes()==after
-                                assert json.loads(invoke('--status').stdout)['reboot_required']
+                                status=json.loads(invoke('--status').stdout)
+                                assert status['reboot_required']==(expected==0)
+                                assert status['barrier']==(case=='rollback-interrupted')
+                                if case=='rollback-failed':
+                                    assert 'staged_host_abort_incomplete' in stopped.stderr
+                                    assert targets[7].read_bytes()==old[7] and targets[6].is_symlink()
+                                    assert invoke('--remove-host').returncode!=0
+                                    remove_fault(targets[6])
+                                    assert invoke('--remove-host').returncode==0
+                                if case=='rollback-interrupted':
+                                    assert targets[7].read_bytes()==old[7] and targets[0].read_bytes()==new[0]
+                                    assert invoke('--remove-host').returncode!=0
+                                    remove_fault()
+                                    # Only the fixture reboot clears the volatile lock.
+                                    (folder/'install.lock').rmdir()
+                                else:
+                                    assert [path.read_bytes() for path in targets]==old
+                                    assert invoke('--advance').returncode==0
+                                    assert json.loads(invoke('--status').stdout)['reboot_required']
+                                assert invoke(action).returncode!=0 and (component/'lifecycle').read_bytes()==after
                                 n.terminate();n.wait(timeout=5)
                                 n=spawn(native,[tree/p[1:] for p in MODULES]);processes.append(n)
                                 put(folder/'ready',struct.pack('<8sQQQII',b'CC2RF1\0\0',901,0,0,n.pid,1))
@@ -183,6 +249,9 @@ def run(architectures=None,cases=CASES):
                                 disabled=invoke('--advance')
                                 assert disabled.returncode==0,(arch,case,disabled.stdout,disabled.stderr)
                                 assert (component/'lifecycle').read_bytes()[16]==10
+                                assert [path.read_bytes() for path in targets]==old
+                                assert [path.stat().st_mode for path in targets]==original_modes
+                                assert not (folder/'install.lock').exists()
                                 assert invoke('--stage-host').returncode==0
                                 assert invoke(action).returncode!=0
                                 assert (component/'lifecycle').read_bytes()[16]==1

@@ -130,8 +130,9 @@ static void rfid_native_status_response(int fd){
     if(mode.mode==1&&mode.phase==1&&rn_abort_supported(mode))
         snprintf(generation,sizeof(generation),"%llu",(unsigned long long)mode.generation);
     char body[512];int n=snprintf(body,sizeof(body),
-        "{\"installed\":%s,\"metadata_valid\":%s,\"app_binding_sha256\":\"%s\",\"phase\":%d,\"generation\":%llu,\"cancel_generation\":\"%s\",\"busy\":%s,\"reboot_required\":%s,\"recovery_required\":%s,\"result\":%d,\"retry_required\":%s,\"activation_requested\":false,\"physical_flash_readback\":false}\n",
+        "{\"installed\":%s,\"metadata_valid\":%s,\"app_binding_sha256\":\"%s\",\"phase\":%d,\"generation\":%llu,\"cancel_generation\":\"%s\",\"host_restore_blocked\":%s,\"busy\":%s,\"reboot_required\":%s,\"recovery_required\":%s,\"result\":%d,\"retry_required\":%s,\"activation_requested\":false,\"physical_flash_readback\":false}\n",
         mode.mode?"true":"false",mode.mode==1?"true":"false",mode.app,mode.phase,(unsigned long long)mode.generation,generation,
+        mode.phase==9&&maintenance_barrier_active()?"true":"false",
         rfid_native_job.child?"true":"false",rn_reboot(mode)?"true":"false",
         mode.mode<0||mode.phase==-2||mode.phase==3||mode.phase==6?"true":"false",rfid_native_job.result,
         rfid_native_job.failures>=3||rn_resume_required(mode)?"true":"false");

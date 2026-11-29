@@ -38,7 +38,8 @@ static int nx_active(void){return 0;}
 static int pending_autosave_guard(void){return 0;}
 static int recovery_available(void){return 0;}
 static int plates_late_active(void){return 0;}
-static int maintenance_barrier_active(void){return 0;}
+static int held_barrier;
+static int maintenance_barrier_active(void){return held_barrier;}
 static double rfid_now(void){struct timespec t;assert(!clock_gettime(CLOCK_MONOTONIC,&t));return t.tv_sec+t.tv_nsec/1e9;}
 static void rfid_cancel(const char *reason){(void)reason;}
 static int reply;
@@ -59,6 +60,7 @@ int main(int argc,char **argv){
         puts("abort generation 3");
         return 0;
     }
+    if(argc==2&&!strcmp(argv[1],"--remove-host"))return 0;
     assert(argc==1||argc==2);const char *program=argc==2?argv[1]:"/bin/true";
     char root[]="/tmp/cc2-rfid-job-XXXXXX";assert(mkdtemp(root));
     assert(snprintf(native_root,sizeof(native_root),"%s/native",root)>0);
@@ -118,6 +120,14 @@ int main(int argc,char **argv){
     assert(output&&fgets(log_line,sizeof(log_line),output)&&!fclose(output)&&!strcmp(log_line,"abort generation 3\n"));
     fixture.phase=9;
     rfid_native_action_response(-1,&console,"cancel:3",8);assert(reply==409&&!rfid_native_job.child);
+    held_barrier=1;rfid_native_status_response(-1);
+    assert(strstr(reply_body,"\"host_restore_blocked\":true"));
+    held_barrier=0;rfid_native_status_response(-1);
+    assert(strstr(reply_body,"\"host_restore_blocked\":false"));
+    rfid_native_action_response(-1,&console,"remove",6);assert(reply==202&&rfid_native_job.child);
+    deadline=rfid_now()+5;
+    while(rfid_native_job.child&&rfid_now()<deadline){rfid_native_tick(&console);struct timespec pause={0,10000000};nanosleep(&pause,NULL);}
+    assert(!rfid_native_job.child&&rfid_native_job.result==0);
     fd=open(helper,O_WRONLY|O_APPEND);assert(fd>=0&&write(fd,"x",1)==1&&!close(fd));assert(!rn_start("--advance"));
     fixture.phase=1;
     rfid_native_action_response(-1,&console,"cancel:3",8);assert(reply==409&&!rfid_native_job.child);

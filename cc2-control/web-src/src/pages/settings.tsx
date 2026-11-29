@@ -27,7 +27,7 @@ import { QUICK_DEFAULTS, saveQuickActions } from '@/lib/quick'
 import { ls } from '@/lib/store'
 import { spools, refreshSpools, refusalText, saveSpoolmanConfig } from '@/lib/spools'
 import { usePoll } from '@/lib/poll'
-import { refreshRfidLifecycle, rfidLifecycle } from '@/lib/rfid-lifecycle'
+import { refreshRfidLifecycle, rfidHostRestoreFailed, rfidLifecycle } from '@/lib/rfid-lifecycle'
 import {
   pandabreath,
   pandabreathDefaultHost,
@@ -201,39 +201,45 @@ const CanvasFirmware = () => {
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   if (!data?.installed) return null
+  const hostRestoreFailed = rfidHostRestoreFailed(data)
   const available = data.metadata_valid && !data.recovery_required && !data.reboot_required
   const cancelGeneration = data.metadata_valid && !data.recovery_required && data.phase === 1 && data.cancel_generation
-  const action =
-    available &&
-    (data.phase === 5
-      ? 'restore'
-      : data.phase === 8
-        ? 'remove'
-        : data.phase === -1 || data.phase === 10
-          ? 'activate'
-          : (data.retry_required || data.result === 1) && [1, 2, 4, 7, 9].includes(data.phase)
-            ? 'resume'
-            : null)
+  const retryHostRestore = hostRestoreFailed && data.reboot_required && !data.host_restore_blocked
+  const action = retryHostRestore
+    ? 'remove'
+    : available &&
+      !data.host_restore_blocked &&
+      (data.phase === 5
+        ? 'restore'
+        : data.phase === 8
+          ? 'remove'
+          : data.phase === -1 || data.phase === 10
+            ? 'activate'
+            : (data.retry_required || data.result === 1) && [1, 2, 4, 7, 9].includes(data.phase)
+              ? 'resume'
+              : null)
   const continueValidation = action === 'resume' && [1, 2].includes(data.phase) && data.result !== 1
   const message = data.recovery_required
     ? 'rfid.lifecycle_recovery'
     : busy || data.busy
       ? 'rfid.lifecycle_working'
-      : cancelGeneration && data.result === 1
-        ? 'rfid.lifecycle_action_failed'
-        : data.reboot_required
-          ? null
-          : continueValidation
-            ? 'rfid.lifecycle_validation_ready'
-            : data.result === 1 || data.retry_required
-              ? 'rfid.lifecycle_action_failed'
-              : data.phase === 8
-                ? 'rfid.lifecycle_stock'
-                : data.phase === -1 || data.phase === 10
-                  ? 'rfid.lifecycle_dormant'
-                  : action
-                    ? null
-                    : 'rfid.lifecycle_waiting'
+      : hostRestoreFailed
+        ? 'rfid.lifecycle_host_restore_failed'
+        : cancelGeneration && data.result === 1
+          ? 'rfid.lifecycle_action_failed'
+          : data.reboot_required
+            ? null
+            : continueValidation
+              ? 'rfid.lifecycle_validation_ready'
+              : data.result === 1 || data.retry_required
+                ? 'rfid.lifecycle_action_failed'
+                : data.phase === 8
+                  ? 'rfid.lifecycle_stock'
+                  : data.phase === -1 || data.phase === 10
+                    ? 'rfid.lifecycle_dormant'
+                    : action
+                      ? null
+                      : 'rfid.lifecycle_waiting'
 
   const label =
     action === 'restore'
@@ -247,7 +253,7 @@ const CanvasFirmware = () => {
           : 'rfid.install_canvas_firmware'
   const run = async (selected: typeof action | 'cancel') => {
     if (!selected || lock.current || data.busy || data.recovery_required) return
-    if (selected === 'cancel' ? !cancelGeneration : data.reboot_required) return
+    if (selected === 'cancel' ? !cancelGeneration : data.reboot_required && !retryHostRestore) return
     lock.current = true
     setBusy(true)
     try {

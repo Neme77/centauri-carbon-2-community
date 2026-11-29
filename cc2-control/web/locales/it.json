@@ -1663,6 +1663,7 @@
   "rfid.lifecycle_activate_confirm": "Attivare l’RFID del Canvas?\n– CC2 Control resta bloccato fino al termine. Funzionano solo la visualizzazione e l’arresto di emergenza.\n– Servono due riavvii completi della stampante e una seconda conferma.\n– Dal trasferimento al Canvas fino al riavvio successivo, la stampante non è utilizzabile.\n– Dopo l’attivazione, ripristinare il firmware originale richiede un secondo trasferimento e altri due riavvii.",
   "rfid.lifecycle_cancel": "Annulla la preparazione RFID",
   "rfid.lifecycle_cancel_confirm": "Annullare la preparazione RFID? Lascia la stampante fredda e inattiva accesa e attendi l’avviso di riavvio. Il firmware del Canvas resta invariato.",
+  "rfid.lifecycle_host_restore_failed": "Il ripristino della configurazione di avvio è incompleto. Lascia la stampante inattiva e controlla il registro RFID prima di riprovare.",
   "rfid.lifecycle_host_reboot": "A stampante inattiva, esegui un riavvio completo per concludere la verifica della configurazione di avvio originale.",
   "rfid.lifecycle_recovery": "Il recupero RFID richiede attenzione. Conserva il backup originale e il registro dell’operazione; non ripetere il trasferimento firmware e non rimuovere la protezione.",
   "rfid.lifecycle_working": "Preparazione o verifica RFID in corso. Mantieni alimentazione e connessione; attendi prima di riavviare.",

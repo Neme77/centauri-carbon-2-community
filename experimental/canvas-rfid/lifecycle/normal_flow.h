@@ -7,7 +7,7 @@
 #ifndef SC_TRANSFER_SHA
 #define SC_TRANSFER_SHA "UNCONFIGURED"
 #endif
-struct vc_summary {struct cl_record record;int busy,barrier,new_boot;};
+struct vc_summary {struct cl_record record;int busy,barrier,new_boot,host_restored;};
 static int vc_lock_busy(int directory,const char *name,int optional,int *busy){
     int fd=openat(directory,name,O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
     if(fd<0)return optional&&errno==ENOENT;
@@ -27,12 +27,15 @@ static int vc_summary_read(struct vc_summary *summary){
         vc_profile_bound(&summary->record)&&vc_boot(boot)&&
         vc_lock_busy(view.directory,"lifecycle.lock",0,&summary->busy)&&vc_lock_busy(view.directory,"worker.lock",1,&summary->busy);
     if(okay){summary->new_boot=strcmp(summary->record.boot,boot)!=0;summary->barrier=maintenance_barrier_active();}
+    if(okay&&!summary->busy&&!summary->barrier&&!summary->new_boot&&summary->record.phase==CL_HOST_REMOVE_INTENT)
+        summary->host_restored=SC_IMMUTABLE_BOOT||vc_targets_state(&view,0);
     cl_store_close(&view);return okay;
 }
 static int vc_needs_reboot(const struct vc_summary *summary){
     if(summary->busy||summary->new_boot)return 0;
     unsigned phase=summary->record.phase;
-    return phase==CL_HOST_STAGED||phase==CL_FILTER_ACKED||phase==CL_STOCK_ACKED||phase==CL_HOST_REMOVE_INTENT;
+    return phase==CL_HOST_STAGED||phase==CL_FILTER_ACKED||phase==CL_STOCK_ACKED||
+        (phase==CL_HOST_REMOVE_INTENT&&summary->host_restored);
 }
 static int vc_status(void){
     struct vc_summary summary;
@@ -135,7 +138,7 @@ static int vc_remove_host(const char *abort_request){
         okay=!strcmp(abort_request,expected);
     }
     okay=okay&&vc_profile_bound(&record)&&cl_profile(&store,&record)&&vc_backup(&store)&&
-        (record.phase==CL_HOST_REMOVE_INTENT||vc_targets(&store))&&
+        (abort_staged||record.phase==CL_HOST_REMOVE_INTENT||vc_targets(&store))&&
         (SC_IMMUTABLE_BOOT||sc_read_plan(&store,files))&&vc_boot(boot)&&
         sc_hash(SC_PREFIX "/opt/bin/run_printer.sh",SC_RUN_SHA)&&
         sc_one_process("cc2-control",SC_APP_PATH,SC_APP_SHA,&app);
@@ -146,6 +149,10 @@ static int vc_remove_host(const char *abort_request){
     okay=okay&&(abort_staged?vc_transfer_observation(0):vc_boot_observation(0))&&sc_native_profile(&last,strict)&&
         sc_one_process("cc2-control",SC_APP_PATH,SC_APP_SHA,&last_app)&&
         app==last_app&&first.pid==last.pid&&first.nonce==last.nonce&&!sc_cancelled;
+    /* Prepare missing snapshots only while the exact original targets still
+     * exist. A mixed target set needs all qualified snapshots and the ready
+     * receipt before we can commit to booting the original route. */
+    if(okay&&abort_staged&&!SC_IMMUTABLE_BOOT)okay=tx_prepare_restore(&store,files,8)&&!sc_cancelled;
     if(okay){
         struct cl_facts facts={.profile=1,.backup=1,.barrier=1,.idle=1,.cold=1};
         if(abort_staged)okay=cl_advance(&store,CL_ABORT_HOST_STAGED,&facts,boot);

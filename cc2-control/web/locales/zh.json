@@ -1663,6 +1663,7 @@
   "rfid.lifecycle_activate_confirm": "要激活 Canvas RFID 吗？\n– 在完成之前，CC2 Control 将保持锁定。只有显示和紧急停止仍可使用。\n– 需要两次整机重启和第二次确认。\n– 从向 Canvas 传输开始直到下一次重启，打印机都无法使用。\n– RFID 激活后，恢复原始固件需要再次传输并再进行两次整机重启。",
   "rfid.lifecycle_cancel": "取消 RFID 准备",
   "rfid.lifecycle_cancel_confirm": "要取消 RFID 准备吗？请让处于空闲且已冷却的打印机保持通电，等待重启提示。Canvas 固件保持不变。",
+  "rfid.lifecycle_host_restore_failed": "启动配置尚未恢复完成。请让打印机保持空闲，并在重试前查看 RFID 操作日志。",
   "rfid.lifecycle_host_reboot": "请在打印机空闲时进行整机重启，以完成对原始启动配置的验证。",
   "rfid.lifecycle_recovery": "RFID 恢复需要处理。请保留原始备份和操作日志；不要重试固件传输，也不要移除主机保护。",
   "rfid.lifecycle_working": "RFID 准备或校验正在进行。请保持打印机通电并保持连接；重启前请先等待。",

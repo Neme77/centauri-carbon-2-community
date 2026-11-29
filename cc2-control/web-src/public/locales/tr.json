@@ -1663,6 +1663,7 @@
   "rfid.lifecycle_activate_confirm": "Canvas RFID etkinleştirilsin mi?\n– CC2 Control tamamlanana kadar kilitli kalır. Yalnızca görüntüleme ve acil durdurma çalışır.\n– Bunun için iki tam yazıcı yeniden başlatması ve ikinci bir onay gerekir.\n– Canvas'a aktarımdan bir sonraki yeniden başlatmaya kadar yazıcı kullanılamaz.\n– RFID etkinleştikten sonra özgün ürün yazılımını geri yüklemek için ikinci bir aktarım ve iki yeniden başlatma daha gerekir.",
   "rfid.lifecycle_cancel": "RFID hazırlığını iptal et",
   "rfid.lifecycle_cancel_confirm": "RFID hazırlığı iptal edilsin mi? Soğuk ve boşta olan yazıcıyı açık tutun ve yeniden başlatma bildirimini bekleyin. Canvas ürün yazılımı değişmez.",
+  "rfid.lifecycle_host_restore_failed": "Başlangıç yapılandırması tam olarak geri yüklenmedi. Yazıcıyı boşta tutun ve yeniden denemeden önce RFID günlüğünü kontrol edin.",
   "rfid.lifecycle_host_reboot": "Özgün başlangıç yapılandırmasının doğrulanmasını tamamlamak için yazıcı boştayken tam yeniden başlatma yapın.",
   "rfid.lifecycle_recovery": "RFID kurtarma dikkat gerektiriyor. Özgün yedeği ve işlem günlüğünü saklayın; bellenim aktarımını yeniden denemeyin veya ana makine korumasını kaldırmayın.",
   "rfid.lifecycle_working": "RFID hazırlığı veya doğrulaması çalışıyor. Yazıcıyı açık ve bağlı tutun; yeniden başlatmadan önce bekleyin.",
