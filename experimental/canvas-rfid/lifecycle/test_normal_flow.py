@@ -289,6 +289,22 @@ static void fixture_fault(const char *point,unsigned index){
                                             time.sleep(.2)
                                         assert success['phase']==9 and success['reboot_required'] and not success['host_restore_incomplete'],success
                                         assert boot_file.read_bytes()==previous_boot
+                                        helper=folder/'base-api/coordinator'
+                                        saved=helper.with_name('saved-coordinator')
+                                        helper.rename(saved)
+                                        put(helper,saved.read_bytes()+b'changed',0o700)
+                                        changed=panel_status()
+                                        assert changed['phase']==9 and changed['generation']==success['generation'],changed
+                                        assert not changed['reboot_required'] and changed['host_restore_incomplete'],changed
+                                        saved.replace(helper)
+                                        deadline=time.monotonic()+10
+                                        while time.monotonic()<deadline:
+                                            recovered=panel_status()
+                                            if recovered['reboot_required']:break
+                                            time.sleep(.2)
+                                        assert recovered['generation']==success['generation'] and recovered['reboot_required'],recovered
+                                        assert not recovered['host_restore_incomplete'] and boot_file.read_bytes()==previous_boot
+                                        print('PASS: restored phase-9 status after replacing and restoring the pinned helper',flush=True)
                                         restarted.terminate();restarted.wait(timeout=5)
                                         print('PANEL_RESTART_EVIDENCE='+json.dumps([failed,success]),flush=True)
                                 if case=='rollback-interrupted':

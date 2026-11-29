@@ -9,6 +9,7 @@ static struct {
     double deadline,checked;
     uint64_t generation;
     char coordinator[65];
+    struct stat identity;
     int restored;
 } rfid_host_probe;
 
@@ -40,17 +41,37 @@ static int rn_strict_mapped(void){
     }
     fclose(file);return found;
 }
-static int rn_coordinator(rfid_runtime mode,char program[512]){
+static int rn_open_coordinator(char program[512]){
     int n=snprintf(program,512,"%s/coordinator",CC2_BASE_API_ROOT);
     if(n<1||n>=512)return -1;
-    int helper=open(program,O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
+    return open(program,O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
+}
+static int rn_coordinator_stat(int fd,struct stat *st){
+    return !fstat(fd,st)&&S_ISREG(st->st_mode)&&st->st_uid==CC2_RFID_OWNER_UID&&st->st_nlink==1&&
+        !(st->st_mode&022);
+}
+static int rn_same_coordinator(const struct stat *a,const struct stat *b){
+    return a->st_dev==b->st_dev&&a->st_ino==b->st_ino&&a->st_size==b->st_size&&
+        a->st_mode==b->st_mode&&a->st_uid==b->st_uid&&a->st_gid==b->st_gid&&a->st_nlink==b->st_nlink&&
+        a->st_mtim.tv_sec==b->st_mtim.tv_sec&&a->st_mtim.tv_nsec==b->st_mtim.tv_nsec&&
+        a->st_ctim.tv_sec==b->st_ctim.tv_sec&&a->st_ctim.tv_nsec==b->st_ctim.tv_nsec;
+}
+static int rn_coordinator(rfid_runtime mode,char program[512],struct stat *identity){
+    int helper=rn_open_coordinator(program);
     if(helper<0)return -1;
     struct stat st;char digest[65];
-    if(fstat(helper,&st)||!S_ISREG(st.st_mode)||st.st_uid!=CC2_RFID_OWNER_UID||st.st_nlink!=1||
-       (st.st_mode&022)||!sha256_fd(helper,digest)||strcmp(digest,mode.coordinator)||lseek(helper,0,SEEK_SET)<0){
+    if(!rn_coordinator_stat(helper,&st)||!sha256_fd(helper,digest)||strcmp(digest,mode.coordinator)||
+       lseek(helper,0,SEEK_SET)<0||
+       (identity&&(!rn_coordinator_stat(helper,identity)||!rn_same_coordinator(&st,identity)))){
         close(helper);return -1;
     }
     return helper;
+}
+static int rn_coordinator_current(const struct stat *identity){
+    char program[512];int helper=rn_open_coordinator(program);
+    if(helper<0)return 0;
+    struct stat current;int same=rn_coordinator_stat(helper,&current)&&rn_same_coordinator(identity,&current);
+    close(helper);return same;
 }
 static int rn_abort_supported(rfid_runtime mode){
     /* Managed panel updates can retain an older independently pinned base API.
@@ -58,7 +79,7 @@ static int rn_abort_supported(rfid_runtime mode){
     static char inspected[65];
     static int supported;
     if(!strcmp(inspected,mode.coordinator))return supported;
-    char path[512];int helper=rn_coordinator(mode,path);
+    char path[512];int helper=rn_coordinator(mode,path,NULL);
     if(helper<0)return 0;
     const char option[]=CC2_RFID_ABORT_OPTION;
     const size_t overlap=sizeof(option)-1;
@@ -74,13 +95,13 @@ static int rn_abort_supported(rfid_runtime mode){
     memcpy(inspected,mode.coordinator,sizeof(inspected));supported=found;
     return supported;
 }
-static pid_t rn_launch(rfid_runtime mode,const char *action,int probe){
+static pid_t rn_launch(rfid_runtime mode,const char *action,struct stat *identity){
     if(mode.mode!=1)return 0;
-    char path[512],program[512];int helper=rn_coordinator(mode,program);
+    char path[512],program[512];int helper=rn_coordinator(mode,program,identity);
     if(helper<0)return 0;
     struct rlimit limit;if(getrlimit(RLIMIT_NOFILE,&limit)||limit.rlim_cur>1048576){close(helper);return 0;}
     int log;
-    if(probe){
+    if(identity){
         log=open("/dev/null",O_WRONLY|O_CLOEXEC);
     }else{
         int n=snprintf(path,sizeof(path),"%s/application-action.log",CC2_RFID_NATIVE_ROOT);
@@ -105,7 +126,7 @@ static pid_t rn_launch(rfid_runtime mode,const char *action,int probe){
 }
 static int rn_start(const char *action){
     if(rfid_native_job.child)return 0;
-    pid_t child=rn_launch(rfid_runtime_get(1),action,0);
+    pid_t child=rn_launch(rfid_runtime_get(1),action,NULL);
     if(!child)return 0;
     rfid_host_probe.generation=0;
     rfid_cancel("cancelled");rfid_native_job.child=child;rfid_native_job.result=-1;
@@ -125,7 +146,8 @@ static void rn_probe_tick(double now){
 }
 /* Only poll on demand. Bind the read-only proof to both the observed journal
  * generation and the pinned coordinator, and refresh after a rollback attempt.
- * Successful removal is monotonic within the same phase-9 generation. */
+ * Reopen the helper on a positive hit. Only a changed or unprovable file
+ * identity requires repeating the full digest and coordinator check. */
 static int rn_host_restored(rfid_runtime mode,int barrier){
     if(barrier||rfid_native_job.child){
         rfid_host_probe.generation=0;
@@ -133,11 +155,14 @@ static int rn_host_restored(rfid_runtime mode,int barrier){
     }
     double now=rfid_now();
     if(rfid_host_probe.child)return 0;
-    if(rfid_host_probe.generation==mode.generation&&!strcmp(rfid_host_probe.coordinator,mode.coordinator)&&
-       (rfid_host_probe.restored||now-rfid_host_probe.checked<5))return rfid_host_probe.restored;
+    if(rfid_host_probe.generation==mode.generation&&!strcmp(rfid_host_probe.coordinator,mode.coordinator)){
+        if(rfid_host_probe.restored){
+            if(rn_coordinator_current(&rfid_host_probe.identity))return 1;
+        }else if(now-rfid_host_probe.checked<5)return 0;
+    }
     char action[64];
     snprintf(action,sizeof(action),CC2_RFID_HOST_RESTORED_OPTION "%llu",(unsigned long long)mode.generation);
-    rfid_host_probe.child=rn_launch(mode,action,1);
+    rfid_host_probe.child=rn_launch(mode,action,&rfid_host_probe.identity);
     rfid_host_probe.deadline=now+5;
     rfid_host_probe.checked=now;
     rfid_host_probe.generation=mode.generation;

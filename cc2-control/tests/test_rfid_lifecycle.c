@@ -129,6 +129,21 @@ int main(int argc,char **argv){
            strstr(reply_body,"\"reboot_required\":false"));
     while(rfid_host_probe.child&&rfid_now()<deadline){rfid_native_tick(&console);struct timespec pause={0,10000000};nanosleep(&pause,NULL);}
     rfid_native_status_response(-1);assert(strstr(reply_body,"\"reboot_required\":true"));
+    /* Change bytes in place without changing either the pin or generation. */
+    fd=open(helper,O_RDWR);char last;
+    assert(fd>=0&&lseek(fd,-1,SEEK_END)>=0&&read(fd,&last,1)==1);
+    char changed=(char)(last^1);
+    assert(lseek(fd,-1,SEEK_END)>=0&&write(fd,&changed,1)==1&&!close(fd));
+    rfid_native_status_response(-1);
+    assert(strstr(reply_body,"\"reboot_required\":false")&&strstr(reply_body,"\"host_restore_incomplete\":true"));
+    copy_program(argv[0],helper);
+    deadline=rfid_now()+10;
+    do{
+        rfid_native_tick(&console);rfid_native_status_response(-1);
+        if(strstr(reply_body,"\"reboot_required\":true"))break;
+        struct timespec pause={0,10000000};nanosleep(&pause,NULL);
+    }while(rfid_now()<deadline);
+    assert(strstr(reply_body,"\"reboot_required\":true"));
     rfid_native_action_response(-1,&console,"remove",6);assert(reply==202&&rfid_native_job.child);
     deadline=rfid_now()+5;
     while(rfid_native_job.child&&rfid_now()<deadline){rfid_native_tick(&console);struct timespec pause={0,10000000};nanosleep(&pause,NULL);}
