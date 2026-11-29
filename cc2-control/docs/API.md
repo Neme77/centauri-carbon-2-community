@@ -1318,7 +1318,8 @@ reach the printer.
   differ; a Spoolman spool not linked here that holds one of these labels is cleared too. Before the first write of a cycle
   it reads `GET /api/v1/field/spool` and writes nothing unless the key is a single choice field offering all five labels.
   A new key, or a new printer name, puts the old key/name pair on a list (at most 4, saved with the library, not in a
-  backup); the following cycles remove that pair's labels under its key (one other key is read per cycle), and drop the
+  backup; only once the slot field has been on at some time, `spoolman_slot_used` in the library); while the field is on
+  and written, the following cycles remove that pair's labels under its key (one other key is read per cycle), and drop the
   pair once a cycle that read every linked spool and the whole list found none of them left, or once the old key's field
   is gone from Spoolman.
 - `POST /api/spoolman/slot-field` (Create field in Spoolman): `202` once it runs; a request while one runs joins it;
