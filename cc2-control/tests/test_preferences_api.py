@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
         str(binary), "--port", str(port), "--panda-port", "0",
         "--web-root", str(root), "--config", str(root / "missing.conf"),
         "--presets", str(root / "presets.json"),
-        "--preferences", str(preferences),
+        "--preferences", str(preferences), "--spools", str(root / "spools.json"),
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         endpoint = f"http://127.0.0.1:{port}/api/preferences"
@@ -167,7 +167,8 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
                 assert error.code == 400
         process.terminate(); process.wait(timeout=3)
         process = subprocess.Popen([str(binary), "--port", str(port), "--panda-port", "0",
-            "--web-root", str(root), "--config", str(root / "missing.conf"), "--preferences", str(preferences)],
+            "--web-root", str(root), "--config", str(root / "missing.conf"), "--preferences", str(preferences),
+            "--spools", str(root / "spools.json")],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(30):
             try:
@@ -199,7 +200,8 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
                 assert error.code == 400
         process.terminate(); process.wait(timeout=3)
         process = subprocess.Popen([str(binary), "--port", str(port), "--panda-port", "0",
-            "--web-root", str(root), "--config", str(root / "missing.conf"), "--preferences", str(preferences)],
+            "--web-root", str(root), "--config", str(root / "missing.conf"), "--preferences", str(preferences),
+            "--spools", str(root / "spools.json")],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(30):
             try:

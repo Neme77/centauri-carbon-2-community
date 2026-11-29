@@ -392,7 +392,8 @@ static void spools_touch(int urgent) {
 /* The key or the printer name changed: what this printer wrote under the old pair is removed by the next cycles
  * (spoolman.h). The oldest pair goes when the list is full; a pair already on it is not added twice. */
 static void spoolman_slot_identity_changed(const char *key, const char *name) {
-    if (!spools_available) return;
+    /* Without a Spoolman address nothing was written there, and the library need not change. */
+    if (!spools_available || !spools.spoolman_url[0]) return;
     for (int i = 0; i < spools.slot_retired_count; ++i)
         if (!strcmp(spools.slot_retired[i].key, key) && !strcmp(spools.slot_retired[i].name, name)) return;
     if (spools.slot_retired_count == SPOOLMAN_SLOT_RETIRED_MAX) {

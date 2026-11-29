@@ -843,6 +843,12 @@ static void test_printer_name_setting(void) {
     assert(call(system_info_handler, "") == 200 && strstr(response, "\"printer_name\":\"Farm 07 left\""));
     /* The old name's labels are to be removed under the key in use. */
     assert(spools.slot_retired_count == 1 && !strcmp(spools.slot_retired[0].name, "CC2") && !strcmp(spools.slot_retired[0].key, "cc2_slot"));
+    /* Without a Spoolman address nothing was written there: a rename leaves the library as it is. */
+    char url[SPOOLMAN_URL_MAX + 1]; snprintf(url, sizeof(url), "%s", spools.spoolman_url);
+    spools.spoolman_url[0] = 0;
+    assert(prefs_put("{\"printer_name\":\"Farm 07 temp\"}") == 200 && spools.slot_retired_count == 1);
+    assert(prefs_put("{\"printer_name\":\"Farm 07 left\"}") == 200 && spools.slot_retired_count == 1);
+    snprintf(spools.spoolman_url, sizeof(spools.spoolman_url), "%s", url);
     static const char *const bad[] = {"{\"printer_name\":\" lead\"}", "{\"printer_name\":\"trail \"}", "{\"printer_name\":\"a\\\"b\"}",
         "{\"printer_name\":\"\"}", "{\"printer_name\":\"<b>\"}", "{\"printer_name\":\"twenty-five characters xx\"}", "{\"printer_name\":\"a  b\"}",
         "{\"printer_name\":7}"};
