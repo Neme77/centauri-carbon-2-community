@@ -237,6 +237,12 @@ try {
   await dialog.getByRole('group', { name: 'Filament T0', exact: true }).getByRole('radio', { name: /Slot 1/ }).check()
   await dialog.getByText('Red PLA: 550 g left, the file needs about 895 g', { exact: true }).waitFor()
   await dialog.getByText('A spool holds less filament than the file needs.', { exact: false }).waitFor()
+  // The slot card itself shows what is left in its spool, as the bar does in the inventory.
+  const meter = dialog.locator('[data-feed-slot="0"] [data-feed-slot-spool]')
+  await meter.waitFor()
+  assert.match(await meter.textContent(), /550 g/)
+  assert.ok((await meter.locator('i').evaluate(e => e.style.width)).endsWith('%'), 'the bar has a width')
+  if (process.env.CC2_SCREENSHOTS) await dialog.screenshot({ path: path.join(process.env.CC2_SCREENSHOTS, 'print-dialog-meter.png') })
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
 
   // Phone width: the trays, the inventory with an open colour and the question fit without sideways scrolling.
