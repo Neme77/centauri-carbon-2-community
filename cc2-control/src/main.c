@@ -284,6 +284,7 @@ static void health_response(int fd, const mqtt_client *mqtt) {
 }
 
 static void json_escape(char *out,size_t cap,const char *in);
+static const char *printer_name_get(void);
 
 static void system_info_response(int fd, const mqtt_client *mqtt) {
     char body[3072], uuid[260];
@@ -297,6 +298,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
         "\"cc2_control\":\"%s\","
         "\"api_version\":%d,"
         "\"printer_uuid\":\"%s\","
+        "\"printer_name\":\"%s\","
         "\"services\":{"
             "\"cc2_control\":%d,"
             "\"moonraker_compat\":%d"
@@ -343,6 +345,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
         CC2_CONTROL_VERSION,
         CC2_DISCOVERY_API_VERSION,
         uuid,
+        printer_name_get(),   /* plain ASCII by printer_name_valid(): nothing to escape */
         service_http_port,
         service_panda_port,
         service_panda_port > 0 ? "true" : "false",
@@ -4613,6 +4616,38 @@ static void screws_history_clear_response(int fd) {
     const char *ok = "{\"ok\":true}\n";
     respond(fd, 200, "OK", "application/json; charset=utf-8", ok, strlen(ok));
 }
+/* The printer's name (Settings, Appearance): one per printer, for a farm of several. It titles the browser tab and
+ * the page header and prefixes the Spoolman slot labels ("CC2 Canvas 1"), so it may hold only what a Spoolman choice,
+ * a JSON string and an HTML text take as they are: ASCII letters, digits, space, '-', '_' and '.', 1 to 24 of them,
+ * no space at either end and no two in a row. Saved with the UI preferences; main thread only. */
+#define PRINTER_NAME_MAX 24
+#define PRINTER_NAME_DEFAULT "CC2"
+static char printer_name_value[PRINTER_NAME_MAX + 1] = PRINTER_NAME_DEFAULT;
+static int printer_name_valid(const char *name, size_t length) {
+    if (length < 1 || length > PRINTER_NAME_MAX || name[0] == ' ' || name[length - 1] == ' ') return 0;
+    for (size_t i = 0; i < length; ++i) {
+        char c = name[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '-' ||
+              c == '_' || c == '.')) return 0;
+        if (c == ' ' && i && name[i - 1] == ' ') return 0;
+    }
+    return 1;
+}
+static const char *printer_name_get(void) { return printer_name_value; }
+static int extract_json_string(const char *input, const char *key, char *out, size_t out_cap);
+/* Reads the name from the preferences file again (start, a saved preference, a restored backup); anything missing or
+ * not valid is the default. */
+static void printer_name_load(void) {
+    snprintf(printer_name_value, sizeof(printer_name_value), "%s", PRINTER_NAME_DEFAULT);
+    FILE *file = fopen(ui_preferences_path, "rb");
+    if (!file) return;
+    char body[513], name[PRINTER_NAME_MAX + 1];
+    size_t length = fread(body, 1, sizeof(body) - 1, file);
+    fclose(file);
+    body[length] = 0;
+    if (extract_json_string(body, "printer_name", name, sizeof(name)) && printer_name_valid(name, strlen(name)))
+        snprintf(printer_name_value, sizeof(printer_name_value), "%s", name);
+}
 #include "spools.h"
 /* The exclusive sessions during which the request dispatcher refuses every printer change; the print
  * queue asks before an automatic start. Defined once the sessions themselves are. */
@@ -5386,12 +5421,13 @@ static int preferences_camera_persistent(void) {
 }
 
 static void preferences_get_response(int fd) {
-    char body[384];
+    char body[448];
     int length = snprintf(body, sizeof(body),
-        "{\"language\":\"%s\",\"theme\":\"%s\",\"quick_actions\":[\"%s\",\"%s\",\"%s\",\"%s\"],\"camera_persistent\":%s}\n",
+        "{\"language\":\"%s\",\"theme\":\"%s\",\"quick_actions\":[\"%s\",\"%s\",\"%s\",\"%s\"],\"camera_persistent\":%s,"
+        "\"printer_name\":\"%s\"}\n",
         preferences_language(), preferences_theme(), preferences_quick_action(0),
         preferences_quick_action(1), preferences_quick_action(2), preferences_quick_action(3),
-        preferences_camera_persistent() ? "true" : "false");
+        preferences_camera_persistent() ? "true" : "false", printer_name_get());
     respond(fd, 200, "OK", "application/json; charset=utf-8", body, (size_t)length);
 }
 
@@ -5403,10 +5439,16 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
     }
     char input[513];
     size_t compact_len = 0;
-    for (size_t index = 0; index < body_len; ++index) {
-        if (!isspace((unsigned char)body[index])) input[compact_len++] = body[index];
+    /* Spaces are dropped outside strings only: the printer name may hold one. */
+    for (size_t index = 0, quoted = 0; index < body_len; ++index) {
+        if (body[index] == '"' && (index == 0 || body[index - 1] != '\\')) quoted = !quoted;
+        if (quoted || !isspace((unsigned char)body[index])) input[compact_len++] = body[index];
     }
     input[compact_len] = '\0';
+    char name_value[PRINTER_NAME_MAX + 1];
+    int has_name = strstr(input, "\"printer_name\":") != NULL;
+    int valid_name = has_name && extract_json_string(input, "printer_name", name_value, sizeof(name_value)) &&
+        printer_name_valid(name_value, strlen(name_value));
     int has_camera = strstr(input, "\"camera_persistent\":") != NULL;
     int camera_enabled = has_camera ? preferences_camera_value(input) : preferences_camera_persistent();
     char language_code[9];
@@ -5431,8 +5473,8 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
                 !quick_action_valid(quick[slot])) valid_quick = 0;
         }
     }
-    if ((!has_language && !has_theme && !has_quick && !has_camera) || (has_language && !valid_language) ||
-        !valid_quick || camera_enabled < 0 ||
+    if ((!has_language && !has_theme && !has_quick && !has_camera && !has_name) || (has_language && !valid_language) ||
+        !valid_quick || camera_enabled < 0 || (has_name && !valid_name) ||
         (has_theme && !valid_theme)) {
         const char *error = "{\"saved\":false,\"error\":\"Unsupported UI preference\"}\n";
         respond(fd, 400, "Bad Request", "application/json; charset=utf-8", error, strlen(error));
@@ -5446,10 +5488,14 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
         respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
         return;
     }
-    char canonical[384];
+    /* The name last, and only when it is not the default: a file (and a backup) without one is what older versions know. */
+    const char *name = valid_name ? name_value : printer_name_get();
+    char name_member[PRINTER_NAME_MAX + 24] = "";
+    if (strcmp(name, PRINTER_NAME_DEFAULT)) snprintf(name_member, sizeof(name_member), ",\"printer_name\":\"%s\"", name);
+    char canonical[448];
     int canonical_len = snprintf(canonical, sizeof(canonical),
-        "{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s}\n",
-        language, theme, quick[0], quick[1], quick[2], quick[3], camera_enabled ? "true" : "false");
+        "{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s%s}\n",
+        language, theme, quick[0], quick[1], quick[2], quick[3], camera_enabled ? "true" : "false", name_member);
     FILE *file = fopen(temporary, "wb");
     int failed = !file;
     if (file) {
@@ -5464,6 +5510,9 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
         respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
         return;
     }
+    const char *old_name = printer_name_get();
+    if (strcmp(old_name, name)) spoolman_slot_identity_changed(spoolman_slot_key_of(&spools), old_name);
+    printer_name_load();
     const char *ok = "{\"saved\":true}\n";
     respond(fd, 200, "OK", "application/json; charset=utf-8", ok, strlen(ok));
 }
@@ -6699,6 +6748,8 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         spoolman_status_response(fd);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/sync")==0) {
         spoolman_sync_response(fd);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/slot-field")==0) {
+        spoolman_slot_field_response(fd);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/held/send")==0) {
         spoolman_held_send_response(fd,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/held/discard")==0) {
@@ -6868,6 +6919,7 @@ int main(int argc, char **argv) {
     screws_history_init();
     screws_marker_restore(port);
     if (!plates_available) fprintf(stderr, "Plate library disabled: %s (%s)\n", plates_error, plates_path);
+    printer_name_load();
     spools_load();
     queue_load();
     (void)gcode_usb_part_cleanup();

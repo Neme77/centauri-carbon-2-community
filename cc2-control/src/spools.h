@@ -124,6 +124,14 @@ typedef struct {
 #define SPOOLMAN_AUTH_MAX 127   /* "user:pass" for a reverse proxy; Spoolman itself needs no key */
 #define SPOOLMAN_SLOT_KEY_MAX 64            /* Spoolman's own limit for an extra field key: ^[a-z0-9_]+$, 1..64 */
 #define SPOOLMAN_SLOT_KEY_DEFAULT "cc2_slot"
+#define SPOOLMAN_SLOT_RETIRED_MAX 4         /* earlier key/printer-name pairs whose values are still to be removed */
+
+/* A key and a printer name the slot field was written under before one of them changed: the values this printer wrote
+ * then (that key, that name's labels) are removed by the next cycles, and the pair is dropped once none is left. */
+typedef struct {
+    char key[SPOOLMAN_SLOT_KEY_MAX + 1];
+    char name[PRINTER_NAME_MAX + 1];
+} spoolman_slot_identity;
 
 typedef struct {
     int enabled, count, log_count;
@@ -141,6 +149,8 @@ typedef struct {
      * default; saved with the library, not with a backup. An empty key means SPOOLMAN_SLOT_KEY_DEFAULT. */
     int spoolman_slot_sync;
     char spoolman_slot_key[SPOOLMAN_SLOT_KEY_MAX + 1];
+    spoolman_slot_identity slot_retired[SPOOLMAN_SLOT_RETIRED_MAX];
+    int slot_retired_count;
 } spool_store;
 
 static spool_store spools;
@@ -377,6 +387,22 @@ static void spools_touch(int urgent) {
     spools_revision++;
     spools_dirty = 1;
     if (urgent) spools_urgent = 1;
+}
+
+/* The key or the printer name changed: what this printer wrote under the old pair is removed by the next cycles
+ * (spoolman.h). The oldest pair goes when the list is full; a pair already on it is not added twice. */
+static void spoolman_slot_identity_changed(const char *key, const char *name) {
+    if (!spools_available) return;
+    for (int i = 0; i < spools.slot_retired_count; ++i)
+        if (!strcmp(spools.slot_retired[i].key, key) && !strcmp(spools.slot_retired[i].name, name)) return;
+    if (spools.slot_retired_count == SPOOLMAN_SLOT_RETIRED_MAX) {
+        memmove(&spools.slot_retired[0], &spools.slot_retired[1], sizeof(spools.slot_retired[0]) * (SPOOLMAN_SLOT_RETIRED_MAX - 1));
+        spools.slot_retired_count--;
+    }
+    spoolman_slot_identity *r = &spools.slot_retired[spools.slot_retired_count++];
+    snprintf(r->key, sizeof(r->key), "%s", key);
+    snprintf(r->name, sizeof(r->name), "%s", name);
+    spools_touch(1);
 }
 
 static void spools_log(char kind, const char *spool, int slot, double grams, double mm, const char *job,
@@ -767,6 +793,11 @@ static char *spools_encode_ex(const spool_store *store, size_t *length, int back
         /* Not in a backup: bk_spools() accepts only the keys it knows, and a restored backup starts with it off. */
         json_builder_printf(&b, ",\"spoolman_slot_sync\":%s,\"spoolman_slot_key\":", store->spoolman_slot_sync ? "true" : "false");
         json_builder_string(&b, spoolman_slot_key_of(store));
+        json_builder_printf(&b, ",\"spoolman_slot_retired\":[");
+        for (int i = 0; i < store->slot_retired_count; ++i)   /* both texts are plain ASCII: nothing to escape */
+            json_builder_printf(&b, "%s{\"key\":\"%s\",\"name\":\"%s\"}", i ? "," : "", store->slot_retired[i].key,
+                                store->slot_retired[i].name);
+        json_builder_printf(&b, "]");
         json_builder_printf(&b, ",\"spoolman_held_last_id\":%u,\"spoolman_held\":[", store->held_last_id);
         for (int i = 0; i < store->held_count; ++i) {
             const spoolman_held_entry *h = &store->held[i];
@@ -1131,6 +1162,22 @@ static void spools_load(void) {
                 len2 <= SPOOLMAN_SLOT_KEY_MAX) {
                 memcpy(spools.spoolman_slot_key, text2, (size_t)len2); spools.spoolman_slot_key[len2] = 0;
                 if (!spoolman_slot_key_ok(spools.spoolman_slot_key)) spools.spoolman_slot_key[0] = 0;
+            }
+            const char *retired_end = NULL, *retired = json_member_object(root, root_end, "spoolman_slot_retired", '[', &retired_end);
+            for (const char *item = retired ? json_next_element(retired, retired_end) : NULL; item;) {
+                const char *item_end = json_container_end(item, retired_end);
+                if (!item_end) break;
+                spoolman_slot_identity r; memset(&r, 0, sizeof(r));
+                const char *t; int n;
+                if (spools.slot_retired_count < SPOOLMAN_SLOT_RETIRED_MAX &&
+                    json_member_raw_string(item, item_end, "key", &t, &n) && n > 0 && n <= SPOOLMAN_SLOT_KEY_MAX &&
+                    (memcpy(r.key, t, (size_t)n), spoolman_slot_key_ok(r.key)) &&
+                    json_member_raw_string(item, item_end, "name", &t, &n) && n > 0 && n <= PRINTER_NAME_MAX &&
+                    printer_name_valid(t, (size_t)n)) {
+                    memcpy(r.name, t, (size_t)n);
+                    spools.slot_retired[spools.slot_retired_count++] = r;
+                }
+                item = json_next_element(item_end, retired_end);
             }
             /* Existing configured installations stay enabled; fresh installs are off. */
             if (!json_member(root, root_end, "spoolman_enabled"))

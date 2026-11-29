@@ -48,8 +48,8 @@ static struct {
 
 #define FK_FIELDS_OK "[{\"name\":\"Shelf\",\"key\":\"shelf\",\"entity_type\":\"spool\",\"field_type\":\"text\",\"order\":0}," \
     "{\"name\":\"CC2 slot\",\"key\":\"cc2_slot\",\"entity_type\":\"spool\",\"field_type\":\"choice\",\"order\":1," \
-    "\"choices\":[\"Canvas 1\",\"Canvas 2\",\"Canvas 3\",\"Canvas 4\",\"External\",\"Dryer\"],\"multi_choice\":false}]"
-#define FK_CHOICES_OK "|Canvas 1|Canvas 2|Canvas 3|Canvas 4|External|Dryer|"
+    "\"choices\":[\"CC2 Canvas 1\",\"CC2 Canvas 2\",\"CC2 Canvas 3\",\"CC2 Canvas 4\",\"CC2 External\",\"Dryer\"],\"multi_choice\":false}]"
+#define FK_CHOICES_OK "|CC2 Canvas 1|CC2 Canvas 2|CC2 Canvas 3|CC2 Canvas 4|CC2 External|Dryer|"
 
 static void fk_send(int fd, const char *data, size_t length) {
     for (size_t at = 0; at < length;) {
@@ -87,10 +87,10 @@ static int fk_spool_json(char *out, size_t cap, const fk_spool *s) {
     /* The filament's own `extra` carries the same key with another value: only the spool's own field counts. */
     if (s->weightless)
         return snprintf(out, cap, "{\"id\":%lld,\"used_weight\":0,\"archived\":false,\"filament\":{\"material\":\"PLA\",\"name\":\"Loose %lld\","
-                        "\"color_hex\":\"112233\",\"extra\":{\"%s\":\"\\\"Canvas 4\\\"\"}}%s}", s->id, s->id, fk.key, extra_member);
+                        "\"color_hex\":\"112233\",\"extra\":{\"%s\":\"\\\"CC2 Canvas 4\\\"\"}}%s}", s->id, s->id, fk.key, extra_member);
     return snprintf(out, cap, "{\"id\":%lld,\"remaining_weight\":500,\"used_weight\":10,\"initial_weight\":510,\"archived\":false,"
                     "\"filament\":{\"material\":\"PLA\",\"name\":\"Spool %lld\",\"color_hex\":\"112233\",\"weight\":1000,"
-                    "\"extra\":{\"%s\":\"\\\"Canvas 4\\\"\"}}%s}", s->id, s->id, fk.key, extra_member);
+                    "\"extra\":{\"%s\":\"\\\"CC2 Canvas 4\\\"\"}}%s}", s->id, s->id, fk.key, extra_member);
 }
 
 static fk_spool *fk_find(long long id) {
@@ -329,24 +329,38 @@ static int slot_result_is(const char *result) {
 /* ---- tests ---------------------------------------------------------------------------------------------------- */
 
 static void test_value_mapping(void) {
-    assert(!strcmp(spoolman_slot_labels[0], "Canvas 1") && !strcmp(spoolman_slot_labels[3], "Canvas 4") &&
-           !strcmp(spoolman_slot_labels[SPOOL_EXTERNAL], "External"));
-    assert(spoolman_slot_label_index("Canvas 2") == 1 && spoolman_slot_label_index("External") == 4);
-    assert(spoolman_slot_label_index("canvas 2") < 0 && spoolman_slot_label_index("") < 0 && spoolman_slot_label_index("Dryer") < 0);
+    spoolman_slot_label_set labels;
+    spoolman_slot_labels_for("CC2", labels);
+    assert(!strcmp(labels[0], "CC2 Canvas 1") && !strcmp(labels[3], "CC2 Canvas 4") && !strcmp(labels[SPOOL_EXTERNAL], "CC2 External"));
+    assert(spoolman_slot_label_in(labels, "CC2 Canvas 2") == 1 && spoolman_slot_label_in(labels, "CC2 External") == 4);
+    assert(spoolman_slot_label_in(labels, "Canvas 2") < 0 && spoolman_slot_label_in(labels, "cc2 canvas 2") < 0 &&
+           spoolman_slot_label_in(labels, "") < 0 && spoolman_slot_label_in(labels, "Dryer") < 0);
+    spoolman_slot_labels_for("Farm-07 left.b", labels);
+    assert(!strcmp(labels[1], "Farm-07 left.b Canvas 2") && !strcmp(labels[4], "Farm-07 left.b External"));
+    char longest[PRINTER_NAME_MAX + 1]; memset(longest, 'n', PRINTER_NAME_MAX); longest[PRINTER_NAME_MAX] = 0;
+    spoolman_slot_labels_for(longest, labels);
+    assert(strlen(labels[4]) == PRINTER_NAME_MAX + 9 && strlen(labels[0]) == PRINTER_NAME_MAX + 9);   /* nothing cut */
+    /* The printer name: what a Spoolman choice, a JSON string and HTML take as they are. */
+    assert(printer_name_valid("CC2", 3) && printer_name_valid("Farm 07 left", 12) && printer_name_valid("a.b-c_d", 7) &&
+           printer_name_valid(longest, PRINTER_NAME_MAX));
+    assert(!printer_name_valid("", 0) && !printer_name_valid(" CC2", 4) && !printer_name_valid("CC2 ", 4) &&
+           !printer_name_valid("a  b", 4) && !printer_name_valid("a\"b", 3) && !printer_name_valid("a\\b", 3) &&
+           !printer_name_valid("a<b", 3) && !printer_name_valid("\xd0\x9f", 2) && !printer_name_valid("a/b", 3) &&
+           !printer_name_valid(longest, PRINTER_NAME_MAX + 1));
     spoolman_spool e;
     spoolman_slot_parse_key = "cc2_slot";
     static const struct { const char *json; int read, other; const char *slot; } cases[] = {
-        {"{\"id\":1,\"extra\":{\"cc2_slot\":\"\\\"Canvas 1\\\"\"}}", 1, 0, "Canvas 1"},
-        {"{\"id\":1,\"extra\":{\"shelf\":\"\\\"A\\\"\",\"cc2_slot\":\"\\\"External\\\"\"}}", 1, 0, "External"},
-        {"{\"id\":1,\"extra\":{\"cc2_slot\":\"\\\"\\\\u0043anvas 2\\\"\"}}", 1, 0, "Canvas 2"},      /* C is C */
+        {"{\"id\":1,\"extra\":{\"cc2_slot\":\"\\\"CC2 Canvas 1\\\"\"}}", 1, 0, "CC2 Canvas 1"},
+        {"{\"id\":1,\"extra\":{\"shelf\":\"\\\"A\\\"\",\"cc2_slot\":\"\\\"CC2 External\\\"\"}}", 1, 0, "CC2 External"},
+        {"{\"id\":1,\"extra\":{\"cc2_slot\":\"\\\"CC2 \\\\u0043anvas 2\\\"\"}}", 1, 0, "CC2 Canvas 2"},  /* \\u0043 is C */
         {"{\"id\":1,\"extra\":{\"cc2_slot\":null}}", 1, 0, ""},
         {"{\"id\":1,\"extra\":{}}", 1, 0, ""},
         {"{\"id\":1,\"extra\":{\"cc2_slot\":\"5\"}}", 1, 1, ""},                              /* not a string value */
-        {"{\"id\":1,\"extra\":{\"cc2_slot\":\"[\\\"Canvas 1\\\"]\"}}", 1, 1, ""},               /* a multi choice list */
-        {"{\"id\":1,\"extra\":{\"cc2_slot\":\"\\\"Canvas 1\\\" junk\"}}", 1, 1, ""},
-        {"{\"id\":1,\"extra\":{\"cc2_slot\":\"\\\"a very long choice that is not one of ours at all\\\"\"}}", 1, 1, ""},
-        {"{\"id\":1,\"filament\":{\"extra\":{\"cc2_slot\":\"\\\"Canvas 3\\\"\"}}}", 0, 0, ""},  /* only the spool's own extra */
-        {"{\"id\":1,\"extra\":{\"cc2_slot_old\":\"\\\"Canvas 3\\\"\"}}", 1, 0, ""},            /* another key */
+        {"{\"id\":1,\"extra\":{\"cc2_slot\":\"[\\\"CC2 Canvas 1\\\"]\"}}", 1, 1, ""},               /* a multi choice list */
+        {"{\"id\":1,\"extra\":{\"cc2_slot\":\"\\\"CC2 Canvas 1\\\" junk\"}}", 1, 1, ""},
+        {"{\"id\":1,\"extra\":{\"cc2_slot\":\"\\\"a very long choice that is not one of ours at all, longer than any label\\\"\"}}", 1, 1, ""},
+        {"{\"id\":1,\"filament\":{\"extra\":{\"cc2_slot\":\"\\\"CC2 Canvas 3\\\"\"}}}", 0, 0, ""},  /* only the spool's own extra */
+        {"{\"id\":1,\"extra\":{\"cc2_slot_old\":\"\\\"CC2 Canvas 3\\\"\"}}", 1, 0, ""},            /* another key */
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
         assert(spoolman_parse_one(cases[i].json, &e));
@@ -359,12 +373,12 @@ static void test_value_mapping(void) {
            !spoolman_slot_key_ok("a b") && !spoolman_slot_key_ok("cc2\"x"));
     char long_key[80]; memset(long_key, 'k', 65); long_key[65] = 0;
     assert(!spoolman_slot_key_ok(long_key)); long_key[64] = 0; assert(spoolman_slot_key_ok(long_key));
-    puts("PASS: slot labels map 0..3 to Canvas 1..4 and 4 to External; the stored JSON value is decoded, anything else is not ours");
+    puts("PASS: labels are the printer name and the place (CC2 Canvas 1..4, CC2 External); names are checked; the stored JSON value is decoded, anything else is not ours");
 }
 
 static void test_set_move_replace_and_clear(void) {
     fk_start();
-    fk_add(1, "", "\"A1\""); fk_add(2, "", "\"B2\""); fk_add(3, "\"Canvas 3\"", "\"C3\""); fk_add(4, "\"Dryer\"", "");
+    fk_add(1, "", "\"A1\""); fk_add(2, "", "\"B2\""); fk_add(3, "\"CC2 Canvas 3\"", "\"C3\""); fk_add(4, "\"Dryer\"", "");
     setup_printer();
     spool_entry *a = add_linked("aaaaaaaaaaaaaaa1", "1");
     spool_entry *b = add_linked("aaaaaaaaaaaaaaa2", "2");
@@ -373,7 +387,7 @@ static void test_set_move_replace_and_clear(void) {
     put_in(0, a); put_in(SPOOL_EXTERNAL, b);
     cycle();
     /* 1 and 2 are set, 3 (not in a slot) loses its label, 4 keeps the choice the user made. */
-    assert(fk_slot_is(1, "\"Canvas 1\"") && fk_slot_is(2, "\"External\"") && fk_slot_is(3, "") && fk_slot_is(4, "\"Dryer\""));
+    assert(fk_slot_is(1, "\"CC2 Canvas 1\"") && fk_slot_is(2, "\"CC2 External\"") && fk_slot_is(3, "") && fk_slot_is(4, "\"Dryer\""));
     assert(fk_count(&fk.patches) == 3 && fk_count(&fk.field_gets) == 1 && !fk.patch_multi);
     pthread_mutex_lock(&fk.mu);
     for (int i = 0; i < 3; ++i) assert(!strcmp(fk.sp[i].shelf, i == 0 ? "\"A1\"" : i == 1 ? "\"B2\"" : "\"C3\""));
@@ -390,11 +404,11 @@ static void test_set_move_replace_and_clear(void) {
     /* Moved to another tray: the new label, once. */
     spools_bind(2, a);
     fk_zero_counts(); cycle();
-    assert(fk_slot_is(1, "\"Canvas 3\"") && fk_count(&fk.patches) == 1);
+    assert(fk_slot_is(1, "\"CC2 Canvas 3\"") && fk_count(&fk.patches) == 1);
     /* Replaced: c goes into tray 3, so a leaves it. */
     spools_bind(2, c);
     fk_zero_counts(); cycle();
-    assert(fk_slot_is(1, "") && fk_slot_is(3, "\"Canvas 3\"") && fk_count(&fk.patches) == 2);
+    assert(fk_slot_is(1, "") && fk_slot_is(3, "\"CC2 Canvas 3\"") && fk_count(&fk.patches) == 2);
     /* Unassigned: removed from the tray, the label goes. */
     spools_release(2, 1, "changed");
     fk_zero_counts(); cycle();
@@ -402,7 +416,7 @@ static void test_set_move_replace_and_clear(void) {
     /* The user picks a choice of their own for a spool in a tray: the printer says where it is. */
     pthread_mutex_lock(&fk.mu); snprintf(fk_find(2)->slot, sizeof(fk_find(2)->slot), "\"Dryer\""); pthread_mutex_unlock(&fk.mu);
     fk_zero_counts(); cycle();
-    assert(fk_slot_is(2, "\"External\"") && fk_slot_is(4, "\"Dryer\"") && fk_count(&fk.patches) == 1);
+    assert(fk_slot_is(2, "\"CC2 External\"") && fk_slot_is(4, "\"Dryer\"") && fk_count(&fk.patches) == 1);
     fk_finish(); teardown();
     puts("PASS: a spool in a slot gets its label, one that leaves (moved, replaced, unassigned) loses it; only what differs is written, other extra fields and other choices stay");
 }
@@ -414,7 +428,7 @@ static void test_body_holds_only_the_slot_key(void) {
     put_in(1, add_linked("aaaaaaaaaaaaaaa1", "1"));
     cycle();
     pthread_mutex_lock(&fk.mu);
-    assert(!strcmp(fk.last_patch, "{\"extra\":{\"cc2_slot\":\"\\\"Canvas 2\\\"\"}}"));
+    assert(!strcmp(fk.last_patch, "{\"extra\":{\"cc2_slot\":\"\\\"CC2 Canvas 2\\\"\"}}"));
     assert(!strncmp(fk.last_path, "PATCH /api/v1/spool/1", 21));
     pthread_mutex_unlock(&fk.mu);
     spools.slots[1].spool[0] = 0;
@@ -429,13 +443,13 @@ static void test_body_holds_only_the_slot_key(void) {
 static void test_unlinked_spools_lose_a_stale_label(void) {
     fk_start();
     fk_add(1, "", "");
-    fk_spool *loose = fk_add(9, "\"Canvas 2\"", "\"S\""); loose->weightless = 1;     /* never imported: stays unlinked */
+    fk_spool *loose = fk_add(9, "\"CC2 Canvas 2\"", "\"S\""); loose->weightless = 1;     /* never imported: stays unlinked */
     fk_spool *mine = fk_add(10, "\"Dryer\"", ""); mine->weightless = 1;
     setup_printer();
     put_in(1, add_linked("aaaaaaaaaaaaaaa1", "1"));
     cycle();
     assert(spools.count == 1);                                       /* 9 and 10 have no weight, so they are not imported */
-    assert(fk_slot_is(1, "\"Canvas 2\"") && fk_slot_is(9, "") && fk_slot_is(10, "\"Dryer\""));
+    assert(fk_slot_is(1, "\"CC2 Canvas 2\"") && fk_slot_is(9, "") && fk_slot_is(10, "\"Dryer\""));
     pthread_mutex_lock(&fk.mu); assert(!strcmp(fk_find(9)->shelf, "\"S\"")); pthread_mutex_unlock(&fk.mu);
     fk_finish(); teardown();
     puts("PASS: a Spoolman spool that is not on this printer loses a label of ours (the key belongs to this printer); other choices stay");
@@ -449,21 +463,21 @@ static void test_relinked_spool_moves_its_label(void) {
     add_linked("aaaaaaaaaaaaaaa2", "2");
     put_in(0, a);
     cycle();
-    assert(fk_slot_is(1, "\"Canvas 1\""));
+    assert(fk_slot_is(1, "\"CC2 Canvas 1\""));
     /* Linked to another Spoolman spool (and the other local one deleted): the old Spoolman spool is no longer on this
      * printer, the new one is in tray 1. */
     spools.count = 1;
     snprintf(a->spoolman_id, sizeof(a->spoolman_id), "2"); a->spoolman_gen++;
     cycle();
     /* The new link gets the label; the old Spoolman spool is imported again as a new local spool (it is not in a slot). */
-    assert(fk_slot_is(2, "\"Canvas 1\"") && fk_slot_is(1, ""));
+    assert(fk_slot_is(2, "\"CC2 Canvas 1\"") && fk_slot_is(1, ""));
     fk_finish(); teardown();
     puts("PASS: relinking a spool in a slot moves its label to the new Spoolman spool and removes it from the old one");
 }
 
 static void test_guards(void) {
     fk_start();
-    fk_add(1, "", ""); fk_add(2, "\"Canvas 4\"", "");
+    fk_add(1, "", ""); fk_add(2, "\"CC2 Canvas 4\"", "");
     setup_printer();
     spool_entry *a = add_linked("aaaaaaaaaaaaaaa1", "1");
     add_linked("aaaaaaaaaaaaaaa2", "2");
@@ -474,12 +488,12 @@ static void test_guards(void) {
     cycle();
     int lists_off = fk_count(&fk.lists), gets_off = fk_count(&fk.gets);
     assert(fk_count(&fk.patches) == 0 && fk_count(&fk.field_gets) == 0 && fk_count(&fk.other) == 0);
-    assert(slot_result_is("off") && fk_slot_is(1, "") && fk_slot_is(2, "\"Canvas 4\""));
+    assert(slot_result_is("off") && fk_slot_is(1, "") && fk_slot_is(2, "\"CC2 Canvas 4\""));
     fk_zero_counts();
     spools.spoolman_slot_sync = 1;
     spools.slots[0].spool[0] = 0;                /* nothing in a slot, nothing to clear for 1: 2 differs */
     put_in(3, a);
-    pthread_mutex_lock(&fk.mu); fk_find(2)->slot[0] = 0; snprintf(fk_find(1)->slot, sizeof(fk_find(1)->slot), "\"Canvas 4\""); pthread_mutex_unlock(&fk.mu);
+    pthread_mutex_lock(&fk.mu); fk_find(2)->slot[0] = 0; snprintf(fk_find(1)->slot, sizeof(fk_find(1)->slot), "\"CC2 Canvas 4\""); pthread_mutex_unlock(&fk.mu);
     cycle();
     assert(fk_count(&fk.lists) == lists_off && fk_count(&fk.gets) == gets_off);   /* the reads are the sync's own: none added */
     assert(fk_count(&fk.patches) == 0 && fk_count(&fk.field_gets) == 0);          /* already right: nothing written */
@@ -513,13 +527,13 @@ static void test_guards(void) {
 
     /* The next cycle writes it: self-healing. */
     cycle();
-    assert(fk_slot_is(1, "\"Canvas 1\"") && slot_result_is("ok"));
+    assert(fk_slot_is(1, "\"CC2 Canvas 1\"") && slot_result_is("ok"));
 
     /* A disabled integration sends nothing at all. */
     spools.slots[0].spool[0] = 0;
     spools.spoolman_enabled = 0;
     fk_zero_counts(); cycle();
-    assert(fk_count(&fk.patches) == 0 && fk_count(&fk.lists) == 0 && fk_slot_is(1, "\"Canvas 1\""));
+    assert(fk_count(&fk.patches) == 0 && fk_count(&fk.lists) == 0 && fk_slot_is(1, "\"CC2 Canvas 1\""));
     fk_finish(); teardown();
     puts("PASS: off sends nothing new; tracking off, the open old-connections question, a settings change during the cycle and a paused sync write nothing; the next cycle heals");
 }
@@ -528,9 +542,9 @@ static void test_field_problems_are_told_not_retried_blindly(void) {
     static const struct { const char *fields; const char *result; const char *choice; } cases[] = {
         {"[]", "field_missing", ""},
         {"[{\"key\":\"cc2_slot\",\"field_type\":\"text\"}]", "field_type", ""},
-        {"[{\"key\":\"cc2_slot\",\"field_type\":\"choice\",\"choices\":[\"Canvas 1\",\"Canvas 2\",\"Canvas 3\",\"Canvas 4\",\"External\"],\"multi_choice\":true}]", "field_type", ""},
-        {"[{\"key\":\"cc2_slot\",\"field_type\":\"choice\",\"choices\":[\"Canvas 1\",\"Canvas 2\",\"Canvas 3\",\"Canvas 4\"],\"multi_choice\":false}]", "choice_missing", "External"},
-        {"[{\"key\":\"other\",\"field_type\":\"choice\",\"choices\":[\"Canvas 1\"],\"multi_choice\":false}]", "field_missing", ""},
+        {"[{\"key\":\"cc2_slot\",\"field_type\":\"choice\",\"choices\":[\"CC2 Canvas 1\",\"CC2 Canvas 2\",\"CC2 Canvas 3\",\"CC2 Canvas 4\",\"CC2 External\"],\"multi_choice\":true}]", "field_type", ""},
+        {"[{\"key\":\"cc2_slot\",\"field_type\":\"choice\",\"choices\":[\"CC2 Canvas 1\",\"CC2 Canvas 2\",\"CC2 Canvas 3\",\"CC2 Canvas 4\"],\"multi_choice\":false}]", "choice_missing", "CC2 External"},
+        {"[{\"key\":\"other\",\"field_type\":\"choice\",\"choices\":[\"CC2 Canvas 1\"],\"multi_choice\":false}]", "field_missing", ""},
         {"not json", "failed", ""},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
@@ -557,14 +571,14 @@ static void test_field_problems_are_told_not_retried_blindly(void) {
 static void test_spoolman_before_0_26_cannot_clear(void) {
     fk_start();
     fk.old_no_null = 1;
-    fk_add(1, "\"Canvas 2\"", ""); fk_add(2, "\"Canvas 3\"", ""); fk_add(3, "", "");
+    fk_add(1, "\"CC2 Canvas 2\"", ""); fk_add(2, "\"CC2 Canvas 3\"", ""); fk_add(3, "", "");
     setup_printer();
     add_linked("aaaaaaaaaaaaaaa1", "1");
     add_linked("aaaaaaaaaaaaaaa2", "2");
     put_in(0, add_linked("aaaaaaaaaaaaaaa3", "3"));
     cycle();
     /* The first clear is refused (422); the second is not tried; the set after them is still made. */
-    assert(fk_slot_is(1, "\"Canvas 2\"") && fk_slot_is(2, "\"Canvas 3\"") && fk_slot_is(3, "\"Canvas 1\""));
+    assert(fk_slot_is(1, "\"CC2 Canvas 2\"") && fk_slot_is(2, "\"CC2 Canvas 3\"") && fk_slot_is(3, "\"CC2 Canvas 1\""));
     assert(fk_count(&fk.patches) == 2 && slot_result_is("clear_unsupported") && strstr(response, "\"http\":422"));
     assert(strstr(response, "\"written\":1,\"cleared\":0,\"pending\":2"));
     fk_finish(); teardown();
@@ -591,7 +605,7 @@ static void test_refusals_stop_the_cycle_and_failures_heal(void) {
     int logs = spoolman_log_count;
     pthread_mutex_lock(&fk.mu); fk.patch_status = 0; pthread_mutex_unlock(&fk.mu);
     fk_zero_counts(); cycle();
-    assert(fk_slot_is(1, "\"Canvas 1\"") && fk_slot_is(2, "\"Canvas 2\"") && fk_count(&fk.patches) == 2 && slot_result_is("ok"));
+    assert(fk_slot_is(1, "\"CC2 Canvas 1\"") && fk_slot_is(2, "\"CC2 Canvas 2\"") && fk_count(&fk.patches) == 2 && slot_result_is("ok"));
     assert(spoolman_log_count == logs + 1);                  /* one line when it is well again, none per cycle */
     cycle(); cycle();
     assert(spoolman_log_count == logs + 1);
@@ -674,13 +688,13 @@ static void test_worst_case_request_fits(void) {
     pthread_mutex_lock(&fk.mu);
     snprintf(fk.key, sizeof(fk.key), "%s", key);
     static char fields[512];
-    snprintf(fields, sizeof(fields), "[{\"key\":\"%s\",\"field_type\":\"choice\",\"choices\":[\"Canvas 1\",\"Canvas 2\",\"Canvas 3\",\"Canvas 4\",\"External\"],\"multi_choice\":false}]", key);
+    snprintf(fields, sizeof(fields), "[{\"key\":\"%s\",\"field_type\":\"choice\",\"choices\":[\"CC2 Canvas 1\",\"CC2 Canvas 2\",\"CC2 Canvas 3\",\"CC2 Canvas 4\",\"CC2 External\"],\"multi_choice\":false}]", key);
     fk.fields = fields;
     pthread_mutex_unlock(&fk.mu);
     put_in(SPOOL_EXTERNAL, add_linked("aaaaaaaaaaaaaaa1", "999999999999999"));     /* the longest Spoolman id */
     pthread_mutex_lock(&fk.mu); fk.sp[0].id = 999999999999999LL; pthread_mutex_unlock(&fk.mu);
     cycle();
-    assert(fk_count(&fk.patches) == 1 && fk_slot_is(999999999999999LL, "\"External\"") && slot_result_is("ok"));
+    assert(fk_count(&fk.patches) == 1 && fk_slot_is(999999999999999LL, "\"CC2 External\"") && slot_result_is("ok"));
     fk_finish(); teardown();
     puts("PASS: the longest base path, login and key still fit the request");
 }
@@ -688,7 +702,7 @@ static void test_worst_case_request_fits(void) {
 static void test_no_extra_object_is_not_guessed(void) {
     fk_start();
     fk.no_extra = 1;                    /* a proxy or an old server that leaves `extra` out */
-    fk_add(1, "\"Canvas 3\"", "");
+    fk_add(1, "\"CC2 Canvas 3\"", "");
     setup_printer();
     put_in(0, add_linked("aaaaaaaaaaaaaaa1", "1"));
     cycle();
