@@ -14,6 +14,7 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-26.04
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: cc2-control/web-src
@@ -40,6 +41,10 @@ jobs:
         run: npm run test:mesh
       - name: Verify paginated lists and storage display
         run: npm run test:list-pages
+      - name: Verify the bounded picture cache of Files, History and Queue
+        run: npm run test:file-pictures
+      - name: Verify that History prints again only a file known for certain
+        run: npm run test:history-reprint
       - name: Verify unavailable G-code dates and sorting without file writes
         run: npm run test:file-dates
       - name: Verify approved Dashboard controls and responsive layout
@@ -50,6 +55,8 @@ jobs:
         run: npm run test:sidebar-canvas-polish
       - name: Verify camera streaming lifecycle
         run: npm run test:camera
+      - name: Verify the camera mini player (one stream, size, position, zoom, takeover)
+        run: npm run test:miniplayer
       - name: Verify Polish and Czech language selection and layouts
         run: npm run test:languages
       - name: Verify Canvas reset confirmation and empty-slot rendering
@@ -86,6 +93,28 @@ jobs:
           CC2_SCREENSHOTS: ${{ runner.temp }}/cc2-preview-screenshots
       - name: Browser upload and same-name reload
         run: npm run test:upload
+      - name: Verify the held fan slider drag, the persistent camera size and the Control page layout
+        run: npm run test:control-interactions && npm run test:control-restyle
+      - name: Verify the exhaust fan minimum controls
+        run: node preview/test-cavity-fan-floor.mjs
+      - name: Verify the Canvas unload setting under a pending SAVE_CONFIG conflict
+        run: node preview/test-pending-autosave.mjs
+      - name: Verify the translated bed side names in the mesh profile selector
+        run: npm run test:mesh-side-labels
+      - name: Verify print start refusals, start timeout, USB stall and 2 GiB file messages
+        run: |
+          npm run test:canvas-unreported
+          npm run test:start-reading
+          npm run test:start-timeout
+          npm run test:usb-stall
+          npm run test:not-printable-2gib
+          npm run test:large-file-confirm
+      - name: Verify file deletion retry right after a stopped print
+        run: npm run test:delete-retry
+      - name: Verify screw tramming plan, session and layout
+        run: npm run test:screw-tram
+        env:
+          CC2_SCREENSHOTS: ${{ runner.temp }}/cc2-preview-screenshots
       - name: Save screenshots for visual review
         if: always()
         uses: actions/upload-artifact@v6

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ChevronDown, History as HistoryIcon, Pencil, Scale } from 'lucide-preact'
 import { cn } from '@/lib/utils'
 import { ls } from '@/lib/store'
@@ -8,8 +8,10 @@ import { Tag } from '@/components/ui/badge'
 import { Input, Select } from '@/components/ui/field'
 import { Dialog, DialogTitle } from '@/components/ui/dialog'
 import { Notice, Warn } from '@/components/shared'
+import { SpoolmanHeld } from '@/components/spoolman-held'
+import { SpoolmanId } from '@/components/spoolman-id'
 import { draftFields, draftFrom, draftProblem, placeName, SpoolEditor, SpoolMeter, Swatch } from '@/components/spool-ui'
-import { errText, notify } from '@/lib/api'
+import { notify } from '@/lib/api'
 import { ask } from '@/lib/confirm'
 import { type Key, t, tpl } from '@/lib/i18n'
 import { usePoll } from '@/lib/poll'
@@ -29,7 +31,9 @@ import {
   matches,
   openChooser,
   percent,
+  refreshSpoolmanStatus,
   refreshSpools,
+  refusalText,
   type Spool,
   type SpoolEvent,
   type SpoolLibrary,
@@ -37,10 +41,13 @@ import {
   type SpoolStack,
   saveSpool,
   saveSpoolmanConfig,
+  syncSpoolman,
   setTracking,
   slotOf,
   spoolHierarchy,
   spoolLabel,
+  spoolmanLine,
+  spoolmanState,
   spools,
 } from '@/lib/spools'
 
@@ -60,7 +67,7 @@ const useAct = () => {
     try {
       await fn()
     } catch (e) {
-      notify(tpl('common.rejected_error', { error: errText(e) }), 'error')
+      notify(tpl('common.rejected_error', { error: refusalText(e) }), 'error')
     } finally {
       lock.current = false
       setBusy(false)
@@ -124,9 +131,60 @@ const Tracking = ({ lib, busy, act }: { lib: SpoolLibrary; busy: boolean; act: A
   </Card>
 )
 
+// One line with the result of the printer's last sync, below the fields. In order: Spoolman could not be read or refused, spools
+// without a weight, a full library, all well. The time is written out (not "3 minutes ago"), so it needs no plural forms.
+const SpoolmanStatusLine = () => {
+  const { data } = spoolmanState.use()
+  const line = spoolmanLine(data)
+  if (!line) return null
+  const vars = { time: data?.last_sync ? moment(data.last_sync) : '', n: line.vars.n ?? 0, http: line.vars.http ?? 0 }
+  return (
+    <div
+      role="status"
+      data-spoolman-status
+      class={cn(
+        'mt-3 text-xs',
+        line.ok
+          ? 'flex items-start gap-2.5 rounded-md border border-edge bg-field/60 px-3 py-2.5 text-muted'
+          : 'rounded-md border border-amber bg-amber/10 p-2.5 text-amber'
+      )}
+    >
+      <div class="grid gap-0.5">
+        <span>
+          <span aria-hidden="true">{line.ok ? '✓ ' : '⚠ '}</span>
+          {tpl(line.text, vars)}
+        </span>
+        {line.hint && <span class="opacity-85">{t(line.hint)}</span>}
+      </div>
+    </div>
+  )
+}
+
 const SpoolmanCard = ({ lib, busy, act }: { lib: SpoolLibrary; busy: boolean; act: Act }) => {
   const [url, setUrl] = useState(lib.spoolman_url)
   const [auth, setAuth] = useState('')
+  // The printer's own memory only: no request to Spoolman. While this card is on the page.
+  const status = spoolmanState.use().data
+  usePoll(refreshSpoolmanStatus, status?.busy ? 2000 : 15000)
+  const wasBusy = useRef(false)
+  useEffect(() => {
+    if (wasBusy.current && !status?.busy) void refreshSpools()
+    wasBusy.current = !!status?.busy
+  }, [status?.busy])
+  // The second look 4 s after "Save": one timer at a time, and none once the card has left the page.
+  const later = useRef(0)
+  const gone = useRef(false)
+  const stopLater = () => {
+    window.clearTimeout(later.current)
+    later.current = 0
+  }
+  useEffect(
+    () => () => {
+      gone.current = true
+      stopLater()
+    },
+    []
+  )
   return (
     <Card>
       <CardHead
@@ -143,6 +201,7 @@ const SpoolmanCard = ({ lib, busy, act }: { lib: SpoolLibrary; busy: boolean; ac
         <label class="grid content-start gap-1 text-xs cc2-sm:col-span-4">
           <span class="text-muted">{t('spools.spoolman_url')}</span>
           <Input placeholder="http://192.168.1.50:7912" value={url} onInput={e => setUrl(e.currentTarget.value)} />
+          <span class="text-[11px] text-muted">{t('spools.sm_url_hint')}</span>
         </label>
         <label class="grid content-start gap-1 text-xs cc2-sm:col-span-2">
           <span class="text-muted">{t('spools.spoolman_auth')}</span>
@@ -155,20 +214,40 @@ const SpoolmanCard = ({ lib, busy, act }: { lib: SpoolLibrary; busy: boolean; ac
           />
         </label>
       </div>
-      <div class="mt-3">
+      <SpoolmanStatusLine />
+      <div class="mt-3 flex flex-wrap gap-2">
         <Button
           variant="primary"
           disabled={busy}
           onClick={() =>
             act(async () => {
               await saveSpoolmanConfig({ url, ...(auth ? { basic_auth: auth } : {}) })
+              // The printer starts a sync at once; the line shows "not synchronised yet" until it has finished.
+              void refreshSpoolmanStatus()
+              stopLater()
+              if (!gone.current) later.current = window.setTimeout(() => void refreshSpoolmanStatus(), 4000)
               notify(t('spools.spoolman_saved_toast'))
             })
           }
         >
           {t('spools.save')}
         </Button>
+        <Button
+          disabled={
+            busy || !!status?.busy || !lib.spoolman_enabled || !lib.spoolman_url || url !== lib.spoolman_url || !!auth
+          }
+          aria-busy={!!status?.busy}
+          onClick={() =>
+            act(async () => {
+              await syncSpoolman()
+              await refreshSpoolmanStatus()
+            })
+          }
+        >
+          {t('spools.sm_sync_now')}
+        </Button>
       </div>
+      <p class="mt-2 text-xs text-muted">{t('spools.sm_sync_hint')}</p>
     </Card>
   )
 }
@@ -209,6 +288,7 @@ const SlotCard = ({ lib, s, busy, act }: { lib: SpoolLibrary; s: SpoolSlot; busy
             <b class="min-w-0 text-[13px] [overflow-wrap:anywhere]">{spoolLabel(spool)}</b>
           </div>
           <SpoolMeter spool={spool} />
+          <SpoolmanId spool={spool} />
           {tray && !empty && !fits(spool, tray) && <span class="text-xs text-amber">{t('spools.differs')}</span>}
         </div>
       ) : (
@@ -321,11 +401,14 @@ const History = ({ lib, events, spool }: { lib: SpoolLibrary; events: SpoolEvent
     <Notice>{t('spools.no_history')}</Notice>
   )
 
-// Filter before limiting: older consumption remains reachable when recent entries are corrections.
+// Filter before paging so every retained entry remains reachable.
 const RecentHistory = ({ lib }: { lib: SpoolLibrary }) => {
   const [filter, setFilter] = useState('all')
+  const [requestedPage, setPage] = useState(0)
   const matches = filter === 'consumption' ? lib.log.filter(e => e.kind === 'print') : lib.log
-  const events = matches.slice(0, 30)
+  const pages = Math.max(1, Math.ceil(matches.length / 30))
+  const page = Math.min(requestedPage, pages - 1)
+  const events = matches.slice(page * 30, (page + 1) * 30)
   return (
     <Card data-recent-history="">
       <CardHead icon="info" title="spools.recent" />
@@ -335,7 +418,10 @@ const RecentHistory = ({ lib }: { lib: SpoolLibrary }) => {
           <Select
             aria-label={t('spools.history_filter')}
             value={filter}
-            onChange={e => setFilter(e.currentTarget.value)}
+            onChange={e => {
+              setFilter(e.currentTarget.value)
+              setPage(0)
+            }}
           >
             <option value="all">{t('spools.history_all')}</option>
             <option value="consumption">{t('spools.history_consumption')}</option>
@@ -347,7 +433,7 @@ const RecentHistory = ({ lib }: { lib: SpoolLibrary }) => {
       </div>
       {events.length ? (
         <section
-          key={filter}
+          key={`${filter}-${page}`}
           aria-label={t('spools.recent')}
           // biome-ignore lint/a11y/noNoninteractiveTabindex: The bounded scroll region must be reachable with the keyboard.
           tabIndex={0}
@@ -357,6 +443,19 @@ const RecentHistory = ({ lib }: { lib: SpoolLibrary }) => {
         </section>
       ) : (
         <Notice>{t(filter === 'consumption' ? 'spools.no_consumption' : 'spools.no_history')}</Notice>
+      )}
+      {pages > 1 && (
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <Button disabled={page === 0} onClick={() => setPage(page - 1)}>
+            {t('common.previous_page')}
+          </Button>
+          <span class="text-xs text-muted" aria-live="polite">
+            {tpl('common.page_of_total', { page: page + 1, pages, total: matches.length })}
+          </span>
+          <Button disabled={page === pages - 1} onClick={() => setPage(page + 1)}>
+            {t('common.next_page')}
+          </Button>
+        </div>
       )}
     </Card>
   )
@@ -391,6 +490,7 @@ const SpoolRow = ({
   return (
     <div class="grid gap-1.5 rounded-md border border-edge bg-panel px-2.5 py-2" data-spool={s.id}>
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
+        <SpoolmanId spool={s} />
         {sealed && <Tag>{t('spools.sealed')}</Tag>}
         {where >= 0 && <Tag tone="ok">{placeName(where)}</Tag>}
         {low && <Tag tone="warning">{t(s.remaining <= 0 ? 'spools.empty' : 'spools.low_tag')}</Tag>}
@@ -845,6 +945,7 @@ export const Spools = () => {
         <div class="grid gap-3.5">
           <Tracking lib={lib} busy={busy} act={act} />
           {lib.spoolman_enabled && <SpoolmanCard lib={lib} busy={busy} act={act} />}
+          {lib.spoolman_enabled && <SpoolmanHeld key={lib.spoolman_gen} lib={lib} busy={busy} act={act} />}
           {lib.enabled && <InPrinter lib={lib} busy={busy} act={act} />}
           <Inventory lib={lib} busy={busy} act={act} />
           <RecentHistory lib={lib} />

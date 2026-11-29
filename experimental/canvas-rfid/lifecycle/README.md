@@ -27,13 +27,27 @@ The parent retains maintenance ownership across the bounded child operation.
 Both emergency-stop routes and read-only status remain available in the app.
 
 `normal_flow.h` connects the actual transfer worker to the persistent lifecycle.
+
+With a coordinator that implements `--abort-staged-host=<generation>`, the
+panel offers cancellation in `HOST_STAGED` before validation starts a transfer.
+The qualified coordinator admits the action only with a matching journal
+generation, its maintenance barrier, valid backups and fresh cold/idle
+observations. It records `HOST_REMOVE_INTENT` before restoring mutable startup
+files. Before the commit, the coordinator verifies every old/new snapshot and
+accepts only exact original or staged target bytes and modes. If staging stopped
+before the ready receipt, snapshot preparation can be completed while all targets
+are still original. Immutable boot selects the original host route from that same phase.
+A complete reboot and the existing stock-host verification converge on
+`DISABLED`. An interrupted rollback resumes through the existing removal
+path. The coordinator performs no Canvas transfer during cancellation.
+
 Completed ACKs never repeat a transfer. Native entry remains protected when a
 modified or unverified Canvas may be present. An incomplete transfer intent
 requires original-application recovery before native boot; the exact stock
 backup must validate. `recover_worker.c` cannot install the filter. Transfer ACKs
 are durable protocol evidence, not physical flash readback.
 
-Restoration writes the original Canvas first and verifies it after another full
+Restoration after a transfer writes the original Canvas first and verifies it after another full
 boot. Only then may the host transaction restore its original startup files.
 A final boot verifies the disabled state. The UI uses the lifecycle rather than
 assuming that one reboot or a queued request means completion.

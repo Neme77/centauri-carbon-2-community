@@ -30,7 +30,8 @@ static inline int sr_resume(struct cl_store *store,const struct tx_file *files,u
     if(record.phase==CL_HOST_REMOVE_INTENT) {
         close(snapshots);
         /* This phase is durable permission to finish a removal which began
-         * after stock Canvas verification and fresh idle/cold authorization. */
+         * with fresh idle/cold authorization, before any Canvas transfer
+         * or after the original Canvas firmware was verified. */
         return tx_run(store,files,count,1);
     }
     if(record.phase==CL_DISABLED) {

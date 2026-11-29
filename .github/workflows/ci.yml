@@ -16,6 +16,7 @@ jobs:
   cc2-control:
     name: CC2 Control (host tests + ARM build)
     runs-on: ubuntu-26.04
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: cc2-control
@@ -42,6 +43,9 @@ jobs:
 
       - name: Root-owned application recovery bootstrap fixtures
         run: sudo -n make test-app-update-boot
+
+      - name: Root-owned cavity fan floor API fixture
+        run: sudo -n python3 tests/test_cavity_floor_api.py
 
       - name: Host build and tests (warnings are errors)
         run: make clean test CROSS= CC=gcc EXTRA_CFLAGS=-Werror
@@ -99,6 +103,7 @@ jobs:
   web:
     name: Web UI (type-check, build, up to date)
     runs-on: ubuntu-26.04
+    timeout-minutes: 80
     defaults:
       run:
         working-directory: cc2-control/web-src
@@ -176,6 +181,9 @@ jobs:
           npm run test:rotation-restore
           npm run test:motor-mode
 
+      - name: ElegooSlicer guide in the Integrations settings
+        run: npm run test:elegooslicer-guide
+
       - name: Canvas states and explicit recovery loading
         run: npm run test:canvas-states && npm run test:canvas-layout && npm run test:canvas-reset
 
@@ -192,7 +200,7 @@ jobs:
         run: npm run test:file-library
 
       - name: Single object map, original IDs and responsive expansion
-        run: npm run test:object-layout && npm run test:bed-map && npm run test:layer-path-flow
+        run: npm run test:object-layout && npm run test:bed-map && npm run test:layer-path-flow && npm run test:object-preview
 
       - name: Sidebar geometry and accessible navigation regression
         run: node preview/test-ui-polish.mjs
@@ -211,6 +219,12 @@ jobs:
 
       - name: Mesh-guided screw alignment (plane fit and display)
         run: npm run test:mesh-align
+
+      - name: Bed alignment (screw measurements, turn display, layout, session and calibration bars)
+        run: npm run test:bed-alignment
+
+      - name: Console poll (unchanged answers) and screw view cadence
+        run: npm run test:console-poll
 
       - name: Library mesh selection and guarded activation
         run: npm run test:mesh-selector
@@ -243,6 +257,7 @@ jobs:
   sanitizers:
     name: CC2 Control (${{ matrix.sanitize }} sanitizer)
     runs-on: ubuntu-26.04
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -281,6 +296,7 @@ jobs:
   builder:
     name: Firmware builder (host tests)
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -293,6 +309,7 @@ jobs:
   reactor-fixtures:
     name: Experimental reactor (host fixtures)
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - name: Bridge with UBSan (mocked vendor ABI)
@@ -309,6 +326,7 @@ jobs:
 
   payload-44:
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - name: Install GNU ARM binutils

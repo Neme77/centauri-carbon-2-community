@@ -166,7 +166,11 @@ int main(void) {
             assert(!sr_resume(&f.store,f.files,3,expected_recovery_plan));
             assert(tx_current(f.files)==1 && tx_current(f.files+1)==0);
         } else if(scenario==3) {
-            assert(tx_run(&f.store,f.files,3,0));phase(&f,CL_HOST_REMOVE_INTENT);
+            assert(tx_run(&f.store,f.files,3,0));
+            struct cl_record before;assert(cl_store_read(&f.store,&before));
+            struct cl_facts facts={.profile=1,.backup=1,.barrier=1,.idle=1,.cold=1};
+            assert(cl_advance(&f.store,CL_ABORT_HOST_STAGED,&facts,before.boot));
+            assert(!cl_advance(&f.store,CL_ABORT_HOST_STAGED,&facts,before.boot));
             crash(&f,"renamed",2,2);
             assert(sr_resume(&f.store,f.files,3,expected_recovery_plan));all_state(&f,0);
             phase(&f,CL_DISABLED);assert(sr_resume(&f.store,f.files,3,expected_recovery_plan));

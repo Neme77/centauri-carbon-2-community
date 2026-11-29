@@ -105,6 +105,7 @@ static int vc_verify_mode(enum cl_event event,unsigned wanted,unsigned complete,
     return 0;
 }
 static int vc_verify(enum cl_event event,unsigned wanted,unsigned complete){return vc_verify_mode(event,wanted,complete,0);}
+#include "../../../cc2-control/src/rfid_lifecycle_protocol.h"
 #include "normal_flow.h"
 #ifndef VC_ENTRY
 #define VC_ENTRY main
@@ -116,12 +117,14 @@ int VC_ENTRY(int argc,char **argv){
     if(!strcmp(argv[1],"--verify-filter-boot"))return vc_verify(CL_VERIFY_FILTER_BOOT,CL_FILTER_ACKED,CL_ACTIVE);
     if(!strcmp(argv[1],"--verify-stock-boot"))return vc_verify(CL_VERIFY_STOCK_BOOT,CL_STOCK_ACKED,CL_STOCK_VERIFIED);
     if(!strcmp(argv[1],"--check-active"))return vc_verify(CL_VERIFY_FILTER_BOOT,CL_ACTIVE,CL_ACTIVE);
-    if(!strcmp(argv[1],"--remove-host"))return vc_remove_host();
-    if(!strcmp(argv[1],"--abort-staged-host"))return vc_abort_staged_host();
+    if(!strcmp(argv[1],"--remove-host"))return vc_remove_host(NULL);
+    if(!strncmp(argv[1],CC2_RFID_ABORT_OPTION,sizeof(CC2_RFID_ABORT_OPTION)-1))return vc_remove_host(argv[1]);
     if(!strcmp(argv[1],"--verify-disabled-boot"))return vc_verify_mode(CL_VERIFY_HOST_REMOVED,CL_HOST_REMOVE_INTENT,CL_DISABLED,1);
     if(!strcmp(argv[1],"--install-filter"))return vc_transfer(1);
     if(!strcmp(argv[1],"--restore-original"))return vc_transfer(0);
     if(!strcmp(argv[1],"--advance"))return vc_advance();
+    if(!strncmp(argv[1],CC2_RFID_HOST_RESTORED_OPTION,sizeof(CC2_RFID_HOST_RESTORED_OPTION)-1))
+        return vc_check_host_restored(argv[1]);
     if(!strcmp(argv[1],"--status"))return vc_status();
     fprintf(stderr,"STOP: unsupported_coordinator_action\n");return 1;
 }

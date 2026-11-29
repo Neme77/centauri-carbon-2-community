@@ -161,14 +161,8 @@ static inline int tx_replace(const struct tx_file *file,unsigned index,int snaps
     /* Retain an uncertain temporary file; never remove an unexplained path. */
     close(parent);return okay;
 }
-static inline int tx_run(struct cl_store *store,const struct tx_file *files,unsigned count,int restore) {
-    char plan[65];struct cl_record record;
-    if(!store || store->directory<0 || store->lock<0)return 0;
-    if(!tx_plan(files,count,plan) || !cl_store_read(store,&record))return 0;
-    if(restore) {
-        if(record.phase!=CL_STOCK_VERIFIED && record.phase!=CL_HOST_REMOVE_INTENT && record.phase!=CL_DISABLED)return 0;
-    } else if(record.phase!=CL_HOST_STAGED && record.phase!=CL_FILTER_ACKED)return 0;
-    int snapshots=tx_directory(store);if(snapshots<0)return 0;
+/* Check all snapshots and require each live target to be known old or new. */
+static inline int tx_validate(int snapshots,const struct tx_file *files,unsigned count,const char plan[65]) {
     int okay=tx_receipt(snapshots,"ready",plan,0);
     /* Validate EVERY target and snapshot before writing the first target. */
     for(unsigned i=0;okay && i<count;i++) {
@@ -177,6 +171,26 @@ static inline int tx_run(struct cl_store *store,const struct tx_file *files,unsi
         snprintf(name,sizeof(name),"%u.new",i);
         if(okay)okay=tx_read(snapshots,name,files[i].new_sha,0600,NULL,NULL);
     }
+    return okay;
+}
+static inline int tx_prepare_restore(struct cl_store *store,const struct tx_file *files,unsigned count) {
+    /* Without a ready receipt, tx_prepare requires every original target.
+     * With it, both original and staged targets can be rolled back. */
+    char plan[65];
+    if(!tx_plan(files,count,plan)||!tx_prepare(store,files,count))return 0;
+    int snapshots=tx_directory(store);if(snapshots<0)return 0;
+    int okay=tx_validate(snapshots,files,count,plan);
+    close(snapshots);return okay;
+}
+static inline int tx_run(struct cl_store *store,const struct tx_file *files,unsigned count,int restore) {
+    char plan[65];struct cl_record record;
+    if(!store || store->directory<0 || store->lock<0)return 0;
+    if(!tx_plan(files,count,plan) || !cl_store_read(store,&record))return 0;
+    if(restore) {
+        if(record.phase!=CL_STOCK_VERIFIED && record.phase!=CL_HOST_REMOVE_INTENT && record.phase!=CL_DISABLED)return 0;
+    } else if(record.phase!=CL_HOST_STAGED && record.phase!=CL_FILTER_ACKED)return 0;
+    int snapshots=tx_directory(store);if(snapshots<0)return 0;
+    int okay=tx_validate(snapshots,files,count,plan);
     if(okay && fsync(snapshots))okay=0;
     for(unsigned pos=0;okay && pos<count;pos++) {
         unsigned i=restore?count-pos-1:pos;

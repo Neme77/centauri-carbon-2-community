@@ -25,9 +25,9 @@ import {
 } from '@/lib/i18n'
 import { QUICK_DEFAULTS, saveQuickActions } from '@/lib/quick'
 import { ls } from '@/lib/store'
-import { spools, refreshSpools, saveSpoolmanConfig } from '@/lib/spools'
+import { spools, refreshSpools, refusalText, saveSpoolmanConfig } from '@/lib/spools'
 import { usePoll } from '@/lib/poll'
-import { refreshRfidLifecycle, rfidLifecycle } from '@/lib/rfid-lifecycle'
+import { refreshRfidLifecycle, rfidHostRestoreFailed, rfidLifecycle } from '@/lib/rfid-lifecycle'
 import {
   pandabreath,
   pandabreathDefaultHost,
@@ -44,6 +44,7 @@ import { Updates } from './Updates'
 import { Backup } from './Backup'
 import { Experiments } from './Experiments'
 import { Network } from './Network'
+import { ElegooSlicerGuide } from './elegooslicer-guide'
 
 const TABS = [
   [Link, 'network.connections'],
@@ -172,7 +173,7 @@ const SpoolmanIntegration = () => {
       await saveSpoolmanConfig({ enabled: !data.spoolman_enabled })
       await refreshSpools()
     } catch (error) {
-      notify(errText(error), 'error')
+      notify(refusalText(error), 'error')
     } finally {
       changing.current = false
       setBusy(false)
@@ -200,36 +201,46 @@ const CanvasFirmware = () => {
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   if (!data?.installed) return null
+  const hostRestoreFailed = rfidHostRestoreFailed(data)
   const available = data.metadata_valid && !data.recovery_required && !data.reboot_required
-  const action =
-    available &&
-    (data.phase === 5
-      ? 'restore'
-      : data.phase === 8
-        ? 'remove'
-        : data.phase === -1 || data.phase === 10
-          ? 'activate'
-          : (data.retry_required || data.result === 1) && [1, 2, 4, 7, 9].includes(data.phase)
-            ? 'resume'
-            : null)
+  const cancelGeneration = data.metadata_valid && !data.recovery_required && data.phase === 1 && data.cancel_generation
+  const retryHostRestore =
+    hostRestoreFailed && (data.host_restore_incomplete || data.reboot_required) && !data.host_restore_blocked
+  const action = retryHostRestore
+    ? 'remove'
+    : available &&
+      !data.host_restore_blocked &&
+      (data.phase === 5
+        ? 'restore'
+        : data.phase === 8
+          ? 'remove'
+          : data.phase === -1 || data.phase === 10
+            ? 'activate'
+            : (data.retry_required || data.result === 1) && [1, 2, 4, 7, 9].includes(data.phase)
+              ? 'resume'
+              : null)
   const continueValidation = action === 'resume' && [1, 2].includes(data.phase) && data.result !== 1
   const message = data.recovery_required
     ? 'rfid.lifecycle_recovery'
     : busy || data.busy
       ? 'rfid.lifecycle_working'
-      : data.reboot_required
-        ? null
-        : continueValidation
-          ? 'rfid.lifecycle_validation_ready'
-          : data.result === 1 || data.retry_required
-            ? 'rfid.lifecycle_action_failed'
-            : data.phase === 8
-              ? 'rfid.lifecycle_stock'
-              : data.phase === -1 || data.phase === 10
-                ? 'rfid.lifecycle_dormant'
-                : action
-                  ? null
-                  : 'rfid.lifecycle_waiting'
+      : hostRestoreFailed
+        ? 'rfid.lifecycle_host_restore_failed'
+        : cancelGeneration && data.result === 1
+          ? 'rfid.lifecycle_action_failed'
+          : data.reboot_required
+            ? null
+            : continueValidation
+              ? 'rfid.lifecycle_validation_ready'
+              : data.result === 1 || data.retry_required
+                ? 'rfid.lifecycle_action_failed'
+                : data.phase === 8
+                  ? 'rfid.lifecycle_stock'
+                  : data.phase === -1 || data.phase === 10
+                    ? 'rfid.lifecycle_dormant'
+                    : action
+                      ? null
+                      : 'rfid.lifecycle_waiting'
 
   const label =
     action === 'restore'
@@ -241,24 +252,26 @@ const CanvasFirmware = () => {
             ? 'rfid.lifecycle_continue_validation'
             : 'rfid.lifecycle_resume'
           : 'rfid.install_canvas_firmware'
-  const run = async () => {
-    if (!action || lock.current || data.busy || data.recovery_required || data.reboot_required) return
+  const run = async (selected: typeof action | 'cancel') => {
+    if (!selected || lock.current || data.busy || data.recovery_required) return
+    if (selected === 'cancel' ? !cancelGeneration : data.reboot_required && !retryHostRestore) return
     lock.current = true
     setBusy(true)
     try {
       const confirmation =
-        action === 'restore'
-          ? 'rfid.lifecycle_restore_confirm'
-          : action === 'remove'
-            ? 'rfid.lifecycle_remove_confirm'
-            : action === 'activate'
-              ? 'rfid.lifecycle_activate_confirm'
-              : continueValidation
-                ? 'rfid.lifecycle_validation_confirm'
-                : 'rfid.lifecycle_confirm'
-      // Activation blocks printer changes until it completes and cannot be cancelled: warn, and focus Cancel.
-      if (!(await ask(t(confirmation), action === 'activate'))) return
-      await post('/api/rfid/lifecycle/action', action)
+        selected === 'cancel'
+          ? 'rfid.lifecycle_cancel_confirm'
+          : selected === 'restore'
+            ? 'rfid.lifecycle_restore_confirm'
+            : selected === 'remove'
+              ? 'rfid.lifecycle_remove_confirm'
+              : selected === 'activate'
+                ? 'rfid.lifecycle_activate_confirm'
+                : continueValidation
+                  ? 'rfid.lifecycle_validation_confirm'
+                  : 'rfid.lifecycle_confirm'
+      if (!(await ask(t(confirmation), selected === 'activate' || selected === 'cancel'))) return
+      await post('/api/rfid/lifecycle/action', selected === 'cancel' ? `cancel:${cancelGeneration}` : selected)
       await refreshRfidLifecycle()
     } catch (e) {
       notify(errText(e), 'error')
@@ -275,11 +288,18 @@ const CanvasFirmware = () => {
           {t(message)}
         </p>
       )}
-      {action && (
-        <Button disabled={busy || data.busy} onClick={() => void run()}>
-          {t(label)}
-        </Button>
-      )}
+      <div class="flex flex-wrap gap-2">
+        {action && (
+          <Button disabled={busy || data.busy} onClick={() => void run(action)}>
+            {t(label)}
+          </Button>
+        )}
+        {cancelGeneration && (
+          <Button disabled={busy || data.busy} onClick={() => void run('cancel')}>
+            {t('rfid.lifecycle_cancel')}
+          </Button>
+        )}
+      </div>
     </Card>
   )
 }
@@ -372,6 +392,7 @@ const Integrations = () => {
           {t('settings.test_orca')}
         </Button>
       </div>
+      <ElegooSlicerGuide row={row} />
       <div class={row}>
         <b>{tpl('settings.pandabreath_page', dbName)}</b>
         <span class="text-muted">{tpl('settings.pandabreath_page_description', dbName)}</span>

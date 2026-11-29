@@ -14,7 +14,9 @@
 #include <unistd.h>
 #include "../src/sha256.h"
 static char native_root[256];
+static char api_root[256];
 #define CC2_RFID_NATIVE_ROOT native_root
+#define CC2_BASE_API_ROOT api_root
 #define CC2_RFID_OWNER_UID geteuid()
 typedef struct {int mode,active,phase,new_boot,requested;uint64_t generation;char app[65],coordinator[65],capture[65],profile[65];} rfid_runtime;
 typedef struct {pthread_mutex_t lock;int busy;} console_state;
@@ -36,7 +38,8 @@ static int nx_active(void){return 0;}
 static int pending_autosave_guard(void){return 0;}
 static int recovery_available(void){return 0;}
 static int plates_late_active(void){return 0;}
-static int maintenance_barrier_active(void){return 0;}
+static int held_barrier;
+static int maintenance_barrier_active(void){return held_barrier;}
 static double rfid_now(void){struct timespec t;assert(!clock_gettime(CLOCK_MONOTONIC,&t));return t.tv_sec+t.tv_nsec/1e9;}
 static void rfid_cancel(const char *reason){(void)reason;}
 static int reply;
@@ -53,9 +56,17 @@ static void copy_program(const char *source,const char *target){
     assert(!size&&!close(input)&&!close(output));
 }
 int main(int argc,char **argv){
+    if(argc==2&&!strcmp(argv[1],CC2_RFID_ABORT_OPTION "3")){
+        puts("abort generation 3");
+        return 0;
+    }
+    if(argc==2&&!strcmp(argv[1],"--remove-host"))return 0;
+    if(argc==2&&!strcmp(argv[1],CC2_RFID_HOST_RESTORED_OPTION "3"))return 0;
     assert(argc==1||argc==2);const char *program=argc==2?argv[1]:"/bin/true";
     char root[]="/tmp/cc2-rfid-job-XXXXXX";assert(mkdtemp(root));
-    assert(snprintf(native_root,sizeof(native_root),"%s",root)>0);
+    assert(snprintf(native_root,sizeof(native_root),"%s/native",root)>0);
+    assert(snprintf(api_root,sizeof(api_root),"%s/api",root)>0);
+    assert(!mkdir(native_root,0700)&&!mkdir(api_root,0700));
     fixture.mode=1;fixture.phase=1;fixture.generation=3;
     memset(fixture.app,'a',64);fixture.app[64]=0;
     assert(rn_reboot(fixture)&&!rn_automatic(fixture,1)&&rn_blocks()&&!rn_resume_required(fixture));
@@ -70,8 +81,8 @@ int main(int argc,char **argv){
     fixture.mode=-1;assert(rn_blocks());fixture.mode=0;assert(!rn_blocks());fixture.mode=1;
     fixture.phase=-1;assert(!rn_blocks()&&!rn_automatic(fixture,0));fixture.requested=1;
     assert(!rn_blocks()&&!rn_automatic(fixture,0));fixture.requested=0;
-    char helper[512],log[512];assert(snprintf(helper,sizeof(helper),"%s/coordinator",root)>0);
-    assert(snprintf(log,sizeof(log),"%s/application-action.log",root)>0);
+    char helper[512],log[512];assert(snprintf(helper,sizeof(helper),"%s/coordinator",api_root)>0);
+    assert(snprintf(log,sizeof(log),"%s/application-action.log",native_root)>0);
     copy_program(program,helper);int fd=open(helper,O_RDONLY);assert(fd>=0&&sha256_fd(fd,fixture.coordinator)&&!close(fd));
     fixture.phase=2;
     rfid_native_tick(&console);assert(!rfid_native_job.child);
@@ -84,10 +95,65 @@ int main(int argc,char **argv){
     rfid_native_status_response(-1);assert(reply==200);
     assert(strstr(reply_body,"\"app_binding_sha256\":\"")&&strstr(reply_body,fixture.app));
     fixture.phase=3;rfid_native_action_response(-1,&console,"resume",6);assert(reply==409);
+    fixture.phase=1;fixture.new_boot=0;
+    rfid_native_status_response(-1);assert(strstr(reply_body,"\"cancel_generation\":\"\""));
+    rfid_native_action_response(-1,&console,"cancel:3",8);assert(reply==409&&!rfid_native_job.child);
+    copy_program(argv[0],helper);fd=open(helper,O_RDONLY);
+    assert(fd>=0&&sha256_fd(fd,fixture.coordinator)&&!close(fd));
+    rfid_native_status_response(-1);assert(strstr(reply_body,"\"cancel_generation\":\"3\""));
+    for(int phase=-2;phase<11;phase++){
+        if(phase==1)continue;
+        fixture.phase=phase;
+        rfid_native_action_response(-1,&console,"cancel:3",8);assert(reply==409&&!rfid_native_job.child);
+    }
+    fixture.phase=1;
+    rfid_native_action_response(-1,&console,"cancel:2",8);assert(reply==409&&!rfid_native_job.child);
+    rfid_native_action_response(-1,&console,"cancel:03",9);assert(reply==409&&!rfid_native_job.child);
+    console.busy=1;
+    rfid_native_action_response(-1,&console,"cancel:3",8);assert(reply==409&&!rfid_native_job.child);
+    console.busy=0;
+    rfid_native_action_response(-1,&console,"cancel:3",8);assert(reply==202&&rfid_native_job.child);
+    rfid_native_action_response(-1,&console,"cancel:3",8);assert(reply==409&&rfid_native_job.child);
+    deadline=rfid_now()+5;
+    while(rfid_native_job.child&&rfid_now()<deadline){rfid_native_tick(&console);struct timespec pause={0,10000000};nanosleep(&pause,NULL);}
+    assert(!rfid_native_job.child&&rfid_native_job.result==0);
+    FILE *output=fopen(log,"r");char log_line[64];
+    assert(output&&fgets(log_line,sizeof(log_line),output)&&!fclose(output)&&!strcmp(log_line,"abort generation 3\n"));
+    fixture.phase=9;
+    rfid_native_action_response(-1,&console,"cancel:3",8);assert(reply==409&&!rfid_native_job.child);
+    held_barrier=1;rfid_native_status_response(-1);
+    assert(strstr(reply_body,"\"host_restore_blocked\":true"));
+    deadline=rfid_now()+5;
+    held_barrier=0;rfid_native_status_response(-1);
+    assert(strstr(reply_body,"\"host_restore_blocked\":false")&&strstr(reply_body,"\"busy\":true")&&
+           strstr(reply_body,"\"reboot_required\":false"));
+    while(rfid_host_probe.child&&rfid_now()<deadline){rfid_native_tick(&console);struct timespec pause={0,10000000};nanosleep(&pause,NULL);}
+    rfid_native_status_response(-1);assert(strstr(reply_body,"\"reboot_required\":true"));
+    /* Change bytes in place without changing either the pin or generation. */
+    fd=open(helper,O_RDWR);char last;
+    assert(fd>=0&&lseek(fd,-1,SEEK_END)>=0&&read(fd,&last,1)==1);
+    char changed=(char)(last^1);
+    assert(lseek(fd,-1,SEEK_END)>=0&&write(fd,&changed,1)==1&&!close(fd));
+    rfid_native_status_response(-1);
+    assert(strstr(reply_body,"\"reboot_required\":false")&&strstr(reply_body,"\"host_restore_incomplete\":true"));
+    copy_program(argv[0],helper);
+    deadline=rfid_now()+10;
+    do{
+        rfid_native_tick(&console);rfid_native_status_response(-1);
+        if(strstr(reply_body,"\"reboot_required\":true"))break;
+        struct timespec pause={0,10000000};nanosleep(&pause,NULL);
+    }while(rfid_now()<deadline);
+    assert(strstr(reply_body,"\"reboot_required\":true"));
+    rfid_native_action_response(-1,&console,"remove",6);assert(reply==202&&rfid_native_job.child);
+    deadline=rfid_now()+5;
+    while(rfid_native_job.child&&rfid_now()<deadline){rfid_native_tick(&console);struct timespec pause={0,10000000};nanosleep(&pause,NULL);}
+    assert(!rfid_native_job.child&&rfid_native_job.result==0);
     fd=open(helper,O_WRONLY|O_APPEND);assert(fd>=0&&write(fd,"x",1)==1&&!close(fd));assert(!rn_start("--advance"));
+    fixture.phase=1;
+    rfid_native_action_response(-1,&console,"cancel:3",8);assert(reply==409&&!rfid_native_job.child);
     copy_program(program,helper);
     assert(!unlink(log)&&!symlink("/definitely-missing-job-fixture",log));assert(!rn_start("--advance"));
-    assert(!unlink(log)&&!unlink(helper)&&!rmdir(root));
-    puts("PASS: native app job policy, actual asynchronous pinned child, duplicate refusal, busy console, durable-intent refusal and log symlink refusal");
+    assert(!unlink(log)&&!unlink(helper)&&!rmdir(api_root)&&!rmdir(native_root)&&!rmdir(root));
+    puts("PASS: native app job policy, actual asynchronous pinned child, duplicate refusal, staged cancellation, stale generation, busy console, durable-intent refusal and log symlink refusal");
     return 0;
 }

@@ -6,6 +6,7 @@ import { Dialog, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/field'
 import { Tag } from '@/components/ui/badge'
+import { SpoolmanId } from '@/components/spoolman-id'
 import { control, errText, notify } from '@/lib/api'
 import { type Key, t, tpl } from '@/lib/i18n'
 import { presets, printer, view } from '@/lib/state'
@@ -16,7 +17,7 @@ import {
   densityFor,
   dismissSlot,
   EXTERNAL,
-  fits,
+  needsWrite,
   g,
   isLineOf,
   isLow,
@@ -40,6 +41,7 @@ import {
   spoolGrams,
   spoolHierarchy,
   spoolLabel,
+  spoolChoiceLabel,
   spools,
   suits,
   twinKey,
@@ -48,9 +50,11 @@ import {
 export const placeName = (slot: number) =>
   slot === EXTERNAL ? t('spools.external') : tpl('common.slot_n', { n: slot + 1 })
 
+// A size class from the caller replaces the default one: with two size utilities on one element their order
+// in the stylesheet would decide, not the caller.
 export const Swatch = ({ color, class: c }: { color: string; class?: string }) => (
   <span
-    class={cn('inline-block size-4 shrink-0 rounded-full border border-white/30', c)}
+    class={cn('inline-block shrink-0 rounded-full border border-white/30', !/(^|\s)size-/.test(c ?? '') && 'size-4', c)}
     style={{ background: color || 'transparent' }}
   />
 )
@@ -459,7 +463,7 @@ const SpoolTree = ({
                                 name="cc2-spool-tree"
                                 class="accent-cyan"
                                 aria-label={[
-                                  spoolLabel(s),
+                                  spoolChoiceLabel(s),
                                   `${g(s.remaining)} g`,
                                   count > 1 ? tpl('spools.n_sealed', { n: count }) : '',
                                 ]
@@ -468,6 +472,7 @@ const SpoolTree = ({
                                 checked={choice === s.id}
                                 onChange={() => choose(s.id)}
                               />
+                              <SpoolmanId spool={s} />
                               {sealed && <Tag>{t('spools.sealed')}</Tag>}
                               <span class="whitespace-nowrap tabular-nums">
                                 <b>{g(s.remaining)} g</b>
@@ -583,7 +588,19 @@ const SpoolChooser = ({
             chosen.material.toLowerCase().startsWith(String(p.name).toLowerCase())
         )
     : null
-  const canWrite = Boolean(chosen && slot < EXTERNAL && reason !== 'material' && preset && idle && !fits(chosen, tray))
+  const wantsWrite = Boolean(chosen && slot < EXTERNAL && reason !== 'material')
+  const canWrite = Boolean(wantsWrite && chosen && preset && idle && needsWrite(chosen, tray))
+  // Why nothing is written, in one sentence, instead of silence.
+  const noWrite: Key | null =
+    !wantsWrite || canWrite || !chosen
+      ? null
+      : !needsWrite(chosen, tray)
+        ? 'spools.no_write_fits'
+        : !preset
+          ? 'spools.no_write_preset'
+          : !idle
+            ? 'spools.no_write_busy'
+            : null
   const [write, setWrite] = useState(true)
   const total = lib.spools.filter(s => !s.archived).length
   const title: Key =
@@ -689,6 +706,7 @@ const SpoolChooser = ({
             <Swatch color={s.color} class="mt-0.5 size-5" />
             <span class="grid min-w-0 flex-1 gap-0.5">
               <b class="text-sm [overflow-wrap:anywhere]">{spoolLabel(s)}</b>
+              <SpoolmanId spool={s} />
               <span class="text-xs text-muted">
                 {[s.brand && s.name ? s.brand : '', s.material, `${g(s.remaining)} g`].filter(Boolean).join(' · ')}
               </span>
@@ -782,7 +800,7 @@ const SpoolChooser = ({
             >
               {templates.map(s => (
                 <option key={s.id} value={s.id}>
-                  {spoolLabel(s)} · {s.material} · {s.color}
+                  {spoolChoiceLabel(s)} · {s.material} · {s.color}
                 </option>
               ))}
             </Select>
@@ -826,7 +844,12 @@ const SpoolChooser = ({
       </fieldset>
       {chosen && !options.some(o => o.spool.id === chosen.id) && (
         <p class="mt-3 text-[13px]" role="status">
-          {tpl('spools.chosen', { name: `${spoolLabel(chosen)} · ${g(chosen.remaining)} g` })}
+          {tpl('spools.chosen', { name: `${spoolChoiceLabel(chosen)} · ${g(chosen.remaining)} g` })}
+        </p>
+      )}
+      {noWrite && (
+        <p class="mt-3 text-[13px] text-muted" role="status" data-no-write={noWrite}>
+          {t(noWrite)}
         </p>
       )}
       {canWrite && (

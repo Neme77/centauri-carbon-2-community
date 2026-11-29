@@ -80,6 +80,8 @@ with tempfile.TemporaryDirectory(prefix="cc2-smoke-") as temporary:
         assert call({"Content-Type": "application/json"}, "PUT", payload) == 403
         assert call({"X-CC2-Request": "1", "Content-Type": "application/json"}, "PUT", payload) == 200
         assert call({"Sec-Fetch-Site": "same-origin"}) == 200
+        assert call({}, "POST", b"", "/api/spoolman/sync") == 403
+        assert call({"X-CC2-Request": "1"}, "POST", b"", "/api/spoolman/sync") == 409
         assert call({}, "POST", b"REBOOT_AFTER_EMERGENCY", "/api/recovery/reboot") == 403
         assert call({"X-CC2-Request": "1"}, "POST", b"REBOOT_AFTER_EMERGENCY", "/api/recovery/reboot") == 409
         assert call({"Origin": "http://attacker.example"}, endpoint="/api/gcode-files/download?storage=internal&file=part.gcode") == 403
@@ -87,6 +89,8 @@ with tempfile.TemporaryDirectory(prefix="cc2-smoke-") as temporary:
         assert call({"Origin": "http://attacker.example"}, endpoint="/api/gcode-files/layer-path?file=part.gcode&layer=1") == 403
         assert call({}, endpoint="/api/gcode-files/layer-path?file=../part.gcode&layer=1") == 400
         assert call({}, endpoint="/api/gcode-files/layer-path?file=part.gcode&layer=0") == 400
+        assert call({"Origin": "http://attacker.example"}, endpoint="/api/gcode-files/object-preview?file=part.gcode&object=A") == 403
+        assert call({}, endpoint="/api/gcode-files/object-preview?file=../part.gcode&object=A") == 400
         with socket.create_connection(("127.0.0.1", port), timeout=3) as fragmented:
             fragmented.sendall((f"PUT /api/preferences HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\ncontent-length: {len(payload)}\r\nX-CC2-Request: 1\r\n\r\n").encode() + payload[:3])
             assert call({}) == 200

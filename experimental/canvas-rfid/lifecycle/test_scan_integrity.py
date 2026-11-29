@@ -20,6 +20,7 @@ from test_stage_worker import fixture, put, spawn, seed_journal, MODULES
 
 HERE = Path(__file__).resolve().parent
 sha = lambda data: hashlib.sha256(data).hexdigest()
+ABORT_CASES = ('abort-stock', 'abort-guarded')
 CASES = ('ready', 'repeat', 'wrong-phase', 'profile-changed', 'profile-native-alias',
          'backup-bad', 'missing-module', 'duplicate-native', 'ready-busy', 'busy',
          'query-refused', 'query-malformed', 'native-replaced', 'app-restarted',
@@ -34,8 +35,11 @@ class Handler(__import__('socketserver').BaseRequestHandler):
             if not part or len(request) > 2048:
                 return
             request += part
-        assert request.startswith(b'GET /api/rfid/lifecycle/scan-readiness HTTP/1.0\r\n'), request
         server = self.server
+        endpoint = b'restore-readiness' if server.case in ABORT_CASES else b'scan-readiness'
+        if server.case == 'verify-aborted':
+            endpoint = b'host-restore-readiness'
+        assert request.startswith(b'GET /api/rfid/lifecycle/' + endpoint + b' HTTP/1.0\r\n'), request
         server.calls += 1
         server.change()
         server.entered.set()
@@ -48,7 +52,7 @@ class Handler(__import__('socketserver').BaseRequestHandler):
             pass
 
 
-def run(architectures):
+def run(architectures, cases=CASES + ABORT_CASES):
     assert os.geteuid() == 0, 'Run these private-file fixtures as root in WSL'
     stock = Path(os.environ['CC2_TEST_STOCK_CANVAS']).read_bytes()
     assert sha(stock) == 'f1267ee3219dcad73efffa8dc38e30ff0f17c02c0a1674cbead48a99bdff3228'
@@ -105,13 +109,14 @@ int main(int argc,char **argv){int result=actual_coordinator(argc,argv);printf("
                         put(cavity, (tree / MODULES[1][1:]).read_bytes())
                         put(component / 'original-stock-44.bin', stock)
                         seed_journal(component, profile, 5)
+                        put(folder / 'boot-id', b'00000000-0000-0000-0000-000000000001\n')
                         return component, tree, native, app, profile, fresh, cavity
 
                     component, tree, native, app, profile, fresh, cavity = make_fixture()
                     defines = {'SC_BASE': str(component), 'SC_PREFIX': str(tree), 'SC_PROFILE_SHA': sha(profile),
                                'SC_APP_SHA': sha(dummy_bytes), 'SC_NATIVE_SHA': sha(dummy_bytes),
                                'SC_FRESH_SHA': sha(fresh), 'SC_RUN_SHA': sha((tree / 'opt/bin/run_printer.sh').read_bytes()),
-                               'SC_READY': str(folder / 'ready'), 'CC2_MAINTENANCE_LOCK': str(folder / 'install.lock'),
+                               'SC_READY': str(folder / 'ready'), 'SC_BOOT_ID': str(folder / 'boot-id'), 'CC2_MAINTENANCE_LOCK': str(folder / 'install.lock'),
                                'SC_STRICT_SHA': sha((component / 'libcc2-rfid.so').read_bytes())}
                     for key, path in zip(('SC_REACTOR_SHA', 'SC_CAVITY_SHA', 'SC_NETWORK_SHA', 'SC_OLD_RFID_SHA'), MODULES):
                         defines[key] = sha((tree / path[1:]).read_bytes())
@@ -125,7 +130,7 @@ int main(int argc,char **argv){int result=actual_coordinator(argc,argv);printf("
 
                     binary = root / (arch + '-coordinator')
                     compile_driver(binary, defines)
-                    for case in CASES:
+                    for case in cases:
                         component, tree, native, app, profile, _, cavity = make_fixture()
                         processes = []
                         server.case = case
@@ -133,6 +138,8 @@ int main(int argc,char **argv){int result=actual_coordinator(argc,argv);printf("
                         server.entered = threading.Event()
                         server.change = lambda: None
                         modules = [tree / MODULES[0][1:], cavity, tree / MODULES[2][1:], component / 'libcc2-rfid.so']
+                        if case == 'abort-stock':
+                            modules.pop()
                         if case == 'missing-module':
                             modules.remove(cavity)
                         chosen_binary = binary
@@ -149,6 +156,8 @@ int main(int argc,char **argv){int result=actual_coordinator(argc,argv);printf("
                         native_process = spawn(native, modules)
                         processes.append(native_process)
                         put(folder / 'ready', struct.pack('<8sQQQII', b'CC2RF1\0\0', 123, 0, 0, native_process.pid, 1))
+                        if case in ABORT_CASES:
+                            seed_journal(component, profile, 1)
                         if case == 'wrong-phase':
                             seed_journal(component, profile, 4)
                         elif case == 'profile-changed':
@@ -182,6 +191,34 @@ int main(int argc,char **argv){int result=actual_coordinator(argc,argv);printf("
                         before = (component / 'lifecycle').read_bytes()
                         env = {**os.environ, 'TEST_NATIVE_FILE': str(native), 'TEST_CAVITY_FILE': str(cavity)}
                         try:
+                            if case in ABORT_CASES:
+                                marker = (component / 'enabled').read_bytes()
+                                command = [*runner, str(binary), '--abort-staged-host=1']
+                                assert subprocess.run(command, env=env, capture_output=True, timeout=20).returncode == 0
+                                after = (component / 'lifecycle').read_bytes()
+                                assert after[16] == 9 and int.from_bytes(after[24:32], 'little') == 2
+                                assert server.calls == 2
+                                assert subprocess.run(command, env=env, capture_output=True, timeout=20).returncode != 0
+                                assert (component / 'lifecycle').read_bytes() == after and server.calls == 2
+                                assert not (component / 'startup-tx').exists() and not (component / 'worker.lock').exists()
+                                assert (component / 'enabled').read_bytes() == marker
+                                assert (component / 'original-stock-44.bin').read_bytes() == stock
+                                assert not (folder / 'install.lock').exists()
+                                assert native_process.poll() is None and app_process.poll() is None
+                                count += 1
+                                if case == 'abort-guarded':
+                                    native_process.terminate()
+                                    native_process.wait(timeout=5)
+                                    processes.append(spawn(native, modules[:-1]))
+                                put(folder / 'boot-id', b'00000000-0000-0000-0000-000000000002\n')
+                                server.case = 'verify-aborted'
+                                verified = subprocess.run([*runner, str(binary), '--advance'], env=env,
+                                                          capture_output=True, text=True, timeout=20)
+                                assert verified.returncode == 0, (arch, case, verified.stdout, verified.stderr)
+                                assert (component / 'lifecycle').read_bytes()[16] == 10
+                                assert (component / 'enabled').read_bytes() == marker and server.calls == 6
+                                print(f'PASS {arch} immutable staged RFID cancellation {case}', flush=True)
+                                continue
                             child = subprocess.Popen([*runner, str(chosen_binary), '--check-active'], env=env,
                                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                             if case == 'cancelled':
@@ -217,5 +254,5 @@ int main(int argc,char **argv){int result=actual_coordinator(argc,argv);printf("
             finally:
                 server.shutdown()
                 thread.join(timeout=5)
-    print(f'PASS: {count} real immutable scan checks; two native hashes per scan, live-state and identity refusals preserved')
+    print(f'PASS: {count} immutable coordinator cases; scan integrity and host-only abort checks')
     return count
