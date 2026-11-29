@@ -27,14 +27,14 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
         str(binary), "--port", str(port), "--panda-port", "0",
         "--web-root", str(root), "--config", str(root / "missing.conf"),
         "--presets", str(root / "presets.json"),
-        "--preferences", str(preferences),
+        "--preferences", str(preferences), "--spools", str(root / "spools.json"),
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         endpoint = f"http://127.0.0.1:{port}/api/preferences"
         for _ in range(30):
             try:
                 with urllib.request.urlopen(endpoint, timeout=1) as response:
-                    assert json.load(response) == {"language": "", "theme": "dark", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False}
+                    assert json.load(response) == {"language": "", "theme": "dark", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False, "printer_name": "CC2"}
                 break
             except OSError:
                 time.sleep(0.1)
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
         assert preferences.read_text(encoding="ascii") == '{"language":"it","theme":"dark","quick1":"home:ALL","quick2":"system:heaters_off","quick3":"system:fans_off","quick4":"system:motors_off","camera_persistent":false}\n'
         assert preferences.stat().st_mode & 0o777 == 0o600
         with urllib.request.urlopen(endpoint, timeout=1) as response:
-            assert json.load(response) == {"language": "it", "theme": "dark", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False}
+            assert json.load(response) == {"language": "it", "theme": "dark", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False, "printer_name": "CC2"}
 
         request = urllib.request.Request(
             endpoint, data=b'{"language":"it","theme":"light"}', method="PUT",
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
             assert json.load(response) == {"saved": True}
         assert preferences.read_text(encoding="ascii") == '{"language":"it","theme":"light","quick1":"home:ALL","quick2":"system:heaters_off","quick3":"system:fans_off","quick4":"system:motors_off","camera_persistent":false}\n'
         with urllib.request.urlopen(endpoint, timeout=1) as response:
-            assert json.load(response) == {"language": "it", "theme": "light", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False}
+            assert json.load(response) == {"language": "it", "theme": "light", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False, "printer_name": "CC2"}
 
         request = urllib.request.Request(
             endpoint, data=b'{"quick1":"page:files","quick2":"light:toggle","quick3":"home:Z","quick4":"page:canvas"}', method="PUT",
@@ -95,7 +95,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
         with urllib.request.urlopen(request, timeout=1) as response:
             assert json.load(response) == {"saved": True}
         with urllib.request.urlopen(endpoint, timeout=1) as response:
-            assert json.load(response) == {"language": "fr", "theme": "light", "quick_actions": ["page:files", "light:toggle", "home:Z", "page:canvas"], "camera_persistent": False}
+            assert json.load(response) == {"language": "fr", "theme": "light", "quick_actions": ["page:files", "light:toggle", "home:Z", "page:canvas"], "camera_persistent": False, "printer_name": "CC2"}
 
         # Themes are identifiers too (the frontend owns the palettes): lowercase words joined by hyphens.
         for theme in ("dracula", "solarized-light"):
@@ -167,7 +167,8 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
                 assert error.code == 400
         process.terminate(); process.wait(timeout=3)
         process = subprocess.Popen([str(binary), "--port", str(port), "--panda-port", "0",
-            "--web-root", str(root), "--config", str(root / "missing.conf"), "--preferences", str(preferences)],
+            "--web-root", str(root), "--config", str(root / "missing.conf"), "--preferences", str(preferences),
+            "--spools", str(root / "spools.json")],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(30):
             try:
@@ -176,7 +177,42 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
                 break
             except OSError: time.sleep(0.1)
         else: raise AssertionError("camera preference not restored after restart")
-        print("PASS: persistent UI language, theme and camera API")
+        # The printer name: kept with a space inside, in the system info, across a restart; the default is not written.
+        def put(body):
+            return urllib.request.Request(endpoint, data=json.dumps(body).encode(), method="PUT",
+                headers={"X-CC2-Request": "1", "Content-Type": "application/json"})
+        with urllib.request.urlopen(put({"printer_name": "Farm 07 left"}), timeout=1) as response:
+            assert json.load(response) == {"saved": True}
+        with urllib.request.urlopen(endpoint, timeout=1) as response:
+            got = json.load(response)
+            assert got["printer_name"] == "Farm 07 left" and got["camera_persistent"] is True, got
+        assert json.loads(preferences.read_text())["printer_name"] == "Farm 07 left"
+        info = f"http://127.0.0.1:{port}/api/v1/system/info"
+        with urllib.request.urlopen(info, timeout=1) as response:
+            assert json.load(response)["printer_name"] == "Farm 07 left"
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/server/info", timeout=1) as response:
+            assert json.load(response)["result"]["hostname"] == "CC2"      # what OrcaSlicer reads stays as it was
+        for invalid in (" lead", "trail ", "a  b", "a\"b", "", "x" * 25, "<b>", 7):
+            try:
+                urllib.request.urlopen(put({"printer_name": invalid}), timeout=1)
+                raise AssertionError(f"invalid printer name accepted: {invalid!r}")
+            except urllib.error.HTTPError as error:
+                assert error.code == 400
+        process.terminate(); process.wait(timeout=3)
+        process = subprocess.Popen([str(binary), "--port", str(port), "--panda-port", "0",
+            "--web-root", str(root), "--config", str(root / "missing.conf"), "--preferences", str(preferences),
+            "--spools", str(root / "spools.json")],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(30):
+            try:
+                with urllib.request.urlopen(endpoint, timeout=1) as response:
+                    assert json.load(response)["printer_name"] == "Farm 07 left"
+                break
+            except OSError: time.sleep(0.1)
+        else: raise AssertionError("printer name not restored after restart")
+        with urllib.request.urlopen(put({"printer_name": "CC2"}), timeout=1): pass
+        assert "printer_name" not in json.loads(preferences.read_text())
+        print("PASS: persistent UI language, theme, camera and printer name API")
     finally:
         process.terminate()
         process.wait(timeout=3)
