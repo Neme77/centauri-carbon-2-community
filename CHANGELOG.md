@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Spoolman: optionally write each linked spool's slot to a Spoolman spool extra field (default key `cc2_slot`, a single choice field with `Canvas 1` to `Canvas 4` and `External`), so Spoolman shows where every spool is. Off by default; switched on in the Spoolman card, with the key configurable for more than one printer. Set while a spool is in a Canvas slot or on the external holder, removed when it leaves; only values that differ are written, in the normal sync cycle, so missed writes heal by themselves. A missing field or choice, a refused write and a Spoolman too old to remove a value are shown in the card. Implemented by **AJIADb9** with Claude Code (#PR).
+- Spoolman: optionally write each linked spool's slot to a Spoolman spool extra field (default key `cc2_slot`, a single choice field with `Canvas 1` to `Canvas 4` and `External`), so Spoolman shows where every spool is. Off by default; switched on in the Spoolman card, with the key configurable for more than one printer. Set while a spool is in a Canvas slot or on the external holder, removed when it leaves; only values that differ are written, in the normal sync cycle, so missed writes heal by themselves. A missing field or choice, a refused write and a Spoolman too old to remove a value are shown in the card. Implemented by **AJIADb9** with Claude Code (AJIADb9/centauri-carbon-2-community#1).
 
 - Two new colour themes, **Ember** (dark: warm charcoal with a glowing copper accent) and **Rose** (light: pale rose paper with a deep raspberry accent). Every text colour is at least 4.5:1 on its backgrounds. Requested and tested by **Neme77**, implemented with Claude Code (#453).
 
@@ -25,7 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Spools page, Spoolman card: the second line of a warning (what to do next) was drawn at reduced opacity and failed the 4.5:1 contrast check on the amber background in light themes; it is now drawn at full opacity. Found and fixed by **AJIADb9** with Claude Code (#PR).
+- Spools page, Spoolman card: the second line of a warning (what to do next) was drawn at reduced opacity and failed the 4.5:1 contrast check on the amber background in light themes; it is now drawn at full opacity. Found and fixed by **AJIADb9** with Claude Code (AJIADb9/centauri-carbon-2-community#1).
 
 - Plate-library action menus attach their outside-click and scroll guards before becoming visible, preventing an immediately scrolled menu from remaining open. Added a deterministic browser regression and Ember/Rose preference persistence checks. Implemented by **Neme77** (#453).
 
