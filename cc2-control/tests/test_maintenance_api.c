@@ -38,6 +38,8 @@ int main(void){
     assert(request("POST","/api/console/command","G28",0)==409);
     assert(request("PUT","/api/preferences","{}",0)==409);
     assert(request("POST","/api/rfid/action","scan",0)==409);
+    assert(request("POST","/api/rfid/lifecycle/action","cancel:1",0)==409);
+    assert(request("POST","/api/rfid/lifecycle/action","cancel:1",1)==403);
     assert(request("GET","/api/health","",0)==200);
     assert(request("HEAD","/api/health","",0)!=409);
     assert(request("POST","/api/control","system:emergency_stop",0)==202 && emergencies==1);

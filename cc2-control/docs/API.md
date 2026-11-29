@@ -1712,6 +1712,12 @@ None of these changes anything, and none asks for a LAN code.
 - `GET /api/mqtt-diagnostic` returns plain text: the Canvas discovery state (`disconnected`, `settling`,
   `discovering`, `complete` or `exhausted; use Sync`) with the MQTT connection and request counters, followed by the
   most recent MQTT messages the service kept, one per line. The kept messages start again when their buffer is full.
+- `GET /api/rfid/lifecycle` exposes `cancel_generation` as a decimal string in phase 1 when the pinned
+  coordinator supports staged cancellation. An empty string means the action is unavailable.
+  Send `cancel:<cancel_generation>` as the request body to `POST /api/rfid/lifecycle/action`.
+  HTTP 202 means the coordinator was started. Follow the lifecycle status through phase 9 and a complete
+  reboot to phase 10. The coordinator independently checks the journal generation, backup and fresh
+  cold/idle evidence. Cancellation has no Canvas firmware transfer.
 - `GET /api/rfid/lifecycle/scan-readiness`, `GET /api/rfid/lifecycle/restore-readiness` and
   `GET /api/rfid/lifecycle/host-restore-readiness` answer `200` with `{"ready":true}` or `{"ready":false}`, for the
   installer's RFID lifecycle check. All need the maintenance barrier and an idle, cold printer read natively

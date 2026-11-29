@@ -5,6 +5,7 @@ type Lifecycle = {
   installed: boolean
   metadata_valid: boolean
   phase: number
+  cancel_generation?: string
   busy: boolean
   result?: number
   reboot_required: boolean

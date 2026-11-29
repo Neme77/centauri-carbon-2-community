@@ -22,7 +22,8 @@ from test_stage_worker import fixture,put,spawn,MODULES,PATHS
 from test_post_boot import Server,Handler
 HERE=Path(__file__).resolve().parent
 sha=lambda b:hashlib.sha256(b).hexdigest()
-CASES=['install','cycle','bad-offset','cancel','guard-refused','wrong-phase','changed-worker','busy']
+ABORT_CASES = ('abort-staged', 'abort-guarded')
+CASES=['install','cycle','bad-offset','cancel','guard-refused','wrong-phase','changed-worker','busy',*ABORT_CASES]
 
 def crc(data):
     value=0xffff
@@ -89,8 +90,8 @@ class Canvas:
         except Exception as error:self.errors.append(repr(error))
     def close(self):self.stop.set();self.thread.join(timeout=3)
 
-def run():
-    stock=Path('/stock-canvas.bin').read_bytes();patched=stock[:0x88d4]+bytes.fromhex('22e000bf')+stock[0x88d8:]
+def run(architectures=None,cases=CASES):
+    stock=Path(os.environ.get('CC2_TEST_STOCK_CANVAS','/stock-canvas.bin')).read_bytes();patched=stock[:0x88d4]+bytes.fromhex('22e000bf')+stock[0x88d8:]
     flags=['-O2','-std=c11','-Wall','-Wextra','-Wpedantic','-Werror','-D_POSIX_C_SOURCE=200809L']
     count=0
     with tempfile.TemporaryDirectory(prefix='cc2-coordinated-flow-') as temporary:
@@ -100,8 +101,8 @@ def run():
         with Server(('127.0.0.1',0),Handler) as server:
             server.mode='host';http_thread=threading.Thread(target=server.serve_forever,daemon=True);http_thread.start()
             try:
-                for arch,compiler,extra,runner in [('host','gcc',[],[]),('arm','arm-linux-gnueabihf-gcc',['-static','-D_TIME_BITS=32','-D_FILE_OFFSET_BITS=32'],['qemu-arm'])]:
-                    for case in CASES:
+                for arch,compiler,extra,runner in architectures or [('host','gcc',[],[]),('arm','arm-linux-gnueabihf-gcc',['-static','-D_TIME_BITS=32','-D_FILE_OFFSET_BITS=32'],['qemu-arm'])]:
+                    for case in cases:
                         folder=root/f'{arch}-{case}'
                         component,tree,native,app,old,new,profile,fresh=fixture(folder,dummy_bytes,stock);folder.chmod(0o700)
                         boot_file=folder/'kernel-boot-id';put(boot_file,Path('/proc/sys/kernel/random/boot_id').read_bytes())
@@ -138,10 +139,59 @@ def run():
                             def invoke(action,timeout=30):
                                 return subprocess.run([*runner,coordinator,action],env=env,capture_output=True,text=True,timeout=timeout)
                             staged=invoke('--stage-host');assert staged.returncode==0,(arch,case,staged.stdout,staged.stderr)
-                            n.terminate();n.wait(timeout=5)
-                            n=spawn(native,[tree/p[1:] for p in MODULES[:3]]+[component/'libcc2-rfid.so']);processes.append(n)
-                            put(folder/'ready',struct.pack('<8sQQQII',b'CC2RF1\0\0',456,0,0,n.pid,1))
-                            put(boot_file,b'00000000-0000-0000-0000-000000000002\n')
+                            if case!='abort-staged':
+                                n.terminate();n.wait(timeout=5)
+                                n=spawn(native,[tree/p[1:] for p in MODULES[:3]]+[component/'libcc2-rfid.so']);processes.append(n)
+                                put(folder/'ready',struct.pack('<8sQQQII',b'CC2RF1\0\0',456,0,0,n.pid,1))
+                                put(boot_file,b'00000000-0000-0000-0000-000000000002\n')
+                            if case in ABORT_CASES:
+                                before=(component/'lifecycle').read_bytes()
+                                generation=int.from_bytes(before[24:32],'little')
+                                action=f'--abort-staged-host={generation}'
+                                targets=[tree/path[1:] for path in PATHS]
+                                original_modes=[path.stat().st_mode for path in targets]
+
+                                def still_staged():
+                                    assert (component/'lifecycle').read_bytes()==before
+                                    assert [path.read_bytes() for path in targets]==new
+                                    assert not memory.frames
+
+                                assert invoke(f'--abort-staged-host={generation+1}').returncode!=0
+                                still_staged()
+                                env['SC_CASE']='first-guard-refused'
+                                (folder/'fresh-count').unlink()
+                                assert invoke(action).returncode!=0
+                                still_staged()
+                                env['SC_CASE']='ready'
+                                put(component/'original-stock-44.bin',b'bad')
+                                assert invoke(action).returncode!=0
+                                still_staged()
+                                put(component/'original-stock-44.bin',stock)
+                                stopped=invoke(action)
+                                assert stopped.returncode==0,(arch,case,stopped.stdout,stopped.stderr)
+                                after=(component/'lifecycle').read_bytes()
+                                assert after[16]==9 and int.from_bytes(after[24:32],'little')==generation+1
+                                assert [path.read_bytes() for path in targets]==old
+                                assert [path.stat().st_mode for path in targets]==original_modes
+                                assert invoke(action).returncode!=0 and invoke('--advance').returncode==0
+                                assert (component/'lifecycle').read_bytes()==after
+                                assert json.loads(invoke('--status').stdout)['reboot_required']
+                                n.terminate();n.wait(timeout=5)
+                                n=spawn(native,[tree/p[1:] for p in MODULES]);processes.append(n)
+                                put(folder/'ready',struct.pack('<8sQQQII',b'CC2RF1\0\0',901,0,0,n.pid,1))
+                                put(boot_file,b'00000000-0000-0000-0000-000000000003\n')
+                                disabled=invoke('--advance')
+                                assert disabled.returncode==0,(arch,case,disabled.stdout,disabled.stderr)
+                                assert (component/'lifecycle').read_bytes()[16]==10
+                                assert invoke('--stage-host').returncode==0
+                                assert invoke(action).returncode!=0
+                                assert (component/'lifecycle').read_bytes()[16]==1
+                                assert [path.read_bytes() for path in targets]==new
+                                assert (component/'original-stock-44.bin').read_bytes()==stock
+                                assert not memory.frames and not memory.errors and not (component/'worker.lock').exists()
+                                assert n.poll() is None and a.poll() is None
+                                count+=1
+                                continue
                             if case!='install':
                                 verified=invoke('--verify-host-boot');assert verified.returncode==0,(arch,case,verified.stdout,verified.stderr)
                             before=(component/'lifecycle').read_bytes()
@@ -237,6 +287,6 @@ def run():
                                 if process.poll() is None:process.terminate()
                                 process.wait(timeout=5)
             finally:server.shutdown();http_thread.join(timeout=5)
-    print(f'PASS: {count} actual coordinator/transfer-worker host+ARM flows, PTY/RAM only; install, reboot verification, full restore, offset recovery, cancellation and preflight refusal')
+    print(f'PASS: {count} actual coordinator/transfer-worker flows, PTY/RAM only; qualified normal flow and staged-abort cases')
     return count
 if __name__=='__main__':run()

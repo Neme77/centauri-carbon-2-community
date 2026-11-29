@@ -2,6 +2,7 @@
  * Firmware/serial/recovery ownership stays entirely in that coordinator. */
 #ifndef CC2_RFID_LIFECYCLE_HTTP_H
 #define CC2_RFID_LIFECYCLE_HTTP_H
+#include "rfid_lifecycle_protocol.h"
 static struct {pid_t child;double next;unsigned failures;int result;uint64_t generation;} rfid_native_job;
 
 static int rn_reboot(rfid_runtime mode){
@@ -32,17 +33,48 @@ static int rn_strict_mapped(void){
     }
     fclose(file);return found;
 }
+static int rn_coordinator(rfid_runtime mode,char program[512]){
+    int n=snprintf(program,512,"%s/coordinator",CC2_BASE_API_ROOT);
+    if(n<1||n>=512)return -1;
+    int helper=open(program,O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
+    if(helper<0)return -1;
+    struct stat st;char digest[65];
+    if(fstat(helper,&st)||!S_ISREG(st.st_mode)||st.st_uid!=CC2_RFID_OWNER_UID||st.st_nlink!=1||
+       (st.st_mode&022)||!sha256_fd(helper,digest)||strcmp(digest,mode.coordinator)||lseek(helper,0,SEEK_SET)<0){
+        close(helper);return -1;
+    }
+    return helper;
+}
+static int rn_abort_supported(rfid_runtime mode){
+    /* Managed panel updates can retain an older independently pinned base API.
+     * Cache only a completed inspection of the qualified coordinator bytes. */
+    static char inspected[65];
+    static int supported;
+    if(!strcmp(inspected,mode.coordinator))return supported;
+    char path[512];int helper=rn_coordinator(mode,path);
+    if(helper<0)return 0;
+    const char option[]=CC2_RFID_ABORT_OPTION;
+    const size_t overlap=sizeof(option)-1;
+    char bytes[4096];size_t used=0;ssize_t got;
+    int found=0;
+    while((got=read(helper,bytes+used,sizeof(bytes)-used))>0){
+        used+=(size_t)got;
+        if(memmem(bytes,used,option,sizeof(option))){found=1;break;}
+        if(used>overlap){memmove(bytes,bytes+used-overlap,overlap);used=overlap;}
+    }
+    close(helper);
+    if(!found&&got<0)return 0;
+    memcpy(inspected,mode.coordinator,sizeof(inspected));supported=found;
+    return supported;
+}
 static int rn_start(const char *action){
     if(rfid_native_job.child)return 0;
     rfid_runtime mode=rfid_runtime_get(1);if(mode.mode!=1)return 0;
-    char path[512],program[512];int n=snprintf(program,sizeof(program),"%s/coordinator",CC2_BASE_API_ROOT);
-    if(n<1||(size_t)n>=sizeof(program))return 0;
-    int helper=open(program,O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);struct stat st;char digest[65];
+    char path[512],program[512];int helper=rn_coordinator(mode,program);
     if(helper<0)return 0;
-    int okay=!fstat(helper,&st)&&S_ISREG(st.st_mode)&&st.st_uid==CC2_RFID_OWNER_UID&&st.st_nlink==1&&
-        !(st.st_mode&022)&&sha256_fd(helper,digest)&&!strcmp(digest,mode.coordinator)&&lseek(helper,0,SEEK_SET)>=0;
-    struct rlimit limit;if(!okay||getrlimit(RLIMIT_NOFILE,&limit)||limit.rlim_cur>1048576){close(helper);return 0;}
-    n=snprintf(path,sizeof(path),"%s/application-action.log",CC2_RFID_NATIVE_ROOT);
+    struct rlimit limit;if(getrlimit(RLIMIT_NOFILE,&limit)||limit.rlim_cur>1048576){close(helper);return 0;}
+    struct stat st;int okay;
+    int n=snprintf(path,sizeof(path),"%s/application-action.log",CC2_RFID_NATIVE_ROOT);
     if(n<1||(size_t)n>=sizeof(path)){close(helper);return 0;}
     int log=open(path,O_WRONLY|O_CREAT|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK,0600);
     if(log<0){close(helper);return 0;}
@@ -94,9 +126,12 @@ static void rfid_native_tick(console_state *console){
 }
 static void rfid_native_status_response(int fd){
     rfid_runtime mode=rfid_runtime_get(0);
+    char generation[24]="";
+    if(mode.mode==1&&mode.phase==1&&rn_abort_supported(mode))
+        snprintf(generation,sizeof(generation),"%llu",(unsigned long long)mode.generation);
     char body[512];int n=snprintf(body,sizeof(body),
-        "{\"installed\":%s,\"metadata_valid\":%s,\"app_binding_sha256\":\"%s\",\"phase\":%d,\"generation\":%llu,\"busy\":%s,\"reboot_required\":%s,\"recovery_required\":%s,\"result\":%d,\"retry_required\":%s,\"activation_requested\":false,\"physical_flash_readback\":false}\n",
-        mode.mode?"true":"false",mode.mode==1?"true":"false",mode.app,mode.phase,(unsigned long long)mode.generation,
+        "{\"installed\":%s,\"metadata_valid\":%s,\"app_binding_sha256\":\"%s\",\"phase\":%d,\"generation\":%llu,\"cancel_generation\":\"%s\",\"busy\":%s,\"reboot_required\":%s,\"recovery_required\":%s,\"result\":%d,\"retry_required\":%s,\"activation_requested\":false,\"physical_flash_readback\":false}\n",
+        mode.mode?"true":"false",mode.mode==1?"true":"false",mode.app,mode.phase,(unsigned long long)mode.generation,generation,
         rfid_native_job.child?"true":"false",rn_reboot(mode)?"true":"false",
         mode.mode<0||mode.phase==-2||mode.phase==3||mode.phase==6?"true":"false",rfid_native_job.result,
         rfid_native_job.failures>=3||rn_resume_required(mode)?"true":"false");
@@ -104,6 +139,12 @@ static void rfid_native_status_response(int fd){
 }
 static void rfid_native_action_response(int fd,console_state *console,const char *body,size_t length){
     rfid_runtime mode=rfid_runtime_get(1);const char *action=NULL;
+    char abort_action[64],cancel_request[32];
+    int cancel_size=snprintf(cancel_request,sizeof(cancel_request),"cancel:%llu",(unsigned long long)mode.generation);
+    if(mode.mode==1&&mode.phase==1&&length==(size_t)cancel_size&&!memcmp(body,cancel_request,length)&&rn_abort_supported(mode)){
+        snprintf(abort_action,sizeof(abort_action),CC2_RFID_ABORT_OPTION "%llu",(unsigned long long)mode.generation);
+        action=abort_action;
+    }
     if(length==8&&!memcmp(body,"activate",8)&&(mode.phase==-1||mode.phase==1||mode.phase==10))action="--stage-host";
     if(length==6&&!memcmp(body,"resume",6)){
         action=rn_automatic(mode,mode.phase==1?rn_strict_mapped():0);

@@ -39,13 +39,16 @@ static void policy_tests(void) {
         for(unsigned mask=0;mask<2048;mask++) {
             struct cl_facts g={mask&1,mask&2,mask&4,mask&8,mask&16,mask&32,
                                mask&64,mask&128,mask&256,mask&512,mask&1024};
-            for(unsigned event=0;event<=CL_VERIFY_HOST_REMOVED;event++) {
+            for(unsigned event=0;event<=CL_ABORT_HOST_STAGED;event++) {
                 unsigned out=999;
                 int okay=cl_transition(phase,(enum cl_event)event,&g,&out);
+                if(event==CL_ABORT_HOST_STAGED)
+                    assert(okay==(phase==CL_HOST_STAGED && g.profile && g.backup && g.barrier && cl_idle(&g)));
                 if(!okay) {assert(out==999);continue;}
                 assert(cl_valid(out) && g.profile && g.backup && g.barrier);
                 if(out==CL_FILTER_INTENT) assert(phase==CL_HOST_READY && g.guard && cl_idle(&g));
-                if(out==CL_HOST_REMOVE_INTENT) assert(phase==CL_STOCK_VERIFIED && cl_idle(&g));
+                if(out==CL_HOST_REMOVE_INTENT)
+                    assert(cl_idle(&g) && (event==CL_ABORT_HOST_STAGED?phase==CL_HOST_STAGED:phase==CL_STOCK_VERIFIED));
                 if(out==CL_FILTER_ACKED || out==CL_STOCK_ACKED) assert(g.complete_ack);
                 if(out==CL_HOST_READY || out==CL_ACTIVE || out==CL_STOCK_VERIFIED)
                     assert(g.new_boot && g.guard && g.canvas && cl_idle(&g));

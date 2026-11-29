@@ -74,7 +74,9 @@ export const App = () => {
                 ? 'rfid.lifecycle_second_reboot'
                 : lifecycle?.phase === 7
                   ? 'rfid.lifecycle_restore_reboot'
-                  : 'rfid.lifecycle_reboot'
+                  : lifecycle?.phase === 9
+                    ? 'rfid.lifecycle_host_reboot'
+                    : 'rfid.lifecycle_reboot'
             )}
           </p>
         )}

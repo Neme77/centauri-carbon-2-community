@@ -115,27 +115,41 @@ static int vc_transfer(int install){
     puts("TRANSFER COMPLETE: durable protocol ACK; full idle-printer reboot required for verification. No physical flash readback is claimed.");
     return 0;
 }
-static int vc_remove_host(void){
+static int vc_remove_host(const char *abort_request){
+    int abort_staged=abort_request!=NULL;
+    if(abort_staged&&(geteuid()!=0||(getenv("LD_PRELOAD")&&*getenv("LD_PRELOAD"))))return 1;
+    signal(SIGINT,sc_signal);signal(SIGTERM,sc_signal);signal(SIGHUP,sc_signal);signal(SIGPIPE,SIG_IGN);umask(077);
     /* Removal is a separate explicit action, never a side effect of polling or
-     * a failed transfer. Stock ACK + a later verified boot must precede it. */
+     * a failed transfer. Phase 1 has never entered a Canvas transfer. All
+     * other fresh removals require stock ACK and a later verified boot. */
     struct maintenance_barrier barrier=MAINTENANCE_BARRIER_INIT;
     if(!maintenance_barrier_acquire(&barrier))return 1;
     struct cl_store store;struct cl_record record={0};struct tx_file files[8];memset(files,0,sizeof(files));
     struct sc_ready first={0},last={0};pid_t app=0,last_app=0;char boot[37]={0};
-    int okay=cl_store_open(&store,SC_BASE)&&cl_store_read(&store,&record)&&vc_profile_bound(&record)&&cl_profile(&store,&record)&&
-        (record.phase==CL_STOCK_VERIFIED||record.phase==CL_HOST_REMOVE_INTENT)&&vc_backup(&store)&&
-        (record.phase!=CL_STOCK_VERIFIED||vc_targets(&store))&&
+    int okay=cl_store_open(&store,SC_BASE)&&cl_store_read(&store,&record)&&
+        (abort_staged ? record.phase==CL_HOST_STAGED :
+          (record.phase==CL_STOCK_VERIFIED||record.phase==CL_HOST_REMOVE_INTENT));
+    if(okay&&abort_staged){
+        char expected[64];
+        snprintf(expected,sizeof(expected),CC2_RFID_ABORT_OPTION "%llu",(unsigned long long)record.generation);
+        okay=!strcmp(abort_request,expected);
+    }
+    okay=okay&&vc_profile_bound(&record)&&cl_profile(&store,&record)&&vc_backup(&store)&&
+        (record.phase==CL_HOST_REMOVE_INTENT||vc_targets(&store))&&
         (SC_IMMUTABLE_BOOT||sc_read_plan(&store,files))&&vc_boot(boot)&&
         sc_hash(SC_PREFIX "/opt/bin/run_printer.sh",SC_RUN_SHA)&&
         sc_one_process("cc2-control",SC_APP_PATH,SC_APP_SHA,&app);
     int strict=okay&&sc_native_profile(&first,1);
-    if(okay&&!strict)okay=(SC_IMMUTABLE_BOOT||record.phase==CL_HOST_REMOVE_INTENT)&&sc_native_profile(&first,0);
-    okay=okay&&vc_boot_observation(0)&&sc_native_profile(&last,strict)&&
+    if(okay&&!strict)okay=(abort_staged||SC_IMMUTABLE_BOOT||record.phase==CL_HOST_REMOVE_INTENT)&&sc_native_profile(&first,0);
+    /* Aborting is host-only; independently observe cold idle twice, even
+     * when the Canvas observation that would permit activation is missing. */
+    okay=okay&&(abort_staged?vc_transfer_observation(0):vc_boot_observation(0))&&sc_native_profile(&last,strict)&&
         sc_one_process("cc2-control",SC_APP_PATH,SC_APP_SHA,&last_app)&&
         app==last_app&&first.pid==last.pid&&first.nonce==last.nonce&&!sc_cancelled;
     if(okay){
-        struct cl_facts facts={.profile=1,.backup=1,.barrier=1,.idle=1,.cold=1,.guard=1,.canvas=1};
-        if(record.phase==CL_STOCK_VERIFIED)okay=cl_advance(&store,CL_REMOVE_HOST,&facts,boot);
+        struct cl_facts facts={.profile=1,.backup=1,.barrier=1,.idle=1,.cold=1};
+        if(abort_staged)okay=cl_advance(&store,CL_ABORT_HOST_STAGED,&facts,boot);
+        else if(record.phase==CL_STOCK_VERIFIED)okay=cl_advance(&store,CL_REMOVE_HOST,&facts,boot);
         else if(strict&&strcmp(record.boot,boot)){
             uint64_t previous=record.generation;
             if(previous==UINT64_MAX)okay=0;
@@ -146,7 +160,11 @@ static int vc_remove_host(void){
     for(unsigned i=0;i<8;i++)free((void*)files[i].bytes);
     cl_store_close(&store);
     if(!maintenance_barrier_release(&barrier))okay=0;
-    if(!okay){fprintf(stderr,"STOP: verified_stock_host_removal_incomplete; preserve snapshots and journal\n");return 1;}
+    if(!okay){
+        fprintf(stderr,"STOP: %s; preserve snapshots and journal\n",
+                abort_staged?"staged_host_abort_incomplete":"verified_stock_host_removal_incomplete");
+        return 1;
+    }
     puts(SC_IMMUTABLE_BOOT?
          "HOST RESTORED: stock boot recorded; complete idle reboot required. Original backup retained.":
          "HOST RESTORED: exact original eight startup files; complete idle reboot required. All legacy backups and the stock image remain preserved.");
@@ -167,7 +185,7 @@ static int vc_advance(void){
     case CL_ACTIVE:puts("LIFECYCLE ACTIVE: no transfer repeated.");return 0;
     case CL_STOCK_VERIFIED:puts("ORIGINAL VERIFIED: no automatic filter reinstall; host removal may be requested separately.");return 0;
     case CL_HOST_REMOVE_INTENT:
-        if(vc_remove_host())return 1;
+        if(vc_remove_host(NULL))return 1;
         if(!vc_summary_read(&summary))return 1;
         if(vc_needs_reboot(&summary)){puts("REBOOT REQUIRED: restored host profile must be observed on the next complete boot.");return 0;}
         return vc_verify_mode(CL_VERIFY_HOST_REMOVED,CL_HOST_REMOVE_INTENT,CL_DISABLED,1);

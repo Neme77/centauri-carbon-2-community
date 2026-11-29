@@ -202,6 +202,7 @@ const CanvasFirmware = () => {
   const lock = useRef(false)
   if (!data?.installed) return null
   const available = data.metadata_valid && !data.recovery_required && !data.reboot_required
+  const cancelGeneration = data.metadata_valid && !data.recovery_required && data.phase === 1 && data.cancel_generation
   const action =
     available &&
     (data.phase === 5
@@ -218,19 +219,21 @@ const CanvasFirmware = () => {
     ? 'rfid.lifecycle_recovery'
     : busy || data.busy
       ? 'rfid.lifecycle_working'
-      : data.reboot_required
-        ? null
-        : continueValidation
-          ? 'rfid.lifecycle_validation_ready'
-          : data.result === 1 || data.retry_required
-            ? 'rfid.lifecycle_action_failed'
-            : data.phase === 8
-              ? 'rfid.lifecycle_stock'
-              : data.phase === -1 || data.phase === 10
-                ? 'rfid.lifecycle_dormant'
-                : action
-                  ? null
-                  : 'rfid.lifecycle_waiting'
+      : cancelGeneration && data.result === 1
+        ? 'rfid.lifecycle_action_failed'
+        : data.reboot_required
+          ? null
+          : continueValidation
+            ? 'rfid.lifecycle_validation_ready'
+            : data.result === 1 || data.retry_required
+              ? 'rfid.lifecycle_action_failed'
+              : data.phase === 8
+                ? 'rfid.lifecycle_stock'
+                : data.phase === -1 || data.phase === 10
+                  ? 'rfid.lifecycle_dormant'
+                  : action
+                    ? null
+                    : 'rfid.lifecycle_waiting'
 
   const label =
     action === 'restore'
@@ -242,24 +245,26 @@ const CanvasFirmware = () => {
             ? 'rfid.lifecycle_continue_validation'
             : 'rfid.lifecycle_resume'
           : 'rfid.install_canvas_firmware'
-  const run = async () => {
-    if (!action || lock.current || data.busy || data.recovery_required || data.reboot_required) return
+  const run = async (selected: typeof action | 'cancel') => {
+    if (!selected || lock.current || data.busy || data.recovery_required) return
+    if (selected === 'cancel' ? !cancelGeneration : data.reboot_required) return
     lock.current = true
     setBusy(true)
     try {
       const confirmation =
-        action === 'restore'
-          ? 'rfid.lifecycle_restore_confirm'
-          : action === 'remove'
-            ? 'rfid.lifecycle_remove_confirm'
-            : action === 'activate'
-              ? 'rfid.lifecycle_activate_confirm'
-              : continueValidation
-                ? 'rfid.lifecycle_validation_confirm'
-                : 'rfid.lifecycle_confirm'
-      // Activation blocks printer changes until it completes and cannot be cancelled: warn, and focus Cancel.
-      if (!(await ask(t(confirmation), action === 'activate'))) return
-      await post('/api/rfid/lifecycle/action', action)
+        selected === 'cancel'
+          ? 'rfid.lifecycle_cancel_confirm'
+          : selected === 'restore'
+            ? 'rfid.lifecycle_restore_confirm'
+            : selected === 'remove'
+              ? 'rfid.lifecycle_remove_confirm'
+              : selected === 'activate'
+                ? 'rfid.lifecycle_activate_confirm'
+                : continueValidation
+                  ? 'rfid.lifecycle_validation_confirm'
+                  : 'rfid.lifecycle_confirm'
+      if (!(await ask(t(confirmation), selected === 'activate' || selected === 'cancel'))) return
+      await post('/api/rfid/lifecycle/action', selected === 'cancel' ? `cancel:${cancelGeneration}` : selected)
       await refreshRfidLifecycle()
     } catch (e) {
       notify(errText(e), 'error')
@@ -276,11 +281,18 @@ const CanvasFirmware = () => {
           {t(message)}
         </p>
       )}
-      {action && (
-        <Button disabled={busy || data.busy} onClick={() => void run()}>
-          {t(label)}
-        </Button>
-      )}
+      <div class="flex flex-wrap gap-2">
+        {action && (
+          <Button disabled={busy || data.busy} onClick={() => void run(action)}>
+            {t(label)}
+          </Button>
+        )}
+        {cancelGeneration && (
+          <Button disabled={busy || data.busy} onClick={() => void run('cancel')}>
+            {t('rfid.lifecycle_cancel')}
+          </Button>
+        )}
+      </div>
     </Card>
   )
 }

@@ -52,7 +52,7 @@ try {
  await page.locator('[data-rfid-apply]').click()
  await page.getByRole('button',{name:'Annulla',exact:true}).last().click()
  assert.deepEqual(await page.evaluate(()=>window.__RFID.actions),['scan'])
- await page.screenshot({path:'../../../../outputs/CC2-RFID-Panel-R1/rfid-preview.png',fullPage:true})
+ await page.screenshot({path:demo.folder+'/rfid-preview.png',fullPage:true})
  await page.locator('[data-rfid-apply]').click()
  await page.getByRole('button',{name:'Conferma',exact:true}).click()
  await page.waitForFunction(()=>window.__RFID.actions.length===2)
@@ -109,7 +109,7 @@ try {
  const firmware=page.locator('[data-canvas-firmware]')
  const install=firmware.getByRole('button',{name:labels['rfid.install_canvas_firmware'],exact:true})
  await install.click()
- // Activation has its own warning: what it blocks, that it cannot be cancelled, and Cancel holds the focus.
+ // Activation has its own warning: what it blocks, with Cancel focused.
  const activation=page.getByRole('dialog').last()
  await activation.waitFor()
  assert.equal((await activation.locator('p').first().textContent()).trim(),labels['rfid.lifecycle_activate_confirm'])
@@ -143,6 +143,32 @@ try {
   await page.waitForFunction(({action,count})=>window.__RFID_NATIVE.actions.length===count+1&&
    window.__RFID_NATIVE.actions.at(-1)===action,{action,count})
  }
+
+ const cancel=firmware.getByRole('button',{name:labels['rfid.lifecycle_cancel'],exact:true})
+ await page.evaluate(()=>Object.assign(window.__RFID_NATIVE,{phase:1,busy:false,reboot_required:true,cancel_generation:'',result:0}))
+ await notice.waitFor()
+ assert.equal(await cancel.count(),0)
+ await page.evaluate(()=>Object.assign(window.__RFID_NATIVE,{cancel_generation:'9007199254740993',busy:true}))
+ await cancel.waitFor()
+ assert.equal(await cancel.isEnabled(),false)
+ await page.evaluate(()=>{window.__RFID_NATIVE.busy=false})
+ const actionCount=await page.evaluate(()=>window.__RFID_NATIVE.actions.length)
+ await cancel.click()
+ const abortDialog=page.getByRole('dialog').last()
+ assert.equal((await abortDialog.locator('p').first().textContent()).trim(),labels['rfid.lifecycle_cancel_confirm'])
+ await page.waitForFunction(()=>document.activeElement?.closest('[role=dialog]')&&document.activeElement.textContent.trim()==='Annulla',null,{timeout:5000})
+ await page.keyboard.press('Enter')
+ await abortDialog.waitFor({state:'detached'})
+ assert.equal(await page.evaluate(()=>window.__RFID_NATIVE.actions.length),actionCount)
+ await cancel.click()
+ await page.getByRole('button',{name:'Conferma',exact:true}).click()
+ await page.waitForFunction(()=>window.__RFID_NATIVE.actions.at(-1)==='cancel:9007199254740993')
+ await page.evaluate(()=>Object.assign(window.__RFID_NATIVE,{phase:9,busy:false,cancel_generation:''}))
+ await cancel.waitFor({state:'detached'})
+ await notice.getByText(labels['rfid.lifecycle_host_reboot'],{exact:true}).waitFor()
+ await page.evaluate(()=>Object.assign(window.__RFID_NATIVE,{phase:10,reboot_required:false}))
+ await notice.waitFor({state:'detached'})
+ await install.waitFor()
 
  console.log('PASS RFID browser controls: scan/assignment/cancel guards, collapsed and reload-persistent reboot notice, explicit activation confirmation and one native action.')
 } finally {await browser.close();await demo.cleanup()}
