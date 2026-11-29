@@ -55,6 +55,13 @@ static void copy_program(const char *source,const char *target){
     char bytes[4096];ssize_t size;while((size=read(input,bytes,sizeof(bytes)))>0)assert(write(output,bytes,(size_t)size)==size);
     assert(!size&&!close(input)&&!close(output));
 }
+static void copy_abort_fixture(const char *source,const char *target){
+    copy_program(source,target);
+    /* Give the pinned ELF the exact NUL-terminated marker, regardless of compiler layout. */
+    const char marker[]=CC2_RFID_ABORT_OPTION;
+    int output=open(target,O_WRONLY|O_APPEND);
+    assert(output>=0&&write(output,marker,sizeof(marker))==(ssize_t)sizeof(marker)&&!close(output));
+}
 int main(int argc,char **argv){
     if(argc==2&&!strcmp(argv[1],CC2_RFID_ABORT_OPTION "3")){
         puts("abort generation 3");
@@ -98,7 +105,7 @@ int main(int argc,char **argv){
     fixture.phase=1;fixture.new_boot=0;
     rfid_native_status_response(-1);assert(strstr(reply_body,"\"cancel_generation\":\"\""));
     rfid_native_action_response(-1,&console,"cancel:3",8);assert(reply==409&&!rfid_native_job.child);
-    copy_program(argv[0],helper);fd=open(helper,O_RDONLY);
+    copy_abort_fixture(argv[0],helper);fd=open(helper,O_RDONLY);
     assert(fd>=0&&sha256_fd(fd,fixture.coordinator)&&!close(fd));
     rfid_native_status_response(-1);assert(strstr(reply_body,"\"cancel_generation\":\"3\""));
     for(int phase=-2;phase<11;phase++){
@@ -136,7 +143,7 @@ int main(int argc,char **argv){
     assert(lseek(fd,-1,SEEK_END)>=0&&write(fd,&changed,1)==1&&!close(fd));
     rfid_native_status_response(-1);
     assert(strstr(reply_body,"\"reboot_required\":false")&&strstr(reply_body,"\"host_restore_incomplete\":true"));
-    copy_program(argv[0],helper);
+    copy_abort_fixture(argv[0],helper);
     deadline=rfid_now()+10;
     do{
         rfid_native_tick(&console);rfid_native_status_response(-1);
