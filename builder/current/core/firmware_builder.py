@@ -79,8 +79,8 @@ def reqhash(p,h,label):
  if a!=h: raise RuntimeError(f"{label} SHA256 mismatch\n expected {h}\n actual   {a}")
  print(f"[OK] {label}: {a[:16]}...")
 
-CC2_CONTROL_SOURCE_COMMIT='180741e729c6b0719dd0315ae71914c7d51ee899'
-CC2_CONTROL_SOURCE_SHA256='6ef140204816135a099cbcec7be736e50a1ba22c304315bf4627b4d1a2892f6c'
+CC2_CONTROL_SOURCE_COMMIT='c6c02f9439b3711cf63de53e7a1395a852a691b0'
+CC2_CONTROL_SOURCE_SHA256='731a4cc211d84211412019ec5485693689b8e3217b6fd4c5ab6d0a9fa136854a'
 CC2_CONTROL_FILES=('cc2-control','web/index.html','defaults/material-presets.json','start.sh','launch.sh','cc2-control.init','cc2-configure')
 CC2_UPDATE_FILES=('cc2-update-worker', 'cc2-https-download', 'update-runner.sh', 'ca-bundle.pem', 'updater-trusted-key.json', 'THIRD_PARTY_NOTICES.txt')
 # Translation files are optional and open-ended (one per language), unlike the
