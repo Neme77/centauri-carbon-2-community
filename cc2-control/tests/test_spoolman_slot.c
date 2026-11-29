@@ -25,7 +25,13 @@ typedef struct {
     int weightless;      /* weightless: no weight at all, so the sync never imports it (it stays unlinked) */
     char slot[160];          /* the stored value of the slot key, as Spoolman keeps it (JSON text, e.g. "Canvas 1" in quotes); "" = none */
     char shelf[64];          /* another extra field, which must never change */
+    char slot2[160];         /* the stored value of fk.key2 (an earlier key), "" = none */
 } fk_spool;
+
+/* The field definitions, when a test lets the fake keep them (fk.reg_on): Spoolman's own rules for POST
+ * /api/v1/field/spool/{key} (the type and multi choice never change, choices are only added). */
+#define FK_FIELDS 6
+typedef struct { char key[80], name[80], type[16]; int multi, order, n; char choices[16][64]; char def[64]; } fk_field;
 
 static struct {
     pthread_mutex_t mu;
@@ -44,6 +50,11 @@ static struct {
     int patch_multi;         /* a PATCH carried more than the slot key, or something besides `extra` */
     char last_patch[512];
     char last_path[512];
+    char key2[80];           /* an earlier slot key the spools may still carry ("" = none) */
+    int reg_on;              /* the fake keeps the field definitions below and answers from them */
+    fk_field reg[FK_FIELDS];
+    int reg_n, field_posts, field_post_status;
+    char last_field_post[4096];
 } fk = {.mu = PTHREAD_MUTEX_INITIALIZER};
 
 #define FK_FIELDS_OK "[{\"name\":\"Shelf\",\"key\":\"shelf\",\"entity_type\":\"spool\",\"field_type\":\"text\",\"order\":0}," \
@@ -82,6 +93,7 @@ static int fk_spool_json(char *out, size_t cap, const fk_spool *s) {
     size_t used = 0;
     if (s->slot[0]) { fk_quote(q, sizeof(q), s->slot); used += (size_t)snprintf(extra + used, sizeof(extra) - used, "\"%s\":%s", fk.key, q); }
     if (s->shelf[0]) { fk_quote(q, sizeof(q), s->shelf); used += (size_t)snprintf(extra + used, sizeof(extra) - used, "%s\"shelf\":%s", used ? "," : "", q); }
+    if (s->slot2[0] && fk.key2[0]) { fk_quote(q, sizeof(q), s->slot2); used += (size_t)snprintf(extra + used, sizeof(extra) - used, "%s\"%s\":%s", used ? "," : "", fk.key2, q); }
     char extra_member[600] = "";
     if (!fk.no_extra) snprintf(extra_member, sizeof(extra_member), ",\"extra\":{%s}", extra);
     /* The filament's own `extra` carries the same key with another value: only the spool's own field counts. */
@@ -116,11 +128,16 @@ static void fk_patch(int fd, fk_spool *s, const char *body) {
         const char *value = json_skip_space(key_end, xe);
         assert(*value == ':'); value = json_skip_space(value + 1, xe);
         const char *value_end;
-        if (++members > 1 || strcmp(key, fk.key)) fk.patch_multi = 1;
-        if (strcmp(key, fk.key) && strcmp(key, "shelf")) { fk_reply(fd, 400, "{\"message\":\"Unknown extra field\"}", -1); return; }
+        int second = fk.key2[0] && !strcmp(key, fk.key2);
+        if (++members > 1 || (strcmp(key, fk.key) && !second)) fk.patch_multi = 1;
+        if (strcmp(key, fk.key) && !second && strcmp(key, "shelf")) { fk_reply(fd, 400, "{\"message\":\"Unknown extra field\"}", -1); return; }
+        const fk_field *def = NULL;
+        for (int i = 0; fk.reg_on && i < fk.reg_n; ++i) if (!strcmp(fk.reg[i].key, key)) def = &fk.reg[i];
+        if (fk.reg_on && !def) { fk_reply(fd, 400, "{\"message\":\"Unknown extra field\"}", -1); return; }
+        char *target = second ? s->slot2 : s->slot;
         if (!strncmp(value, "null", 4)) {
             if (fk.old_no_null) { fk_reply(fd, 422, "{\"detail\":\"none is not an allowed value\"}", -1); return; }
-            if (!fk.patch_ignore) s->slot[0] = 0;
+            if (!fk.patch_ignore) target[0] = 0;
             value_end = value + 4;
         } else {
             assert(*value == '"');
@@ -131,14 +148,84 @@ static void fk_patch(int fd, fk_spool *s, const char *body) {
             size_t sn = strlen(stored);
             assert(sn >= 2 && stored[0] == '"' && stored[sn - 1] == '"');
             snprintf(choice, sizeof(choice), "|%.*s|", (int)(sn - 2), stored + 1);
-            if (!strstr(fk.choices, choice)) { fk_reply(fd, 400, "{\"message\":\"Value is not a valid choice.\"}", -1); return; }
-            if (!fk.patch_ignore) snprintf(s->slot, sizeof(s->slot), "%s", stored);
+            int allowed = 0;
+            if (def) for (int i = 0; i < def->n; ++i) { char c[80]; snprintf(c, sizeof(c), "|%s|", def->choices[i]); allowed |= !strcmp(c, choice); }
+            else allowed = strstr(fk.choices, choice) != NULL;
+            if (!allowed) { fk_reply(fd, 400, "{\"message\":\"Value is not a valid choice.\"}", -1); return; }
+            if (!fk.patch_ignore) snprintf(target, 160, "%s", stored);
         }
         const char *p2 = json_skip_space(value_end, xe);
         p = p2 < xe && *p2 == ',' ? json_skip_space(p2 + 1, xe) : p2;
     }
     char out[2048];
     fk_spool_json(out, sizeof(out), s);
+    fk_reply(fd, 200, out, -1);
+}
+
+static size_t fk_fields_json(char *out, size_t cap) {
+    size_t at = (size_t)snprintf(out, cap, "[");
+    for (int i = 0; i < fk.reg_n; ++i) {
+        const fk_field *f = &fk.reg[i];
+        at += (size_t)snprintf(out + at, cap - at, "%s{\"name\":\"%s\",\"key\":\"%s\",\"entity_type\":\"spool\",\"field_type\":\"%s\",\"order\":%d",
+                               i ? "," : "", f->name, f->key, f->type, f->order);
+        if (f->def[0]) at += (size_t)snprintf(out + at, cap - at, ",\"default_value\":\"%s\"", f->def);
+        if (!strcmp(f->type, "choice")) {
+            at += (size_t)snprintf(out + at, cap - at, ",\"choices\":[");
+            for (int c = 0; c < f->n; ++c) at += (size_t)snprintf(out + at, cap - at, "%s\"%s\"", c ? "," : "", f->choices[c]);
+            at += (size_t)snprintf(out + at, cap - at, "],\"multi_choice\":%s", f->multi ? "true" : "false");
+        }
+        at += (size_t)snprintf(out + at, cap - at, "}");
+    }
+    at += (size_t)snprintf(out + at, cap - at, "]");
+    return at;
+}
+static fk_field *fk_reg_add(const char *key, const char *name, const char *type, int multi, const char *choices_bar) {
+    fk_field *f = &fk.reg[fk.reg_n++];
+    memset(f, 0, sizeof(*f));
+    snprintf(f->key, sizeof(f->key), "%s", key); snprintf(f->name, sizeof(f->name), "%s", name);
+    snprintf(f->type, sizeof(f->type), "%s", type); f->multi = multi; f->order = fk.reg_n;
+    for (const char *c = choices_bar; c && *c;) {
+        const char *bar = strchr(c, '|'); size_t n = bar ? (size_t)(bar - c) : strlen(c);
+        if (n) { memcpy(f->choices[f->n], c, n); f->choices[f->n++][n] = 0; }
+        c = bar ? bar + 1 : c + n;
+    }
+    return f;
+}
+/* POST /api/v1/field/spool/{key}: add the field, or update it as Spoolman does. */
+static void fk_field_post(int fd, const char *key, const char *body) {
+    fk.field_posts++;
+    snprintf(fk.last_field_post, sizeof(fk.last_field_post), "%s", body);
+    if (fk.field_post_status) { fk_reply(fd, fk.field_post_status, "{\"message\":\"no\"}", -1); return; }
+    const char *end = body + strlen(body), *root = json_skip_space(body, end), *re = json_container_end(root, end);
+    assert(re);
+    fk_field nf; memset(&nf, 0, sizeof(nf));
+    const char *t; int n;
+    assert(json_member_raw_string(root, re, "name", &t, &n) && n > 0 && n < 80); memcpy(nf.name, t, (size_t)n);
+    assert(json_member_raw_string(root, re, "field_type", &t, &n) && n < 16); memcpy(nf.type, t, (size_t)n);
+    if (json_member_raw_string(root, re, "default_value", &t, &n) && n < 64) memcpy(nf.def, t, (size_t)n);
+    (void)spools_bool_member(root, re, "multi_choice", &nf.multi);
+    int order = 0; if (json_member_int(root, re, "order", &order)) nf.order = order;
+    const char *ce, *ch = json_member_object(root, re, "choices", '[', &ce);
+    for (const char *c = ch ? json_skip_space(ch + 1, ce) : NULL; c && c < ce && *c == '"';) {
+        const char *c_end = json_string_end(c, ce);
+        snprintf(nf.choices[nf.n++], 64, "%.*s", (int)(c_end - c - 2), c + 1);
+        c = json_skip_space(c_end, ce); if (c < ce && *c == ',') c = json_skip_space(c + 1, ce);
+    }
+    snprintf(nf.key, sizeof(nf.key), "%s", key);
+    fk_field *old = NULL;
+    for (int i = 0; i < fk.reg_n; ++i) if (!strcmp(fk.reg[i].key, key)) old = &fk.reg[i];
+    if (old) {
+        if (strcmp(old->type, nf.type)) { fk_reply(fd, 400, "{\"message\":\"Field type cannot be changed.\"}", -1); return; }
+        if (old->multi != nf.multi) { fk_reply(fd, 400, "{\"message\":\"Multi choice cannot be changed.\"}", -1); return; }
+        for (int i = 0; i < old->n; ++i) {
+            int kept = 0;
+            for (int j = 0; j < nf.n; ++j) kept |= !strcmp(old->choices[i], nf.choices[j]);
+            if (!kept) { fk_reply(fd, 400, "{\"message\":\"Cannot remove existing choices.\"}", -1); return; }
+        }
+        *old = nf;
+    } else fk.reg[fk.reg_n++] = nf;
+    static char out[8192];
+    fk_fields_json(out, sizeof(out));
     fk_reply(fd, 200, out, -1);
 }
 
@@ -193,7 +280,12 @@ static void *fk_server(void *unused) {
         const char *api = strstr(req, "/api/v1/");
         if (!strncmp(req, "GET ", 4) && api && !strncmp(api, "/api/v1/field/spool", 19)) {
             fk.field_gets++;
-            fk_reply(fd, 200, fk.fields, -1);
+            if (fk.reg_on) { static char out[8192]; fk_fields_json(out, sizeof(out)); fk_reply(fd, 200, out, -1); }
+            else fk_reply(fd, 200, fk.fields, -1);
+        } else if (!strncmp(req, "POST ", 5) && api && !strncmp(api, "/api/v1/field/spool/", 20)) {
+            char key[80]; size_t kn = strcspn(api + 20, " ?"); if (kn > 79) kn = 79;
+            memcpy(key, api + 20, kn); key[kn] = 0;
+            fk_field_post(fd, key, body);
         } else if (!strncmp(req, "GET ", 4) && api && (!strncmp(api, "/api/v1/spool?", 14) || !strncmp(api, "/api/v1/spool ", 14))) {
             fk.lists++;
             int delay = fk.list_delay_ms;
@@ -224,6 +316,7 @@ static void fk_start(void) {
     fk.patch_status = fk.patch_ignore = fk.old_no_null = fk.no_extra = 0;
     fk.patches = fk.field_gets = fk.lists = fk.gets = fk.other = fk.patch_multi = 0;
     fk.last_patch[0] = fk.last_path[0] = 0;
+    fk.key2[0] = 0; fk.reg_on = fk.reg_n = fk.field_posts = fk.field_post_status = 0; fk.last_field_post[0] = 0;
     pthread_mutex_unlock(&fk.mu);
     fk.list_delay_ms = 0;
     fk.stop = 0; fk.bound = 0;
@@ -711,6 +804,237 @@ static void test_no_extra_object_is_not_guessed(void) {
     puts("PASS: a spool read without its extra object is not written: what it holds is unknown");
 }
 
+
+/* ---- the printer name, renaming, a new key, creating the field ------------------------------------------------ */
+
+static char prefs_path[64];
+static void prefs_setup(void) {
+    snprintf(prefs_path, sizeof(prefs_path), "prefs-slot-test-%ld.json", (long)getpid());
+    ui_preferences_path = prefs_path; unlink(prefs_path);
+    printer_name_load();
+}
+static void prefs_get_handler(int fd, const char *b, size_t l) { (void)b; (void)l; preferences_get_response(fd); }
+static void system_info_handler(int fd, const char *b, size_t l) { (void)b; (void)l; system_info_response(fd, NULL); }
+static void field_handler(int fd, const char *b, size_t l) { (void)b; (void)l; spoolman_slot_field_response(fd); }
+static int prefs_put(const char *json) { return call(preferences_put_response, json); }
+static void wait_field(void) {
+    for (int i = 0; i < 4000; ++i) {
+        pthread_mutex_lock(&spoolman_field_mutex); int busy = spoolman_field_busy; pthread_mutex_unlock(&spoolman_field_mutex);
+        if (!busy) return;
+        sleep_ms(5);
+    }
+    assert(!"field worker did not finish");
+}
+static int file_has(const char *path, const char *text) {
+    FILE *f = fopen(path, "rb"); if (!f) return 0;
+    char body[2048]; size_t n = fread(body, 1, sizeof(body) - 1, f); fclose(f); body[n] = 0;
+    return strstr(body, text) != NULL;
+}
+#define LABELS_BAR(n) n " Canvas 1|" n " Canvas 2|" n " Canvas 3|" n " Canvas 4|" n " External"
+
+static void test_printer_name_setting(void) {
+    prefs_setup();
+    setup_printer();                     /* the library is there: a rename retires the old labels */
+    assert(!strcmp(printer_name_get(), "CC2"));
+    assert(call(prefs_get_handler, "") == 200 && strstr(response, "\"printer_name\":\"CC2\""));
+    assert(prefs_put("{\"printer_name\": \"Farm 07 left\"}") == 200 && !strcmp(printer_name_get(), "Farm 07 left"));
+    assert(file_has(prefs_path, "\"printer_name\":\"Farm 07 left\""));
+    assert(call(prefs_get_handler, "") == 200 && strstr(response, "\"printer_name\":\"Farm 07 left\""));
+    assert(call(system_info_handler, "") == 200 && strstr(response, "\"printer_name\":\"Farm 07 left\""));
+    /* The old name's labels are to be removed under the key in use. */
+    assert(spools.slot_retired_count == 1 && !strcmp(spools.slot_retired[0].name, "CC2") && !strcmp(spools.slot_retired[0].key, "cc2_slot"));
+    static const char *const bad[] = {"{\"printer_name\":\" lead\"}", "{\"printer_name\":\"trail \"}", "{\"printer_name\":\"a\\\"b\"}",
+        "{\"printer_name\":\"\"}", "{\"printer_name\":\"<b>\"}", "{\"printer_name\":\"twenty-five characters xx\"}", "{\"printer_name\":\"a  b\"}",
+        "{\"printer_name\":7}"};
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) {
+        assert(prefs_put(bad[i]) == 400);
+        assert(!strcmp(printer_name_get(), "Farm 07 left"));
+    }
+    /* Other preferences keep it; the default is not written, so the file is what older versions know. */
+    assert(prefs_put("{\"theme\":\"light\"}") == 200 && !strcmp(printer_name_get(), "Farm 07 left"));
+    assert(prefs_put("{\"printer_name\":\"CC2\"}") == 200 && !strcmp(printer_name_get(), "CC2") && !file_has(prefs_path, "printer_name"));
+    assert(spools.slot_retired_count == 2);       /* Farm 07 left's labels go too */
+    /* Backups: the name is carried when it is not the default, checked, and otherwise left out. */
+    char out[512];
+    const char *with = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
+                       "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"printer_name\":\"Left\"}";
+    assert(bk_preferences(with, with + strlen(with), out) && strstr(out, "\"printer_name\":\"Left\""));
+    const char *plain = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
+                        "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"printer_name\":\"CC2\"}";
+    assert(bk_preferences(plain, plain + strlen(plain), out) && !strstr(out, "printer_name"));
+    const char *bad_name = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
+                           "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"printer_name\":\"a/b\"}";
+    assert(!bk_preferences(bad_name, bad_name + strlen(bad_name), out));
+    /* The retired pairs survive a restart; an old library without them loads with none. */
+    assert(spools_save() == 0);
+    spools_load();
+    assert(spools_available && spools.slot_retired_count == 2 && !strcmp(spools.slot_retired[1].name, "Farm 07 left"));
+    unlink(prefs_path); teardown();
+    puts("PASS: printer name: saved with the preferences (not written when default), checked, in GET /api/preferences and /api/v1/system/info, in backups only when set; a rename retires the old labels");
+}
+
+static void test_rename_moves_labels(void) {
+    prefs_setup();
+    fk_start();
+    pthread_mutex_lock(&fk.mu);
+    fk.reg_on = 1;
+    fk_reg_add("cc2_slot", "CC2 slot", "choice", 0, LABELS_BAR("CC2") "|" LABELS_BAR("Right") "|Dryer");
+    pthread_mutex_unlock(&fk.mu);
+    fk_add(1, "\"CC2 Canvas 1\"", "\"A\""); fk_add(2, "\"CC2 Canvas 2\"", ""); fk_add(3, "\"Right Canvas 3\"", "");
+    fk_spool *loose = fk_add(9, "\"CC2 External\"", ""); loose->weightless = 1;
+    setup_printer();
+    spool_entry *a = add_linked("aaaaaaaaaaaaaaa1", "1");
+    add_linked("aaaaaaaaaaaaaaa2", "2"); add_linked("aaaaaaaaaaaaaaa3", "3");
+    put_in(0, a);
+    cycle();
+    /* 2 is in no slot and holds this printer's label: removed. 3 holds another printer's label: kept. 9 is not linked: removed. */
+    assert(fk_slot_is(1, "\"CC2 Canvas 1\"") && fk_slot_is(2, "") && fk_slot_is(3, "\"Right Canvas 3\"") && fk_slot_is(9, ""));
+    pthread_mutex_lock(&fk.mu); snprintf(fk_find(9)->slot, 160, "\"CC2 External\""); pthread_mutex_unlock(&fk.mu);
+    /* Renamed: the field has no "Left" choices yet, so nothing is written and the card says which choice is missing. */
+    assert(prefs_put("{\"printer_name\":\"Left\"}") == 200 && spools.slot_retired_count == 1);
+    fk_zero_counts(); cycle();
+    assert(fk_count(&fk.patches) == 0 && slot_result_is("choice_missing") && strstr(response, "\"choice\":\"Left Canvas 1\"") &&
+           strstr(response, "\"name\":\"Left\",\"labels\":[\"Left Canvas 1\""));
+    /* Create field in Spoolman: the five Left labels are added, the CC2 and Right ones kept. */
+    assert(call(field_handler, "") == 202);
+    wait_field();
+    assert(slot_result_is("choice_missing") && strstr(response, "\"create\":{\"busy\":false,\"result\":\"updated\",\"http\":200,\"added\":5}"));
+    pthread_mutex_lock(&fk.mu);
+    assert(fk.field_posts == 1 && fk.reg_n == 1 && fk.reg[0].n == 16 && !strcmp(fk.reg[0].choices[0], "CC2 Canvas 1") &&
+           !strcmp(fk.reg[0].choices[10], "Dryer") && !strcmp(fk.reg[0].choices[11], "Left Canvas 1") && !strcmp(fk.reg[0].name, "CC2 slot"));
+    pthread_mutex_unlock(&fk.mu);
+    /* The next tick starts a cycle at once: the spool in tray 1 gets the new label, the old name's values go, another
+     * printer's stay; then nothing is left of the old name and it is taken off the list. */
+    fk_zero_counts();
+    spoolman_tick(virtual_now + 2);
+    wait_worker();
+    spoolman_tick(virtual_now + 3);
+    assert(fk_slot_is(1, "\"Left Canvas 1\"") && fk_slot_is(9, "") && fk_slot_is(3, "\"Right Canvas 3\"") && fk_count(&fk.patches) == 2);
+    assert(spools.slot_retired_count == 0 && slot_result_is("ok"));
+    fk_zero_counts(); cycle();
+    assert(fk_count(&fk.patches) == 0);
+    /* Asked again with everything there: nothing to add, nothing sent. */
+    assert(call(field_handler, "") == 202); wait_field();
+    assert(slot_result_is("ok") && strstr(response, "\"result\":\"already\"") && fk_count(&fk.field_posts) == 1);
+    fk_finish(); unlink(prefs_path); teardown();
+    puts("PASS: a renamed printer: missing choices told, Create field adds them (old ones kept), the next cycle writes the new labels and removes the old name's, another printer's labels stay");
+}
+
+static void test_key_change_moves_values(void) {
+    prefs_setup();
+    fk_start();
+    pthread_mutex_lock(&fk.mu);
+    fk.reg_on = 1;
+    fk_reg_add("cc2_slot", "CC2 slot", "choice", 0, LABELS_BAR("CC2") "|" LABELS_BAR("Right"));
+    pthread_mutex_unlock(&fk.mu);
+    fk_add(1, "", ""); fk_add(2, "\"Right Canvas 1\"", ""); fk_add(3, "", "");
+    setup_printer();
+    spool_entry *a = add_linked("aaaaaaaaaaaaaaa1", "1");
+    add_linked("aaaaaaaaaaaaaaa2", "2"); add_linked("aaaaaaaaaaaaaaa3", "3");
+    put_in(SPOOL_EXTERNAL, a);
+    cycle();
+    assert(fk_slot_is(1, "\"CC2 External\""));
+    /* A new key: the fake now answers the old key's values as the second one. */
+    assert(call(spoolman_config_response, "slot_key=printer_two") == 200);
+    assert(spools.slot_retired_count == 1 && !strcmp(spools.slot_retired[0].key, "cc2_slot") && !strcmp(spools.slot_retired[0].name, "CC2"));
+    pthread_mutex_lock(&fk.mu);
+    snprintf(fk.key, sizeof(fk.key), "printer_two"); snprintf(fk.key2, sizeof(fk.key2), "cc2_slot");
+    for (int i = 0; i < fk.n; ++i) { memcpy(fk.sp[i].slot2, fk.sp[i].slot, sizeof(fk.sp[i].slot2)); fk.sp[i].slot[0] = 0; }
+    pthread_mutex_unlock(&fk.mu);
+    /* Spoolman has no field printer_two yet: told, nothing written, not even the old values removed. */
+    fk_zero_counts(); cycle();
+    assert(fk_count(&fk.patches) == 0 && slot_result_is("field_missing") && strstr(response, "\"key\":\"printer_two\""));
+    assert(call(field_handler, "") == 202); wait_field();
+    assert(strstr(status_json(), "\"create\":{\"busy\":false,\"result\":\"created\",\"http\":200,\"added\":5}"));
+    pthread_mutex_lock(&fk.mu);
+    assert(fk.reg_n == 2 && !strcmp(fk.reg[1].key, "printer_two") && !strcmp(fk.reg[1].type, "choice") && !fk.reg[1].multi &&
+           fk.reg[1].n == 5 && !strcmp(fk.reg[1].choices[4], "CC2 External") && !strcmp(fk.reg[1].name, "CC2 slot"));
+    pthread_mutex_unlock(&fk.mu);
+    fk_zero_counts();
+    spoolman_tick(virtual_now + 2); wait_worker(); spoolman_tick(virtual_now + 3);
+    /* The value moves: set under the new key, removed under the old one; another printer's stays. */
+    assert(fk_slot_is(1, "\"CC2 External\""));
+    pthread_mutex_lock(&fk.mu);
+    assert(!fk_find(1)->slot2[0] && !strcmp(fk_find(2)->slot2, "\"Right Canvas 1\""));
+    pthread_mutex_unlock(&fk.mu);
+    assert(fk_count(&fk.patches) == 2 && spools.slot_retired_count == 0);
+    fk_zero_counts(); cycle();
+    assert(fk_count(&fk.patches) == 0);
+    fk_finish(); unlink(prefs_path); teardown();
+    puts("PASS: a new key: Create field makes it, the values move to it and are removed under the old key; another printer's values stay");
+}
+
+static void test_retired_key_without_field_is_dropped(void) {
+    prefs_setup();
+    fk_start();
+    pthread_mutex_lock(&fk.mu);
+    fk.reg_on = 1;
+    fk_reg_add("cc2_slot", "CC2 slot", "choice", 0, LABELS_BAR("CC2"));
+    snprintf(fk.key2, sizeof(fk.key2), "gone_key");
+    pthread_mutex_unlock(&fk.mu);
+    fk_add(1, "", "");
+    setup_printer();
+    put_in(0, add_linked("aaaaaaaaaaaaaaa1", "1"));
+    spoolman_slot_identity_changed("gone_key", "CC2");
+    cycle();
+    /* The field of the earlier key is gone in Spoolman (with its values): nothing to remove, the pair is dropped. */
+    assert(fk_slot_is(1, "\"CC2 Canvas 1\"") && fk_count(&fk.patches) == 1 && spools.slot_retired_count == 0);
+    fk_finish(); unlink(prefs_path); teardown();
+    puts("PASS: an earlier key whose field Spoolman no longer has is dropped without a write");
+}
+
+static void test_create_field_answers(void) {
+    prefs_setup();
+    fk_start();
+    setup_printer();
+    pthread_mutex_lock(&fk.mu); fk.reg_on = 1; pthread_mutex_unlock(&fk.mu);
+    /* No field: a single choice field with the five labels. */
+    assert(call(field_handler, "") == 202); wait_field();
+    assert(strstr(status_json(), "\"create\":{\"busy\":false,\"result\":\"created\",\"http\":200,\"added\":5}"));
+    pthread_mutex_lock(&fk.mu);
+    assert(strstr(fk.last_field_post, "\"field_type\":\"choice\"") && strstr(fk.last_field_post, "\"multi_choice\":false") &&
+           strstr(fk.last_field_post, "\"choices\":[\"CC2 Canvas 1\",\"CC2 Canvas 2\",\"CC2 Canvas 3\",\"CC2 Canvas 4\",\"CC2 External\"]"));
+    /* An existing field with choices of its own, a default and an order: kept as they are, the missing labels added. */
+    fk.reg_n = 0;
+    fk_field *f = fk_reg_add("cc2_slot", "Where", "choice", 0, "Shelf|CC2 Canvas 2");
+    snprintf(f->def, sizeof(f->def), "\\\"Shelf\\\""); f->order = 7;
+    pthread_mutex_unlock(&fk.mu);
+    assert(call(field_handler, "") == 202); wait_field();
+    assert(strstr(status_json(), "\"result\":\"updated\",\"http\":200,\"added\":4"));
+    pthread_mutex_lock(&fk.mu);
+    assert(strstr(fk.last_field_post, "\"name\":\"Where\"") && strstr(fk.last_field_post, "\"order\":7") &&
+           strstr(fk.last_field_post, "\"default_value\":\"\\\"Shelf\\\"\"") &&
+           strstr(fk.last_field_post, "\"choices\":[\"Shelf\",\"CC2 Canvas 2\",\"CC2 Canvas 1\",\"CC2 Canvas 3\",\"CC2 Canvas 4\",\"CC2 External\"]"));
+    assert(fk.reg[0].n == 6 && !strcmp(fk.reg[0].choices[0], "Shelf"));
+    /* A field of another type, or a multiple choice one: told, nothing sent. */
+    fk.reg_n = 0; fk_reg_add("cc2_slot", "Where", "text", 0, NULL); fk.field_posts = 0;
+    pthread_mutex_unlock(&fk.mu);
+    assert(call(field_handler, "") == 202); wait_field();
+    assert(strstr(status_json(), "\"result\":\"field_type\"") && fk_count(&fk.field_posts) == 0);
+    pthread_mutex_lock(&fk.mu); fk.reg_n = 0; fk_reg_add("cc2_slot", "Where", "choice", 1, "A"); pthread_mutex_unlock(&fk.mu);
+    assert(call(field_handler, "") == 202); wait_field();
+    assert(strstr(status_json(), "\"result\":\"field_type\"") && fk_count(&fk.field_posts) == 0);
+    /* Spoolman refuses: told with the status. */
+    pthread_mutex_lock(&fk.mu); fk.reg_n = 0; fk.field_post_status = 400; pthread_mutex_unlock(&fk.mu);
+    assert(call(field_handler, "") == 202); wait_field();
+    assert(strstr(status_json(), "\"result\":\"refused\",\"http\":400"));
+    /* Refusals of the request itself. */
+    spools.spoolman_enabled = 0;
+    assert(call(field_handler, "") == 409 && strstr(response, "\"code\":\"spoolman_off\""));
+    spools.spoolman_enabled = 1; spools.spoolman_url[0] = 0;
+    assert(call(field_handler, "") == 400 && strstr(response, "\"code\":\"spoolman_no_url\""));
+    /* Spoolman down: failed. */
+    fk_finish();
+    snprintf(spools.spoolman_url, sizeof(spools.spoolman_url), "http://127.0.0.1:%d", fk.port);
+    assert(call(field_handler, "") == 202); wait_field();
+    assert(strstr(status_json(), "\"result\":\"failed\""));
+    /* A result for another server is not shown. */
+    assert(call(spoolman_config_response, "url=http://127.0.0.1:1") == 200);
+    assert(strstr(status_json(), "\"create\":{\"busy\":false,\"result\":\"none\""));
+    unlink(prefs_path); teardown();
+    puts("PASS: Create field: a new single choice field with the five labels; an existing one keeps name, order, default and choices and gets the missing labels; wrong type, refusal, down, disabled and no address are told");
+}
+
 int main(void) {
     setvbuf(stdout, NULL, _IOLBF, 1024);
     spools_clock = clock_fake; spools_wall = wall_fake;
@@ -726,5 +1050,10 @@ int main(void) {
     test_settings_endpoint_and_persistence();
     test_worst_case_request_fits();
     test_no_extra_object_is_not_guessed();
+    test_printer_name_setting();
+    test_rename_moves_labels();
+    test_key_change_moves_values();
+    test_retired_key_without_field_is_dropped();
+    test_create_field_answers();
     return 0;
 }
