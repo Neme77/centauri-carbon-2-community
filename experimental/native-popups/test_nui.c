@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/* Host test of nui.c with a small fake LVGL and fixture HTTP replies. */
-#define NUI_TEST 1
-#include "nui.c"
-
+/* Host test of nui.c with a small fake LVGL, and a fake CC2 Control behind fake
+ * sockets so that the production HTTP code runs unchanged. */
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define NUI_TEST 1
+#include "nui.c"
 
 /* ---------- fake LVGL ---------- */
 
@@ -91,25 +94,88 @@ static const char *PLATES =
     "\"plates\":[{\"id\":\"p1\",\"name\":\"Textured PEI\",\"side\":\"A\",\"measure\":\"m2\",\"measures\":["
     "{\"id\":\"m1\",\"temp\":60,\"nozzle\":\"n1\"},{\"id\":\"m2\",\"temp\":100,\"nozzle\":\"n1\"},{\"id\":\"m3\",\"temp\":80,\"nozzle\":\"n2\"}]},"
     "{\"id\":\"p2\",\"name\":\"Smooth \\\"B\\\"\",\"side\":\"B\",\"measures\":[]}]}";
+/* What CC2 Control 1.2.30 answers when the chosen mesh is not loaded yet. */
+static const char *MOUNT_NEEDS_RESTART =
+    "{\"ok\":false,\"reboot_required\":true,\"error\":\"Writing this mesh to the printer needs a printer restart\"}";
 static const char *printer_status = "Idle";
-static char printer_json[128], last_post[256], last_body[256];
+static char last_post[256], last_body[256];
 static int posts, post_code = 200;
 static const char *post_reply = "{}";
 
-const char *nui_test_get(const char *path) {
-    if (!strcmp(path, "/api/plates")) return PLATES;
-    if (!strcmp(path, "/api/printer")) {
-        snprintf(printer_json, sizeof(printer_json), "{\"machine\":{\"status_name\":\"%s\"}}", printer_status);
-        return printer_json;
-    }
-    return NULL;
+/* ---------- fake sockets: one connection at a time to a fake CC2 Control ---------- */
+
+enum { FD = 7 };
+static struct { int open, connected; char req[2048]; size_t reqn; char resp[8192]; size_t respn, off; int answered; } conn;
+static int nsockets, nconnects, nwrites, ncloses;
+static int fail_socket_at, fail_connect_at, fail_write_at; /* 1-based call numbers; 0 = never */
+static const char *raw_reply;                              /* served verbatim instead of a fixture */
+static size_t read_chunk = 7;                              /* short reads exercise the read loop */
+static size_t fail_malloc_size;                            /* the next malloc of this size fails */
+
+int nui_test_socket(int d, int t, int p) {
+    assert(d == AF_INET && (t & SOCK_STREAM) && p == 0 && !conn.open);
+    if (++nsockets == fail_socket_at) return -1;
+    memset(&conn, 0, sizeof(conn));
+    conn.open = 1;
+    return FD;
 }
-int nui_test_post(const char *path, const char *body, char *reply, size_t cap) {
-    posts++;
-    snprintf(last_post, sizeof(last_post), "%s", path);
-    snprintf(last_body, sizeof(last_body), "%s", body);
-    snprintf(reply, cap, "%s", post_reply);
-    return post_code;
+int nui_test_setsockopt(int s, int lvl, int opt, const void *v, unsigned l) {
+    assert(s == FD && conn.open && lvl == SOL_SOCKET && v && l > 0); (void)opt; return 0;
+}
+int nui_test_connect(int s, const void *a, unsigned l) {
+    const uint8_t *b = a;
+    assert(s == FD && conn.open && l == 16 && b[2] == 0x1f && b[3] == 0x91 && b[4] == 127 && b[7] == 1);
+    if (++nconnects == fail_connect_at) return -1;
+    conn.connected = 1;
+    return 0;
+}
+long nui_test_write(int fd, const void *b, size_t n) {
+    assert(fd == FD && conn.connected && !conn.answered);
+    if (++nwrites == fail_write_at) return -1;
+    assert(conn.reqn + n < sizeof(conn.req));
+    memcpy(conn.req + conn.reqn, b, n); conn.reqn += n; conn.req[conn.reqn] = 0;
+    return (long)n;
+}
+/* The fake server: checks the request, then picks the fixture reply. */
+static void answer(void) {
+    char method[8], path[64];
+    assert(sscanf(conn.req, "%7s %63s HTTP/1.0\r\n", method, path) == 2);
+    assert(strstr(conn.req, "\r\nX-CC2-Request: 1\r\n"));
+    const char *body = strstr(conn.req, "\r\n\r\n");
+    assert(body); body += 4;
+    const char *cl = strstr(conn.req, "Content-Length: ");
+    assert(cl && strtoul(cl + 16, NULL, 10) == strlen(body));
+    int code = 404; char json[1024] = "{}";
+    if (!strcmp(method, "GET") && !strcmp(path, "/api/plates")) { code = 200; snprintf(json, sizeof(json), "%s", PLATES); }
+    else if (!strcmp(method, "GET") && !strcmp(path, "/api/printer")) {
+        code = 200; snprintf(json, sizeof(json), "{\"machine\":{\"status_name\":\"%s\"}}", printer_status);
+    } else if (!strcmp(method, "POST")) {
+        posts++;
+        snprintf(last_post, sizeof(last_post), "%s", path);
+        snprintf(last_body, sizeof(last_body), "%s", body);
+        code = post_code; snprintf(json, sizeof(json), "%s", post_reply);
+    }
+    if (raw_reply && !strcmp(method, "POST")) conn.respn = (size_t)snprintf(conn.resp, sizeof(conn.resp), "%s", raw_reply);
+    else conn.respn = (size_t)snprintf(conn.resp, sizeof(conn.resp),
+                                       "HTTP/1.0 %d X\r\nContent-Type: application/json\r\n\r\n%s", code, json);
+    conn.answered = 1;
+}
+long nui_test_read(int fd, void *b, size_t n) {
+    assert(fd == FD && conn.connected && n > 0);
+    if (!conn.answered) answer();
+    size_t k = conn.respn - conn.off;
+    if (k > n) k = n;
+    if (k > read_chunk) k = read_chunk;
+    memcpy(b, conn.resp + conn.off, k); conn.off += k;
+    return (long)k;
+}
+int nui_test_close(int fd) { assert(fd == FD && conn.open); conn.open = 0; ncloses++; return 0; }
+#undef malloc
+void *nui_test_malloc(size_t n) {
+    if (n && n == fail_malloc_size) { fail_malloc_size = 0; return NULL; }
+    unsigned char *p = malloc(n);
+    if (p) memset(p, 0xa5, n); /* never zeroed: a parse of an unwritten buffer runs off its end */
+    return p;
 }
 
 /* ---------- helpers ---------- */
@@ -144,6 +210,13 @@ static int count_text(lv_obj_t *o, const char *needle) {
 static const char *status_text(void) { return pop.status ? pop.status->text : ""; }
 static void run_timers(void) {
     for (int i = 0; i < ntimers; i++) if (timers[i].live && timers[i].cb != tick) timers[i].cb(&timers[i]);
+}
+/* post() with no usable reply: -1, the reason in err, no restart, no open socket. */
+static void post_fails(const char *why) {
+    char err[64]; int reboot = 1, before = posts;
+    memset(err, 'x', sizeof(err));
+    assert(post("/api/plates/mount", "p1\nm1\n", err, sizeof(err), &reboot) == -1);
+    assert(reboot == 0 && !strcmp(err, why) && !conn.open && posts <= before + 1);
 }
 
 int main(void) {
@@ -191,23 +264,79 @@ int main(void) {
     fire(plate, LV_EVENT_LONG_PRESSED);
     assert(has_text("Build plate") && has_text("Textured PEI \xc2\xb7 60") && has_text("Active") && has_text("not calibrated"));
     assert(has_text("Smooth \"B\""));
-    post_code = 409; post_reply = "{\"error\":\"reboot_required\"}";
+    post_code = 409; post_reply = MOUNT_NEEDS_RESTART;
     fire(find(&top, "Textured PEI \xc2\xb7 60"), LV_EVENT_CLICKED);
     assert(posts == 3 && !strcmp(last_post, "/api/plates/mount") && !strcmp(last_body, "p1\nm1\n"));
     assert(has_text("Load and restart") && pop.confirm == 0);
+    /* Cancel sends nothing. */
     fire(find(&top, "Cancel"), LV_EVENT_CLICKED);
     assert(posts == 3 && pop.confirm == -1 && !has_text("Load and restart"));
+    /* The confirmation re-checks Idle: a busy printer gets no REBOOT request. */
     fire(find(&top, "Textured PEI \xc2\xb7 60"), LV_EVENT_CLICKED);
+    assert(posts == 4 && !strstr(last_body, "REBOOT") && has_text("Load and restart"));
+    printer_status = "Printing";
+    fire(find(&top, "Load and restart"), LV_EVENT_CLICKED);
+    assert(posts == 4 && strstr(status_text(), "busy") && pop.confirm == -1 && !has_text("Load and restart"));
+    printer_status = "Idle";
+    /* Only the explicit confirmation sends REBOOT. */
+    fire(find(&top, "Textured PEI \xc2\xb7 60"), LV_EVENT_CLICKED);
+    assert(posts == 5 && !strstr(last_body, "REBOOT") && has_text("Load and restart"));
     post_code = 202; post_reply = "{\"accepted\":true}";
     fire(find(&top, "Load and restart"), LV_EVENT_CLICKED);
-    assert(posts == 5 && !strcmp(last_body, "p1\nm1\nREBOOT\n") && strstr(status_text(), "restarts"));
-    post_code = 409; post_reply = "{\"error\":\"A Z offset change is still being confirmed\"}";
+    assert(posts == 6 && !strcmp(last_body, "p1\nm1\nREBOOT\n") && strstr(status_text(), "restarts"));
+    /* A refusal without reboot_required is shown as it is, whatever its text. */
+    post_code = 409; post_reply = "{\"ok\":false,\"reboot_required\":false,\"error\":\"reboot_required\"}";
+    pop_close();
+    fire(plate, LV_EVENT_LONG_PRESSED);
+    fire(find(&top, "Textured PEI \xc2\xb7 80"), LV_EVENT_CLICKED);
+    assert(pop.confirm == -1 && !has_text("Load and restart") && strstr(status_text(), "Not changed: reboot_required"));
+    post_reply = "{\"error\":\"A Z offset change is still being confirmed\"}";
     pop_close();
     fire(plate, LV_EVENT_LONG_PRESSED);
     fire(find(&top, "Textured PEI \xc2\xb7 80"), LV_EVENT_CLICKED);
     assert(strstr(status_text(), "Not changed: A Z offset change"));
+    /* No usable reply from CC2 Control: the panel says so and nothing is marked. */
+    post_code = 200; post_reply = "{}";
+    fail_connect_at = nconnects + 2;                /* the Idle check connects first */
+    fire(find(&top, "Textured PEI \xc2\xb7 80"), LV_EVENT_CLICKED);
+    assert(strstr(status_text(), "Not changed: no reply from CC2 Control") && !pop.close_timer);
+    assert(count_text(&top, "Active") == 1 && find(&top, "Active") == find(&top, "Textured PEI \xc2\xb7 100"));
+    fail_malloc_size = POST_CAP;
+    fire(find(&top, "Textured PEI \xc2\xb7 80"), LV_EVENT_CLICKED);
+    assert(strstr(status_text(), "Not changed: out of memory"));
     fire(find(&top, "Close"), LV_EVENT_CLICKED);
     assert(!pop.backdrop);
+
+    /* post() and http() on every transport failure, with the production HTTP code. */
+    fail_socket_at = nsockets + 1; post_fails("no reply from CC2 Control");
+    fail_connect_at = nconnects + 1; post_fails("no reply from CC2 Control");
+    fail_write_at = nwrites + 1; post_fails("no reply from CC2 Control");  /* the request head */
+    fail_write_at = nwrites + 2; post_fails("no reply from CC2 Control");  /* the body */
+    raw_reply = ""; post_fails("no reply from CC2 Control");               /* closed without a reply */
+    raw_reply = "garbage that is not HTTP"; post_fails("no reply from CC2 Control");
+    raw_reply = "HTTP/1.0"; post_fails("no reply from CC2 Control");       /* cut short */
+    fail_malloc_size = POST_CAP; post_fails("out of memory");
+    char err[64], big[6000]; int reboot = 1;
+    raw_reply = "HTTP/1.0 409 X\r\n\r\n";                             /* a refusal with an empty body */
+    assert(post("/api/plates/mount", "p1\nm1\n", err, sizeof(err), &reboot) == 409 && !reboot && !*err);
+    raw_reply = "HTTP/1.0 409 X\r\nContent-Type: application/json";       /* no end of headers */
+    assert(post("/api/plates/mount", "p1\nm1\n", err, sizeof(err), &reboot) == 409 && !reboot && !*err);
+    snprintf(big, sizeof(big), "HTTP/1.0 409 X\r\n\r\n{\"reboot_required\":true,\"error\":\"%5000d", 1);
+    raw_reply = big;                                                        /* longer than the buffer */
+    assert(post("/api/plates/mount", "p1\nm1\n", err, sizeof(err), &reboot) == 409 && reboot);
+    assert(strlen(err) == sizeof(err) - 1);
+    raw_reply = NULL;
+    char small[16];
+    assert(http("GET", "/api/printer", NULL, small, sizeof(small)) == 200 && !small[0]);
+    fail_connect_at = nconnects + 1;
+    memset(small, 'x', sizeof(small));
+    assert(http("GET", "/api/printer", NULL, small, sizeof(small)) == -1 && !small[0]);
+    assert(get_json("/api/nothing") == NULL && !conn.open);
+    fail_malloc_size = HTTP_CAP;
+    assert(get_json("/api/plates") == NULL && fail_malloc_size == 0);
+    fail_malloc_size = HTTP_CAP;
+    assert(!printer_idle() && fail_malloc_size == 0 && printer_idle()); /* unknown counts as not idle */
+    assert(!conn.open);
 
     /* Malformed JSON never crashes the parser. */
     const char *bad[] = {"", "{", "[[[[", "{\"a\":", "{\"a\":\"\\", "nul", "{\"a\" 1}", "[1,,2]", "\"\\u12"};

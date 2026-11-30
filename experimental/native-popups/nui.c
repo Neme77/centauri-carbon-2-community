@@ -8,8 +8,18 @@
  * widgets and fonts. Choices go to CC2 Control on this printer
  * (127.0.0.1:8081): GET /api/plates, POST /api/plates/nozzle/select and
  * POST /api/plates/mount, the same requests as the CC2 Control web page.
- * Changes are made only while the printer is idle. NUI_TEST builds replace the
- * HTTP layer with fixtures for the host tests. */
+ * Changes are made only while the printer is idle. NUI_TEST builds run the same
+ * HTTP code against fake sockets and an allocator with failure injection in
+ * test_nui.c. */
+#ifdef NUI_TEST
+#define socket nui_test_socket
+#define connect nui_test_connect
+#define setsockopt nui_test_setsockopt
+#define write nui_test_write
+#define read nui_test_read
+#define close nui_test_close
+#define malloc nui_test_malloc
+#endif
 #include "nui.h"
 
 #define AF_INET 2
@@ -40,9 +50,10 @@ void ui_view_home_home_show(void *a, void *b, void *c, void *d);
 
 /* ---------- HTTP to CC2 Control ---------- */
 
-#ifndef NUI_TEST
-/* One HTTP/1.0 exchange; the status code (body moved to the start of buf) or -1. */
+/* One HTTP/1.0 exchange; the status code (body moved to the start of buf) or -1.
+ * buf (cap > 0) always holds a terminated string afterwards, empty on failure. */
 static int http(const char *method, const char *path, const char *body, char *buf, size_t cap) {
+    buf[0] = 0;
     int s = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (s < 0) return -1;
     struct { long sec, usec; } tv = {2, 0};
@@ -61,13 +72,12 @@ static int http(const char *method, const char *path, const char *body, char *bu
     while (got + 1 < cap && (r = read(s, buf + got, cap - 1 - got)) > 0) got += (size_t)r;
     close(s);
     buf[got] = 0;
-    if (strncmp(buf, "HTTP/1.", 7) || got < 12) return -1;
+    if (strncmp(buf, "HTTP/1.", 7) || got < 12) { buf[0] = 0; return -1; }
     int code = (int)strtoul(buf + 9, NULL, 10);
     char *e = strstr(buf, "\r\n\r\n");
     if (e) memmove(buf, e + 4, strlen(e + 4) + 1); else buf[0] = 0;
     return code;
 }
-#endif
 
 /* ---------- minimal JSON ---------- */
 
@@ -136,16 +146,6 @@ static const char *jgets(jv *o, const char *key) { jv *v = jget(o, key); return 
 static jv *jkids(jv *o, const char *key) { jv *v = jget(o, key); return v ? v->kid : NULL; }
 
 #define HTTP_CAP (64 * 1024)
-#ifdef NUI_TEST
-const char *nui_test_get(const char *path);
-int nui_test_post(const char *path, const char *body, char *reply, size_t cap);
-static jv *get_json(const char *path) {
-    const char *text = nui_test_get(path);
-    if (!text) return NULL;
-    jp = text;
-    return jparse(0);
-}
-#else
 /* GET path as parsed JSON, or NULL. */
 static jv *get_json(const char *path) {
     char *buf = malloc(HTTP_CAP);
@@ -155,26 +155,29 @@ static jv *get_json(const char *path) {
     free(buf);
     return root;
 }
-#endif
 static int printer_idle(void) {
     jv *root = get_json("/api/printer");
     int idle = root && !strcmp(jgets(jget(root, "machine"), "status_name"), "Idle");
     jfree(root);
     return idle;
 }
-/* POST; the status code, with CC2 Control's error text (if any) in err. */
-static int post(const char *path, const char *body, char *err, size_t cap) {
-    char *buf = malloc(4096);
-    if (!buf) return -1;
-#ifdef NUI_TEST
-    int code = nui_test_post(path, body, buf, 4096);
-#else
-    int code = http("POST", path, body, buf, 4096);
-#endif
+/* POST; the HTTP status, or -1 when there is no usable reply. err always gets a
+ * terminated string: CC2 Control's error text for a refusal, or why there was no
+ * reply. *reboot is set only when a refusal carries "reboot_required": true. */
+#define POST_CAP 4096
+static int post(const char *path, const char *body, char *err, size_t cap, int *reboot) {
     err[0] = 0;
-    if (code != 200 && code != 202) {
+    *reboot = 0;
+    char *buf = malloc(POST_CAP);
+    if (!buf) { snprintf(err, cap, "%s", "out of memory"); return -1; }
+    int code = http("POST", path, body, buf, POST_CAP);
+    if (code < 0) {
+        snprintf(err, cap, "%s", "no reply from CC2 Control");
+    } else if (code != 200 && code != 202) {
         jp = buf; jv *r = jparse(0);
-        snprintf(err, cap, "%s", *jgets(r, "error") ? jgets(r, "error") : strstr(buf, "reboot_required") ? "reboot_required" : "");
+        jv *rb = jget(r, "reboot_required");
+        *reboot = rb && rb->type == 't';
+        snprintf(err, cap, "%s", jgets(r, "error"));
         jfree(r);
     }
     free(buf);
@@ -377,14 +380,14 @@ static void row_cb(lv_event_t *e) {
     }
     if (!printer_idle()) { status("The printer is busy; nothing changed", WARN); return; }
     char body[128], err[160], msg[200];
-    int code;
+    int code, reboot;
     if (pop.kind == NOZZLE) {
         snprintf(body, sizeof(body), "%s\n", r->id);
-        code = post("/api/plates/nozzle/select", body, err, sizeof(err));
+        code = post("/api/plates/nozzle/select", body, err, sizeof(err), &reboot);
     } else {
         snprintf(body, sizeof(body), "%s\n%s\n", r->id, r->measure);
-        code = post("/api/plates/mount", body, err, sizeof(err));
-        if (code == 409 && !strcmp(err, "reboot_required")) { pop.confirm = i; status("Load this mesh?", TEXT); render(); return; }
+        code = post("/api/plates/mount", body, err, sizeof(err), &reboot);
+        if (code == 409 && reboot) { pop.confirm = i; status("Load this mesh?", TEXT); render(); return; }
     }
     if (code == 200) {
         for (int k = 0; k < pop.nrows; k++) pop.rows[k].current = k == i;
@@ -404,8 +407,9 @@ static void confirm_cb(lv_event_t *e) {
     if (!yes || i < 0) { status("Nothing changed", DIM); render(); return; }
     if (!printer_idle()) { status("The printer is busy; nothing changed", WARN); render(); return; }
     char body[128], err[160], msg[200];
+    int reboot;
     snprintf(body, sizeof(body), "%s\n%s\nREBOOT\n", pop.rows[i].id, pop.rows[i].measure);
-    int code = post("/api/plates/mount", body, err, sizeof(err));
+    int code = post("/api/plates/mount", body, err, sizeof(err), &reboot);
     if (code == 200 || code == 202) { status("Loading the mesh; the printer restarts now", ACCENT); close_later(); return; }
     snprintf(msg, sizeof(msg), "Not changed: %s", *err ? err : "CC2 Control refused");
     status(msg, WARN);
