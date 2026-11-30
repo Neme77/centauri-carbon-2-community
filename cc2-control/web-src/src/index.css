@@ -280,7 +280,7 @@
 }
 :root[data-theme="ember"] section.bg-panel { border-bottom: 2px solid color-mix(in srgb, var(--cyan) 40%, var(--edge)); }
 :root[data-theme="ember"] nav a.text-cyan,
-:root[data-theme="ember"] button[aria-pressed="true"] {
+:root[data-theme="ember"] button[aria-pressed="true"]:not(.cc2-canvas-slot-pick):not(.bg-cyan) {
   background: color-mix(in srgb, var(--cyan) 13%, var(--panel));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 40%, transparent);
 }
