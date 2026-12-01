@@ -1,0 +1,85 @@
+# Line endings per path, matching what each path uses today (see CONTRIBUTING.md,
+# "Line endings"). Most trees hold both CRLF and LF files, so only paths where every
+# text file already has the same ending get a rule. Everything else has no rule:
+# editors keep the ending a file already has, and CI fails a pull request that
+# converts an existing file (.github/scripts/check-line-endings.py).
+#
+# Only end_of_line is set. Do not add charset, insert_final_newline or
+# trim_trailing_whitespace: they rewrite bytes on save, and the hash-pinned inputs
+# must stay byte-exact. Later sections override earlier ones, so the shell-script
+# rules and the byte-exact exceptions come last.
+
+root = true
+
+# Repository root files, CI, documentation and tools: LF.
+[/*]
+end_of_line = lf
+
+[.github/**]
+end_of_line = lf
+
+[docs/*]
+end_of_line = lf
+
+[docs/images/v4.2/**]
+end_of_line = lf
+
+[tools/**]
+end_of_line = lf
+
+# builder/: these subtrees are LF throughout; builder/current/ itself is mixed.
+[builder/{v4.1-r8,v4.2}/**]
+end_of_line = lf
+
+[builder/current/components/{camera,cc2-control,connections,reactor}/**]
+end_of_line = lf
+
+[builder/current/{keys,stock13,tools}/**]
+end_of_line = lf
+
+[builder/current/components/printer/**]
+end_of_line = crlf
+
+# cc2-control/: mixed overall; these subtrees are uniform.
+[cc2-control/{scripts,web/locales,web-src/public}/**]
+end_of_line = lf
+
+[cc2-control/web-src/src/**.{ts,tsx,css}]
+end_of_line = lf
+
+[cc2-control/{config,defaults,third-party,tests/fixtures,src/connections,src/panel-api}/**]
+end_of_line = crlf
+
+# experimental/: mixed overall; these subtrees are uniform.
+[experimental/{native-popups,firmware-port/upgrade,network-connections/fixtures}/**]
+end_of_line = lf
+
+[experimental/{canvas-pullback-1000,pending-autosave,pr128-integration}/**]
+end_of_line = crlf
+
+[experimental/{canvas-rfid/host,canvas-rfid/transfer,combined-test/reactor,native-display/assets,network-connections/abi-probe}/**]
+end_of_line = crlf
+
+[docs/images/cc2-assist/**]
+end_of_line = crlf
+
+# Scripts that run on the printer (Allwinner Tina Linux) or under a Unix shell: LF everywhere.
+[*.{sh,sh.in,init,awk}]
+end_of_line = lf
+
+[**/cc2-configure]
+end_of_line = lf
+
+[*.{ts,yml}]
+end_of_line = lf
+
+# Byte-exact files: hash-pinned inputs (as listed in .gitattributes) and the files
+# that already mix CRLF and LF. No editor rule at all, so nothing is converted on save.
+[builder/current/{components/ssh/sshd.init,components/ssh/sshd_config,patches/z-offset/patch_zoffset.py,patches/http-upload/http_upload_v1.json,dualtrust/apply_dualtrust.py,dualtrust/cc2_community_release_public.pem,keys/cc2_stock_public.pem,tools/cc2_sig_tool_v1.1.py,core/firmware_builder.py}]
+end_of_line = unset
+
+[experimental/firmware-port/{patch_*.py,*-manifest.json,cc2_community_release_public.pem}]
+end_of_line = unset
+
+[{builder/current/tests/test_firmware_updater.py,cc2-control/web/index.html,experimental/native-display/languages/check.py}]
+end_of_line = unset
