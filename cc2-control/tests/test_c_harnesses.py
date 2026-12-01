@@ -29,6 +29,8 @@ HARNESSES = {
     "test_layer_store_entries.c": BACKEND,
     "test_object_query.c": BACKEND,
     "test_exclude_objects.c": BACKEND,
+    "test_exclude_job_identity.c": BACKEND,
+    "test_exclude_dispatch.c": BACKEND,
     # test_file_ops.c, test_orca_upload.c and test_index_validator.c include src/main.c themselves.
     "test_file_ops.c": BACKEND,
     "test_file_analysis.c": BACKEND,

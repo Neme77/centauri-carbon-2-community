@@ -4209,6 +4209,41 @@ static size_t exclude_dynamic_cache_len = 0;
 static char exclude_dynamic_cache_job[256] = "";
 static long long exclude_dynamic_cache_ms = 0;
 
+/* A filename can be reused by a different print. Keep both caches tied to
+ * the observed job/connection generation, without resetting the RPC throttle. */
+static struct {
+    int seen;
+    unsigned long starts, resets, mqtt_connections, uds_connections;
+    char filename[256], uuid[128];
+} exclude_objects_job;
+
+static void exclude_objects_follow_job(const mqtt_client *mqtt) {
+    const char *filename = mqtt ? mqtt->filename : "";
+    const char *uuid = mqtt ? mqtt->uuid : "";
+    unsigned long starts = mqtt ? mqtt->job_starts : 0;
+    unsigned long connections = mqtt ? mqtt->mqtt_connections : 0;
+    if (exclude_objects_job.seen &&
+        !strcmp(exclude_objects_job.filename, filename) &&
+        !strcmp(exclude_objects_job.uuid, uuid) &&
+        exclude_objects_job.starts == starts &&
+        exclude_objects_job.resets == telemetry.job_resets &&
+        exclude_objects_job.mqtt_connections == connections &&
+        exclude_objects_job.uds_connections == telemetry.connections) return;
+
+    free(exclude_objects_cache); exclude_objects_cache = NULL;
+    exclude_objects_cache_len = 0; exclude_objects_cache_job[0] = 0;
+    free(exclude_dynamic_cache); exclude_dynamic_cache = NULL;
+    exclude_dynamic_cache_len = 0; exclude_dynamic_cache_job[0] = 0;
+    exclude_dynamic_cache_ms = 0; exclude_objects_wait_ms = 5000;
+    exclude_objects_job.seen = 1;
+    exclude_objects_job.starts = starts;
+    exclude_objects_job.resets = telemetry.job_resets;
+    exclude_objects_job.mqtt_connections = connections;
+    exclude_objects_job.uds_connections = telemetry.connections;
+    snprintf(exclude_objects_job.filename, sizeof(exclude_objects_job.filename), "%s", filename);
+    snprintf(exclude_objects_job.uuid, sizeof(exclude_objects_job.uuid), "%s", uuid);
+}
+
 static long long monotonic_ms(void) {
     struct timespec ts;
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
@@ -4387,6 +4422,7 @@ static int cache_exclude_objects(const char *job) {
 }
 
 static void exclude_objects_response(int fd, const mqtt_client *mqtt) {
+    exclude_objects_follow_job(mqtt);
     const char *job = mqtt ? mqtt->filename : "";
     long long now_ms = monotonic_ms();
     /* The printer keeps every UDS request in memory, so the list is asked once
