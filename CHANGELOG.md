@@ -27,7 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Object exclusion: discard previous-job object definitions and fallback status when a new print reuses a filename, and reject exclusion commands when MQTT is disconnected, unregistered or stale. Report and initial offline reproductions by **@jcswearingin0515-glitch** (issue #468; PR reference pending).
+- Object exclusion: discard previous-job object definitions and fallback status when a new print reuses a filename, and reject exclusion commands when MQTT is disconnected, unregistered or stale. Report and initial offline reproductions by **@jcswearingin0515-glitch** (#469; issue #468).
 
 - Keep selected Canvas spool cards visible in Ember and preserve the selected feed-source button contrast. Reported by **Neme77**; follow-up to #453. (#455).
 
