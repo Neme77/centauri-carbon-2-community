@@ -8,9 +8,10 @@
 #include <assert.h>
 
 static unsigned queued;
+static char queued_script[700];
 int exclude_test_console_start(console_state *state, const char *command, char *reason, size_t capacity) {
     (void)state; (void)reason; (void)capacity;
-    assert(strcmp(command, "EXCLUDE_OBJECT NAME=\"part_A\"") == 0); queued++; return 0;
+    snprintf(queued_script, sizeof(queued_script), "%s", command); queued++; return 0;
 }
 
 static int invoke(console_state *console, mqtt_client *mqtt) {
@@ -40,9 +41,10 @@ int main(void) {
             case 7: mqtt.machine_status = 1; break;
             case 8: mqtt.machine_status = 3; break;
         }
-        queued = 0;
+        queued = 0; queued_script[0] = 0;
         assert(invoke(&console, &mqtt) == (i ? 409 : 202));
         assert(queued == (i ? 0U : 1U));
+        if (!i) assert(strcmp(queued_script, "EXCLUDE_OBJECT NAME=\"part_A\"") == 0);
         printf("PASS object exclusion API: %s\n", labels[i]);
     }
     char script[700], reason[256];
