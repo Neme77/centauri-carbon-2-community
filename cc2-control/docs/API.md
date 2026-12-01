@@ -543,6 +543,16 @@ query that is shared for one second between clients. The route only reads. It an
 `{"available":false,"error":…}` and one of `Object definitions unavailable`, `Object status unavailable` or
 `Invalid object status response`. See [OBJECT_EXCLUSION.md](OBJECT_EXCLUSION.md) for the page.
 
+Both caches are invalidated when the filename, job UUID, MQTT job-start counter,
+native job-reset counter or either connection generation changes. Reusing the
+same filename therefore cannot reuse a previous job's object map. Invalidation
+keeps the existing five-second definition-query limit; while a new list cannot
+yet be read, the route returns `503` rather than the previous job's objects.
+`POST /api/control` with `object:exclude:<name>` requires a connected, registered
+MQTT session, a known printing machine state and a message no more than 15 seconds
+old, with neither a missing nor a future timestamp; otherwise it returns `409`
+without queueing the command.
+
 ## Upload-and-print confirmation and the version route
 
 An upload to `POST /api/files/local` whose form field `print` is `true` or `1` (OrcaSlicer's upload-and-print) is stored first; the

@@ -581,8 +581,10 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     }
     if(strncmp(action,"object:exclude:",15)==0){
         const char *name=action+15;
-        if(!m->have_machine_status||m->machine_status!=2)
-            return reject(reason,reason_cap,"Object exclusion requires an active print");
+        time_t now=time(NULL);
+        if(!m||!m->connected||!m->registered||!m->have_machine_status||m->machine_status!=2||
+           m->last_message<=0||now<m->last_message||now-m->last_message>15)
+            return reject(reason,reason_cap,"Object exclusion requires an active print with fresh telemetry");
         if(!valid_object_name(name))
             return reject(reason,reason_cap,"Invalid object name");
         int n=snprintf(script,cap,"EXCLUDE_OBJECT NAME=\"%s\"",name);
