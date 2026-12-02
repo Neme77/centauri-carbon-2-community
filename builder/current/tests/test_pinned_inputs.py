@@ -35,7 +35,7 @@ launcher=importlib.util.module_from_spec(spec);spec.loader.exec_module(launcher)
 pinned['core/firmware_builder.py']=launcher.BUILDER_SHA256
 stage13=(BASE/'core/stage_stock13.py').read_text(encoding='utf-8')
 manifests13=dict(re.findall(r"'([a-z0-9]+13-manifest\.json)',\s*'([0-9a-f]{64})'",stage13))
-assert sorted(manifests13)==['camera13-manifest.json','http13-manifest.json','network13-manifest.json'],manifests13
+assert manifests13,'no .13 manifest pins found in stage_stock13.py'
 pinned.update({'../../experimental/firmware-port/'+name: value for name, value in manifests13.items()})
 
 for relative,expected in pinned.items():

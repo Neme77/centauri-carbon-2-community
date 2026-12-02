@@ -47,9 +47,14 @@ a routine panel update merely because it fits the same archive format.
 
 ## Line endings
 
-`cc2-control/`, `builder/current/` and `experimental/` are stored byte for byte
-(`-text` in `.gitattributes`), and they hold both CRLF and LF files. Git does not
-convert them on checkout or commit, and `core.autocrlf` has no effect there.
+Most files in `cc2-control/`, `builder/current/` and `experimental/` are stored
+byte for byte (`-text` in `.gitattributes`), and these trees hold both CRLF and
+LF files. Git does not convert those files on checkout or commit, and
+`core.autocrlf` has no effect on them. The exceptions are the paths that
+`.gitattributes` marks `text eol=lf` after the `-text` lines
+(`cc2-control/web-src/**/*.ts`, `cc2-control/web-src/**/*.tsx`,
+`cc2-control/web-src/biome.json`, `experimental/**/*.awk` and
+`experimental/**/*.sh.in`): Git stores and checks them out with LF.
 
 - Existing files keep their current line endings. Do not convert a whole file
   from CRLF to LF or back in a pull request, even when the file is otherwise
