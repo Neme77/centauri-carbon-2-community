@@ -16,6 +16,7 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Release integration
 
+- Heated-bed PID console wait increased from 15 to 30 minutes, with host/ARM simulated-duration regression coverage and explicit Save PID retained.
 - Signed cumulative update, matching optional display kit and updated CC2 Assist. See the [complete release notes](docs/RELEASE_1.2.31.md) for included fixes, original credits, validation and download instructions.
 - Current RFID journal, credentials, calibrations and Canvas firmware are preserved. The new clean-reset bases are not included.
 - The matching original-display layout kit retains the work in #437 by Neme77, requested by fffuffff in #428.
