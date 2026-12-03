@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Optional manual/offline original ELEGOO touchscreen layout and icons with Community colours, current languages and preview/Back fixes; exact-release Check/Install/Restore/Status launchers for Windows, macOS and Linux, with verified display backup and unchanged RFID evidence (#437, @Neme77; requested by @fffuffff in #428).
+
+### Added
+
 - Two new colour themes, **Ember** (dark: warm charcoal with a glowing copper accent) and **Rose** (light: pale rose paper with a deep raspberry accent). Every text colour is at least 4.5:1 on its backgrounds. Requested and tested by **Neme77**, implemented with Claude Code (#453).
 
 - Printer report card shows ELEGOO's text for 35 known error codes, with a link to the matching wiki.elegoo.com page, when the printer sends no message (#445, **efiten**; Hungarian review by **pezso92**).
