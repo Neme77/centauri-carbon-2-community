@@ -235,7 +235,7 @@ export function previewPlugin(): Plugin {
     const m = /:(\d+)(?::2)?$/.exec(action)
     return m ? Number(m[1]) : 60
   }
-  let preferences: Record<string, unknown> = { language: 'en', theme: 'dark' }
+  let preferences: Record<string, unknown> = { language: 'en', theme: 'dark', printer_name: 'CC2' }
   let cameraViewer: string | null = null
   let deleted = new Set<string>()
   let autoRefill = false
@@ -642,7 +642,10 @@ export function previewPlugin(): Plugin {
   let spoolsOn = false
   let spoolmanOn = false,
     spoolmanUrl = '',
-    spoolmanHasAuth = false
+    spoolmanHasAuth = false,
+    spoolmanSlotSync = false,
+    spoolmanSlotKey = 'cc2_slot',
+    spoolmanFieldResult = 'none'
   let spoolRevision = 1
   let spoolList: PreviewSpool[] = []
   let spoolSlots: { spool: string; last: string; question: string; question_since: number }[] = []
@@ -714,6 +717,8 @@ export function previewPlugin(): Plugin {
       spoolman_enabled: spoolmanOn,
       spoolman_url: spoolmanUrl,
       spoolman_has_auth: spoolmanHasAuth,
+      spoolman_slot_sync: spoolmanSlotSync,
+      spoolman_slot_key: spoolmanSlotKey,
       revision: spoolRevision,
       canvas: true,
       active_tray: active ? 0 : -1,
@@ -1128,6 +1133,36 @@ export function previewPlugin(): Plugin {
               return reply(plateLibrary())
             case '/api/spools':
               return reply(spoolLibrary())
+            case '/api/spoolman': // what the last sync did: the demo has no Spoolman, so it has not synchronised
+              return reply({
+                enabled: spoolmanOn,
+                configured: Boolean(spoolmanUrl),
+                last_sync: 0,
+                result: 'never',
+                http: 0,
+                list: { no_weight: 0, library_full: 0 },
+                slot: {
+                  enabled: spoolmanSlotSync,
+                  key: spoolmanSlotKey,
+                  name: preferences.printer_name,
+                  labels: ['Canvas 1', 'Canvas 2', 'Canvas 3', 'Canvas 4', 'External'].map(
+                    place => `${preferences.printer_name} ${place}`
+                  ),
+                  retired: 0,
+                  create: {
+                    busy: false,
+                    result: spoolmanFieldResult,
+                    http: 0,
+                    added: spoolmanFieldResult === 'created' ? 5 : 0,
+                  },
+                  result: spoolmanSlotSync ? 'never' : 'off',
+                  http: 0,
+                  choice: '',
+                  written: 0,
+                  cleared: 0,
+                  pending: 0,
+                },
+              })
             case '/api/history':
               return reply({
                 available: true,
@@ -1449,6 +1484,11 @@ export function previewPlugin(): Plugin {
               }
               return reply({ error: 'Unknown queue operation' }, 404)
             }
+            if (path === '/api/spoolman/slot-field' && req.method === 'POST') {
+              // The demo has no Spoolman: the field is "created" at once.
+              spoolmanFieldResult = 'created'
+              return reply({ ok: true, simulated: true }, 202)
+            }
             if (path === '/api/spoolman' && req.method === 'POST') {
               const form = Object.fromEntries(
                 body
@@ -1462,6 +1502,10 @@ export function previewPlugin(): Plugin {
               if (form.enabled !== undefined) spoolmanOn = form.enabled === '1'
               if (form.url !== undefined) spoolmanUrl = form.url
               if (form.basic_auth !== undefined) spoolmanHasAuth = Boolean(form.basic_auth)
+              if (form.slot_key !== undefined && form.slot_key && !/^[a-z0-9_]{1,64}$/.test(form.slot_key))
+                return reply({ ok: false, error: 'Invalid Spoolman field key', code: 'spoolman_bad_slot_key' }, 400)
+              if (form.slot_sync !== undefined) spoolmanSlotSync = form.slot_sync === '1'
+              if (form.slot_key !== undefined) spoolmanSlotKey = form.slot_key || 'cc2_slot'
               spoolRevision++
               return reply({ ok: true, simulated: true })
             }
@@ -1476,6 +1520,11 @@ export function previewPlugin(): Plugin {
               const value = JSON.parse(body)
               if (value.language && !supportedLanguages.has(value.language))
                 return reply({ error: 'Unknown language' }, 400)
+              if (
+                value.printer_name !== undefined &&
+                !(/^[A-Za-z0-9._ -]{1,24}$/.test(value.printer_name) && !/^ | $| {2}/.test(value.printer_name))
+              )
+                return reply({ saved: false, error: 'Unsupported UI preference' }, 400)
               preferences = { ...preferences, ...value }
               return reply(preferences)
             }

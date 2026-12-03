@@ -1,3 +1,8 @@
+# CC2 Control 1.2.31 — 2026-12-03
+
+See [complete release notes](docs/RELEASE_1.2.31.md) for included contributions,
+maintenance changes, validation and the three matching downloads.
+
 # Changelog
 
 All notable user-visible changes to this project are documented in this file.
@@ -9,6 +14,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Optional manual/offline original ELEGOO touchscreen layout and icons with Community colours, current languages and preview/Back fixes; exact-release Check/Install/Restore/Status launchers for Windows, macOS and Linux, with verified display backup and unchanged RFID evidence (#437, @Neme77; requested by @fffuffff in #428).
+
+### Added
+
+- Two new colour themes, **Ember** (dark: warm charcoal with a glowing copper accent) and **Rose** (light: pale rose paper with a deep raspberry accent). Every text colour is at least 4.5:1 on its backgrounds. Requested and tested by **Neme77**, implemented with Claude Code (#453).
+
+- Printer report card shows ELEGOO's text for 35 known error codes, with a link to the matching wiki.elegoo.com page, when the printer sends no message (#445, **efiten**; Hungarian review by **pezso92**).
+- Add a manual Spoolman synchronization button with in-progress status and fresh spool imports, using the existing usage safeguards. Implemented by **Neme77**, requested by **HeiderakCZ** (#451; request #450).
+
+- Show the Spoolman spool ID in spool choices, inventory, loaded Canvas/external slots and remote-catalog choices; search by ID or #ID and keep identically named linked spools individually selectable. Implemented by **Neme77**, requested by **onezero1010101** (#439; request #430).
+- Spoolman card on the Spools page: one line under the fields tells what the last sync did in plain words, with what to do next: the time of the last sync, not synchronised yet, an address that is not valid, a login Spoolman refused, Spoolman not reachable or not answering in time, an incomplete reply, too much data, an address Spoolman does not know, an error from Spoolman, spools in Spoolman without a weight that were not added, or a full spool library. The texts are in all eleven languages; the translations other than English and German were made by the contributor and are not checked by native speakers. Implemented by **lpgamerzockt-ops** (#433).
+
+### Changed
+
+- The start page and the translation files can be sent gzip-compressed: when it installs CC2 Control, the installer writes a gzip copy next to each file with the printer's `gzip`, and CC2 Control sends the copy (with `Content-Encoding: gzip`) to a browser that accepts gzip while the copy unpacks to exactly the installed file, otherwise the file as before. The start page then needs about a third of its bytes, a translation about a quarter. The package and the update verifier are unchanged; without `gzip` or with too little space the plain files are sent. Implemented by **lpgamerzockt-ops** (#449).
+- Spoolman: the refusals of the Spoolman functions (list of unsent usage, Spoolman settings, spool choice) now carry a stable `code` next to the unchanged English `error`, and the page shows them in its own language; a code it does not know falls back to the English text. The Spools page asks `GET /api/spoolman` once for all of its parts, and the list of unsent usage asks the printer again for Spoolman's spools at most three more times, counting every try. The page now shows the IPv4-only note under the address field, and a new address or login starts the next sync at once instead of up to two minutes later. Codes are listed in `cc2-control/docs/API.md`. Implemented by **lpgamerzockt-ops** (#433).
+
+### Fixed
+
+- Plate-library action menus attach their outside-click and scroll guards before becoming visible, preventing an immediately scrolled menu from remaining open. Added a deterministic browser regression and Ember/Rose preference persistence checks. Implemented by **Neme77** (#453).
+
+- Connections: recognise the exact .13 manager already shipped in Community 4.4.4 / Universal 07, retaining the existing HTTP and file-integrity guards. Add a manual DHCP-delegate repair restricted to the verified native-script mismatch; aligned supported installations are left unchanged. Implemented by **Neme77** (#444).
+
+- Manual preheat (`preheat:<nozzle>:<bed>`) is refused when text follows the bed temperature, as the temperature targets already were; it was accepted and the text ignored. A whole number outside the range of a 32-bit integer in a JSON the service reads (queue, plates, spools, history, Canvas status) is read as missing, instead of being cut to a wrong number. Designed and implemented by **lpgamerzockt-ops** (#435).
+- Spoolman sync: a spool whose Spoolman entry is larger than 8 KiB (a long comment or many extra fields) is read and sent again, up to the size of one page of the list; it was refused in every cycle and its grams never reached Spoolman. A chunked reply too large to read counts as too large, so the list asks for smaller pages instead of stopping; a reply is complete once its Content-Length has arrived, also when a proxy keeps the connection open; results of a sync wait for the next round when there is no memory to take them over, instead of being lost; and the base path of the Spoolman address accepts only URL characters (no spaces, control characters, `?` or `#`) and the port only digits. Designed and implemented by **lpgamerzockt-ops** (#448).
 
 ## [CC2 Control 1.2.30] - 2026-11-25
 

@@ -12,6 +12,10 @@ import { errText, notify, post, request } from '@/lib/api'
 import { collectDiagnostics } from '@/lib/diagnostics'
 import {
   setPersistentCamera,
+  PRINTER_NAME_DEFAULT,
+  printerName,
+  printerNameValid,
+  savePrinterName,
   detectLanguage,
   i18n,
   type Key,
@@ -25,7 +29,7 @@ import {
 } from '@/lib/i18n'
 import { QUICK_DEFAULTS, saveQuickActions } from '@/lib/quick'
 import { ls } from '@/lib/store'
-import { spools, refreshSpools, saveSpoolmanConfig } from '@/lib/spools'
+import { spools, refreshSpools, refusalText, saveSpoolmanConfig } from '@/lib/spools'
 import { usePoll } from '@/lib/poll'
 import { refreshRfidLifecycle, rfidLifecycle } from '@/lib/rfid-lifecycle'
 import {
@@ -173,7 +177,7 @@ const SpoolmanIntegration = () => {
       await saveSpoolmanConfig({ enabled: !data.spoolman_enabled })
       await refreshSpools()
     } catch (error) {
-      notify(errText(error), 'error')
+      notify(refusalText(error), 'error')
     } finally {
       changing.current = false
       setBusy(false)
@@ -415,6 +419,57 @@ const Integrations = () => {
   )
 }
 
+// This printer's name: the tab title, the header and the Spoolman slot labels. Saved with its own button (it is text).
+const PrinterName = () => {
+  const saved = printerName.use().name
+  const [name, setName] = useState(saved)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => setName(saved), [saved])
+  const valid = printerNameValid(name.trim())
+  const save = async () => {
+    if (!valid || busy) return
+    setBusy(true)
+    try {
+      await savePrinterName(name.trim())
+      notify(t('settings.printer_name_saved'))
+    } catch (e) {
+      notify(errText(e), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div class="mt-3 grid gap-1.5 border-t border-edge pt-3" data-printer-name-setting>
+      <label class="text-xs font-semibold" for="printer-name">
+        {t('settings.printer_name')}
+      </label>
+      <div class="flex flex-wrap items-center gap-2">
+        <Input
+          id="printer-name"
+          class="max-w-xs"
+          value={name}
+          maxLength={24}
+          placeholder={PRINTER_NAME_DEFAULT}
+          spellcheck={false}
+          autocapitalize="off"
+          aria-invalid={!valid}
+          onInput={e => setName(e.currentTarget.value)}
+          onKeyDown={e => e.key === 'Enter' && save()}
+        />
+        <Button onClick={save} disabled={busy || !valid || name.trim() === saved}>
+          {t('settings.save_printer_name')}
+        </Button>
+      </div>
+      <small class={cn('text-xs', valid ? 'text-muted' : 'text-amber')}>
+        {t(valid ? 'settings.printer_name_hint' : 'settings.printer_name_invalid')}
+      </small>
+      {name.trim() !== saved && valid && (
+        <small class="text-xs text-muted">{t('settings.printer_name_spoolman')}</small>
+      )}
+    </div>
+  )
+}
+
 const Appearance = () => {
   const lang = i18n.get().lang,
     mode = theme.use().mode
@@ -459,6 +514,7 @@ const Appearance = () => {
             </Select>
           </label>
         </div>
+        <PrinterName />
       </Card>
       <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-edge pt-3">
         <div class="mr-auto">

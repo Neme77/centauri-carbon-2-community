@@ -1,6 +1,33 @@
+#define _GNU_SOURCE
+#include <stdatomic.h>
+#include <stdlib.h>
+#include <pthread.h>
+#include <errno.h>
+static atomic_int fail_next_thread;
+static int test_pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*fn)(void *), void *arg) {
+    if (atomic_exchange(&fail_next_thread, 0)) return EAGAIN;
+    return pthread_create(thread, attr, fn, arg);
+}
+/* Lets a test make a malloc() of the code under test fail (only for the code in ../src/main.c): fail_next_malloc = n
+ * fails the n-th call from now (1 = the next one); with fail_malloc_size set, only calls of exactly that size count. */
+static atomic_int fail_next_malloc;
+static atomic_size_t fail_malloc_size;
+static void *test_malloc(size_t n) {
+    size_t only = atomic_load(&fail_malloc_size);
+    if (only && n != only) return malloc(n);
+    int k = atomic_load(&fail_next_malloc);
+    while (k > 0 && !atomic_compare_exchange_weak(&fail_next_malloc, &k, k - 1)) {}
+    if (k != 1) return malloc(n);
+    atomic_store(&fail_malloc_size, 0);
+    return NULL;
+}
+#define malloc test_malloc
 #define main cc2_main_original
+#define pthread_create test_pthread_create
 #include "../src/main.c"
 #undef main
+#undef pthread_create
+#undef malloc
 #include <assert.h>
 
 static time_t fake_now = 1790000000;
@@ -163,7 +190,10 @@ static void test_config_endpoint(void) {
 typedef struct {
     _Atomic int stop, bound, port;
     _Atomic double used, remaining;  /* the spool's state on the "server" */
-    _Atomic int use_mode;            /* 0 normal, 1 apply then drop the reply, 2 drop without applying, 3 apply + 500, 4 500 without applying */
+    _Atomic int use_mode;            /* 0 normal, 1 apply then drop the reply, 2 drop without applying, 3 apply + 500, 4 500 without applying,
+                                      * 5 answer use_status without applying */
+    _Atomic int use_status;
+    _Atomic int pad;                 /* the single spool (GET and the reply to /use) carries a comment of this many characters */
     _Atomic int get_mode;            /* 0 normal, 1 drop, 2 chunked, 3 fragmented, 4 truncated */
     _Atomic int gets_down;           /* every GET is dropped while set */
     _Atomic int auto_gets_down;      /* set gets_down once a /use has been seen */
@@ -186,6 +216,7 @@ typedef struct {
 
 static fake_spoolman fake;
 static pthread_t fake_thread;
+static char pad_text[SPOOLMAN_PAGE_BODY_MAX + 1];
 
 static void fake_send(int fd, const char *data, size_t length, size_t piece) {
     for (size_t at = 0; at < length;) {
@@ -268,7 +299,7 @@ static void *fake_server(void *unused) {
             long want = cl ? atol(cl + 16) : 0;
             if (used >= (size_t)(split - req) + 4 + (size_t)want) break;
         }
-        char body[2048];
+        static char body[SPOOLMAN_PAGE_BODY_MAX + 2048];
         int is_use = strstr(req, "PUT") && strstr(req, "/use");
         int is_list = strstr(req, "GET /api/v1/spool ") != NULL || strstr(req, "GET /api/v1/spool?") != NULL;
         const char *idp = strstr(req, "/api/v1/spool/");
@@ -288,26 +319,32 @@ static void *fake_server(void *unused) {
             if (!is_use) fake.get_count++;
             close(fd); continue;
         }
+        const int pad = fake.pad;
         if (fake.no_remaining)
             snprintf(body, sizeof(body),
-                "{\"id\":%d,\"used_weight\":%.3f,\"archived\":%s,\"filament\":{\"material\":\"PETG\","
-                "\"name\":\"Jet Black\",\"color_hex\":\"1a1a1a\"}}", id, (double)fake.used, fake.archived ? "true" : "false");
+                "{\"id\":%d,\"comment\":\"%.*s\",\"used_weight\":%.3f,\"archived\":%s,\"filament\":{\"material\":\"PETG\","
+                "\"name\":\"Jet Black\",\"color_hex\":\"1a1a1a\"}}", id, pad, pad_text, (double)fake.used, fake.archived ? "true" : "false");
         else
             snprintf(body, sizeof(body),
-                "{\"id\":%d,\"remaining_weight\":%.3f,\"used_weight\":%.3f,\"archived\":%s,\"filament\":{\"material\":\"PETG\","
-                "\"name\":\"Jet Black\",\"color_hex\":\"1a1a1a\"}}", id, (double)fake.remaining, (double)fake.used,
+                "{\"id\":%d,\"comment\":\"%.*s\",\"remaining_weight\":%.3f,\"used_weight\":%.3f,\"archived\":%s,\"filament\":{\"material\":\"PETG\","
+                "\"name\":\"Jet Black\",\"color_hex\":\"1a1a1a\"}}", id, pad, pad_text, (double)fake.remaining, (double)fake.used,
                 fake.archived ? "true" : "false");
         if (is_use) {
             fake.use_count++;
             const char *w = strstr(req, "use_weight");
             double grams = w ? atof(strchr(w, ':') + 1) : 0;
             fake.last_use = grams;
-            if (fake.use_mode != 2 && fake.use_mode != 4) { fake.used = fake.used + grams; fake.remaining = fake.remaining - grams; }
-            snprintf(body, sizeof(body), "{\"id\":%d,\"remaining_weight\":%.3f,\"used_weight\":%.3f}", id, fake.remaining, fake.used);
+            if (fake.use_mode != 2 && fake.use_mode != 4 && fake.use_mode != 5) { fake.used = fake.used + grams; fake.remaining = fake.remaining - grams; }
+            snprintf(body, sizeof(body), "{\"id\":%d,\"comment\":\"%.*s\",\"remaining_weight\":%.3f,\"used_weight\":%.3f}", id, pad, pad_text,
+                     fake.remaining, fake.used);
             if (fake.auto_gets_down) fake.gets_down = 1;
             if (fake.use_mode == 1 || fake.use_mode == 2) { close(fd); continue; }
             if (fake.use_mode == 3 || fake.use_mode == 4) fake_send(fd, "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", 77, 0);
-            else reply_body(fd, body, 0);
+            else if (fake.use_mode == 5) {
+                char head[128];
+                int h = snprintf(head, sizeof(head), "HTTP/1.1 %d X\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}", (int)fake.use_status);
+                fake_send(fd, head, (size_t)h, 0);
+            } else reply_body(fd, body, 0);
         } else {
             if (is_list) {
                 fake.list_count++;
@@ -334,6 +371,7 @@ static void *fake_server(void *unused) {
 
 static void fake_start(double used, double remaining) {
     memset((void *)&fake, 0, sizeof(fake));
+    memset(pad_text, 'x', sizeof(pad_text) - 1);
     fake.used = used; fake.remaining = remaining;
     fake.list_body = "[]";
 }
@@ -634,7 +672,7 @@ static void test_backup_leaves_out_credentials(void) {
 
 /* ---- HTTP framing --------------------------------------------------------------------------- */
 
-typedef struct { const char *data; size_t length, piece; int cut_early; _Atomic int bound, port; } raw_server;
+typedef struct { const char *data; size_t length, piece; int cut_early; _Atomic int bound, port; int hold_ms; } raw_server;
 
 static void *raw_server_run(void *arg) {
     raw_server *r = arg;
@@ -651,19 +689,27 @@ static void *raw_server_run(void *arg) {
     if (fd >= 0) {
         char req[1024]; (void)recv(fd, req, sizeof(req), 0);
         fake_send(fd, r->data, r->length, r->piece);
+        for (int waited = 0; waited < r->hold_ms; waited += 10) sleep_ms(10);   /* a proxy that keeps the connection open */
         close(fd);
     }
     close(server);
     return NULL;
 }
 
-static int raw_request(const char *data, size_t length, size_t piece, char *reply, size_t cap) {
-    raw_server r = {data, length, piece, 0, 0, 0};
+static long long raw_took_ms;   /* how long the last raw_request took, without the time the server held the connection after */
+static int raw_request_held(const char *data, size_t length, size_t piece, char *reply, size_t cap, int hold_ms) {
+    raw_server r = {data, length, piece, 0, 0, 0, hold_ms};
     pthread_t t; assert(!pthread_create(&t, NULL, raw_server_run, &r));
     for (int i = 0; i < 200 && !r.bound; ++i) sleep_ms(5);
+    long long t0 = monotonic_ms();
     int status = spoolman_request("127.0.0.1", r.port, "", "GET", "/x", NULL, reply, cap);
+    raw_took_ms = monotonic_ms() - t0;
     pthread_join(t, NULL);
     return status;
+}
+
+static int raw_request(const char *data, size_t length, size_t piece, char *reply, size_t cap) {
+    return raw_request_held(data, length, piece, reply, cap, 0);
 }
 
 static char *big_list(int n) {
@@ -682,7 +728,7 @@ static void test_http_framing(void) {
     static char reply[200000];
     char *list = big_list(40);
     size_t length = strlen(list);
-    assert(length > SPOOLMAN_BODY_MAX);                                    /* larger than the old single read buffer */
+    assert(length > 8192);                                                 /* larger than the old single read buffer */
     char head[128], *wire = malloc(length + 256);
     int h = snprintf(head, sizeof(head), "HTTP/1.1 200 OK\r\nContent-Length: %zu\r\n\r\n", length);
     memcpy(wire, head, (size_t)h); memcpy(wire + h, list, length);
@@ -710,6 +756,40 @@ static void test_http_framing(void) {
     assert(spoolman_request("127.0.0.1", 1, "", "GET", "/x", NULL, reply, sizeof(reply)) == SPOOLMAN_E_NOSEND);
     free(list); free(wire);
     puts("PASS: replies over 8 KiB, fragmented, chunked, cut short or oversized are read whole or rejected, never cut");
+}
+
+/* A NUL byte inside the header block of a reply used to spin spoolman_request for ever: strcspn() stops at the NUL, the
+ * line never moves on, and the deadline only covers reading. A reply like that is malformed. It must come back as
+ * SPOOLMAN_E_UNKNOWN (the request went out, no well-formed reply came back) -- and come back. */
+static void test_http_header_with_nul_is_rejected(void) {
+    static char reply[4096];
+    alarm(30);          /* a spin ends this test with SIGALRM instead of a CI job that never ends */
+    const char nul_in_value[] = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection:\0close\r\n\r\n5\r\nhello\r\n0\r\n\r\n";
+    assert(raw_request(nul_in_value, sizeof(nul_in_value) - 1, 0, reply, sizeof(reply)) == SPOOLMAN_E_UNKNOWN);
+    const char nul_in_length[] = "HTTP/1.1 200 OK\r\nContent-Length: 5\0\r\nConnection: close\r\n\r\nhello";
+    assert(raw_request(nul_in_length, sizeof(nul_in_length) - 1, 0, reply, sizeof(reply)) == SPOOLMAN_E_UNKNOWN);
+    const char nul_at_line_start[] = "HTTP/1.1 200 OK\r\n\0X-A: b\r\nContent-Length: 5\r\n\r\nhello";
+    assert(raw_request(nul_at_line_start, sizeof(nul_at_line_start) - 1, 0, reply, sizeof(reply)) == SPOOLMAN_E_UNKNOWN);
+    const char nul_in_status[] = "HTTP/1.1 200\0OK\r\nContent-Length: 5\r\n\r\nhello";
+    assert(raw_request(nul_in_status, sizeof(nul_in_status) - 1, 0, reply, sizeof(reply)) == SPOOLMAN_E_UNKNOWN);
+    assert(raw_request(nul_in_value, sizeof(nul_in_value) - 1, 5, reply, sizeof(reply)) == SPOOLMAN_E_UNKNOWN);   /* fragmented */
+
+    /* Only the headers are checked: a NUL in the body is the body's business, as before. */
+    const char nul_in_body[] = "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\na\0b";
+    assert(raw_request(nul_in_body, sizeof(nul_in_body) - 1, 0, reply, sizeof(reply)) == 200 && reply[0] == 'a' && reply[1] == 0);
+
+    /* Long header lines: a long one inside the header limit still works, a block that never ends is rejected. */
+    static char wire[SPOOLMAN_HEADER_MAX + 256];
+    int at = snprintf(wire, sizeof(wire), "HTTP/1.1 200 OK\r\nX-Long: ");
+    memset(wire + at, 'a', 6000); at += 6000;
+    at += snprintf(wire + at, sizeof(wire) - (size_t)at, "\r\nContent-Length: 2\r\n\r\n{}");
+    assert(raw_request(wire, (size_t)at, 0, reply, sizeof(reply)) == 200 && !strcmp(reply, "{}"));
+    at = snprintf(wire, sizeof(wire), "HTTP/1.1 200 OK\r\nX-Long: ");
+    memset(wire + at, 'a', SPOOLMAN_HEADER_MAX + 100); at += SPOOLMAN_HEADER_MAX + 100;
+    at += snprintf(wire + at, sizeof(wire) - (size_t)at, "\r\nContent-Length: 2\r\n\r\n{}");
+    assert(raw_request(wire, (size_t)at, 0, reply, sizeof(reply)) == SPOOLMAN_E_UNKNOWN);
+    alarm(0);
+    puts("PASS: a NUL byte in the headers of a Spoolman reply is rejected as an incomplete reply, never an endless loop");
 }
 
 static void test_remote_values_are_validated(void) {
@@ -2087,9 +2167,364 @@ static void test_the_catalog_belongs_to_the_server_settings(void) {
     puts("PASS: the catalog is tied to the server settings it was read under: another login or address empties it, a read of the old server that ends late is dropped");
 }
 
+/* ---- refusals carry a stable code; status and English text stay as they were --------------------------------- */
+
+/* The last reply was refused with `status`, the English `error` text and, when `code` is set, exactly that `code`. */
+static void refused(int got, int status, const char *code, const char *error) {
+    char want[512];
+    snprintf(want, sizeof(want), "{\"ok\":false,\"error\":\"%s\"", error);
+    if (got != status || !strstr(response, want)) { fprintf(stderr, "wanted %d %s, got %d:\n%s\n", status, error, got, response); abort(); }
+    if (code) {
+        snprintf(want, sizeof(want), "\"code\":\"%s\"}", code);
+        if (!strstr(response, want)) { fprintf(stderr, "wanted %s:\n%s\n", want, response); abort(); }
+    } else if (strstr(response, "\"code\"")) { fprintf(stderr, "no code wanted:\n%s\n", response); abort(); }
+}
+
+static void test_refusals_carry_a_code(void) {
+    fake_start(100, 600); fake_launch();
+    spool_entry *sp = setup_linked(0, 500);
+    /* settings */
+    refused(call_config("url=https://192.0.2.9"), 400, "spoolman_bad_url", "Invalid URL: use http://IPv4-address[:port][/path] (host names are not resolved, no TLS)");
+    refused(call_config("url=spoolman:7912"), 400, "spoolman_bad_url", "Invalid URL: use http://IPv4-address[:port][/path] (host names are not resolved, no TLS)");
+    refused(call_config("enabled=2"), 400, "spoolman_bad_flag", "Invalid enabled flag");
+    /* a value over SPOOL_TEXT_MAX (96) never gets past the form, so "basic_auth is too long" (limit 127) is not reachable here */
+    char long_value[SPOOL_TEXT_MAX + 32];
+    snprintf(long_value, sizeof(long_value), "basic_auth=");
+    memset(long_value + 11, 'a', SPOOL_TEXT_MAX + 1); long_value[11 + SPOOL_TEXT_MAX + 1] = 0;
+    refused(call_config(long_value), 400, NULL, "Invalid request");
+    /* the list of unsent usage */
+    assert(spoolman_hold(sp, 12.5, SPOOLMAN_HELD_SERVER) && spoolman_hold(sp, 4, SPOOLMAN_HELD_UNSURE));
+    refused(call_held_send("1="), 400, "spoolman_pick_spool", "Choose a Spoolman spool");
+    refused(call_held_send("9=7"), 404, "spoolman_held_unknown", "Unknown entry");
+    refused(call_held_send("2=7"), 409, "spoolman_held_unsure", "This amount may already be counted in Spoolman: it is never sent again");
+    refused(call_held_send("1=7\n01=7"), 400, "spoolman_held_twice", "The same entry twice in one request");
+    refused(call_held_send(""), 400, NULL, "Invalid request");
+    char stale[64]; snprintf(stale, sizeof(stale), "gen=%u\n1=7", spoolman_generation() + 1);
+    refused(call_held_send_raw(stale), 409, "spoolman_settings_changed", "The Spoolman server or login changed since the list was loaded: choose the spools again");
+    refused(call_held_discard("id=9"), 404, "spoolman_held_unknown", "Unknown entry");
+    spools.held[0].sending = 1;
+    refused(call_held_send("1=7"), 409, "spoolman_held_sending", "This amount is being sent");
+    refused(call_held_discard("id=1"), 409, "spoolman_held_sending", "This amount is being sent");
+    spools.held[0].sending = 0;
+    pthread_mutex_lock(&spoolman_outbox_mutex); spoolman_worker_running = 1; pthread_mutex_unlock(&spoolman_outbox_mutex);
+    refused(call_held_send("1=7"), 409, "spoolman_busy", "Spoolman sync is busy: try again in a moment");
+    pthread_mutex_lock(&spoolman_outbox_mutex); spoolman_worker_running = 0; pthread_mutex_unlock(&spoolman_outbox_mutex);
+    spools.spoolman_enabled = 0;
+    refused(call_held_send("1=7"), 409, "spoolman_off", "Spoolman sync is off");
+    spools.spoolman_enabled = 1;
+    int got = call_unlink_old();
+    refused(got, 409, "spoolman_no_old", "There are no old connections");
+    /* a full list refuses a change of the address */
+    memset(spools.held, 0, sizeof(spools.held));
+    for (int i = 0; i < SPOOLMAN_HELD_MAX; ++i) { spools.held[i].id = (unsigned)i + 1; spools.held[i].reason = SPOOLMAN_HELD_NOT_FOUND; spools.held[i].grams = 1; snprintf(spools.held[i].spool, sizeof(spools.held[i].spool), "%016d", i); }
+    spools.held_count = SPOOLMAN_HELD_MAX;
+    sp->spoolman_unsent = 1;
+    refused(call_config("url=http://127.0.0.1:10"), 409, "spoolman_held_full", "The list of unsent usage is full: review it first");
+    /* the catalog */
+    static char reply[4096];
+    spools.spoolman_enabled = 0;
+    got = call_plain(spoolman_catalog_refresh_response, reply, sizeof(reply));
+    memcpy(response, reply, sizeof(response)); refused(got, 409, "spoolman_catalog_off", "Spoolman integration is disabled");
+    got = call_plain(spoolman_catalog_response, reply, sizeof(reply));
+    memcpy(response, reply, sizeof(response)); refused(got, 409, "spoolman_catalog_off", "Spoolman integration is disabled");
+    spools.spoolman_enabled = 1; spools.spoolman_url[0] = 0;
+    got = call_plain(spoolman_catalog_refresh_response, reply, sizeof(reply));
+    memcpy(response, reply, sizeof(response)); refused(got, 400, "spoolman_no_url", "Set the Spoolman server URL first");
+    /* an answer that is not a refusal has no code */
+    spools.held_count = 0; sp->spoolman_unsent = 0;
+    assert(call_config("url=http://127.0.0.1:9") == 200 && !strstr(response, "\"code\""));
+    fake_finish(); teardown_file();
+    puts("PASS: refusals of the Spoolman endpoints carry a stable code; status and English text are unchanged; general refusals have none");
+}
+
+static void test_a_new_address_or_login_is_synchronised_at_once(void) {
+    fake_start(100, 600); fake_launch();
+    setup_linked(0, 500);
+    cycle();
+    get_status(); status_has("\"result\":\"ok\"");
+    /* a changed login: the status goes back to "never" and the next tick (1 ms later) starts a sync, nothing waits two minutes */
+    assert(call_config("basic_auth=me:secret") == 200 && spoolman_last_tick_ms == -SPOOLMAN_TICK_MS);
+    get_status(); status_has("\"result\":\"never\"");
+    spoolman_tick(virtual_now + 1); wait_worker(); spoolman_tick(virtual_now + 2);
+    get_status(); status_has("\"result\":\"ok\""); status_has("\"last_sync\":");
+    assert(spoolman_last_tick_ms > 0);
+    /* a changed address as well */
+    char again[96]; snprintf(again, sizeof(again), "url=http://127.0.0.1:%d", fake.port);
+    spoolman_last_tick_ms = 777;
+    assert(call_config("url=http://127.0.0.1:9") == 200 && spoolman_last_tick_ms == -SPOOLMAN_TICK_MS);
+    spoolman_last_tick_ms = 777;
+    assert(call_config(again) == 200 && spoolman_last_tick_ms == -SPOOLMAN_TICK_MS);
+    /* the clock is the uptime: a printer that has run for only a few seconds must not wait for the two minutes either */
+    spoolman_last_tick_ms = 777;
+    assert(call_config("basic_auth=young:secret") == 200);
+    get_status(); status_has("\"result\":\"never\"");
+    spoolman_tick(5000); assert(worker_running());
+    wait_worker(); spoolman_tick(5001);
+    get_status(); status_has("\"result\":\"ok\"");
+    /* nothing changed (same address, same login): the clock is not touched; a sync that is off is not started */
+    spoolman_last_tick_ms = 777;
+    assert(call_config(again) == 200 && call_config("basic_auth=young:secret") == 200 && spoolman_last_tick_ms == 777);
+    assert(call_config("enabled=0") == 200);
+    spoolman_last_tick_ms = 777;
+    assert(call_config("basic_auth=other:secret") == 200 && spoolman_last_tick_ms == 777);
+    fake_finish(); teardown_file();
+    puts("PASS: a changed address or login starts the next sync at once; unchanged settings or a sync that is off leave the clock alone");
+}
+
+/* ---- error paths: a large spool, a refused /use, no memory, chunk sizes, a connection kept open, the base path ---- */
+
+static void test_a_spool_over_8_kib_is_read_and_sent(void) {
+    /* Spoolman's spool object grows with its comment and extra fields. One the list can carry is read and sent alone too. */
+    fake_start(100, 600); fake.pad = 20000; fake_launch();
+    spool_entry *sp = setup_linked(12.5, 500);
+    cycle();
+    assert(fake.use_count == 1 && near(fake.used, 112.5));
+    assert(near(sp->spoolman_unsent, 0) && near(sp->spoolman_inflight, 0) && near(sp->remaining, 587.5));
+    get_status(); status_has("\"result\":\"ok\"");
+    assert(spoolman_hold(sp, 4, SPOOLMAN_HELD_SERVER));                        /* Send selected reads and sends the same way */
+    assert(call_held_send("1=7") == 202); finish_send();
+    assert(spools.held_count == 0 && fake.use_count == 2 && near(fake.used, 116.5));
+    /* Larger than a page may be: refused as too large, never cut; the grams wait. */
+    fake.pad = SPOOLMAN_PAGE_BODY_MAX; sp->spoolman_unsent = 3;
+    cycle();
+    assert(fake.use_count == 2 && near(sp->spoolman_unsent, 3) && near(sp->spoolman_inflight, 0));
+    get_status(); status_has("\"result\":\"too_large\"");
+    fake_finish(); teardown_file();
+    puts("PASS: a spool object over 8 KiB is read and sent alone (sync and Send selected); one larger than a page is refused, its grams wait");
+}
+
+static void test_a_refused_use_is_not_sent_and_tried_again(void) {
+    const int codes[] = {401, 403, 422};
+    for (int i = 0; i < 3; ++i) {
+        fake_start(100, 600); fake.use_mode = 5; fake.use_status = codes[i]; fake_launch();
+        spool_entry *sp = setup_linked(12.5, 500);
+        cycle();                                                               /* the spool is read, then /use is refused */
+        assert(fake.use_count == 1 && near(fake.used, 100));
+        assert(near(sp->spoolman_unsent, 12.5) && near(sp->spoolman_inflight, 0));      /* back to unsent, not left in flight */
+        fake.use_mode = 0;
+        cycle();
+        assert(fake.use_count == 2 && near(fake.used, 112.5) && near(sp->spoolman_unsent, 0) && near(sp->spoolman_inflight, 0));
+        assert(spoolman_hold(sp, 4, SPOOLMAN_HELD_SERVER));
+        fake.use_mode = 5;
+        assert(call_held_send("1=7") == 202); finish_send();
+        assert(spools.held_count == 1 && spools.held[0].reason == SPOOLMAN_HELD_SERVER && !spools.held[0].sending);   /* not "unsure" */
+        fake.use_mode = 0;
+        assert(call_held_send("1=7") == 202); finish_send();
+        assert(spools.held_count == 0 && fake.use_count == 4 && near(fake.used, 116.5));
+        fake_finish(); teardown_file();
+    }
+    puts("PASS: a /use that Spoolman refuses (401, 403, 422) counts as not sent: the grams are sent again later, the entry stays as it was");
+}
+
+static void test_results_wait_when_there_is_no_memory_to_take_them(void) {
+    fake_start(100, 600); fake_launch();
+    spool_entry *sp = setup_linked(12.5, 500);
+    virtual_now += SPOOLMAN_TICK_MS;
+    spoolman_tick(virtual_now); wait_worker();
+    assert(fake.use_count == 1 && near(sp->spoolman_inflight, 12.5));         /* sent; its result waits to be taken over */
+    atomic_store(&fail_next_malloc, 1);
+    spoolman_tick(virtual_now + SPOOLMAN_TICK_MS);                             /* no memory to copy the results */
+    assert(!atomic_load(&fail_next_malloc));                                   /* that copy is what failed */
+    assert(near(sp->spoolman_inflight, 12.5) && !worker_running());           /* no new cycle on top of results not taken over */
+    spoolman_tick(virtual_now + SPOOLMAN_TICK_MS + 1);
+    assert(near(sp->spoolman_inflight, 0) && near(sp->spoolman_unsent, 0) && near(sp->remaining, 587.5));
+    if (worker_running()) wait_worker();
+    assert(fake.use_count == 1);
+    fake_finish(); teardown_file();
+    puts("PASS: results that cannot be copied for lack of memory wait in the outbox for the next tick instead of being lost");
+}
+
+static void test_a_chunk_too_big_for_the_buffer_is_too_big(void) {
+    static char reply[4096], page[SPOOLMAN_PAGE_BODY_MAX];
+    const size_t sizes[] = {100000, 140000};
+    for (int i = 0; i < 2; ++i) {
+        char *wire = malloc(sizes[i] + 256);
+        int h = sprintf(wire, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n%zx\r\n", sizes[i]);
+        memset(wire + h, 'a', sizes[i]); memcpy(wire + (size_t)h + sizes[i], "\r\n0\r\n\r\n", 7);
+        size_t length = (size_t)h + sizes[i] + 7;
+        /* the buffer fills up before the chunk ends: that is a reply too large, not an incomplete one (a page then halves) */
+        assert(raw_request(wire, length, 0, reply, sizeof(reply)) == SPOOLMAN_E_TOOBIG);
+        assert(raw_request(wire, length, 0, page, sizeof(page)) == SPOOLMAN_E_TOOBIG);
+        free(wire);
+    }
+    const char *fits = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nb\r\nhello world\r\n0\r\n\r\n";
+    assert(raw_request(fits, strlen(fits), 0, reply, 12) == 200 && !strcmp(reply, "hello world"));     /* exactly full */
+    assert(raw_request(fits, strlen(fits), 0, reply, 11) == SPOOLMAN_E_TOOBIG);
+    const char *sign = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n-5\r\nhello\r\n0\r\n\r\n";
+    assert(raw_request(sign, strlen(sign), 0, reply, sizeof(reply)) == SPOOLMAN_E_UNKNOWN);
+    const char *space = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n 5\r\nhello\r\n0\r\n\r\n";
+    assert(raw_request(space, strlen(space), 0, reply, sizeof(reply)) == SPOOLMAN_E_UNKNOWN);
+    const char *no_eol = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5";
+    assert(raw_request(no_eol, strlen(no_eol), 0, reply, sizeof(reply)) == SPOOLMAN_E_UNKNOWN);
+    puts("PASS: a chunk larger than the buffer is \"too large\" also when the buffer fills before it ends; a size with a sign or space is refused");
+}
+
+static void test_a_reply_is_done_at_its_content_length(void) {
+    static char reply[4096];
+    const char *open_reply = "HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\n{\"a\":1}";
+    for (size_t piece = 0; piece <= 5; piece += 5) {
+        assert(raw_request_held(open_reply, strlen(open_reply), piece, reply, sizeof(reply), 2000) == 200 && !strcmp(reply, "{\"a\":1}"));
+        assert(raw_took_ms < 1000);               /* not after the 2 s the proxy keeps the connection open */
+    }
+    const char *more = "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabcdef";
+    assert(raw_request_held(more, strlen(more), 0, reply, sizeof(reply), 300) == 200 && !strcmp(reply, "abc"));
+    /* without a length the end of the connection still ends the reply, as before */
+    const char *chunked = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 2\r\n\r\n5\r\nhello\r\n0\r\n\r\n";
+    assert(raw_request_held(chunked, strlen(chunked), 0, reply, sizeof(reply), 300) == 200 && !strcmp(reply, "hello"));
+    const char *closed = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}";
+    assert(raw_request_held(closed, strlen(closed), 0, reply, sizeof(reply), 300) == 200 && !strcmp(reply, "{}"));
+    puts("PASS: a reply with a Content-Length is complete when the body is in, also when the connection stays open");
+}
+
+static void test_the_base_path_holds_only_url_characters(void) {
+    char host[SPOOLMAN_HOST_MAX], base[SPOOLMAN_PATH_MAX]; int port;
+    assert(spoolman_parse_url("http://192.0.2.5:7912/spool-man_1.0~x/a%20b/", host, sizeof(host), &port, base, sizeof(base)));
+    assert(port == 7912 && !strcmp(base, "/spool-man_1.0~x/a%20b"));
+    assert(spoolman_parse_url("http://192.0.2.5/a!$&'()*+,;=:@b", host, sizeof(host), &port, base, sizeof(base)) && port == 80);
+    static const char *const bad[] = {
+        "http://192.0.2.5/a b", "http://192.0.2.5/a\rX-Evil: 1", "http://192.0.2.5/a\nb", "http://192.0.2.5/a\tb",
+        "http://192.0.2.5/a?x=1", "http://192.0.2.5/a#y", "http://192.0.2.5/a%2", "http://192.0.2.5/a%zz", "http://192.0.2.5/\xc3\xa4",
+        "http://192.0.2.5/a\"b", "http://192.0.2.5/a<b>", "http://192.0.2.5/a\\b",
+        "http://192.0.2.5:80x", "http://192.0.2.5:+80", "http://192.0.2.5:/a", "http://192.0.2.5:080800"};
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i)
+        if (spoolman_parse_url(bad[i], host, sizeof(host), &port, base, sizeof(base))) { fprintf(stderr, "accepted: %s\n", bad[i]); abort(); }
+    static char path[64];
+    snprintf(path, sizeof(path), "spoolman-test-base-%ld.json", (long)getpid());
+    spools_path = path; unlink(path);
+    memset(&spools, 0, sizeof(spools)); spools.job.last_tray = -1; spools_available = 1;
+    assert(call_config("url=http://192.0.2.5/a\rX-Evil: 1") == 400 && strstr(response, "spoolman_bad_url") && !spools.spoolman_url[0]);
+    assert(call_config("url=http://192.0.2.5/a b") == 400 && !spools.spoolman_url[0]);
+    assert(call_config("url=http://192.0.2.5:7912/spoolman") == 200 && !strcmp(spools.spoolman_url, "http://192.0.2.5:7912/spoolman"));
+    unlink(path);
+    puts("PASS: the base path of the Spoolman address holds only URL characters and the port only digits; the rest is refused");
+}
+
+static void fail_malloc_of_size(size_t size, int nth) { atomic_store(&fail_malloc_size, size); atomic_store(&fail_next_malloc, nth); }
+
+static void test_no_memory_for_a_reply_buffer_is_not_sent(void) {
+    fake_start(100, 600); fake_launch();
+    spool_entry *sp = setup_linked(12.5, 500);
+    spoolman_spool read; int code = 0;
+    fail_malloc_of_size(SPOOLMAN_BODY_MAX, 1);                                 /* reading one spool */
+    assert(!spoolman_get_spool_ex("127.0.0.1", fake.port, "", "", "7", &read, &code));
+    assert(!atomic_load(&fail_next_malloc) && code == SPOOLMAN_E_NOSEND && fake.get_count == 0);
+    fail_malloc_of_size(SPOOLMAN_BODY_MAX, 2);                                 /* the sync reads the spool, then has no room for /use */
+    cycle();
+    assert(!atomic_load(&fail_next_malloc));
+    assert(fake.use_count == 0 && near(fake.used, 100));
+    assert(near(sp->spoolman_unsent, 12.5) && near(sp->spoolman_inflight, 0));       /* not sent, not "may have been applied" */
+    cycle();
+    assert(fake.use_count == 1 && near(fake.used, 112.5) && near(sp->spoolman_unsent, 0) && near(sp->spoolman_inflight, 0));
+    assert(spoolman_hold(sp, 4, SPOOLMAN_HELD_SERVER));
+    fail_malloc_of_size(SPOOLMAN_BODY_MAX, 2);                                 /* Send selected: the same */
+    assert(call_held_send("1=7") == 202); finish_send();
+    assert(!atomic_load(&fail_next_malloc));
+    assert(fake.use_count == 1 && spools.held_count == 1 && spools.held[0].reason == SPOOLMAN_HELD_SERVER && !spools.held[0].sending);
+    assert(call_held_send("1=7") == 202); finish_send();
+    assert(spools.held_count == 0 && fake.use_count == 2 && near(fake.used, 116.5));
+    fake_finish(); teardown_file();
+    puts("PASS: no memory for the reply buffer of a read or a /use counts as not sent (sync and Send selected); the grams wait");
+}
+
+static void test_no_memory_for_the_read_buffer_sends_nothing(void) {
+    fake_start(100, 600); fake_launch();
+    spool_entry *sp = setup_linked(12.5, 500);
+    static char reply[SPOOLMAN_BODY_MAX];
+    atomic_store(&fail_next_malloc, 1);                                        /* the request's own buffer for the reply */
+    assert(spoolman_request("127.0.0.1", fake.port, "", "PUT", "/api/v1/spool/7/use", "{\"use_weight\":1.000}", reply,
+                            sizeof(reply)) == SPOOLMAN_E_NOSEND);
+    assert(!atomic_load(&fail_next_malloc) && fake.use_count == 0 && near(fake.used, 100));     /* nothing went out */
+    /* in the sync: the spool is read, then the read buffer of /use is missing (its size: headers + 2 x body + 64 + NUL) */
+    fail_malloc_of_size(SPOOLMAN_HEADER_MAX + SPOOLMAN_BODY_MAX * 2 + 64 + 1, 2);
+    cycle();
+    assert(!atomic_load(&fail_next_malloc));
+    assert(fake.use_count == 0 && near(fake.used, 100) && near(sp->spoolman_unsent, 12.5) && near(sp->spoolman_inflight, 0));
+    cycle();
+    assert(fake.use_count == 1 && near(fake.used, 112.5) && near(sp->spoolman_unsent, 0));
+    fake_finish(); teardown_file();
+    puts("PASS: no memory for the read buffer stops a request before it goes out: not sent, the grams wait");
+}
+
+
+/* Manual requests bypass only the timer: normal import, accounting and uncertainty guards remain. */
+static void sync_adapter(int fd, const char *body, size_t length) {
+    (void)body; (void)length; spoolman_sync_response(fd);
+}
+static int call_sync(void) { return call_handler(sync_adapter, ""); }
+
+static void test_manual_sync_imports_and_coalesces(void) {
+    fake_start(100, 600); fake_launch();
+    spool_entry *sp = setup_linked(12.5, 500);
+    fake.list_body = "[{\"id\":8,\"remaining_weight\":900,\"filament\":{\"name\":\"Fresh manual spool\",\"material\":\"PLA\",\"color_hex\":\"ff0000\",\"weight\":1000}}]";
+    fake.get_delay_ms = 100;
+    spoolman_last_tick_ms = monotonic_ms();       /* the normal two-minute interval has not elapsed */
+    unsigned epoch = spoolman_epoch, gen = sp->spoolman_gen;
+    assert(call_sync() == 202);
+    get_status(); status_has("\"busy\":true");
+    assert(call_sync() == 202);                  /* joins existing work, never queues a second cycle */
+    wait_worker();
+    assert(fake.use_count == 1);
+    get_status(); status_has("\"busy\":true"); /* finished, but main-thread results still pending */
+    assert(call_sync() == 202);                  /* no new request while imports wait to be applied */
+    spoolman_tick(monotonic_ms());
+    get_status(); status_has("\"busy\":false"); status_has("\"result\":\"ok\"");
+    assert(spools.count == 2 && !strcmp(spools.spools[1].spoolman_id, "8"));
+    assert(!strcmp(spools.spools[1].name, "Fresh manual spool"));
+    assert(near(sp->spoolman_unsent, 0) && near(sp->spoolman_inflight, 0));
+    assert(spoolman_epoch == epoch && sp->spoolman_gen == gen);
+    assert(fake.use_count == 1 && near(fake.used, 112.5));
+    fake_finish(); teardown_file();
+    puts("PASS: manual sync imports fresh spools, sends usage once, and coalesces while a worker or its results wait");
+}
+
+static void test_manual_sync_refusals_and_memory(void) {
+    fake_start(100, 600); fake_launch();
+    spool_entry *sp = setup_linked(12.5, 500);
+    spools.spoolman_enabled = 0;
+    assert(call_sync() == 409 && strstr(response, "spoolman_off"));
+    spools.spoolman_enabled = 1;
+    char url[SPOOLMAN_URL_MAX + 1]; snprintf(url, sizeof(url), "%s", spools.spoolman_url);
+    spools.spoolman_url[0] = 0;
+    assert(call_sync() == 400 && strstr(response, "spoolman_no_url"));
+    snprintf(spools.spoolman_url, sizeof(spools.spoolman_url), "http://127.0.0.1/a b");
+    assert(call_sync() == 400 && strstr(response, "spoolman_bad_url"));
+    snprintf(spools.spoolman_url, sizeof(spools.spoolman_url), "%s", url);
+    spools_available = 0; assert(call_sync() == 503); spools_available = 1;
+    fail_malloc_of_size(sizeof(spoolman_job_batch), 1);
+    assert(call_sync() == 500 && strstr(response, "spoolman_start_failed"));
+    assert(!atomic_load(&fail_next_malloc));
+    assert(!spoolman_busy() && fake.use_count == 0 && fake.list_count == 0);
+    assert(near(sp->spoolman_unsent, 12.5) && near(sp->spoolman_inflight, 0));
+    atomic_store(&fail_next_thread, 1);
+    assert(call_sync() == 500 && strstr(response, "spoolman_start_failed"));
+    assert(!atomic_load(&fail_next_thread) && !spoolman_busy());
+    assert(fake.use_count == 0 && near(sp->spoolman_unsent, 12.5) && near(sp->spoolman_inflight, 0));
+    fake_finish(); teardown_file();
+    puts("PASS: manual sync refuses disabled, missing/invalid settings, unavailable storage and allocation failure without sending");
+}
+
+static void test_manual_sync_keeps_held_and_stale_guards(void) {
+    fake_start(100, 600); fake_launch();
+    spool_entry *sp = setup_linked(12.5, 500);
+    assert(spoolman_hold(sp, 3, SPOOLMAN_HELD_UNSURE));
+    sp->spoolman_stale = 1;
+    assert(call_sync() == 202); wait_worker(); spoolman_tick(monotonic_ms());
+    assert(fake.use_count == 0 && near(sp->spoolman_unsent, 12.5));
+    assert(spools.held_count == 1 && spools.held[0].reason == SPOOLMAN_HELD_UNSURE && near(spools.held[0].grams, 3));
+    assert(sp->spoolman_stale);
+    fake_finish(); teardown_file();
+    puts("PASS: manual sync does not resend unsure amounts or bypass a pending decision about a changed server");
+}
+
 int main(void) {
     setvbuf(stdout, NULL, _IOLBF, 1024);
     spools_clock = clock_fake; spools_wall = wall_fake;
+    if (getenv("CC2_TEST_MANUAL_SYNC_ONLY")) {
+        test_manual_sync_imports_and_coalesces();
+        test_manual_sync_refusals_and_memory();
+        test_manual_sync_keeps_held_and_stale_guards();
+        return 0;
+    }
     test_parse_url();
     test_persistence_and_backward_compat();
     test_charge_accumulates_only_when_linked();
@@ -2109,6 +2544,7 @@ int main(void) {
     test_one_spoolman_spool_links_once();
     test_backup_leaves_out_credentials();
     test_http_framing();
+    test_http_header_with_nul_is_rejected();
     test_remote_values_are_validated();
     test_colour_with_alpha();
     test_auto_import();
@@ -2167,5 +2603,18 @@ int main(void) {
     test_send_selected_is_refused_for_another_generation();
     test_a_login_entry_ends_when_the_server_changes();
     test_the_catalog_belongs_to_the_server_settings();
+    test_refusals_carry_a_code();
+    test_a_new_address_or_login_is_synchronised_at_once();
+    test_a_spool_over_8_kib_is_read_and_sent();
+    test_a_refused_use_is_not_sent_and_tried_again();
+    test_results_wait_when_there_is_no_memory_to_take_them();
+    test_a_chunk_too_big_for_the_buffer_is_too_big();
+    test_a_reply_is_done_at_its_content_length();
+    test_the_base_path_holds_only_url_characters();
+    test_no_memory_for_a_reply_buffer_is_not_sent();
+    test_no_memory_for_the_read_buffer_sends_nothing();
+    test_manual_sync_imports_and_coalesces();
+    test_manual_sync_refusals_and_memory();
+    test_manual_sync_keeps_held_and_stale_guards();
     return 0;
 }

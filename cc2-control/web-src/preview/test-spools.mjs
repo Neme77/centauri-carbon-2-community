@@ -237,6 +237,12 @@ try {
   await dialog.getByRole('group', { name: 'Filament T0', exact: true }).getByRole('radio', { name: /Slot 1/ }).check()
   await dialog.getByText('Red PLA: 550 g left, the file needs about 895 g', { exact: true }).waitFor()
   await dialog.getByText('A spool holds less filament than the file needs.', { exact: false }).waitFor()
+  // The slot card itself shows what is left in its spool, as the bar does in the inventory.
+  const meter = dialog.locator('[data-feed-slot="0"] [data-feed-slot-spool]')
+  await meter.waitFor()
+  assert.match(await meter.textContent(), /550 g/)
+  assert.ok((await meter.locator('i').evaluate(e => e.style.width)).endsWith('%'), 'the bar has a width')
+  if (process.env.CC2_SCREENSHOTS) await dialog.screenshot({ path: path.join(process.env.CC2_SCREENSHOTS, 'print-dialog-meter.png') })
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
 
   // Phone width: the trays, the inventory with an open colour and the question fit without sideways scrolling.
@@ -328,6 +334,14 @@ try {
   await page.getByRole('button', { name: 'Turn off spool tracking' }).click()
   await toast('Spool tracking is off.')
   assert.deepEqual(posts.at(-1), ['/api/spools/enable', 'off'])
+  // With tracking off the print dialog's slot cards carry no spool meter and nothing breaks.
+  await page.goto(`${origin}/#files`)
+  await page.getByRole('button', { name: 'Print', exact: true }).first().click()
+  dialog = page.getByRole('dialog')
+  await dialog.locator('[data-feed-slot="0"]').waitFor()
+  assert.equal(await dialog.locator('[data-feed-slot]').count(), 4)
+  assert.equal(await dialog.locator('[data-feed-slot-spool]').count(), 0, 'no spool meter with tracking off')
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   assert.deepEqual(errors, [])
   console.log(
     'PASS: spool tracking switch, inventory by manufacturer/kind/colour, new and copied spool, weigh-in, slot question on any page, print check, suggestions for a line with a maker prefix (RAPID PLA+ finds PLA+ and makes a new spool PLA+, PLA Matte leaves out PLA Silk)'

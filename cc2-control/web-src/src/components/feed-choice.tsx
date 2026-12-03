@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { canvasHex } from '@/lib/canvas'
 import { type Key, t, tpl } from '@/lib/i18n'
 import type { FilamentLabel } from '@/lib/queue'
-import { byWheel, colourName, colourWord, type SpoolLibrary } from '@/lib/spools'
+import { byWheel, colourName, colourWord, findSpool, g, isLow, percent, type SpoolLibrary } from '@/lib/spools'
 
 // Missing Canvas colours are unknown, not the shared helper's decorative fallback.
 export const slotColour = (tray: any, index: number) => {
@@ -207,6 +207,7 @@ export const FeedChoice = ({
   dim,
   stock = [],
   stockOff,
+  spools,
 }: {
   tool: number
   name: string
@@ -217,6 +218,8 @@ export const FeedChoice = ({
   dim?: boolean
   stock?: StockBrand[]
   stockOff?: boolean
+  // The spool inventory: a slot that holds a tracked spool shows how much filament is left in it.
+  spools?: SpoolLibrary | null
 }) => {
   const tray = (i: number) => trays.find(x => x && Number(x.tray_id) === i)
   const waiting = stockPath(stock, value)
@@ -232,6 +235,7 @@ export const FeedChoice = ({
           const selected = value === String(i)
           const empty = slotEmpty(slot)
           // An unlabelled slot says what it is on the label line already
+          const spool = empty ? null : findSpool(spools ?? null, spools?.slots?.find(x => x.slot === i)?.spool || '')
           const note = empty ? slotEmptyNote(slot) : color || (labelOf(slot) ? t('print.not_reported') : '')
           return (
             <label
@@ -260,6 +264,20 @@ export const FeedChoice = ({
                 {note && (
                   <span class="text-muted" data-feed-slot-note>
                     {note}
+                  </span>
+                )}
+                {spool && (
+                  <span class="grid gap-0.5" data-feed-slot-spool={spool.id}>
+                    <span class="flex items-baseline justify-between gap-2">
+                      <b class={isLow(spool) ? 'text-amber' : ''}>{g(spool.remaining)} g</b>
+                      <span class="text-muted">{tpl('spools.of_net', { net: g(spool.net) })}</span>
+                    </span>
+                    <span class="h-1.5 overflow-hidden rounded-full bg-edge">
+                      <i
+                        class={`block h-full rounded-full ${isLow(spool) ? 'bg-amber' : 'bg-cyan'}`}
+                        style={{ width: `${percent(spool)}%` }}
+                      />
+                    </span>
                   </span>
                 )}
               </span>
