@@ -29,6 +29,8 @@ HARNESSES = {
     "test_layer_store_entries.c": BACKEND,
     "test_object_query.c": BACKEND,
     "test_exclude_objects.c": BACKEND,
+    "test_exclude_job_identity.c": BACKEND,
+    "test_exclude_dispatch.c": BACKEND,
     # test_file_ops.c, test_orca_upload.c and test_index_validator.c include src/main.c themselves.
     "test_file_ops.c": BACKEND,
     "test_file_analysis.c": BACKEND,
@@ -114,6 +116,7 @@ HARNESSES = {
     "test_pending_autosave.c": BACKEND,
     "test_spools.c": BACKEND,
     "test_spoolman.c": BACKEND,
+    "test_spoolman_slot.c": BACKEND,
     "test_queue_tracking.c": BACKEND,
     "test_control_actions.c": [ROOT / "src/control.c"],
     "test_nozzle_target_limits.c": [ROOT / "src/control.c"],

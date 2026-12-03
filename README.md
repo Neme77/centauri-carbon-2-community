@@ -1,6 +1,6 @@
 # Centauri Carbon 2 Community Firmware
 
-> **1.2.31 is in preparation.** The download cards link to the currently published packages. The new update, matching manual display kit and Assist build will be linked only after final testing and asset verification.
+> **CC2 Control 1.2.31 is available.** Signed cumulative update, matching optional display kit and updated CC2 Assist. [Release notes and all downloads](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.31-V4.4.4-Universal).
 
 A community firmware and local control experience for the **ELEGOO Centauri
 Carbon 2**, maintained by **Neme77** and built with the community.
@@ -30,12 +30,12 @@ Complete Community firmware, including **CC2 Control 1.2.29**.
 
 ### Existing Community installation · Control update
 
-**CC2 Control 1.2.30 · signed update**  
+**CC2 Control 1.2.31 · signed cumulative update**
 For recognised Community **4.4.4, Universal 07 and 07 HU** installations.
 
-[**↓ Download update (.cc2update)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Control-1.2.30-Universal.cc2update)
+[**↓ Download update (.cc2update)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Control-1.2.31-Universal.cc2update)
 
-[Update guide](docs/MANAGED_UPDATES.md) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Control-1.2.30-Universal.cc2update.sha256.txt)
+[Update guide](docs/MANAGED_UPDATES.md) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Control-1.2.31-Universal.cc2update.sha256.txt)
 
 Upload manually in **Settings → Updates**, or use the bell.
 
@@ -47,12 +47,12 @@ Upload manually in **Settings → Updates**, or use the bell.
 ### Optional appearance · Original display layout
 
 **Original ELEGOO layout · Community colours**  
-Requires **CC2 Control 1.2.30 already installed**. Keeps additional languages,
+Requires **CC2 Control 1.2.31 already installed**. Keeps additional languages,
 previews and Back fixes.
 
-[**↓ Download display-style kit (.zip)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Original-Display-Style-1.2.30/CC2-Original-Display-Style-1.2.30.zip)
+[**↓ Download display-style kit (.zip)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Original-Display-Style-1.2.31.zip)
 
-[Instructions & restoration](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/ORIGINAL_DISPLAY_STYLE.md) · [Release & checksum](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Original-Display-Style-1.2.30)
+[Instructions & restoration](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/ORIGINAL_DISPLAY_STYLE.md) · [Release & checksum](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.31-V4.4.4-Universal)
 
 **Manual SSH installation only · Windows / macOS / Linux · No bell update**
 
@@ -62,11 +62,11 @@ previews and Back fixes.
 ### Maintenance & recovery · CC2 Assist
 
 **Windows app · FEL recovery beta**  
-SSH diagnosis, verified backups and reviewed cleanup; guided FEL recovery.
+SSH diagnosis, reviewed cleanup, native calibration backup/restore and separate CC2 backups; existing FEL recovery remains beta.
 
-[**↓ Download CC2 Assist (.zip)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Assist-0.7.0-FEL-Beta-r2.zip)
+[**↓ Download CC2 Assist (.zip)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip)
 
-[Illustrated guide](docs/CC2_ASSIST.md) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Assist-0.7.0-FEL-Beta-r2.zip.sha256.txt)
+[Illustrated guide](docs/CC2_ASSIST.md) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip.sha256.txt)
 
 Read the recovery instructions and beta limitations before writing.
 
@@ -89,7 +89,7 @@ recovery procedure.
 
 All packages and their release notes are also available in [GitHub Releases](https://github.com/Neme77/centauri-carbon-2-community/releases).
 
-## CC2 Control 1.2.31 (in preparation) — Spoolman, connections and smoother maintenance
+## CC2 Control 1.2.31 — Spoolman, connections and smoother maintenance
 
 A cumulative update for both existing 1.2.30 users and supported installations
 that have not updated yet. It retains the native display languages, previews,
@@ -170,12 +170,12 @@ of that menu. The browser themes and the native touchscreen theme are separate.
 Restore the original layout, icons and boot artwork while keeping the Community
 colours, additional languages and preview/Back fixes.
 
-**The upcoming kit will require the exact supported CC2 Control 1.2.31 to be installed first. Its final physical test is pending.**
+**Install the exact matching CC2 Control 1.2.31 first. The display install/reboot/restore/reboot cycle has passed on the maintainer's printer.**
 This kit does not work with 1.2.29 or other releases. It is a **separate,
 manual/offline installation via SSH**, with Windows, macOS and Linux launchers;
 it is **not delivered through the bell** and does not update CC2 Control.
 
-The matching 1.2.31 kit is not published yet. For the currently released 1.2.30 kit, use the download card above and its matching instructions.
+Download the matching 1.2.31 kit from the card above and follow its included instructions.
 
 Extract the whole ZIP. Run **Check** first, then **Install** after a passed
 report, and reboot manually once after success. **Restore** returns to the
@@ -308,9 +308,11 @@ printer. Current credentials, RFID and calibrations were preserved. A private
 1.2.31 candidate also completed a real panel-initiated installation through the
 protected cumulative dispatcher, displayed installer progress and remained
 healthy after reboot. These results apply to that exact tested candidate.
-The final signed build including the Ember correction, its matching manual
-display kit and the remaining rollback and release checks are still pending.
-Earlier results are retained separately rather than attributed to new bytes.
+The final signed 1.2.31 build completed panel installation and a healthy manual
+reboot. Its matching display install/reboot/restore/reboot and native calibration
+backup/restore/reboot also passed. Focused ARM cases cover rollback to 1.2.29 and
+1.2.30 while retaining the current RFID journal. Existing identical proofs were reused.
+The new clean-reset bases remain under development and are not part of this release.
 
 The managed updater checks recognised components, stages the panel separately
 and retains rollback evidence. Updates remain notified through the bell;
@@ -345,7 +347,7 @@ you are unsure which recovery or installation route applies.
 
 ## CC2 Assist: illustrated FEL recovery guide
 
-[**Download CC2 Assist for Windows — FEL beta**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Assist-0.7.0-FEL-Beta-r2.zip) · [ZIP checksum](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Assist-0.7.0-FEL-Beta-r2.zip.sha256.txt) · [**Step-by-step illustrated guide**](docs/CC2_ASSIST.md)
+[**Download CC2 Assist for Windows — FEL beta**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip) · [ZIP checksum](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip.sha256.txt) · [**Step-by-step illustrated guide**](docs/CC2_ASSIST.md)
 
 Extract the whole ZIP and open **CC2-Assist.exe**. English and Italian are
 available in the app. The ZIP includes XFEL, the .13 + SSH recovery images,

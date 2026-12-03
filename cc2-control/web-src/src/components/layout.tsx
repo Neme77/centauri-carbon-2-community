@@ -27,7 +27,7 @@ import {
   X,
 } from 'lucide-preact'
 import { Dot } from '@/components/ui/badge'
-import { type Key, t, tpl } from '@/lib/i18n'
+import { customPrinterName, type Key, printerName, t, tpl } from '@/lib/i18n'
 import { control, errText, notify, post, toast } from '@/lib/api'
 import { ask } from '@/lib/confirm'
 import { printerError, printerRequest, statusTitle } from '@/lib/machine'
@@ -376,7 +376,9 @@ export const TitleSync = () => {
   const { page } = nav.use()
   const v = view(printer.use().data)
   const label = items.find(i => i[0] === page)?.[2] ?? 'app.dashboard'
-  document.title = `${v.active ? `${Math.round(v.progress)}% · ` : ''}${t(label)} · Centauri Carbon 2`
+  // A printer with a name of its own is named in the tab, so several printers' tabs can be told apart.
+  const name = customPrinterName(printerName.use().name)
+  document.title = `${v.active ? `${Math.round(v.progress)}% · ` : ''}${t(label)} · ${name || 'Centauri Carbon 2'}`
   return null
 }
 

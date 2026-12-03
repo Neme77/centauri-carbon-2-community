@@ -53,6 +53,23 @@ const themeId = (mode: unknown) => (THEMES.some(x => x.id === mode) ? (mode as s
 export const theme = store({ mode: themeId(ls.get('cc2-theme')) })
 
 export const cameraPreferences = store({ persistent: false })
+
+// This printer's name (Settings, Appearance), saved on the printer: in the tab title and the header, so several
+// printers can be told apart, and in the Spoolman slot labels. The backend checks it the same way (printer_name_valid).
+export const PRINTER_NAME_DEFAULT = 'CC2'
+export const printerName = store({ name: PRINTER_NAME_DEFAULT })
+export const printerNameValid = (name: string) =>
+  name.length >= 1 && name.length <= 24 && /^[A-Za-z0-9._ -]+$/.test(name) && !/^ | $| {2}/.test(name)
+// The name to show next to the product name, or '' while it is the default.
+export const customPrinterName = (name: string) => (name && name !== PRINTER_NAME_DEFAULT ? name : '')
+export async function savePrinterName(name: string) {
+  await request('/api/preferences', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-CC2-Request': '1' },
+    body: JSON.stringify({ printer_name: name }),
+  })
+  printerName.set({ name })
+}
 export async function setPersistentCamera(persistent: boolean) {
   await request('/api/preferences', {
     method: 'PUT',
@@ -155,6 +172,9 @@ export async function loadUiPreferences() {
   try {
     const p = await boundedJson('/api/preferences')
     cameraPreferences.set({ persistent: p.camera_persistent === true })
+    printerName.set({
+      name: typeof p.printer_name === 'string' && p.printer_name ? p.printer_name : PRINTER_NAME_DEFAULT,
+    })
     setTheme(p.theme)
     setQuickFromServer(p.quick_actions)
     await setLanguage(p.language || detectLanguage()) // empty: nothing saved on the printer yet

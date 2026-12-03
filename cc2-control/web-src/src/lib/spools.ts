@@ -67,6 +67,9 @@ export type SpoolLibrary = {
   // Changes with every change of the Spoolman address or login (and after every start of the printer program): what was
   // read from Spoolman and what was chosen from it is only valid under the generation it was read under.
   spoolman_gen?: number
+  // Write each linked spool's slot into a Spoolman spool extra field (off by default; absent on older backends).
+  spoolman_slot_sync?: boolean
+  spoolman_slot_key?: string
 }
 export type HeldReason = 'login_changed' | 'server_changed' | 'not_found' | 'unsure'
 export type HeldEntry = {
@@ -412,8 +415,13 @@ export const dismissSlot = (slot: number) => post('/api/spools/dismiss', lines({
 export const adjustSpool = (id: string, weight: { remaining: number } | { gross: number }) =>
   post('/api/spools/adjust', lines({ id, ...weight }))
 export const setTracking = (on: boolean) => post('/api/spools/enable', on ? 'on' : 'off')
-export const saveSpoolmanConfig = (fields: { enabled?: boolean; url?: string; basic_auth?: string }) =>
-  post('/api/spoolman', lines(fields))
+export const saveSpoolmanConfig = (fields: {
+  enabled?: boolean
+  url?: string
+  basic_auth?: string
+  slot_sync?: boolean
+  slot_key?: string
+}) => post('/api/spoolman', lines(fields))
 
 // The list of usage that was not sent to Spoolman. Nothing here runs by itself: every call is a button.
 // `gen` is the generation the spools were chosen under: the printer refuses the request (409) when the address or the login
@@ -445,6 +453,21 @@ export type SpoolmanStatus = {
   result: string // never | ok | unreachable | unauthorized | forbidden | not_found | server_error | refused | bad_reply | too_large | timeout | bad_url
   http: number
   list?: { no_weight?: number; library_full?: number }
+  // The slot field (absent on older backends). result: off | never | ok | tracking_off | waiting | field_missing |
+  // field_type | choice_missing | clear_unsupported | refused | failed
+  slot?: {
+    enabled: boolean
+    key: string
+    name?: string
+    labels?: string[] // this printer's five labels, "<name> Canvas 1" .. "<name> External"
+    result: string
+    http: number
+    choice: string
+    pending: number
+    retired?: number // earlier key/name pairs whose values are still being removed
+    // "Create field in Spoolman": none | created | updated | already | field_type | refused | failed
+    create?: { busy: boolean; result: string; http: number; added: number }
+  }
 }
 export const spoolmanState = store({ data: null as SpoolmanStatus | null })
 export async function refreshSpoolmanStatus() {
@@ -487,12 +510,53 @@ export function spoolmanLine(s: SpoolmanStatus | null): StatusLine | null {
   return { ok: true, text: 'spools.sm_ok', vars: {} }
 }
 
+// One line for the slot field, or none (off). Its own line: a field Spoolman does not have is not a failed sync.
+const SLOT_LINES: Record<string, { ok: boolean; text: Key; hint?: Key }> = {
+  never: { ok: true, text: 'spools.sm_slot_never' },
+  ok: { ok: true, text: 'spools.sm_slot_ok' },
+  tracking_off: { ok: false, text: 'spools.sm_slot_tracking_off' },
+  waiting: { ok: false, text: 'spools.sm_slot_waiting' },
+  field_missing: { ok: false, text: 'spools.sm_slot_field_missing', hint: 'spools.sm_slot_field_hint' },
+  field_type: { ok: false, text: 'spools.sm_slot_field_type', hint: 'spools.sm_slot_field_hint' },
+  choice_missing: { ok: false, text: 'spools.sm_slot_choice_missing', hint: 'spools.sm_slot_field_hint' },
+  clear_unsupported: { ok: false, text: 'spools.sm_slot_clear_unsupported' },
+  refused: { ok: false, text: 'spools.sm_slot_refused' },
+  failed: { ok: false, text: 'spools.sm_slot_failed' },
+}
+export function spoolmanSlotLine(s: SpoolmanStatus | null) {
+  if (!s?.enabled || !s.configured || !s.slot?.enabled) return null
+  const line = SLOT_LINES[s.slot.result]
+  // "Up to date" only when the sync itself read Spoolman: a cycle that could not read it compared nothing.
+  if (!line || (s.slot.result === 'ok' && s.result !== 'ok')) return null
+  return { ...line, vars: { key: s.slot.key, choice: s.slot.choice, http: s.slot.http } }
+}
+
+// "Create field in Spoolman": the printer makes the field, or adds this printer's missing labels to it (202, then the
+// result shows in GET /api/spoolman, slot.create).
+export const createSlotField = () => post('/api/spoolman/slot-field')
+const CREATE_LINES: Record<string, { ok: boolean; text: Key }> = {
+  created: { ok: true, text: 'spools.sm_slot_create_created' },
+  updated: { ok: true, text: 'spools.sm_slot_create_updated' },
+  already: { ok: true, text: 'spools.sm_slot_create_already' },
+  field_type: { ok: false, text: 'spools.sm_slot_create_field_type' },
+  refused: { ok: false, text: 'spools.sm_slot_create_refused' },
+  failed: { ok: false, text: 'spools.sm_slot_create_failed' },
+}
+export function spoolmanCreateLine(s: SpoolmanStatus | null) {
+  const c = s?.slot?.create
+  if (!c) return null
+  if (c.busy) return { ok: true, text: 'spools.sm_slot_create_busy' as Key, vars: { key: '', n: 0, http: 0 } }
+  const line = CREATE_LINES[c.result]
+  return line ? { ...line, vars: { key: s?.slot?.key ?? '', n: c.added, http: c.http } } : null
+}
+
 // The printer's refusals of the Spoolman functions carry a stable `code` (docs/API.md); the English `error` stays for
 // everyone else. A code this page does not know falls back to that English text.
 const REFUSALS: Record<string, Key> = {
   spoolman_bad_url: 'spools.err_bad_url',
   spoolman_auth_too_long: 'spools.err_auth_too_long',
   spoolman_bad_flag: 'spools.err_bad_flag',
+  spoolman_bad_slot_key: 'spools.err_bad_slot_key',
   spoolman_held_full: 'spools.err_held_full',
   spoolman_off: 'spools.err_off',
   spoolman_catalog_off: 'spools.err_off',

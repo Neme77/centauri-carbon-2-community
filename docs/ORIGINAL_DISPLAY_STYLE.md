@@ -1,6 +1,6 @@
 # Original ELEGOO layout with Community colours
 
-> Preparation for the matching 1.2.31 kit. Not released; final physical validation is pending. The currently published 1.2.30 kit and instructions remain available from the main homepage download card.
+> Released matching kit for CC2 Control 1.2.31. Download it from the main homepage.
 
 Separate manual/offline kit. This is not a firmware update and is never delivered through the bell.
 Requires the released CC2 Control 1.2.31 with the exact recognised .13 native display and panel files.
@@ -21,5 +21,5 @@ Future updates may restore Community appearance. Use a matching style kit for th
 
 Validation: the 862 image/GUI/library target identities and payload bytes are unchanged from the previously tested manual kit.
 Only the supported panel fingerprint and dependent archive/launcher checksums changed for 1.2.31.
-The earlier apply/reboot/restore/reboot result is retained as prior evidence; the new 1.2.31 physical style check is pending.
+The matching 1.2.31 apply/reboot/restore/reboot cycle passed on the maintainer's printer using Windows. Portable launcher pin binding was checked offline; its physical cycle was not repeated.
 ELEGOO retains ownership of its original artwork/code; existing Community language, preview and Back-fix credits remain unchanged.

@@ -1,3 +1,8 @@
+# CC2 Control 1.2.31 — 2026-12-03
+
+See [complete release notes](docs/RELEASE_1.2.31.md) for included contributions,
+maintenance changes, validation and the three matching downloads.
+
 # Changelog
 
 All notable user-visible changes to this project are documented in this file.

@@ -484,6 +484,7 @@ const Form = ({ job }: { job: Pending }) => {
               dim={!useCanvas}
               stock={stock}
               stockOff={launch !== 'queue'}
+              spools={job.spools}
             />
             {(() => {
               const s = supply(tool)
