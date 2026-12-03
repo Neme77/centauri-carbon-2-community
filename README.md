@@ -9,116 +9,91 @@ Carbon 2**, maintained by **Neme77** and built with the community.
 
 ## Downloads
 
-Choose the package for your task. The complete firmware, Control update,
-optional display style and recovery tools are **separate downloads**.
+Choose the package for your task. All five downloads are listed below; the full firmware and the panel update are separate packages.
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-### First installation · Community firmware
+### CC2 Control 1.2.31
 
-**Universal 07 · ELEGOO base 02.01.01.13**  
-Complete Community firmware, including **CC2 Control 1.2.29**.
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Control-1.2.31-Universal.cc2update"><img src="docs/images/downloads/control-1.2.31.svg" alt="Download CC2 Control 1.2.31" width="340"></a>
 
-[**↓ Download firmware (.zip.sig)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.4.4/CC2_4.4.4_UNIVERSAL_07_HU_02.01.01.13.zip.sig)
+Signed cumulative update for recognised Community 4.4.4, Universal 07 and 07 HU installations. Install through Settings → Updates or the bell.
 
-[Installation guide](docs/FIRMWARE_UPGRADE.md) · [Release notes & checksums](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.4.4)
+[Instructions](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/MANAGED_UPDATES.md) · [Checksums / release](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Control-1.2.31-Universal.cc2update.sha256.txt)
 
 </td>
 <td width="50%" valign="top">
 
-### Existing Community installation · Control update
+### Original display style
 
-**CC2 Control 1.2.31 · signed cumulative update**
-For recognised Community **4.4.4, Universal 07 and 07 HU** installations.
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Original-Display-Style-1.2.31.zip"><img src="docs/images/downloads/display-style-1.2.31.svg" alt="Download Original display style" width="340"></a>
 
-[**↓ Download update (.cc2update)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Control-1.2.31-Universal.cc2update)
+Optional original ELEGOO layout with Community colours, extra languages and preview/Back fixes. Requires CC2 Control 1.2.31 first. Manual SSH installation.
 
-[Update guide](docs/MANAGED_UPDATES.md) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Control-1.2.31-Universal.cc2update.sha256.txt)
-
-Upload manually in **Settings → Updates**, or use the bell.
+[Instructions](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/ORIGINAL_DISPLAY_STYLE.md) · [Checksums / release](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Original-Display-Style-1.2.31.zip.sha256.txt)
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-### Optional appearance · Original display layout
+### CC2 Assist for Windows
 
-**Original ELEGOO layout · Community colours**  
-Requires **CC2 Control 1.2.31 already installed**. Keeps additional languages,
-previews and Back fixes.
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip"><img src="docs/images/downloads/assist-1.2.31.svg" alt="Download CC2 Assist for Windows" width="340"></a>
 
-[**↓ Download display-style kit (.zip)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Original-Display-Style-1.2.31.zip)
+Reviewed cleanup, native mesh/calibration backup and restore, and separate CC2 configuration backups. Existing FEL recovery functions remain beta.
 
-[Instructions & restoration](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/ORIGINAL_DISPLAY_STYLE.md) · [Release & checksum](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.31-V4.4.4-Universal)
-
-**Manual SSH installation only · Windows / macOS / Linux · No bell update**
+[Instructions](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/CC2_ASSIST.md) · [Checksums / release](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip.sha256.txt)
 
 </td>
 <td width="50%" valign="top">
 
-### Maintenance & recovery · CC2 Assist
+### Complete Community firmware
 
-**Windows app · FEL recovery beta**  
-SSH diagnosis, reviewed cleanup, native calibration backup/restore and separate CC2 backups; existing FEL recovery remains beta.
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.4.4/CC2_4.4.4_UNIVERSAL_07_HU_02.01.01.13.zip.sig"><img src="docs/images/downloads/community-universal07.svg" alt="Download Complete Community firmware" width="340"></a>
 
-[**↓ Download CC2 Assist (.zip)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip)
+Universal 07 HU on ELEGOO 02.01.01.13. Full firmware for a first Community installation. Includes CC2 Control 1.2.29; apply the 1.2.31 update afterwards.
 
-[Illustrated guide](docs/CC2_ASSIST.md) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip.sha256.txt)
-
-Read the recovery instructions and beta limitations before writing.
+[Instructions](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/FIRMWARE_UPGRADE.md) · [Checksums / release](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.4.4)
 
 </td>
 </tr>
 <tr>
 <td colspan="2" valign="top">
 
-**Optional return to stock · Original ELEGOO 02.01.01.13**
+### Original ELEGOO firmware
 
-[**↓ Download original ELEGOO firmware (.zip.sig)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/cc2_eeb001_02.01.01.13_20261020214142.zip.sig) · [Read before installing](#original-elegoo-firmware--optional-return-to-stock) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/cc2_eeb001_02.01.01.13_20261020214142.zip.sig.sha256.txt)
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/cc2_eeb001_02.01.01.13_20261020214142.zip.sig"><img src="docs/images/downloads/original-elegoo-13.svg" alt="Download Original ELEGOO firmware" width="340"></a>
 
-Unchanged vendor archive: **no CC2 Control or added SSH**. This file is **not
-needed** for the 1.2.30 update, the display-style kit or CC2 Assist's bundled FEL
-recovery procedure.
+Unchanged official ELEGOO 02.01.01.13 archive, without CC2 Control or added SSH. Read the return-to-stock instructions before installing.
+
+[Instructions](https://github.com/Neme77/centauri-carbon-2-community/blob/main/README.md#original-elegoo-firmware--optional-return-to-stock) · [Checksums / release](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/cc2_eeb001_02.01.01.13_20261020214142.zip.sig.sha256.txt)
 
 </td>
 </tr>
 </table>
 
-All packages and their release notes are also available in [GitHub Releases](https://github.com/Neme77/centauri-carbon-2-community/releases).
+The full Community and original ELEGOO archives are unchanged. The new clean-reset bases are still being validated and are not included in this release.
 
-## CC2 Control 1.2.31 — Spoolman, connections and smoother maintenance
+## CC2 Control 1.2.31 — what changed
 
-A cumulative update for both existing 1.2.30 users and supported installations
-that have not updated yet. It retains the native display languages, previews,
-Back fix, exhaust support, USB Ethernet support and the earlier Community themes.
+- **Heated-bed PID:** the console wait increases from **15 to 30 minutes**, fixing a premature timeout while a long native calibration is still running. PID saving remains explicit; the timeout correction was tested with simulated durations on host and ARM.
+- **Remaining filament in the print dialog (#459/#462):** each Canvas slot shows its assigned spool's **remaining grams and a bar** when tracking is enabled; low remaining filament is highlighted in amber.
+- **Printer name (#460):** a custom name appears in the page header and browser tab, is included in backups and is used by Spoolman.
+- **Spoolman:** visible IDs and ID search, manual synchronization, clearer translated sync results, larger records and the optional per-printer Canvas-slot field, with field creation and automatic assignment/removal.
+- **Themes and controls:** Ember/Rose palettes, the **Ember selected-spool visibility fix (#455)**, plate-menu corrections, compressed pages/locales and stricter preheat input handling.
+- **Object exclusion (#468/#469):** corrected cache identity and stale-state dispatch keep selections tied to the current print job. Credit: **jcswearingin0515-glitch** for the report and proposed correction.
+- **Printer reports (#445):** reviewed ELEGOO messages and documentation links for recognised error codes without a native message, including Hungarian review.
+- **RFID and native startup:** the active panel and managed helper are identified separately; synchronized startup corrects the native-process launch conflict. The update itself does not flash Canvas firmware.
+- **Networking:** recognised .13 network manager, guarded DHCP repair, independent Wi-Fi address configuration and retained network settings across reboot.
+- **Updates and rollback:** protected cumulative installation through the panel with progress, recognised retained states including **#461**, corrected slot-directory admission and rollback to **1.2.29/1.2.30** preserving the current RFID journal even if it changed after installation.
+- **CC2 Assist:** improved reviewed cleanup recognition and backup/restore of native mesh and calibration files, independent of CC2 configuration backup.
 
-- **Spoolman:** visible spool IDs and ID search, on-demand synchronization,
-  clearer last-sync results, translated error explanations and larger spool
-  records, with existing consumption safeguards retained.
-- **Connections:** recognised .13 manager, guarded DHCP delegate repair,
-  Wi-Fi address configuration independently of USB Ethernet and preserved
-  network settings across a confirmed reboot.
-- **Appearance:** **Ember** and **Rose** bring the browser palette selection to
-  fourteen themes; the optional original-layout touchscreen kit remains separate.
-- **Printer reports:** ELEGOO text and documentation links for recognised
-  message-less error codes, including the reviewed Hungarian messages.
-- **Responsiveness:** gzip delivery for the start page and translations,
-  bounded oversized-file handling and stricter manual-preheat input validation.
-- **Update maintenance:** supported retained Community states, reversible
-  operations and recognition of the optional 1.2.30 original-layout display.
-  The cumulative installer returns that optional appearance to Community style;
-  use the matching 1.2.31 manual kit afterwards if preferred.
+Installation and rollback preserve current credentials, RFID state and calibrations. Historical credential differences are handled separately from the before/after checks of an operation. The release notes distinguish offline checks from physical validation.
 
-Installation and rollback keep current RFID state and calibrations. Historical
-credential differences are handled separately from the strict before/after
-checks of a running operation; the updater does not restore an old password file.
-The release notes distinguish completed hardware checks from remaining checks.
-
-[Full changelog](CHANGELOG.md) · [Contributor credits](docs/CONTRIBUTORS.md) ·
-[Report a problem](https://github.com/Neme77/centauri-carbon-2-community/issues)
+[Complete release notes](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.31-V4.4.4-Universal) · [Full changelog](CHANGELOG.md) · [Contributor credits](docs/CONTRIBUTORS.md) · [Report a problem](https://github.com/Neme77/centauri-carbon-2-community/issues)
 
 The earlier 1.2.30 features remain included:
 
