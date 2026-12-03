@@ -1,3 +1,8 @@
+# CC2 Control 1.2.31 — 2026-12-03
+
+See [complete release notes](docs/RELEASE_1.2.31.md) for included contributions,
+maintenance changes, validation and the three matching downloads.
+
 # Changelog
 
 All notable user-visible changes to this project are documented in this file.
@@ -8,10 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Experimental long-press pop-ups on the V4.4.4 touchscreen Home: hold the Nozzle card to choose the installed nozzle, or the Build plate card to choose the plate and bed mesh, from the CC2 Control plate library, as native LVGL panels built into an owner-supplied copy of the screen program (`experimental/native-popups`). The payload goes into free space the program already has, so the file layout is unchanged. Implemented and tested on a CC2 by **Noahwhite2014** with Claude Code (#465; replaces #315).
-- Print dialog: with spool tracking on, each Canvas slot card now shows the grams left in its spool and a bar, amber when the spool is low, so you can compare spools at a glance (#462; issue #459). Requested by **dallenk**, implemented by **Neme77** with Claude Code.
-- Printer name (Settings, Appearance; default `CC2`): shown in the browser tab title and the page header so the printers of a farm can be told apart, reported in `GET /api/preferences` and `GET /api/v1/system/info`, saved on the printer and carried in backups when set. Implemented by **AJIADb9** with Claude Code (#460).
-- Spoolman: optionally write each linked spool's slot to a Spoolman spool extra field (default key `cc2_slot`, a single choice field with `Canvas 1` to `Canvas 4` and `External`), so Spoolman shows where every spool is. The labels carry the printer name (`CC2 Canvas 1` .. `CC2 External`), so several printers can share one field; a rename or a new key moves the values and removes the old ones. **Create field in Spoolman** in the card creates the field or adds the missing labels. Off by default; switched on in the Spoolman card, with the key configurable. Set while a spool is in a Canvas slot or on the external holder, removed when it leaves; only values that differ are written, in the normal sync cycle, so missed writes heal by themselves. A missing field or choice, a refused write and a Spoolman too old to remove a value are shown in the card. Implemented by **AJIADb9** with Claude Code (#460).
+- Optional manual/offline original ELEGOO touchscreen layout and icons with Community colours, current languages and preview/Back fixes; exact-release Check/Install/Restore/Status launchers for Windows, macOS and Linux, with verified display backup and unchanged RFID evidence (#437, @Neme77; requested by @fffuffff in #428).
+
+### Added
 
 - Two new colour themes, **Ember** (dark: warm charcoal with a glowing copper accent) and **Rose** (light: pale rose paper with a deep raspberry accent). Every text colour is at least 4.5:1 on its backgrounds. Requested and tested by **Neme77**, implemented with Claude Code (#453).
 
@@ -27,12 +31,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Spoolman: the refusals of the Spoolman functions (list of unsent usage, Spoolman settings, spool choice) now carry a stable `code` next to the unchanged English `error`, and the page shows them in its own language; a code it does not know falls back to the English text. The Spools page asks `GET /api/spoolman` once for all of its parts, and the list of unsent usage asks the printer again for Spoolman's spools at most three more times, counting every try. The page now shows the IPv4-only note under the address field, and a new address or login starts the next sync at once instead of up to two minutes later. Codes are listed in `cc2-control/docs/API.md`. Implemented by **lpgamerzockt-ops** (#433).
 
 ### Fixed
-
-- Object exclusion: discard previous-job object definitions and fallback status when a new print reuses a filename, and reject exclusion commands when MQTT is disconnected, unregistered or stale. Report and initial offline reproductions by **@jcswearingin0515-glitch** (#469; issue #468).
-
-- Keep selected Canvas spool cards visible in Ember and preserve the selected feed-source button contrast. Reported by **Neme77**; follow-up to #453. (#455).
-
-- Spools page, Spoolman card: the second line of a warning (what to do next) was drawn at reduced opacity and failed the 4.5:1 contrast check on the amber background in light themes; it is now drawn at full opacity. Found and fixed by **AJIADb9** with Claude Code (#460).
 
 - Plate-library action menus attach their outside-click and scroll guards before becoming visible, preventing an immediately scrolled menu from remaining open. Added a deterministic browser regression and Ember/Rose preference persistence checks. Implemented by **Neme77** (#453).
 
