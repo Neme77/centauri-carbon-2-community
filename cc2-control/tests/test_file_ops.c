@@ -125,7 +125,7 @@ static void test_large_upload_admission(mqtt_client *mqtt){
     int pair[2];expect(socketpair(AF_UNIX,SOCK_STREAM,0,pair)==0,"create large admission socket");
     struct timeval timeout={10,0};setsockopt(pair[1],SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
     char request[512];int n=snprintf(request,sizeof(request),
-        "POST /api/gcode-files/upload?storage=internal&name=large.gcode HTTP/1.1\r\nContent-Length: %zu\r\n\r\n",450UL*1024UL*1024UL);
+        "POST /api/gcode-files/upload?storage=internal&name=large.gcode HTTP/1.1\r\nContent-Length: %zu\r\n\r\n",(size_t)450*1024*1024);
     shutdown(pair[1],SHUT_WR);
     expect(gcode_upload_start(pair[0],request,"storage=internal&name=large.gcode",(size_t)n,(size_t)n,mqtt),"450 MiB raw body admitted by streaming worker");
     char response[1024];size_t used=0;ssize_t got;
