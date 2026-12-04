@@ -8,6 +8,7 @@ import {
   FeedChoice,
   isSlot,
   isStock,
+  matchingSlot,
   slotColour,
   slotEmptyNote,
   slotLabel,
@@ -203,7 +204,13 @@ export const PrintDialog = () => {
 const Form = ({ job }: { job: Pending }) => {
   const multi = job.tools.length > 1
   const [useCanvas, setUse] = useState(job.connected && (!job.preferExternal || multi))
-  const [map, setMap] = useState<Record<number, string>>({})
+  // A tool starts on the one Canvas slot that holds the file's filament, if there is one; the operator can
+  // still choose another and confirms the mapping with the start.
+  const [map, setMap] = useState<Record<number, string>>(() => {
+    if (!job.connected) return {}
+    const filament = (tool: number) => job.filaments.find(f => f.tool === tool)
+    return Object.fromEntries(job.tools.map(tool => [tool, matchingSlot(job.trays, filament(tool))]))
+  })
   const [side, setSide] = useState<'A' | 'B'>('A')
   const [calibrate, setCalibrate] = useState(false)
   const [timelapse, setTimelapse] = useState(false)
