@@ -169,7 +169,9 @@ User-defined material presets are stored under `/opt/usr/cc2-control`.
 
 **Canvas → Canvas controls → Pull-back after cut** sets how far the Canvas pulls a filament back after cutting it (`[canvas_dev] unload_fila_dist`, 60–350 mm). Raise it when the tip parks inside a shared tube or an aftermarket 4-in-1 adapter. The value is stored as an override in the printer's `autosave.cfg`, so the vendor configuration is not edited, and **Use printer default** removes it. The printer reads it when it starts, so after saving CC2 Control offers to restart the printer (idle only, about a minute and a half); otherwise it applies at the next restart. On a printer running the program with the firmware's limit raised to 1000 mm (issue #172), CC2 Control recognises it by its exact fingerprint and accepts up to 1000 mm, with a note on the page. Set 350 mm or less before the printer goes back to a stock program, which refuses to start with a larger value.
 
-The G-code library lists printable files from internal memory and USB storage, including nested folders and thumbnails where available. USB jobs are validated and imported before the printer's native print-start workflow is used. Every row of the list shows the picture embedded in its file, the same one the Queue and History lists show; a picture is read from the printer once, for the rows on screen.
+**Files** opens at the root of **Internal memory**. Select **USB drive** at the top to browse that storage. Open a folder to see its contents, and use the path above the list or the up arrow to go back. Search includes files in the current folder and its subfolders. Folders appear when they contain listed G-code files. **Upload File** shows the current drive and folder as its destination. The confirmation dialog shows the same path and the transfer keeps that destination if you browse elsewhere.
+
+USB jobs are validated and imported before the printer's native print-start workflow is used. Each G-code row shows its embedded thumbnail when available, using the same shared cache as Queue and History. The browser requests pictures for the file rows on screen.
 
 ## Spools
 

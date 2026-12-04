@@ -1084,6 +1084,7 @@ export function previewPlugin(): Plugin {
               return reply({
                 internal: {
                   available: true,
+                  space: { total_bytes: 8 * 1024 ** 3, available_bytes: 5 * 1024 ** 3 },
                   files: [
                     { path: 'CC2_Preview_Buddha_PLA_0.2mm_25m47s.gcode', size: 5190855, modified: 1790899200 },
                     {
@@ -1091,9 +1092,20 @@ export function previewPlugin(): Plugin {
                       size: 102400,
                       modified: 1790899000,
                     },
+                    { path: 'Projects/Desk organizer.gcode', size: 2194020, modified: 1790898800 },
+                    { path: 'Projects/Prototypes/Cable clip.gcode', size: 314880, modified: 1790898600 },
+                    { path: 'Calibration/First layer.gcode', size: 93184, modified: 1790898500 },
                   ],
                 },
-                usb: { available: true, files: [{ path: 'Preview_USB.gcode', size: 123456, modified: 1790898000 }] },
+                usb: {
+                  available: true,
+                  space: { total_bytes: 16 * 1024 ** 3, available_bytes: 12 * 1024 ** 3 },
+                  files: [
+                    { path: 'Preview_USB.gcode', size: 123456, modified: 1790898000 },
+                    { path: 'Models/Spool holder.gcode', size: 8741020, modified: 1790897800 },
+                    { path: 'Models/Spare parts/Bracket.gcode', size: 705632, modified: 1790897600 },
+                  ],
+                },
               })
             case '/api/mesh':
               return reply({

@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 This experimental development feature is excluded from the published 1.2.31 packages.
 
+### Changed
+
+- Files opens in **Internal memory** and highlights the selected storage. Switch to **USB drive** at the top, open folders, navigate with the breadcrumb, and search within the current folder and its subfolders. Implemented by **Andrew McDaniel** with Codex (#478).
+- Files uploads into the folder currently open on Internal memory or USB drive. The upload card and confirmation display the full destination path. Implemented by **Andrew McDaniel** with Codex (#478).
+
 ## [CC2 Control 1.2.31] - 2026-12-03
 
 ### Release integration
