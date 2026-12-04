@@ -15,6 +15,7 @@ This experimental development feature is excluded from the published 1.2.31 pack
 ### Changed
 
 - Files opens in **Internal memory** and highlights the selected storage. Switch to **USB drive** at the top, open folders, navigate with the breadcrumb, and search within the current folder and its subfolders. Implemented by **Andrew McDaniel** with Codex (PR pending).
+- Files uploads into the folder currently open on Internal memory or USB drive. The upload card and confirmation display the full destination path. Implemented by **Andrew McDaniel** with Codex (PR pending).
 
 ## [CC2 Control 1.2.31] - 2026-12-03
 

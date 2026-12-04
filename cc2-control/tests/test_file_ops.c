@@ -16,17 +16,68 @@ static int run_delete(mqtt_client *mqtt,const char *body,const char *auth){
     if(status>=400){expect(strstr(response,"\"code\":\"file_delete_")!=NULL,"deletion refusal has stable code");expect(strstr(response,"\"error\":\"")!=NULL,"English API error remains available");}
     return status;
 }
-static int run_upload(mqtt_client *mqtt,const char *name,const char *storage,const char *content,const char *auth){
+static int run_upload_query(mqtt_client *mqtt,const char *query,const char *content){
     int pair[2];expect(socketpair(AF_UNIX,SOCK_STREAM,0,pair)==0,"create upload socket");
-    (void)auth;char req[1024];int len=snprintf(req,sizeof(req),"POST /api/gcode-files/upload?storage=%s&name=%s HTTP/1.1\r\nHost: test\r\nContent-Length: %zu\r\n\r\n%s",storage,name,strlen(content),content);
+    char req[1024];int len=snprintf(req,sizeof(req),"POST /api/gcode-files/upload?%s HTTP/1.1\r\nHost: test\r\nContent-Length: %zu\r\n\r\n%s",query,strlen(content),content);
+    assert(len > 0 && (size_t)len < sizeof(req));
     size_t header=(size_t)(strstr(req,"\r\n\r\n")-req)+4;
-    char query[512];snprintf(query,sizeof(query),"storage=%s&name=%s",storage,name);
     int owned=gcode_upload_start(pair[0],req,query,(size_t)len,header,mqtt);
     char response[600];ssize_t size=recv(pair[1],response,sizeof(response)-1,0);
     expect(size>0,"receive upload response");response[size]=0;
     if(!owned)close(pair[0]);
     close(pair[1]);
     return atoi(strchr(response,' ')+1);
+}
+static int run_upload(mqtt_client *mqtt,const char *name,const char *storage,const char *content,const char *auth){
+    (void)auth;char query[512];snprintf(query,sizeof(query),"storage=%s&name=%s",storage,name);
+    return run_upload_query(mqtt,query,content);
+}
+
+static void test_folder_upload(mqtt_client *mqtt, const char *root) {
+    char parent[1024], folder[1024], file[1024], moved[1024], root_file[1024];
+    snprintf(parent, sizeof(parent), "%s/Projects", root);
+    snprintf(folder, sizeof(folder), "%s/Projects/Models #1", root);
+    snprintf(file, sizeof(file), "%s/Projects/Models #1/cube.gcode", root);
+    snprintf(moved, sizeof(moved), "%s/Projects/Moved", root);
+    snprintf(root_file, sizeof(root_file), "%s/folder-upload.gcode", root);
+    expect(!mkdir(parent, 0700) && !mkdir(folder, 0700), "create nested upload fixture");
+    const char *query = "storage=internal&folder=Projects%2FModels%20%231&name=cube.gcode";
+    expect(run_upload_query(mqtt, query, "G28\n") == 201, "nested upload allows the same basename as a root file");
+    struct stat st;
+    expect(!stat(file, &st) && st.st_size == 4, "file was finalized in the requested folder");
+    expect(run_upload_query(mqtt, query, "duplicate") == 409, "nested destination is never overwritten");
+    expect(!stat(file, &st) && st.st_size == 4, "nested duplicate leaves original intact");
+    expect(run_upload_query(mqtt, "storage=internal&folder=Projects%2F..&name=folder-upload.gcode", "G28\n") == 400,
+           "reject an invalid relative folder");
+    expect(run_upload_query(mqtt, "storage=internal&folder=missing&name=folder-upload.gcode", "G28\n") == 400,
+           "missing folder is refused");
+    expect(access(root_file, F_OK) == -1 && errno == ENOENT, "refusals produced no root file");
+    expect(!unlink(file), "remove nested upload fixture");
+
+    int pair[2];
+    assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
+    struct timeval timeout = {10, 0};
+    setsockopt(pair[1], SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    const char request[] = "POST /api/gcode-files/upload HTTP/1.1\r\nContent-Length: 4\r\n\r\n";
+    assert(gcode_upload_start(pair[0], request, query, sizeof(request)-1, sizeof(request)-1, mqtt));
+    const struct timespec pause = {0, 10000000};
+    int staged = 0;
+    for (int i = 0; i < 300 && !staged; ++i) {
+        DIR *listing = opendir(folder);
+        assert(listing);
+        for (struct dirent *item; (item = readdir(listing));)
+            if (!strncmp(item->d_name, ".cc2-upload-", 12)) { staged = 1; break; }
+        closedir(listing);
+        if (!staged) nanosleep(&pause, NULL);
+    }
+    expect(staged, "upload has started in the selected folder");
+    expect(!rename(folder, moved) && !symlink(root, folder), "replace the folder path during streaming");
+    assert(send(pair[1], "G28\n", 4, MSG_NOSIGNAL) == 4);
+    char response[600];ssize_t size=recv(pair[1],response,sizeof(response)-1,0);
+    assert(size > 0);response[size] = 0;close(pair[1]);
+    expect(strstr(response, "409 Conflict") != NULL, "replaced folder cannot receive the upload");
+    expect(run_upload_query(mqtt, query, "G28\n") == 400, "folder symlink is refused before streaming");
+    expect(!unlink(folder) && !rmdir(moved) && !rmdir(parent), "cleaned up temporary data through the pinned folder");
 }
 /* A browser sends the headers first and the body after them. A rejected
  * upload must read that body before answering: closing with unread input
@@ -153,6 +204,7 @@ int main(void){
     expect(run_upload(&mqtt,"barca%201.gcode","internal","; spaced name\n","test-code")==201,"upload URL-encoded filename with spaces");
     char path[1024];snprintf(path,sizeof(path),"%s/cube.gcode",root);
     struct stat statbuf;expect(stat(path,&statbuf)==0&&statbuf.st_size==12,"uploaded file finalized");
+    test_folder_upload(&mqtt,root);
     expect(run_upload(&mqtt,"cube.gcode","internal","duplicate","test-code")==409,"reject duplicate without overwrite");
     test_rejected_upload_drains_body(&mqtt);
     expect(stat(path,&statbuf)==0&&statbuf.st_size==12,"duplicate left the original intact");
@@ -183,6 +235,12 @@ int main(void){
     if(stat("/dev/shm",&shm_stat)==0&&stat("/dev",&dev_stat)==0&&shm_stat.st_dev!=dev_stat.st_dev){
     expect(run_upload(&mqtt,"cc2-file-manager-smoke-9f78.gcode","usb","G28\n","test-code")==201,"upload to mounted USB-style filesystem");
     expect(run_delete(&mqtt,"usb\ncc2-file-manager-smoke-9f78.gcode","test-code")==200,"delete on mounted USB-style filesystem");
+    char folder[]="/dev/shm/cc2-upload-folder-XXXXXX";
+    expect(mkdtemp(folder)!=NULL,"create folder on mounted storage");
+    char query[256];snprintf(query,sizeof(query),"storage=usb&folder=%s&name=part.gcode",strrchr(folder,'/')+1);
+    expect(run_upload_query(&mqtt,query,"G28\n")==201,"upload into a folder on mounted USB-style storage");
+    snprintf(path,sizeof(path),"%s/part.gcode",folder);
+    expect(!unlink(path)&&!rmdir(folder),"USB file landed inside the chosen folder");
     }else puts("SKIP mounted USB-style test: /dev/shm not separately mounted");
     snprintf(path,sizeof(path),"%s/new.gcode",root);unlink(path);
     rmdir(root);puts("PASS all file mutation tests");return 0;

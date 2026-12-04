@@ -50,7 +50,10 @@ const storageOptions = [
   { id: 'usb', icon: Usb },
 ] as const
 type Storage = Entry['storage']
+type FileLocation = { storage: Storage; folder: string }
 const parentFolder = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
+const destinationPath = ({ storage, folder }: FileLocation) =>
+  folder ? `${where(storage)} / ${folder.split('/').join(' / ')}` : `${where(storage)} /`
 const I = { size: 16, strokeWidth: 1 }
 const metaCache = new Map<string, any>()
 const body = (s: string, p: string) => ({
@@ -87,7 +90,7 @@ export const Files = () => {
   const [space, setSpace] = useState<{ internal: any; usb: any }>({ internal: null, usb: null })
   const [page, setPage] = useState(0)
   const [entries, setEntries] = useState<Entry[]>([])
-  const [location, setLocation] = useState<{ storage: Storage; folder: string }>({ storage: 'internal', folder: '' })
+  const [location, setLocation] = useState<FileLocation>({ storage: 'internal', folder: '' })
   const { storage, folder } = location
   const [q, setQ] = useState(''),
     [sort, setSort] = useState('newest')
@@ -519,7 +522,7 @@ export const Files = () => {
         </Card>
         <div class="grid min-w-0 gap-3.5">
           <Detail entry={sel} onPrint={e => startFileOfSize(e.storage, e.file.path, e.file.size)} onDelete={remove} />
-          <Upload busy={busy} setBusy={setBusy} refresh={refresh} />
+          <Upload location={location} busy={busy} setBusy={setBusy} refresh={refresh} />
         </div>
       </div>
     </Page>
@@ -626,22 +629,26 @@ const Detail = ({
 }
 
 const Upload = ({
+  location,
   busy,
   setBusy,
   refresh,
 }: {
+  location: FileLocation
   busy: boolean
   setBusy: (b: boolean) => void
   refresh: () => Promise<void>
 }) => {
   const pick = useRef<HTMLInputElement>(null)
-  const [storage, setStorage] = useState('internal'),
-    [pct, setPct] = useState(-1),
+  const [uploadingTo, setUploadingTo] = useState<FileLocation | null>(null)
+  const [pct, setPct] = useState(-1),
     [over, setOver] = useState(false),
     [note, setNote] = useState<string | null>(null), // null = the default hint, translated at render time
     [picked, setPicked] = useState('')
   const go = async () => {
     const file = pick.current?.files?.[0]
+    const { storage, folder } = location
+    const destination = destinationPath(location)
     if (busy || !file) return notify(t('files.choose_a_g_code_file_first'), 'error')
     if (
       !file.name ||
@@ -653,20 +660,19 @@ const Upload = ({
       return notify(t('files.choose_a_valid_gcode_file_between'), 'error')
     if (
       !(await ask(
-        `${tpl('files.upload_name_size_to_where', { name: file.name, size: fileSize(file.size), where: where(storage) })}\n\n${t('files.the_file_will_not_be_printed')}`
+        `${tpl('files.upload_name_size_to_where', { name: file.name, size: fileSize(file.size), where: destination })}\n\n${t('files.the_file_will_not_be_printed')}`
       ))
     )
       return
     setBusy(true)
+    setUploadingTo(location)
     setPct(0)
     setNote(tpl('files.uploading_n', { n: 0 }))
     try {
       await new Promise<void>((resolve, reject) => {
         const x = new XMLHttpRequest()
-        x.open(
-          'POST',
-          `/api/gcode-files/upload?storage=${encodeURIComponent(storage)}&name=${encodeURIComponent(file.name)}`
-        )
+        const target = folder ? `&folder=${encodeURIComponent(folder)}` : ''
+        x.open('POST', `/api/gcode-files/upload?storage=${storage}${target}&name=${encodeURIComponent(file.name)}`)
         x.setRequestHeader('Content-Type', 'application/octet-stream')
         x.setRequestHeader('X-CC2-Request', '1')
         x.timeout = 1830000
@@ -684,7 +690,13 @@ const Upload = ({
           else {
             let m = `HTTP ${x.status}`
             try {
-              m = JSON.parse(x.responseText).error || m
+              const { code, error } = JSON.parse(x.responseText)
+              m =
+                code === 'file_upload_folder_unavailable'
+                  ? t('files.upload_folder_unavailable')
+                  : code === 'file_upload_invalid_path'
+                    ? t('files.upload_invalid_path')
+                    : error || m
             } catch {
               /* keep HTTP status */
             }
@@ -696,14 +708,16 @@ const Upload = ({
       if (pick.current) pick.current.value = ''
       setPicked('')
       setPct(100)
-      setNote(t('files.upload_completed_file_is_ready_in'))
-      notify(tpl('files.name_uploaded_to_where', { name: file.name, where: where(storage) }))
+      const completed = tpl('files.name_uploaded_to_where', { name: file.name, where: destination })
+      setNote(completed)
+      notify(completed)
       await refresh()
     } catch (e) {
       const m = tpl('files.upload_failed_error', { error: errText(e) })
       setNote(m)
       notify(m, 'error')
     } finally {
+      setUploadingTo(null)
       setBusy(false)
     }
   }
@@ -748,13 +762,10 @@ const Upload = ({
           </Button>
           <span class="max-w-full truncate text-muted">{picked || t('files.no_file_selected')}</span>
         </div>
-        <label class="flex items-center gap-2">
-          {t('files.destination')}{' '}
-          <Select class="w-auto" value={storage} disabled={busy} onChange={e => setStorage(e.currentTarget.value)}>
-            <option value="internal">{t('files.internal_memory')}</option>
-            <option value="usb">{t('files.usb_drive')}</option>
-          </Select>
-        </label>
+        <div class="w-full min-w-0 rounded-md border border-edge bg-field p-2">
+          <span class="block text-xs text-muted">{t('files.destination')}</span>
+          <strong class="block [overflow-wrap:anywhere]">{destinationPath(uploadingTo ?? location)}</strong>
+        </div>
         <Button variant="primary" disabled={busy} onClick={go}>
           <UploadIcon {...I} />
           {t('files.upload_g_code')}

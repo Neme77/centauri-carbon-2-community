@@ -22,6 +22,7 @@ review desktop, tablet, portrait and landscape sizes.
 Open **Files** in the sidebar to try the storage browser. It opens at **Internal memory**.
 Open **Projects → Prototypes** to select **Cable clip.gcode**, then use the breadcrumb or the up arrow
 to return. Select **USB drive** at the top and open **Models → Spare parts** for another sample.
+The **Upload File** card follows the folder you open and shows the destination path.
 
 The simulation panel switches between printing, paused, idle and disconnected
 states. It reloads the page while preserving its route. Reset selects printing

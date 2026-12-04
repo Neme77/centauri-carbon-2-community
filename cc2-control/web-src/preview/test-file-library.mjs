@@ -8,7 +8,7 @@ const demo = await fixture()
 const html = fileURLToPath(demo.url)
 await writeFile(html, (await readFile(html, 'utf8')).replace('</head>', `<script>
 window.__CC2_PREVIEW.preferences.language = 'en';
-window.__libraryRequests = []; window.__uploads = []; window.__repeatCursor = false;
+window.__libraryRequests = []; window.__uploads = []; window.__repeatCursor = false; window.__holdUpload = false;
 const libraryFiles = Array.from({length:300}, (_,i) => ({path:'part-'+String(300-i).padStart(3,'0')+'.gcode',size:100,modified:1700000300-i}));
 const libraryGroup = start => {
   const files = libraryFiles.slice(start,start+128), more = start+128<libraryFiles.length;
@@ -28,13 +28,18 @@ window.fetch = (input,options={}) => {
       if(index<0) throw Error('bad cursor');
       group = libraryGroup(index+1);
     }
-    return Promise.resolve(new Response(JSON.stringify({internal:group,usb:{files:[]}}),{headers:{'Content-Type':'application/json'}}));
+    const usb = {files:[{path:'Models/Spare & Repair/existing.gcode',size:100,modified:1700000000}]};
+    return Promise.resolve(new Response(JSON.stringify({internal:group,usb}),{headers:{'Content-Type':'application/json'}}));
   }
   return originalFetch(input,options);
 };
 window.XMLHttpRequest = class {
   upload={}; open(method,url){this.method=method;this.url=url;} setRequestHeader(){}
-  send(file){window.__uploads.push({size:file.size,timeout:this.timeout,url:this.url});this.status=201;this.responseText='{}';queueMicrotask(()=>this.onload());}
+  send(file){
+    window.__uploads.push({size:file.size,timeout:this.timeout,url:this.url});this.status=201;this.responseText='{}';
+    if(window.__holdUpload) window.__finishUpload=()=>this.onload();
+    else queueMicrotask(()=>this.onload());
+  }
 };
 </script></head>`))
 const browser = await chromium.launch(launchOptions)
@@ -77,6 +82,32 @@ try {
   await page.getByRole('button', { name: 'Upload G-code', exact: true }).click()
   await page.getByText('Choose a valid .gcode file between 1 byte and 512 MiB.', {exact:true}).waitFor()
   assert.equal((await page.evaluate(() => window.__uploads)).length, 3)
+  // The displayed target belongs to the running upload even if the user browses elsewhere.
+  const storage = page.getByRole('group', { name: 'Storage' })
+  await storage.getByRole('button', { name: 'USB drive' }).click()
+  await page.getByRole('button', { name: 'Models', exact: true }).click()
+  await page.getByRole('button', { name: 'Spare & Repair', exact: true }).click()
+  const destination = page.getByText('Destination', { exact: true }).locator('..')
+  const usbTarget = destination.getByText('USB drive / Models / Spare & Repair', { exact: true })
+  await usbTarget.waitFor()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'Bracket.gcode', mimeType: 'application/octet-stream', buffer: Buffer.from('G28\n'),
+  })
+  await page.evaluate(() => { window.__holdUpload = true })
+  await page.getByRole('button', { name: 'Upload G-code', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  assert((await dialog.innerText()).includes('USB drive / Models / Spare & Repair'))
+  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await page.waitForFunction(() => window.__uploads.length === 4)
+  const url = new URL(await page.evaluate(() => window.__uploads.at(-1).url), 'http://fixture')
+  assert.equal(url.searchParams.get('storage'), 'usb')
+  assert.equal(url.searchParams.get('folder'), 'Models/Spare & Repair')
+  await storage.getByRole('button', { name: 'Internal memory' }).click()
+  assert.equal(await page.getByRole('button', { name: 'Upload G-code', exact: true }).isEnabled(), false)
+  await usbTarget.waitFor()
+  await page.evaluate(() => window.__finishUpload())
+  await destination.getByText('Internal memory /', { exact: true }).waitFor()
+  await page.locator('main').getByText('Bracket.gcode uploaded to USB drive / Models / Spare & Repair.', { exact: true }).waitFor()
   for (const width of [1440,390]) {
     await page.setViewportSize({width,height:1000})
     await page.waitForTimeout(300)
@@ -88,7 +119,7 @@ try {
   await page.waitForTimeout(200)
   assert.equal((await page.evaluate(() => window.__libraryRequests)).length, 2, 'repeated cursor refuses an unbounded loop')
   assert.deepEqual(errors, [])
-  console.log('PASS: 300-file library, oldest-file search, bounded cursor requests, 129/450/512 MiB UI admission, 513 MiB refusal, mobile and no repeated-cursor loop (XHR body mocked)')
+  console.log('PASS: 300-file library, bounded cursors, size admission, mobile, and USB folder upload destination retained while browsing (XHR body mocked)')
 } finally {
   await browser.close()
   await demo.cleanup()

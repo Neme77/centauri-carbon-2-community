@@ -890,8 +890,7 @@ missing:{const char *e="{\"error\":\"Source G-code file not found or unsafe\"}\n
 copy_failed:{const char *e="{\"error\":\"Cannot copy this file\"}\n";respond(fd,409,"Conflict","application/json",e,strlen(e));return;}
 }
 
-/* A small URL parser: storage and basename are encoded independently; never
- * allow directories or URL-decoded path separators in an upload filename. */
+/* The optional folder is decoded separately. The filename must stay a basename. */
 static int gcode_decode_name(char *out,size_t cap,const char *encoded){
     size_t n=0;
     for(size_t i=0;encoded[i];i++){
@@ -912,37 +911,60 @@ static int gcode_decode_name(char *out,size_t cap,const char *encoded){
     return n>6&&strcmp(out,".")!=0&&strcmp(out,"..")!=0&&is_gcode_filename(out);
 }
 
-static int gcode_upload_query(const char *query,char storage[16],char name[PATH_MAX_LOCAL]){
+static int gcode_upload_query(const char *query, char storage[16], char name[PATH_MAX_LOCAL],
+                              char folder[PATH_MAX_LOCAL]) {
     if(!query||strncmp(query,"storage=",8)!=0)return 0;
-    const char *separator=strstr(query+8,"&name=");
-    if(!separator||(size_t)(separator-(query+8))>=16)return 0;
-    memcpy(storage,query+8,(size_t)(separator-(query+8)));
-    storage[separator-(query+8)]=0;
-    return gcode_decode_name(name,PATH_MAX_LOCAL,separator+6);
+    const char *storage_end = strchr(query + 8, '&');
+    if (!storage_end || storage_end == query + 8 || storage_end - (query + 8) >= 16) return 0;
+    memcpy(storage, query + 8, (size_t)(storage_end - (query + 8)));
+    storage[storage_end - (query + 8)] = 0;
+    folder[0] = 0;
+    const char *name_param = storage_end;
+    if (!strncmp(storage_end, "&folder=", 8)) {
+        const char *encoded = storage_end + 8;
+        name_param = strchr(encoded, '&');
+        if (!name_param || !download_decode(folder, PATH_MAX_LOCAL, encoded, (size_t)(name_param - encoded)) ||
+            !safe_relative_path(folder)) return 0;
+        if (folder[0] == '.') return 0;
+        unsigned depth = 1;
+        for (const char *p = folder; *p; ++p) {
+            if (*p != '/') continue;
+            if (p[1] == '.') return 0;
+            ++depth;
+        }
+        if (depth > GCODE_SCAN_DEPTH_MAX) return 0;
+    }
+    if (strncmp(name_param, "&name=", 6) || strchr(name_param + 6, '&') ||
+        !gcode_decode_name(name, PATH_MAX_LOCAL, name_param + 6)) return 0;
+    return !folder[0] || strlen(folder) + 1 + strlen(name) < PATH_MAX_LOCAL;
 }
 
 typedef struct {
     int fd;
+    int directory;
     unsigned char initial[REQUEST_MAX+1];
     size_t initial_length;
     size_t header_length;
     size_t content_length;
     char storage[16];
     char name[PATH_MAX_LOCAL];
+    char folder[PATH_MAX_LOCAL];
     const mqtt_client *mqtt;
     struct timespec started;
 } gcode_upload_job;
 #define UPLOAD_TOTAL_SECONDS 1800
 #define UPLOAD_STORAGE_MARGIN (16ULL*1024*1024)
 static int (*upload_statvfs)(const char *,struct statvfs *)=statvfs;
-static int upload_has_space(const char *root,size_t length,unsigned copies){
-    struct statvfs st;
-    if(upload_statvfs(root,&st))return 0;
-    uint64_t block=st.f_frsize?st.f_frsize:st.f_bsize;
+static int upload_space_available(const struct statvfs *st, size_t length, unsigned copies) {
+    uint64_t block=st->f_frsize?st->f_frsize:st->f_bsize;
     if(!block)return 0;
-    uint64_t available=st.f_bavail>UINT64_MAX/block?UINT64_MAX:(uint64_t)st.f_bavail*block;
+    uint64_t available=st->f_bavail>UINT64_MAX/block?UINT64_MAX:(uint64_t)st->f_bavail*block;
     uint64_t required=(uint64_t)length*copies+UPLOAD_STORAGE_MARGIN;
     return available>=required;
+}
+static int upload_has_space(const char *root,size_t length,unsigned copies){
+    struct statvfs st;
+    return !upload_statvfs(root,&st) && upload_space_available(&st,length,copies);
 }
 static int upload_space_guard(int fd,const char *root,size_t length,unsigned copies){
     if(upload_has_space(root,length,copies))return 1;
@@ -1042,12 +1064,62 @@ static void orca_pending_clear_response(int fd,const char *body,size_t length){
 }
 
 
+/* Open each folder relative to its verified parent and keep the directory
+ * descriptor for the whole transfer. A renamed path cannot redirect a write. */
+static int gcode_upload_directory(const char *root, const char *storage, const char *folder,
+                                  struct stat *identity) {
+    const int flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
+    int fd = open(root, flags);
+    if (fd < 0) return -1;
+    struct stat root_stat, parent;
+    if (fstat(fd, &root_stat) ||
+        (!strcmp(storage, "usb") &&
+         (fstatat(fd, "..", &parent, 0) || root_stat.st_dev == parent.st_dev))) {
+        close(fd);
+        return -1;
+    }
+    *identity = root_stat;
+    char path[PATH_MAX_LOCAL];
+    snprintf(path, sizeof(path), "%s", folder);
+    for (char *part = path; *part;) {
+        char *slash = strchr(part, '/');
+        if (slash) *slash = 0;
+        int next = openat(fd, part, flags);
+        close(fd);
+        if (next < 0) return -1;
+        fd = next;
+        if (fstat(fd, identity) || identity->st_dev != root_stat.st_dev) {
+            close(fd);
+            return -1;
+        }
+        if (!slash) break;
+        part = slash + 1;
+    }
+    if (faccessat(fd, ".", W_OK | X_OK, 0)) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+static int gcode_upload_temp(int directory, const struct timespec *started, char name[96]) {
+    for (unsigned attempt = 0; attempt < 16; ++attempt) {
+        snprintf(name, 96, ".cc2-upload-%ld-%ld-%ld-%u",
+                 (long)getpid(), (long)started->tv_sec, started->tv_nsec, attempt);
+        int fd = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        if (fd >= 0 || errno != EEXIST) return fd;
+    }
+    return -1;
+}
+
 static void *gcode_upload_worker(void *arg){
     gcode_upload_job *job=arg;
     const char *root=NULL;
     const char *error=NULL;
+    const char *reason=NULL;
     int code=400;const char *status="Bad Request";
-    int output=-1;char destination[PATH_MAX_LOCAL*2],temporary[PATH_MAX_LOCAL*2];
+    int directory = job->directory, output = -1;
+    char destination[PATH_MAX_LOCAL*2], temporary[96];
     temporary[0]=0;
     size_t received=job->initial_length-job->header_length;
     unsigned char chunk[UPLOAD_CHUNK];
@@ -1057,20 +1129,25 @@ static void *gcode_upload_worker(void *arg){
     if(!job->content_length||job->content_length>FILE_UPLOAD_MAX){
         error="Invalid upload size";goto done;
     }
-    if(snprintf(destination,sizeof(destination),"%s/%s",root,job->name)>=(int)sizeof(destination)){
+    if(snprintf(destination,sizeof(destination),"%s/%s%s%s",root,job->folder,
+                job->folder[0]?"/":"",job->name)>=(int)sizeof(destination)){
         error="File name too long";goto done;
+    }
+    struct stat identity;
+    if (directory < 0 || fstat(directory,&identity)) {
+        error="Upload folder unavailable or unsafe";reason="file_upload_folder_unavailable";goto done;
     }
     /* Existing files are never overwritten, and symlinks are not followed. */
     struct stat st;
-    if(lstat(destination,&st)==0){code=409;status="Conflict";error="File already exists";goto done;}
+    if(fstatat(directory,job->name,&st,AT_SYMLINK_NOFOLLOW)==0){code=409;status="Conflict";error="File already exists";goto done;}
     if(errno!=ENOENT){error="Cannot inspect destination";goto done;}
     /* The temp filename must not end in .gcode, so the UI cannot list it. */
-    if(snprintf(temporary,sizeof(temporary),"%s/.cc2-upload-XXXXXX",root)>=(int)sizeof(temporary)){
-        error="Temporary path too long";goto done;
+    struct statvfs space;
+    if(fstatvfs(directory,&space) || !upload_space_available(&space,job->content_length,1)){
+        code=507;status="Insufficient Storage";error="Insufficient free space";goto done;
     }
-    if(!upload_has_space(root,job->content_length,1)){code=507;status="Insufficient Storage";error="Insufficient free space";goto done;}
-    output=mkstemp(temporary);
-    if(output<0){code=507;status="Insufficient Storage";error="Cannot create temporary file";goto done;}
+    output = gcode_upload_temp(directory, &job->started, temporary);
+    if(output<0){temporary[0]=0;code=507;status="Insufficient Storage";error="Cannot create temporary file";goto done;}
     (void)fchmod(output,0644);
     if(received>job->content_length){error="Invalid upload body";goto done;}
     {size_t offset=0;
@@ -1099,17 +1176,23 @@ static void *gcode_upload_worker(void *arg){
     if(fsync(output)!=0){code=507;status="Insufficient Storage";error="Cannot finalize upload";goto done;}
     if(close(output)!=0){output=-1;error="Cannot close uploaded file";goto done;}
     output=-1;
+    int current = gcode_upload_directory(root, job->storage, job->folder, &st);
+    if (current >= 0) close(current);
+    if (current < 0 || st.st_dev != identity.st_dev || st.st_ino != identity.st_ino) {
+        code=409;status="Conflict";error="Upload folder changed during transfer";
+        reason="file_upload_folder_unavailable";goto done;
+    }
     /* FAT/exFAT USB drives do not support hard links. Atomically reserve the
      * destination name using O_EXCL, then rename the completed temp file. */
-    int reservation=open(destination,O_WRONLY|O_CREAT|O_EXCL,0600);
+    int reservation=openat(directory,job->name,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0600);
     if(reservation<0){
         code=errno==EEXIST?409:507;
         status=code==409?"Conflict":"Insufficient Storage";
         error=code==409?"File already exists":"Cannot reserve uploaded file";goto done;
     }
     close(reservation);
-    if(rename(temporary,destination)!=0){
-        unlink(destination);
+    if(renameat(directory,temporary,directory,job->name)!=0){
+        unlinkat(directory,job->name,0);
         code=507;status="Insufficient Storage";
         error="Cannot publish uploaded file";goto done;
     }
@@ -1118,7 +1201,8 @@ static void *gcode_upload_worker(void *arg){
     code=201;status="Created";
 done:
     if(output>=0)close(output);
-    if(temporary[0])unlink(temporary);
+    if(temporary[0])unlinkat(directory,temporary,0);
+    if(directory>=0)close(directory);
     /* A rejected body is drained while the slot is still held, so only one
      * drain runs at a time; a stalled client (408) is not waited for again. */
     if(code!=201&&code!=408)upload_discard(job,received,chunk,sizeof(chunk));
@@ -1126,6 +1210,7 @@ done:
      * upload as soon as it reads this response. */
     upload_slot_release();
     {char body[220];int n=code==201?snprintf(body,sizeof(body),"{\"uploaded\":true}\n"):
+        reason?snprintf(body,sizeof(body),"{\"error\":\"%s\",\"code\":\"%s\"}\n",error,reason):
         snprintf(body,sizeof(body),"{\"error\":\"%s\"}\n",error?error:"Upload failed");
      respond(job->fd,code,status,"application/json",body,(size_t)n);}
     close(job->fd);free(job);
@@ -1138,9 +1223,10 @@ static int gcode_upload_start(int fd,const char *request,const char *query,
         const char *e="{\"error\":\"Printer must be idle or printing and connected\"}\n";
         respond(fd,409,"Conflict","application/json",e,strlen(e));return 0;
     }
-    char storage[16],name[PATH_MAX_LOCAL];
-    if(!gcode_upload_query(query,storage,name)){
-        const char *e="{\"error\":\"Invalid storage or G-code name\"}\n";
+    char storage[16],name[PATH_MAX_LOCAL],folder[PATH_MAX_LOCAL];
+    if(!gcode_upload_query(query,storage,name,folder)){
+        const char *e="{\"error\":\"Invalid storage, folder or G-code name\","
+                      "\"code\":\"file_upload_invalid_path\"}\n";
         respond(fd,400,"Bad Request","application/json",e,strlen(e));return 0;
     }
     const char *root;
@@ -1153,23 +1239,33 @@ static int gcode_upload_start(int fd,const char *request,const char *query,
         const char *e="{\"error\":\"Invalid upload size (maximum 512 MiB)\"}\n";
         respond(fd,413,"Payload Too Large","application/json",e,strlen(e));return 0;
     }
-    if(!upload_space_or_room(fd,mqtt,root,len,1))return 0;
+    /* Never free old USB imports for a destination that cannot be opened.
+     * The worker reports unsafe or missing folders after draining the body. */
+    struct stat folder_stat;
+    int directory = gcode_upload_directory(root, storage, folder, &folder_stat);
+    if (directory >= 0 && !upload_space_or_room(fd,mqtt,root,len,1)) {
+        close(directory);
+        return 0;
+    }
     if(!upload_slot_acquire()){
+        if(directory>=0)close(directory);
         const char *e="{\"error\":\"Another upload is running\"}\n";
         respond(fd,409,"Conflict","application/json",e,strlen(e));return 0;
     }
     gcode_upload_job *job=calloc(1,sizeof(*job));
-    if(!job){upload_slot_release();return 0;}
+    if(!job){if(directory>=0)close(directory);upload_slot_release();return 0;}
     clock_gettime(CLOCK_MONOTONIC,&job->started);
-    job->fd=fd;job->initial_length=used;job->header_length=header_length;
+    job->fd=fd;job->directory=directory;job->initial_length=used;job->header_length=header_length;
     job->content_length=len;memcpy(job->initial,request,used);
     snprintf(job->storage,sizeof(job->storage),"%s",storage);
     snprintf(job->name,sizeof(job->name),"%s",name);
+    snprintf(job->folder,sizeof(job->folder),"%s",folder);
     struct timeval timeout={20,0};
     setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
     setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout));
     pthread_t worker;
     if(pthread_create(&worker,NULL,gcode_upload_worker,job)!=0){
+        if(directory>=0)close(directory);
         free(job);upload_slot_release();return 0;
     }
     pthread_detach(worker);
