@@ -19,6 +19,10 @@ Open the localhost URL printed by Vite (usually `http://127.0.0.1:5173`).
 Keep that terminal open; stop with Ctrl+C. Use the browser's device emulation to
 review desktop, tablet, portrait and landscape sizes.
 
+Open **Files** in the sidebar to try the storage browser. It opens at **Internal memory**.
+Open **Projects → Prototypes** to select **Cable clip.gcode**, then use the breadcrumb or the up arrow
+to return. Select **USB drive** at the top and open **Models → Spare parts** for another sample.
+
 The simulation panel switches between printing, paused, idle and disconnected
 states. It reloads the page while preserving its route. Reset selects printing
 and restores speed/flow to 100%. Telemetry is fixed, so screenshots are

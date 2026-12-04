@@ -343,7 +343,6 @@ input[type=range], input[type=checkbox], input[type=radio], progress { accent-co
     font-size: 12px; font-weight: 500;
   }
   .cc2-file-expanded { display: block; overflow-wrap: anywhere; font-size: 12px; }
-  .cc2-file-detail-title { font-size: 13px; }
   .cc2-mobile-menu { display: flex; }
   .cc2-topbar { gap: 8px; padding-inline: 8px; }
   .cc2-full-brand { display: none; }
