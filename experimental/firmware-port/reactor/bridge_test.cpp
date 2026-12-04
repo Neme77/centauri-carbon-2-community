@@ -60,6 +60,8 @@ uintptr_t test_resolve(uintptr_t a){
 }
 }
 using namespace bridge;
+// Stand-in for the vendor exception type: only its mangled name N6elegoo6common12CommandErrorE matters to the bridge.
+namespace elegoo{namespace common{struct CommandError:std::runtime_error{using std::runtime_error::runtime_error;};struct CommandErrorOther:std::runtime_error{using std::runtime_error::runtime_error;};}}
 #ifdef CC2_NATIVE_CO
 struct NativeRun {Callback *callback;bool threw;};
 static void *native_worker(void *arg){
@@ -205,19 +207,36 @@ int main(){
   shutdown(th);assert(sp.get()==original&&sp->q.size()==3&&M::live()==3);
   flush_part(3,false,0);assert(M::live()==0&&check_busy());
   add(5);flush_part(2,true,0);drip_end();assert(M::live()==0&&check_busy()&&sp.get()==original);
-  // 7. MODEL of the bed idle-timeout handler after the shutdown (KNOWN, NOT fixed by this change):
-  //    the handler first asks check_busy() (now valid), then runs "M140 S0", which throws a CommandError
-  //    in the shutdown state; the bridge only notes the exception and rethrows it (the vendor program
-  //    has no catch above the coroutine). This asserts the current behaviour so that it is not mistaken
-  //    for a fix: the exception still leaves cc2_timers(). Whether it ends the process is not shown here.
+  // 7. MODEL of the bed idle-timeout handler after the shutdown. The handler asks check_busy() (now a valid queue),
+  //    then runs "M140 S0", which the vendor code rejects with elegoo::common::CommandError in the shutdown state.
+  //    The vendor type is modelled by a struct with the same mangled name (N6elegoo6common12CommandErrorE).
+  //    cc2_timers() drops that one error, and only after the shutdown; everything else propagates unchanged.
   {
-   struct CommandErrorModel:std::runtime_error{using std::runtime_error::runtime_error;};
-   Owner o;next_timer(o.data)=0;int checks=0;bool thrown=false;auto t=new Timer();Shared st=own(t,[t]{delete t;});t->wake=0;
-   t->fn=[&](double){++checks;if(!check_busy())return 1.0;throw CommandErrorModel("M140 S0 in shutdown");};
-   o.refs(16).push_back(st);
-   shutdown(th);
-   try{cc2_timers(o.data,1,false);}catch(const CommandErrorModel&){thrown=true;}
-   assert(checks==1&&thrown&&sp.get()==original&&check_busy());
+   auto timers=[&](std::function<double(double)> fn,int *calls,double *wake,double *next){
+    Owner o;next_timer(o.data)=0;auto t=new Timer();Shared st=own(t,[t]{delete t;});t->wake=0;t->fn=[=](double e){++*calls;return fn(e);};
+    auto u=new Timer();Shared su=own(u,[u]{delete u;});u->wake=0;int ucalls=0;u->fn=[&](double){++ucalls;return 100.0;};
+    o.refs(16).push_back(st);o.refs(16).push_back(su);
+    unsigned long before=exception_count;bool thrown=false;
+    try{cc2_timers(o.data,1,false);}catch(const std::runtime_error&){thrown=true;}
+    *wake=t->wake;*next=next_timer(o.data);
+    return std::make_pair(thrown,std::make_pair(exception_count-before,ucalls));
+   };
+   auto idle_handler=[&](double){if(!check_busy())return 1.0;throw elegoo::common::CommandError("M140 S0 in shutdown");};
+   int calls;double wake,next;
+   // 7a. before any shutdown a timer error propagates as before
+   test_reset_shutdown_seen();calls=0;
+   auto r=timers(idle_handler,&calls,&wake,&next);assert(calls==1&&r.first&&r.second.first==0);
+   // 7b. after the shutdown the CommandError is dropped, noted once, the timer is off, the next timer still runs
+   shutdown(th);calls=0;
+   r=timers(idle_handler,&calls,&wake,&next);
+   assert(calls==1&&!r.first&&r.second.first==1&&wake==never&&r.second.second==1&&next==100.0&&sp.get()==original&&check_busy());
+   // 7c. after the shutdown any other exception, also a CommandError subclass, still propagates
+   calls=0;r=timers([](double)->double{throw std::runtime_error("other");},&calls,&wake,&next);assert(calls==1&&r.first&&r.second.first==0);
+   struct Derived:elegoo::common::CommandError{using CommandError::CommandError;};
+   calls=0;r=timers([](double)->double{throw Derived("derived");},&calls,&wake,&next);assert(calls==1&&r.first&&r.second.first==0);
+   calls=0;r=timers([](double)->double{throw elegoo::common::CommandErrorOther("other vendor error with the same name prefix");},&calls,&wake,&next);assert(calls==1&&r.first&&r.second.first==0);
+   // 7d. a normal return after the shutdown is unchanged
+   calls=0;r=timers([](double){return 5.0;},&calls,&wake,&next);assert(calls==1&&!r.first&&r.second.first==0&&wake==5.0&&next==5.0);
   }
   assert(alive==0);
   sp.~shared_ptr();assert(M::live()==0);

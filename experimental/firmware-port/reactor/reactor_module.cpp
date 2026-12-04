@@ -7,6 +7,8 @@
 #include <cmath>
 #include <vector>
 #include <stdexcept>
+#include <atomic>
+#include <cxxabi.h>
 #include <utility>
 #include <unistd.h>
 #include <sys/mman.h>
@@ -102,13 +104,13 @@ void *handler_object(void *owner,int fd){void *slot=handler(owner,fd),*p=nullptr
 bool callable(void *function){return original<bool(*)(const void*)>(0xc3ee8)(function)==false;}
 struct Event {pollfd fd;Shared handle;};
 static unsigned long callback_count=0,exception_count=0;
-static void exception_note(const char *where) noexcept {
+static void exception_note(const char *where,bool propagating=true) noexcept {
  ++exception_count;
 #ifdef CC2_BRIDGE_TEST
  (void)where;return;
 #endif
  int fd=open("/opt/usr/cc2-reactor-runtime-v2/exceptions.log",O_WRONLY|O_CREAT|O_APPEND,0600);
- if(fd>=0){struct stat st;if(fstat(fd,&st)==0&&st.st_size>65536&&ftruncate(fd,0)!=0){close(fd);return;}dprintf(fd,"exception pid=%ld count=%lu: %s; propagating\n",static_cast<long>(getpid()),exception_count,where);close(fd);}
+ if(fd>=0){struct stat st;if(fstat(fd,&st)==0&&st.st_size>65536&&ftruncate(fd,0)!=0){close(fd);return;}dprintf(fd,"exception pid=%ld count=%lu: %s; %s\n",static_cast<long>(getpid()),exception_count,where,propagating?"propagating":"caught");close(fd);}
 }
 static void status_note(void *owner,double eventtime) noexcept {
 #ifndef CC2_BRIDGE_TEST
@@ -139,6 +141,17 @@ extern "C" double cc2_callback(void *self,double eventtime){
   ++callback_count;return never;
  }catch(...){exception_note("callback");throw;}
 }
+// Set by cc2_toolhead_shutdown(); never cleared in a running process (no path leaves the shutdown state
+// inside the same printer object, see the notes of the toolhead shutdown replacement below).
+static std::atomic<bool> shutdown_seen(false);
+// True while the exception being handled is the vendor elegoo::common::CommandError (exact type, no subclasses).
+static bool command_error_in_flight() noexcept {
+ const std::type_info *type=abi::__cxa_current_exception_type();
+ return type&&std::strcmp(type->name(),"N6elegoo6common12CommandErrorE")==0;
+}
+#ifdef CC2_BRIDGE_TEST
+static void test_reset_shutdown_seen(){shutdown_seen.store(false);}
+#endif
 extern "C" double cc2_timers(void *owner,double eventtime,bool busy){
  double &next=next_timer(owner);
  if(eventtime<next)return busy?0.0:std::min(1.0,std::max(0.001,next-eventtime));
@@ -150,7 +163,16 @@ extern "C" double cc2_timers(void *owner,double eventtime,bool busy){
   if(!t.object)continue;
   double &wake=*static_cast<double*>(at(t.object,16));double waketime=wake;
   if(eventtime>=waketime){
-   wake=never;wake=waketime=original<double(*)(const void*,double)>(0x2738bc)(t.object,eventtime);
+   wake=never;
+   try{waketime=original<double(*)(const void*,double)>(0x2738bc)(t.object,eventtime);}
+   catch(...){
+    // After the shutdown the bed idle/active timeout handlers still run M140 S0, which the vendor code rejects with a
+    // CommandError in the shutdown state. Nothing above this frame catches it, so drop only that error, note it and
+    // switch this timer off. Every other exception, and every exception before the shutdown, propagates unchanged.
+    if(!(shutdown_seen.load()&&command_error_in_flight()))throw;
+    exception_note("timer after shutdown",false);waketime=never;
+   }
+   wake=waketime;
    if(previous.object!=dispatch(owner).object){next=std::min(next,waketime);end_greenlet(owner,previous);return 0.0;}
   }
   next=std::min(next,waketime);
@@ -221,7 +243,7 @@ extern "C" void cc2_wait(void *out,void *self,double waketime,const void *fallba
 // Vendor ToolHead::_handle_shutdown() clears can_pause and then calls shared_ptr<LookAheadQueue>::reset().
 // That frees the queue: a paused drip_move() (homing) still inside LookAheadQueue::flush() crashes at once, and
 // later callers such as check_busy() from the idle timeout read a null queue. Keep the queue and only clear can_pause.
-extern "C" void cc2_toolhead_shutdown(void *toolhead){*static_cast<byte*>(at(toolhead,0x90))=0;}
+extern "C" void cc2_toolhead_shutdown(void *toolhead){*static_cast<byte*>(at(toolhead,0x90))=0;shutdown_seen.store(true);}
 }
 #if !defined(CC2_SYNTAX_ONLY) && !defined(CC2_BRIDGE_TEST)
 static void fail(const char *reason){dprintf(2,"CC2 REACTOR V2 STOP: %s\n",reason);_exit(125);}
