@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 This experimental development feature is excluded from the published 1.2.31 packages.
 
+### Changed
+
+- Print dialog: each tool now starts on the one Canvas slot that holds the G-code's filament (same material and colour, slot not reported empty), so an exact match no longer has to be clicked. No match or two matching slots leave the tool unset as before; the operator still confirms the start and can choose another slot or, for a queued job, another filament. Requested and implemented by **AJIADb9** (#475).
+
 ## [CC2 Control 1.2.31] - 2026-12-03
 
 ### Release integration
