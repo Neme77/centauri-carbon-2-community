@@ -1,6 +1,7 @@
 # Centauri Carbon 2 Community Firmware
 
-> **CC2 Control 1.2.31 is available.** Signed cumulative update, matching optional display kit and updated CC2 Assist. [Release notes and all downloads](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.31-V4.4.4-Universal).
+> [!WARNING]
+> **CC2 Control 1.2.31 update withdrawn — do not retry installation.** The original 1.2.30 panel-only transport rejects the cumulative package (`PANEL_ONLY_PACKAGE_REQUIRED`). The online offer has been removed while the compatibility path is corrected and validated. Keep your current installation and reports; do not edit update markers or RFID files.
 
 A community firmware and local control experience for the **ELEGOO Centauri
 Carbon 2**, maintained by **Neme77** and built with the community.
@@ -15,13 +16,9 @@ Choose the package for your task. All five downloads are listed below; the full 
 <tr>
 <td width="50%" valign="top">
 
-### CC2 Control 1.2.31
+### CC2 Control 1.2.31 — update withdrawn
 
-<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Control-1.2.31-Universal.cc2update"><img src="docs/images/downloads/control-1.2.31.svg" alt="Download CC2 Control 1.2.31" width="340"></a>
-
-Signed cumulative update for recognised Community 4.4.4, Universal 07 and 07 HU installations. Install through Settings → Updates or the bell.
-
-[Instructions](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/MANAGED_UPDATES.md) · [Checksums / release](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Control-1.2.31-Universal.cc2update.sha256.txt)
+**Download temporarily unavailable.** Do not retry the withdrawn package or modify its scope marker. Existing 1.2.30 installations can remain in use while the compatible update path is validated.
 
 </td>
 <td width="50%" valign="top">
@@ -54,7 +51,7 @@ Reviewed cleanup, native mesh/calibration backup and restore, and separate CC2 c
 
 <a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.4.4/CC2_4.4.4_UNIVERSAL_07_HU_02.01.01.13.zip.sig"><img src="docs/images/downloads/community-universal07.svg" alt="Download Complete Community firmware" width="340"></a>
 
-Universal 07 HU on ELEGOO 02.01.01.13. Full firmware for a first Community installation. Includes CC2 Control 1.2.29; apply the 1.2.31 update afterwards.
+Universal 07 HU on ELEGOO 02.01.01.13. Full firmware for a first Community installation. Includes CC2 Control 1.2.29. The 1.2.31 update is currently withdrawn; do not apply it.
 
 [Instructions](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/FIRMWARE_UPGRADE.md) · [Checksums / release](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.4.4)
 
