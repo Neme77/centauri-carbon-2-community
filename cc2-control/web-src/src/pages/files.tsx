@@ -708,9 +708,9 @@ const Upload = ({
       if (pick.current) pick.current.value = ''
       setPicked('')
       setPct(100)
-      const completed = tpl('files.name_uploaded_to_where', { name: file.name, where: destination })
-      setNote(completed)
-      notify(completed)
+      const m = tpl('files.name_uploaded_to_where', { name: file.name, where: destination })
+      setNote(m)
+      notify(m)
       await refresh()
     } catch (e) {
       const m = tpl('files.upload_failed_error', { error: errText(e) })
