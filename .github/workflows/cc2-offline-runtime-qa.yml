@@ -1,0 +1,39 @@
+name: Offline client native runtime QA
+on:
+  push:
+    branches: ["codex/offline-autonomous-runtime-qa-20261206"]
+permissions:
+  contents: read
+jobs:
+  native-runtime:
+    name: ${{ matrix.target }} standalone SSH
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Linux-x64
+            os: ubuntu-24.04
+          - target: Linux-ARM64
+            os: ubuntu-24.04-arm
+          - target: macOS-Intel
+            os: macos-15-intel
+          - target: macOS-AppleSilicon
+            os: macos-15
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - name: Only the new native runtime and loopback SSH composition
+        run: python tools/offline-runtime-qa/native_foreign_smoke.py '${{ matrix.target }}'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: native-${{ matrix.target }}
+          path: tools/offline-runtime-qa/native-*-result.json
+          if-no-files-found: warn
+          retention-days: 7

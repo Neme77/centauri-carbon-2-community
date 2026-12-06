@@ -1,0 +1,270 @@
+{
+  "Linux-ARM64": {
+    "runtime": {
+      "file": "downloads\\cpython-3.13.18+20261201-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "sha256": "13df21530cd9a7b6eb08dc9ee3d8a20ddfc68bf4ab8b06c209d026d59a893291",
+      "bytes": 29727685,
+      "upstream_url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.13.18%2B20261201-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "upstream_asset_id": 818491774
+    },
+    "wheels": [
+      {
+        "file": "wheelhouse\\Linux-ARM64\\bcrypt-5.1.0-cp39-abi3-manylinux_2_28_aarch64.whl",
+        "sha256": "6458880e768f574e4f19b54d45b748a2057060ec6133b2c766e01a1c0593a23c",
+        "bytes": 265442,
+        "project": "bcrypt",
+        "version": "5.1.0",
+        "upstream_url": "https://files.pythonhosted.org/packages/9d/80/413e1b90b07e269f32b1dd7831becf9d954eac8f147b63a08b2b6aff3172/bcrypt-5.1.0-cp39-abi3-manylinux_2_28_aarch64.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-ARM64\\cffi-2.1.1-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+        "sha256": "f16c709686a78c727bbbf059f92b0bf41c6fc60deec706d2dc19f529175a6125",
+        "bytes": 222369,
+        "project": "cffi",
+        "version": "2.1.1",
+        "upstream_url": "https://files.pythonhosted.org/packages/37/6f/3b5ce4c3b2192d250f04908f2bfd91ef34552ec8f7716a5d4abdb8d67bb2/cffi-2.1.1-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-ARM64\\cryptography-51.0.1-cp311-abi3-manylinux_2_28_aarch64.whl",
+        "sha256": "ebbced27e4707c8871ba65533b3375a2686592f14a5e928d8006ecce8d548c95",
+        "bytes": 4871606,
+        "project": "cryptography",
+        "version": "51.0.1",
+        "upstream_url": "https://files.pythonhosted.org/packages/31/5f/e52f9ec2a834bf8ce6e33e186bed4fcfce784a62d2cdca8d6e7c297d71c9/cryptography-51.0.1-cp311-abi3-manylinux_2_28_aarch64.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-ARM64\\invoke-3.0.3-py3-none-any.whl",
+        "sha256": "f11327165e5cbb89b2ad1d88d3292b5113332c43b8553b494da435d6ec6f5053",
+        "bytes": 160958,
+        "project": "invoke",
+        "version": "3.0.3",
+        "upstream_url": "https://files.pythonhosted.org/packages/5a/de/bbc12563bbf979618d17625a4e753ff7a078523e28d870d3626daa97261a/invoke-3.0.3-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-ARM64\\paramiko-5.1.0-py3-none-any.whl",
+        "sha256": "d9fe6d67a9d0bbf3eb85b051d26ab850b678c02d060f32915b944e5ca6d0d9e1",
+        "bytes": 211623,
+        "project": "paramiko",
+        "version": "5.1.0",
+        "upstream_url": "https://files.pythonhosted.org/packages/13/45/fa0e8d70cb25d2dae06bc238e580a84834f6ca53a4e2408cccc19a78db7b/paramiko-5.1.0-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-ARM64\\pycparser-3.12-py3-none-any.whl",
+        "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+        "bytes": 62600,
+        "project": "pycparser",
+        "version": "3.12",
+        "upstream_url": "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-ARM64\\pynacl-1.6.2-cp38-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl",
+        "sha256": "46065496ab748469cdd999246d17e301b2c24ae2fdf739132e580a0e94c94a87",
+        "bytes": 835085,
+        "project": "pynacl",
+        "version": "1.6.2",
+        "upstream_url": "https://files.pythonhosted.org/packages/68/f7/322f2f9915c4ef27d140101dd0ed26b479f7e6f5f183590fd32dfc48c4d3/pynacl-1.6.2-cp38-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl"
+      }
+    ]
+  },
+  "Linux-x64": {
+    "runtime": {
+      "file": "downloads\\cpython-3.13.18+20261201-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "sha256": "6b9a3ca15bd1a14613d89ad374d7bd2e020e7a5ac7df2ad0159fd10d8605a182",
+      "bytes": 35668434,
+      "upstream_url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.13.18%2B20261201-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "upstream_asset_id": 818492920
+    },
+    "wheels": [
+      {
+        "file": "wheelhouse\\Linux-x64\\bcrypt-5.1.0-cp39-abi3-manylinux_2_28_x86_64.whl",
+        "sha256": "516dda021fffcead050780c5cd1c80093b3ec8450f778bf897226238db444e97",
+        "bytes": 265607,
+        "project": "bcrypt",
+        "version": "5.1.0",
+        "upstream_url": "https://files.pythonhosted.org/packages/2f/60/10ed756c1f341eef87fb886cca206cf7e24ff800294aff79833ac87bebc9/bcrypt-5.1.0-cp39-abi3-manylinux_2_28_x86_64.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-x64\\cffi-2.1.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+        "sha256": "a931079504ecc49efed7744c476a5c343a92fabf66dec2db95edb1b2fdc770e2",
+        "bytes": 221824,
+        "project": "cffi",
+        "version": "2.1.1",
+        "upstream_url": "https://files.pythonhosted.org/packages/95/95/86342356ff5953b3fb06f7ef7c5bee212d45e770abc7218d451b9148313c/cffi-2.1.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-x64\\cryptography-51.0.1-cp311-abi3-manylinux_2_28_x86_64.whl",
+        "sha256": "da039a0be9bf0d9f45d9993dc73335791f254049fb0acedf83b8af86d6dd99d4",
+        "bytes": 4923092,
+        "project": "cryptography",
+        "version": "51.0.1",
+        "upstream_url": "https://files.pythonhosted.org/packages/80/8f/a699c0a3342b6768ea37952b741634fc60bf541ded9da81ab92daba1f41a/cryptography-51.0.1-cp311-abi3-manylinux_2_28_x86_64.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-x64\\invoke-3.0.3-py3-none-any.whl",
+        "sha256": "f11327165e5cbb89b2ad1d88d3292b5113332c43b8553b494da435d6ec6f5053",
+        "bytes": 160958,
+        "project": "invoke",
+        "version": "3.0.3",
+        "upstream_url": "https://files.pythonhosted.org/packages/5a/de/bbc12563bbf979618d17625a4e753ff7a078523e28d870d3626daa97261a/invoke-3.0.3-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-x64\\paramiko-5.1.0-py3-none-any.whl",
+        "sha256": "d9fe6d67a9d0bbf3eb85b051d26ab850b678c02d060f32915b944e5ca6d0d9e1",
+        "bytes": 211623,
+        "project": "paramiko",
+        "version": "5.1.0",
+        "upstream_url": "https://files.pythonhosted.org/packages/13/45/fa0e8d70cb25d2dae06bc238e580a84834f6ca53a4e2408cccc19a78db7b/paramiko-5.1.0-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-x64\\pycparser-3.12-py3-none-any.whl",
+        "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+        "bytes": 62600,
+        "project": "pycparser",
+        "version": "3.12",
+        "upstream_url": "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\Linux-x64\\pynacl-1.6.2-cp38-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl",
+        "sha256": "8a66d6fb6ae7661c58995f9c6435bda2b1e68b54b598a6a10247bfcdadac996c",
+        "bytes": 1437614,
+        "project": "pynacl",
+        "version": "1.6.2",
+        "upstream_url": "https://files.pythonhosted.org/packages/3e/d0/f301f83ac8dbe53442c5a43f6a39016f94f754d7a9815a875b65e218a307/pynacl-1.6.2-cp38-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl"
+      }
+    ]
+  },
+  "macOS-Intel": {
+    "runtime": {
+      "file": "downloads\\cpython-3.13.18+20261201-x86_64-apple-darwin-install_only_stripped.tar.gz",
+      "sha256": "da5273ffab2c8ea9dcade58c3f9fbf9df8cc43c7838b7d1e65b0a00b8c2e4e06",
+      "bytes": 25287203,
+      "upstream_url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.13.18%2B20261201-x86_64-apple-darwin-install_only_stripped.tar.gz",
+      "upstream_asset_id": 818492743
+    },
+    "wheels": [
+      {
+        "file": "wheelhouse\\macOS-Intel\\bcrypt-5.0.0-cp39-abi3-macosx_10_12_universal2.whl",
+        "sha256": "0c418ca99fd47e9c59a301744d63328f17798b5947b0f791e9af3c1c499c2d0a",
+        "bytes": 495313,
+        "project": "bcrypt",
+        "version": "5.0.0",
+        "upstream_url": "https://files.pythonhosted.org/packages/5d/ba/2af136406e1c3839aea9ecadc2f6be2bcd1eff255bd451dd39bcf302c47a/bcrypt-5.0.0-cp39-abi3-macosx_10_12_universal2.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-Intel\\cffi-2.1.1-cp313-cp313-macosx_10_15_x86_64.whl",
+        "sha256": "9d2055050ea716bd38b7f7f1579c275386646b4894c155a3e2f3cd62ed41b7c6",
+        "bytes": 184805,
+        "project": "cffi",
+        "version": "2.1.1",
+        "upstream_url": "https://files.pythonhosted.org/packages/a7/46/2e5fdde8555706dd98139a910ca11be02809f3f605ce956f655d0214e100/cffi-2.1.1-cp313-cp313-macosx_10_15_x86_64.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-Intel\\cryptography-48.0.1-cp311-abi3-macosx_10_9_universal2.whl",
+        "sha256": "3e4a1a3232eef2e6c732827d5722db29a0cc8b27af2a4d865b094cf954be9ca1",
+        "bytes": 8008324,
+        "project": "cryptography",
+        "version": "48.0.1",
+        "upstream_url": "https://files.pythonhosted.org/packages/1b/bc/ee4137cbbe105652c0ee4252792b78fc8e7afa4b8e61d9d5dc05a7f45731/cryptography-48.0.1-cp311-abi3-macosx_10_9_universal2.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-Intel\\invoke-3.0.3-py3-none-any.whl",
+        "sha256": "f11327165e5cbb89b2ad1d88d3292b5113332c43b8553b494da435d6ec6f5053",
+        "bytes": 160958,
+        "project": "invoke",
+        "version": "3.0.3",
+        "upstream_url": "https://files.pythonhosted.org/packages/5a/de/bbc12563bbf979618d17625a4e753ff7a078523e28d870d3626daa97261a/invoke-3.0.3-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-Intel\\paramiko-5.1.0-py3-none-any.whl",
+        "sha256": "d9fe6d67a9d0bbf3eb85b051d26ab850b678c02d060f32915b944e5ca6d0d9e1",
+        "bytes": 211623,
+        "project": "paramiko",
+        "version": "5.1.0",
+        "upstream_url": "https://files.pythonhosted.org/packages/13/45/fa0e8d70cb25d2dae06bc238e580a84834f6ca53a4e2408cccc19a78db7b/paramiko-5.1.0-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-Intel\\pycparser-3.12-py3-none-any.whl",
+        "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+        "bytes": 62600,
+        "project": "pycparser",
+        "version": "3.12",
+        "upstream_url": "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-Intel\\pynacl-1.6.2-cp38-abi3-macosx_10_10_universal2.whl",
+        "sha256": "c949ea47e4206af7c8f604b8278093b674f7c79ed0d4719cc836902bf4517465",
+        "bytes": 388458,
+        "project": "pynacl",
+        "version": "1.6.2",
+        "upstream_url": "https://files.pythonhosted.org/packages/be/7b/4845bbf88e94586ec47a432da4e9107e3fc3ce37eb412b1398630a37f7dd/pynacl-1.6.2-cp38-abi3-macosx_10_10_universal2.whl"
+      }
+    ]
+  },
+  "macOS-AppleSilicon": {
+    "runtime": {
+      "file": "downloads\\cpython-3.13.18+20261201-aarch64-apple-darwin-install_only_stripped.tar.gz",
+      "sha256": "268742d897c489ab565f7d6d00079ddf27cf5960abae4901dfb9abe51a774474",
+      "bytes": 25542879,
+      "upstream_url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.13.18%2B20261201-aarch64-apple-darwin-install_only_stripped.tar.gz",
+      "upstream_asset_id": 818491576
+    },
+    "wheels": [
+      {
+        "file": "wheelhouse\\macOS-AppleSilicon\\bcrypt-5.1.0-cp39-abi3-macosx_11_0_arm64.whl",
+        "sha256": "124a9bdaad305f845432112ed085e97ade92e37903b3e6e2ed5588290034eec9",
+        "bytes": 232406,
+        "project": "bcrypt",
+        "version": "5.1.0",
+        "upstream_url": "https://files.pythonhosted.org/packages/15/b6/6936634945d9066fec2f1f1a2805899c8dd5f61181bc3502fcc4b1c019c9/bcrypt-5.1.0-cp39-abi3-macosx_11_0_arm64.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-AppleSilicon\\cffi-2.1.1-cp313-cp313-macosx_11_0_arm64.whl",
+        "sha256": "19ee6127ee34de7d83ce3d371ebc5ed91addbdcc39f9ab15ce4eb35a4e534971",
+        "bytes": 184764,
+        "project": "cffi",
+        "version": "2.1.1",
+        "upstream_url": "https://files.pythonhosted.org/packages/55/41/4c7042f317b9217502988f0873af87e16ad606dc20f84e546e3e6ce9764c/cffi-2.1.1-cp313-cp313-macosx_11_0_arm64.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-AppleSilicon\\cryptography-51.0.1-cp311-abi3-macosx_11_0_arm64.whl",
+        "sha256": "bd30acaa76c9f3a0037cb2a9250558bf207b98b9fc97dc1322654986f8a789c2",
+        "bytes": 4032048,
+        "project": "cryptography",
+        "version": "51.0.1",
+        "upstream_url": "https://files.pythonhosted.org/packages/49/7f/8e4e67c45d820ac683a7c99e0542f2f2a30cc7431f1233bda41669edbd29/cryptography-51.0.1-cp311-abi3-macosx_11_0_arm64.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-AppleSilicon\\invoke-3.0.3-py3-none-any.whl",
+        "sha256": "f11327165e5cbb89b2ad1d88d3292b5113332c43b8553b494da435d6ec6f5053",
+        "bytes": 160958,
+        "project": "invoke",
+        "version": "3.0.3",
+        "upstream_url": "https://files.pythonhosted.org/packages/5a/de/bbc12563bbf979618d17625a4e753ff7a078523e28d870d3626daa97261a/invoke-3.0.3-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-AppleSilicon\\paramiko-5.1.0-py3-none-any.whl",
+        "sha256": "d9fe6d67a9d0bbf3eb85b051d26ab850b678c02d060f32915b944e5ca6d0d9e1",
+        "bytes": 211623,
+        "project": "paramiko",
+        "version": "5.1.0",
+        "upstream_url": "https://files.pythonhosted.org/packages/13/45/fa0e8d70cb25d2dae06bc238e580a84834f6ca53a4e2408cccc19a78db7b/paramiko-5.1.0-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-AppleSilicon\\pycparser-3.12-py3-none-any.whl",
+        "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+        "bytes": 62600,
+        "project": "pycparser",
+        "version": "3.12",
+        "upstream_url": "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl"
+      },
+      {
+        "file": "wheelhouse\\macOS-AppleSilicon\\pynacl-1.6.2-cp38-abi3-macosx_10_10_universal2.whl",
+        "sha256": "c949ea47e4206af7c8f604b8278093b674f7c79ed0d4719cc836902bf4517465",
+        "bytes": 388458,
+        "project": "pynacl",
+        "version": "1.6.2",
+        "upstream_url": "https://files.pythonhosted.org/packages/be/7b/4845bbf88e94586ec47a432da4e9107e3fc3ce37eb412b1398630a37f7dd/pynacl-1.6.2-cp38-abi3-macosx_10_10_universal2.whl"
+      }
+    ]
+  }
+}
