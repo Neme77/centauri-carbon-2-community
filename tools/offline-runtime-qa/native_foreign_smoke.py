@@ -65,7 +65,7 @@ def child(root, target):
 
 def parent(target):
     spec = json.loads((A / 'dependency-inputs.json').read_text())[target]
-    root = Path(tempfile.mkdtemp(prefix='cc2-autonomous-qa-'))
+    root = Path(tempfile.mkdtemp(prefix='cc2-autonomous-qa-')).resolve()
     def download(item):
         name = Path(item['file']).name
         dest = root / name
