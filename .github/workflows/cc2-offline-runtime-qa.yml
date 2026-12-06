@@ -1,7 +1,6 @@
 name: Offline client native runtime QA
 on:
-  push:
-    branches: ["codex/offline-autonomous-runtime-qa-20261206"]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -12,6 +11,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - target: Linux-x64
+            os: ubuntu-24.04
+          - target: Linux-ARM64
+            os: ubuntu-24.04-arm
           - target: macOS-Intel
             os: macos-15-intel
           - target: macOS-AppleSilicon

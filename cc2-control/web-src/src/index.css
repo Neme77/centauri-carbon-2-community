@@ -1,0 +1,1019 @@
+@import "tailwindcss";
+
+/* Canvas: settings determine the desktop row height; observations never stretch it. */
+.cc2-canvas-overview { display:flex; align-items:center; gap:16px; }
+.cc2-canvas-miniatures { display:none; gap:4px; }
+.cc2-canvas-miniatures svg { border-bottom:3px solid var(--edge); margin-bottom:3px; }
+.cc2-canvas-slots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.cc2-canvas-slot { position:relative; display:flex; flex-direction:column; }
+.cc2-canvas-slot-pick { position:absolute; inset:0; z-index:1; border-radius:8px; }
+.cc2-canvas-slot>:not(.cc2-canvas-slot-pick) { pointer-events:none; }
+.cc2-canvas-slot .cc2-canvas-choose { position:relative; z-index:2; pointer-events:auto; }
+.cc2-canvas-slot .cc2-canvas-slot-pick:focus-visible { outline-offset:3px; }
+.cc2-canvas-slot .cc2-canvas-slot-pick:disabled { cursor:default; }
+.cc2-canvas-ring { width:76px; max-width:100%; height:auto; aspect-ratio:1; border:21px solid; border-radius:50%; background:var(--bg); margin:0 auto 12px; flex-shrink:0; }
+.cc2-canvas-slot-data { display:grid; gap:4px; font-size:12px; }
+.cc2-canvas-spool-name { min-height:1.45em; overflow-wrap:anywhere; font-weight:600; margin-bottom:6px; }
+.cc2-canvas-choose { width:100%; margin:10px 0; }
+.cc2-canvas-remaining { margin-top:auto; padding-top:10px; font-size:12px; }
+.cc2-canvas-weight-track { height:5px; margin:6px 0 10px; border-radius:3px; background:var(--edge); overflow:hidden; }
+.cc2-canvas-weight-track>div { height:100%; background:var(--cyan); }
+.cc2-canvas-slot-state { font-size:12px; min-height:4.35em; overflow-wrap:anywhere; }
+.cc2-canvas-selected-label { display:none; }
+.cc2-canvas-lower { display:grid; gap:14px; align-items:stretch; }
+.cc2-canvas-settings { display:flex; flex-direction:column; min-height:300px; }
+.cc2-canvas-refill { margin-bottom:10px; }
+.cc2-canvas-unload { border-top:1px solid var(--edge); padding-top:10px; font-size:12px; }
+.cc2-canvas-unload>label { flex-wrap:wrap; font-size:14px; }
+.cc2-canvas-unload>label>small { margin-left:0; }
+.cc2-canvas-unload input { width:100px; }
+.cc2-canvas-unload>p { font-size:12px; }
+.cc2-canvas-reset { margin-top:auto; padding-top:10px; display:flex; justify-content:flex-end; }
+.cc2-canvas-history { display:flex; flex-direction:column; height:320px; min-height:0; overflow:hidden; }
+.cc2-canvas-history>.text-xs { flex-shrink:0; }
+.cc2-canvas-history-scroll { flex:1 1 0; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; margin:10px 0; padding-right:5px; border-block:1px solid var(--edge); }
+.cc2-canvas-history-empty { display:flex; height:100%; min-height:70px; align-items:center; justify-content:center; text-align:center; }
+.cc2-canvas-history>button { flex-shrink:0; }
+@container page (min-width:720px) {
+  .cc2-canvas-miniatures { display:flex; }
+  .cc2-canvas-selected-label { display:inline; }
+  .cc2-canvas-lower { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); }
+  .cc2-canvas-history { height:0; min-height:100%; }
+}
+@container page (min-width:960px) {
+  .cc2-canvas-slots { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .cc2-canvas-slot-state { min-height:1.45em; }
+}
+
+/* Every page follows the content width; desktop thresholds retain useful column widths. */
+@custom-variant cc2-sm {
+  @media (hover: hover) and (pointer: fine) {
+    @container page (min-width: 540px) { @slot; }
+  }
+  @media (hover: none), (pointer: coarse) {
+    @container page (min-width: 640px) { @slot; }
+  }
+}
+@custom-variant cc2-md {
+  @media (hover: hover) and (pointer: fine) {
+    @container page (min-width: 720px) { @slot; }
+  }
+  @media (hover: none), (pointer: coarse) {
+    @container page (min-width: 768px) { @slot; }
+  }
+}
+@custom-variant cc2-lg {
+  @media (hover: hover) and (pointer: fine) {
+    @container page (min-width: 960px) { @slot; }
+  }
+  @media (hover: none), (pointer: coarse) {
+    @container page (min-width: 1024px) { @slot; }
+  }
+}
+@custom-variant cc2-xl {
+  @media (hover: hover) and (pointer: fine) {
+    @container page (min-width: 1020px) { @slot; }
+  }
+  @media (hover: none), (pointer: coarse) {
+    @container page (min-width: 1280px) { @slot; }
+  }
+}
+
+
+@theme inline {
+  --color-bg: var(--bg); --color-panel: var(--panel); --color-edge: var(--edge);
+  --color-fg: var(--text); --color-muted: var(--muted); --color-field: var(--field); --color-ink: var(--ink);
+  --color-cyan: var(--cyan); --color-green: var(--green); --color-amber: var(--amber);
+  --color-red: var(--red); --color-blue: var(--blue);
+  --color-well: var(--well); --color-well-fg: var(--well-fg);
+}
+:root {
+  color-scheme: dark;
+  --bg: #021320; --panel: #06202f; --edge: #14405a; --text: #eef7fc; --muted: #94b4c4; --field: #0b2c40; --ink: #012331;
+  --cyan: #00d3ed; --green: #29e49b; --amber: #ffc54a; --red: #ff6170; --blue: #3aa8ff;
+  --well: #031521; --well-fg: #edf6fc; /* inset dark surfaces: 3D mesh, terminal */
+  --shadow-card: 0 1px 0 color-mix(in srgb, #fff 5%, transparent) inset, 0 6px 20px -10px #0009;
+  --radius-card: 12px;
+  --shadow-pop: 0 10px 34px -6px rgb(1 8 14 / .55), 0 2px 8px rgb(1 8 14 / .4);
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--cyan) 40%, transparent), 0 2px 12px -2px color-mix(in srgb, var(--cyan) 45%, transparent);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eef1f4; --panel: #fff; --edge: #d3d9de; --text: #15191c; --muted: #566067; --field: #f3f5f7; --ink: #fff;
+  --cyan: #006f80; --green: #087748; --amber: #815700; --red: #ad2638; --blue: #166fa8;
+  --well: #031521; --well-fg: #edf6fc;
+  --shadow-card: 0 1px 2px #0000000d, 0 6px 18px -12px #00000033;
+  --shadow-pop: 0 12px 36px -8px rgb(15 25 35 / .2), 0 2px 8px rgb(15 25 35 / .08);
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--cyan) 30%, transparent), 0 2px 10px -2px color-mix(in srgb, var(--cyan) 28%, transparent);
+}
+/* Extra palettes. Each one defines every token above; --cyan is the accent colour, --ink the text drawn on it. */
+:root[data-theme="dracula"] {
+  color-scheme: dark;
+  --bg: #21222c; --panel: #282a36; --edge: #44475a; --text: #f8f8f2; --muted: #a4a9c8; --field: #343746; --ink: #282a36;
+  --cyan: #bd93f9; --green: #50fa7b; --amber: #ffb86c; --red: #ff5555; --blue: #8be9fd;
+  --well: #191a21; --well-fg: #f8f8f2;
+}
+:root[data-theme="nord"] {
+  color-scheme: dark;
+  --bg: #2e3440; --panel: #3b4252; --edge: #4c566a; --text: #eceff4; --muted: #b4bfd3; --field: #434c5e; --ink: #2e3440;
+  --cyan: #9dcddb; --green: #a3be8c; --amber: #ebcb8b; --red: #ffb0b4; --blue: #81a1c1;
+  --well: #242933; --well-fg: #eceff4;
+}
+:root[data-theme="monokai"] {
+  color-scheme: dark;
+  --bg: #1e1f1c; --panel: #272822; --edge: #49483e; --text: #f8f8f2; --muted: #a6a28c; --field: #3e3d32; --ink: #272822;
+  --cyan: #a6e22e; --green: #a6e22e; --amber: #fd971f; --red: #f92672; --blue: #66d9ef;
+  --well: #191a15; --well-fg: #f8f8f2;
+}
+:root[data-theme="solarized-light"] {
+  color-scheme: light;
+  --bg: #eee8d5; --panel: #fdf6e3; --edge: #d6cfb9; --text: #073642; --muted: #566b72; --field: #f5eedb; --ink: #fdf6e3;
+  --cyan: #156296; --green: #5f7000; --amber: #856100; --red: #b01e1c; --blue: #1c78bc;
+  --well: #002b36; --well-fg: #eee8d5;
+}
+/* Obsidian keeps semantic status colours separate from the purple action accent. */
+:root[data-theme="obsidian"] {
+  color-scheme: dark;
+  --bg: #0b0c12; --panel: #15161f; --edge: #333345; --text: #eeedf7; --muted: #a6a5bb; --field: #1d1e2a; --ink: #100a20;
+  --cyan: #b28aff; --green: #46dfa4; --amber: #ffc66d; --red: #ff657f; --blue: #48d9ef;
+  --well: #090a10; --well-fg: #eeedf7;
+}
+:root[data-theme="obsidian"] body {
+  background: radial-gradient(ellipse at 76% 0%, color-mix(in srgb, var(--cyan) 8%, transparent), transparent 48%), var(--bg);
+  background-repeat: no-repeat;
+  background-size: 100% max(100vh, 100%);
+}
+:root[data-theme="obsidian"] section.bg-panel {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--panel) 96%, var(--text)), var(--panel) 70%);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--well) 10%, transparent);
+}
+:root[data-theme="obsidian"] nav a.text-cyan,
+:root[data-theme="obsidian"] button[aria-pressed="true"] {
+  box-shadow: inset 0 0 18px color-mix(in srgb, var(--cyan) 5%, transparent);
+}
+:root[data-theme="obsidian"] .cc2-dashboard .text-2xl:not(h2),
+:root[data-theme="obsidian"] .cc2-job-stats strong { color: var(--blue); }
+/* Aurora: a light theme built so white surfaces read clearly. The page is a tinted blue-lavender, cards are pure white with a firm edge and an indigo-tinted shadow; every text token is >= 4.5:1 on bg, panel and field. */
+:root[data-theme="aurora"] {
+  color-scheme: light;
+  --bg: #dde4f4; --panel: #ffffff; --edge: #aab8d6; --text: #10182f; --muted: #44506e; --field: #eef2fb; --ink: #ffffff;
+  --cyan: #4236c9; --green: #087246; --amber: #7d5200; --red: #ac1f38; --blue: #0a62b3;
+  --well: #0e1530; --well-fg: #eaf0ff;
+  --shadow-card: 0 1px 0 #fff inset, 0 1px 2px rgb(30 38 90 / .10), 0 12px 28px -14px rgb(66 54 201 / .38);
+  --shadow-pop: 0 14px 40px -8px rgb(30 38 90 / .30), 0 2px 8px rgb(30 38 90 / .12);
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--cyan) 35%, transparent), 0 2px 12px -2px color-mix(in srgb, var(--cyan) 38%, transparent);
+}
+:root[data-theme="aurora"] body {
+  background:
+    radial-gradient(ellipse 60% 45% at 8% -5%, color-mix(in srgb, #c7a6ff 38%, transparent), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 95% 0%, color-mix(in srgb, #7fd8f0 34%, transparent), transparent 70%),
+    var(--bg);
+  background-repeat: no-repeat;
+  background-size: 100% max(100vh, 100%);
+}
+:root[data-theme="aurora"] section.bg-panel { border-top: 2px solid color-mix(in srgb, var(--cyan) 55%, var(--edge)); }
+:root[data-theme="aurora"] nav a.text-cyan,
+:root[data-theme="aurora"] button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 30%, transparent), 0 4px 14px -6px color-mix(in srgb, var(--cyan) 50%, transparent);
+}
+/* Klipper: flat neutral-grey dark theme in the style of the common Klipper web interfaces, with the Klipper red as accent. Status red is kept pinker than the accent so errors never read as plain buttons; every text token is >= 4.5:1 on bg, panel and field. */
+:root[data-theme="klipper"] {
+  color-scheme: dark;
+  --bg: #121212; --panel: #1e1e1e; --edge: #444444; --text: #f2f2f2; --muted: #a6a6a6; --field: #2a2a2a; --ink: #140404;
+  --cyan: #ff5a54; --green: #5fd068; --amber: #ffb42e; --red: #ff7d8e; --blue: #4aa8ff;
+  --well: #0b0b0b; --well-fg: #eeeeee;
+  --radius-card: 6px;
+  --shadow-card: 0 1px 2px #0006;
+  --shadow-pop: 0 10px 30px -6px #000b, 0 2px 8px #0008;
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--cyan) 45%, transparent);
+}
+:root[data-theme="klipper"] nav a.text-cyan { box-shadow: inset 3px 0 0 var(--cyan); }
+:root[data-theme="klipper"] .cc2-main section h2 { text-transform: uppercase; letter-spacing: .06em; font-size: .8125rem; }
+/* Dune: a warm light theme. Sand-coloured page, cream-white cards with a firm warm edge and a deep teal accent, so white surfaces stand out without the cold blue of the other light themes. Every text token is >= 4.5:1 on bg, panel and field. */
+:root[data-theme="dune"] {
+  color-scheme: light;
+  --bg: #ebe0cf; --panel: #fffdf8; --edge: #bfae92; --text: #2a2118; --muted: #5e5039; --field: #f6efe2; --ink: #ffffff;
+  --cyan: #0a6b6b; --green: #2a6b1f; --amber: #7a4a00; --red: #a8262b; --blue: #1f5fa8;
+  --well: #2a2118; --well-fg: #fbf3e4;
+  --shadow-card: 0 1px 0 #fff inset, 0 1px 2px rgb(74 52 20 / .12), 0 12px 26px -14px rgb(122 74 0 / .45);
+  --shadow-pop: 0 14px 40px -8px rgb(74 52 20 / .34), 0 2px 8px rgb(74 52 20 / .14);
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--cyan) 40%, transparent), 0 2px 12px -2px color-mix(in srgb, var(--cyan) 34%, transparent);
+}
+:root[data-theme="dune"] body {
+  background:
+    radial-gradient(ellipse 55% 45% at 96% -8%, color-mix(in srgb, #ffc46b 46%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 40% at -4% 100%, color-mix(in srgb, #7fc9bd 30%, transparent), transparent 70%),
+    var(--bg);
+  background-repeat: no-repeat;
+  background-size: 100% max(100vh, 100%);
+}
+:root[data-theme="dune"] section.bg-panel { border-bottom: 2px solid color-mix(in srgb, var(--cyan) 45%, var(--edge)); }
+:root[data-theme="dune"] nav a.text-cyan { background: color-mix(in srgb, var(--cyan) 11%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 35%, transparent); }
+/* Swamp: a dark theme in sickly, rotten greens. Near-black moss page, olive panels and a mouldy olive-lime accent; the "ok" status green is a cooler emerald so it never reads as the accent. Every text token is >= 4.5:1 on bg, panel and field. */
+:root[data-theme="swamp"] {
+  color-scheme: dark;
+  --bg: #10130b; --panel: #1a1f12; --edge: #46513a; --text: #eef0df; --muted: #aab38f; --field: #242b19; --ink: #10130b;
+  --cyan: #a9b83c; --green: #4fd18b; --amber: #e6a83c; --red: #ff8272; --blue: #74b4d6;
+  --well: #0a0c06; --well-fg: #eef0df;
+  --shadow-card: 0 0 0 1px color-mix(in srgb, #a9b83c 10%, transparent), 0 10px 26px -14px #000d;
+  --shadow-pop: 0 14px 40px -8px #000d, 0 0 0 1px color-mix(in srgb, #a9b83c 24%, transparent);
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--cyan) 50%, transparent), 0 0 16px -4px color-mix(in srgb, var(--cyan) 45%, transparent);
+}
+:root[data-theme="swamp"] body {
+  background:
+    radial-gradient(ellipse 60% 42% at 4% -6%, color-mix(in srgb, #8a9a2a 26%, transparent), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 100% 100%, color-mix(in srgb, #6b5a1e 30%, transparent), transparent 70%),
+    var(--bg);
+  background-repeat: no-repeat;
+  background-size: 100% max(100vh, 100%);
+}
+:root[data-theme="swamp"] section.bg-panel { border-left: 2px solid color-mix(in srgb, var(--cyan) 38%, var(--edge)); }
+:root[data-theme="swamp"] nav a.text-cyan,
+:root[data-theme="swamp"] button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 40%, transparent);
+}
+:root[data-theme="swamp"] nav a.text-cyan { background: color-mix(in srgb, var(--cyan) 12%, var(--panel)); }
+:root[data-theme="swamp"] .cc2-dashboard .text-2xl:not(h2),
+:root[data-theme="swamp"] .cc2-job-stats strong { color: var(--amber); }
+/* KlipperScreen: a classic dark theme in the spirit of KlipperScreen's material-dark/"colourized" look: flat Material grey, large rounded buttons and cards, no shadows, and a different colour for each menu icon. The palette is an approximation, not KlipperScreen's exact CSS. Every text token is >= 4.5:1 on bg, panel and field; menu icons are >= 3:1. */
+:root[data-theme="klipperscreen"] {
+  color-scheme: dark;
+  --bg: #1e1e1e; --panel: #2b2b2b; --edge: #474747; --text: #f2f2f2; --muted: #b8b8b8; --field: #353535; --ink: #101820;
+  --cyan: #4da3ff; --green: #6fd183; --amber: #ffb84d; --red: #ff7b7b; --blue: #4dd0e1;
+  --well: #121212; --well-fg: #f2f2f2;
+  --radius-card: 18px;
+  --shadow-card: none;
+  --shadow-pop: 0 10px 30px -6px #000b, 0 2px 8px #0008;
+  --shadow-glow: none;
+}
+:root[data-theme="klipperscreen"] button.rounded-lg { border-radius: 14px; min-height: 2.5rem; }
+:root[data-theme="klipperscreen"] nav a { border-radius: 14px; }
+:root[data-theme="klipperscreen"] nav a.text-cyan { background: color-mix(in srgb, var(--cyan) 16%, var(--panel)); }
+:root[data-theme="klipperscreen"] nav a[href="#dashboard"] svg { color: #4da3ff; }
+:root[data-theme="klipperscreen"] nav a[href="#control"] svg { color: #ffb74d; }
+:root[data-theme="klipperscreen"] nav a[href="#job"] svg { color: #81c784; }
+:root[data-theme="klipperscreen"] nav a[href="#files"] svg { color: #ba68c8; }
+:root[data-theme="klipperscreen"] nav a[href="#queue"] svg { color: #4dd0e1; }
+:root[data-theme="klipperscreen"] nav a[href="#history"] svg { color: #f06292; }
+:root[data-theme="klipperscreen"] nav a[href="#bed"] svg { color: #aed581; }
+:root[data-theme="klipperscreen"] nav a[href="#canvas"] svg { color: #ff8a65; }
+:root[data-theme="klipperscreen"] nav a[href="#spools"] svg { color: #9fa8da; }
+:root[data-theme="klipperscreen"] nav a[href="#console"] svg { color: #b0bec5; }
+:root[data-theme="klipperscreen"] nav a[href="#settings"] svg { color: #ffd54f; }
+/* Ember: a dark theme of warm charcoal and glowing copper, like a forge at night. Brown-black page, toasted panels, a copper-orange accent; status red is pinker than the accent so errors never read as plain buttons. Every text token is >= 4.5:1 on bg, panel and field. */
+:root[data-theme="ember"] {
+  color-scheme: dark;
+  --bg: #120d0a; --panel: #1d1612; --edge: #55443a; --text: #f3e6da; --muted: #bba593; --field: #251c16; --ink: #140d08;
+  --cyan: #ff8a3d; --green: #8fd16b; --amber: #ffd166; --red: #ff6b81; --blue: #6fb3d9;
+  --well: #0a0705; --well-fg: #f3e6da;
+  --shadow-card: 0 0 0 1px color-mix(in srgb, #ff8a3d 9%, transparent), 0 10px 26px -14px #000d;
+  --shadow-pop: 0 14px 40px -8px #000e, 0 0 0 1px color-mix(in srgb, #ff8a3d 26%, transparent);
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--cyan) 50%, transparent), 0 0 18px -4px color-mix(in srgb, var(--cyan) 50%, transparent);
+}
+:root[data-theme="ember"] body {
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 112%, color-mix(in srgb, #ff6a1a 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 45% 30% at 100% -4%, color-mix(in srgb, #ffb347 10%, transparent), transparent 70%),
+    var(--bg);
+  background-repeat: no-repeat;
+  background-size: 100% max(100vh, 100%);
+}
+:root[data-theme="ember"] section.bg-panel { border-bottom: 2px solid color-mix(in srgb, var(--cyan) 40%, var(--edge)); }
+:root[data-theme="ember"] nav a.text-cyan,
+:root[data-theme="ember"] button[aria-pressed="true"]:not(.cc2-canvas-slot-pick):not(.bg-cyan) {
+  background: color-mix(in srgb, var(--cyan) 13%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 40%, transparent);
+}
+:root[data-theme="ember"] .cc2-dashboard .text-2xl:not(h2),
+:root[data-theme="ember"] .cc2-job-stats strong { color: var(--amber); }
+/* Rose: a light theme of pale rose paper with a deep raspberry accent. Status red is a burnt orange-red so it stays distinct from the accent. Every text token is >= 4.5:1 on bg, panel and field. */
+:root[data-theme="rose"] {
+  color-scheme: light;
+  --bg: #f3e3e6; --panel: #fffafb; --edge: #d1a9b3; --text: #2e1a20; --muted: #6b4752; --field: #f9edef; --ink: #ffffff;
+  --cyan: #a3175a; --green: #1f6b3a; --amber: #8a5200; --red: #c42b0a; --blue: #1d5fa8;
+  --well: #2e1a20; --well-fg: #fbeef1;
+  --shadow-card: 0 1px 0 #fff inset, 0 1px 2px rgb(94 40 56 / .12), 0 12px 26px -14px rgb(163 23 90 / .35);
+  --shadow-pop: 0 14px 40px -8px rgb(94 40 56 / .32), 0 2px 8px rgb(94 40 56 / .14);
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--cyan) 38%, transparent), 0 2px 12px -2px color-mix(in srgb, var(--cyan) 30%, transparent);
+}
+:root[data-theme="rose"] body {
+  background:
+    radial-gradient(ellipse 55% 42% at 98% -6%, color-mix(in srgb, #ff9bb3 34%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 0% 100%, color-mix(in srgb, #ffd2a8 30%, transparent), transparent 70%),
+    var(--bg);
+  background-repeat: no-repeat;
+  background-size: 100% max(100vh, 100%);
+}
+:root[data-theme="rose"] section.bg-panel { border-top: 2px solid color-mix(in srgb, var(--cyan) 40%, var(--edge)); }
+:root[data-theme="rose"] nav a.text-cyan { background: color-mix(in srgb, var(--cyan) 9%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 32%, transparent); }
+/* Inter (SIL OFL, see fonts/OFL.txt): variable 400-700, Latin + Latin-1 only, inlined by the build so it needs no request. */
+@font-face { font-family: "Inter"; font-weight: 400 700; font-display: swap; src: url("./fonts/inter-latin.woff2") format("woff2"); }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Inter", "Segoe UI", Arial, sans-serif; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+main:focus { outline: none; } /* focus lands here after navigation, it is not a control */
+input[type=range], input[type=checkbox], input[type=radio], progress { accent-color: var(--cyan); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* Tailwind's reset gives buttons the default arrow: restore the pointer on everything clickable (utilities still win). */
+@layer base {
+  small { font-size: 12px; } /* Tailwind's reset makes it 80% of its parent, which falls under 10 px inside text-xs */
+  button:not(:disabled),
+  select:not(:disabled),
+  input:is([type="checkbox"], [type="radio"], [type="color"], [type="file"]):not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Compact layout (drawer menu, full content width): portrait phones and tablets up to 900 px, and short landscape screens.
+   Keep this query identical to COMPACT in components/layout.tsx. */
+.cc2-menu-backdrop { display: none; }
+@media (max-width: 900px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
+  .cc2-main { margin-left: 0; padding: 10px; }
+  .cc2-main input, .cc2-main select, .cc2-main textarea { font-size: 16px; }
+  .cc2-file-row { min-height: 56px; }
+  .cc2-file-identity { gap: 6px; flex-wrap: wrap; }
+  /* Tags („In queue · n“, „Not printable“) get their own line under the name instead of running into the buttons. */
+  .cc2-file-chips { flex-basis: 100%; flex-wrap: wrap; }
+  .cc2-file-chips:empty { display: none; }
+  .cc2-file-name {
+    flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 12px; font-weight: 500;
+  }
+  .cc2-file-expanded { display: block; overflow-wrap: anywhere; font-size: 12px; }
+  .cc2-file-detail-title { font-size: 13px; }
+  .cc2-mobile-menu { display: flex; }
+  .cc2-topbar { gap: 8px; padding-inline: 8px; }
+  .cc2-full-brand { display: none; }
+  .cc2-portrait-brand { display: block; }
+  .cc2-sidebar {
+    width: min(280px, 85vw); transform: translateX(-100%); visibility: hidden;
+    overflow-y: auto; transition: transform 150ms ease;
+  }
+  .cc2-sidebar-open { transform: translateX(0); visibility: visible; }
+  .cc2-sidebar.cc2-sidebar { z-index: 37; } /* the phone's drawer lies above the mini player (35) */
+  .cc2-sidebar nav a { justify-content: flex-start; padding-inline: 16px; }
+  .cc2-sidebar nav a span { display: inline; visibility: visible; }
+  .cc2-menu-backdrop {
+    display: block; position: fixed; inset: 68px 0 0; z-index: 36;
+    background: #0008;
+  }
+  .cc2-topbar > div:last-child { min-width: 0; gap: 4px; }
+  .cc2-topbar > div:last-child > div:first-child { padding-inline: 8px; }
+}
+
+/* A short landscape screen cannot spare a 68 px header or 52 px menu rows. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .cc2-topbar { height: 52px; }
+  .cc2-main { margin-top: 52px; }
+  .cc2-sidebar { top: 52px; }
+  .cc2-sidebar nav a { height: 44px; }
+  .cc2-sidebar > div { display: none; } /* collapse button and version: meaningless for a drawer */
+  .cc2-menu-backdrop { inset: 52px 0 0; }
+}
+
+/* Touch: 44 px is the minimum comfortable target. Switches keep their look and get a larger hit area instead. */
+@media (pointer: coarse) {
+  button:not([role="switch"]), select, input:not([type="range"], [type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="hidden"]) {
+    min-height: 44px;
+  }
+  button[role="switch"] { position: relative; }
+  button[role="switch"]::before { content: ""; position: absolute; inset: -11px -4px; }
+}
+
+/* Compact desktop density. Touch targets and compact drawers keep their existing sizing. */
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  .cc2-topbar { height: 60px; gap: 12px; }
+  .cc2-sidebar { top: 60px; }
+  .cc2-main { margin-top: 60px; padding: 12px; font-size: 13px; }
+  .cc2-header-title { height: 48px; }
+  .cc2-header-title h1 { font-size: 29px; bottom: 5px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cc2-header-title .cc2-full-brand > svg { top: 43.2px; }
+  .cc2-topbar > div:last-child > :is(div, button):not([role="presentation"]) { height: 36px; font-size: 12px; }
+  .cc2-main section { padding: 12px; }
+  .cc2-main section h2 { font-size: 14px; }
+  .cc2-main button:not([role="switch"]), .cc2-main input:not([type="range"], [type="checkbox"], [type="radio"]), .cc2-main select { min-height: 32px; font-size: 13px; }
+  .cc2-dashboard-primary { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: stretch; }
+  .cc2-camera-frame { height: clamp(180px, 20vw, 240px); aspect-ratio: auto; }
+  .cc2-camera-frame img { object-fit: contain; }
+  .cc2-job-filename { font-size: 17px; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .cc2-job-stats { margin-top: 12px; row-gap: 8px; }
+  .cc2-tuning > div:first-child { margin-bottom: 8px; padding-bottom: 8px; }
+  .cc2-tuning-fields { gap: 12px; }
+  .cc2-tuning-field { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: baseline; }
+  .cc2-tuning-field label, .cc2-tuning-field > div { margin-bottom: 4px; font-size: 12px; }
+  .cc2-tuning-field form, .cc2-tuning-field small { grid-column: 1 / -1; }
+  .cc2-tuning-field form { flex-wrap: wrap; gap: 6px; }
+  .cc2-tuning-field input { width: 64px; min-width: 0; }
+  .cc2-tuning-field button { padding-inline: 8px; font-size: 12px; }
+  .cc2-tuning > p { margin-top: 6px; }
+  .cc2-tuning > .mt-3 { margin-top: 8px; font-size: 12px; }
+  .cc2-control-columns { align-items: start; }
+  .cc2-control-columns > div { gap: 12px; }
+}
+/* A narrow desktop content area stacks cards rather than forcing two squeezed columns. */
+@media (hover: hover) and (pointer: fine) {
+  @container page (max-width: 959px) {
+    .cc2-dashboard-primary { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  @container page (min-width: 720px) and (max-width: 1019px) {
+    .cc2-control-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cc2-control-columns > div:last-child { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container page (min-width: 1020px) {
+    .cc2-control-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cc2-control-columns > div:last-child { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  @container page (min-width: 960px) {
+    .cc2-dashboard-bottom { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  }
+}
+
+/* Collapsing 208 px navigation to 74 px frees 134 px: split that space
+   equally around the page instead of resizing its cards and camera. */
+@media (min-width: 901px) and (min-height: 501px), (min-width: 768px) and (min-height: 501px) and (orientation: landscape) {
+  .cc2-main { --cc2-page-padding: 1rem; }
+  .cc2-main-collapsed { padding-inline: calc(var(--cc2-page-padding) + 4.5625rem); }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  .cc2-main { --cc2-page-padding: 12px; }
+}
+
+/* Keep all routes inside the same bounded content container. */
+.cc2-page-content { min-width: 0; }
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  .cc2-page-content { max-width: 1440px; margin-inline: auto; }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  .cc2-dashboard-primary > div:last-child { grid-template-rows: auto auto; align-content: start; }
+  .cc2-dashboard-primary > div:last-child > section { height: auto; }
+  .cc2-dashboard-camera-column { grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
+  .cc2-dashboard-primary .cc2-camera-frame { height: auto; min-height: 180px; flex: 1 0 auto; }
+  .cc2-quick-actions button { flex-direction: row; min-height: 36px; height: auto; padding: 8px; font-size: 12px; }
+  .cc2-control-columns > div { align-content: start; }
+  .cc2-control-columns > div > section { height: auto; }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  .cc2-movement .cc2-motion-pad { grid-template-columns: minmax(0, 1.4fr) minmax(110px, .8fr); gap: 12px; margin-block: 12px; padding-top: 12px; }
+  .cc2-motion-pad > div:last-child { padding-left: 12px; }
+  .cc2-material-presets > div:first-child { flex-wrap: wrap; gap: 4px; }
+  .cc2-material-presets > p { font-size: 12px; }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  .cc2-mesh-stat strong { font-size: 18px; margin-top: 4px; }
+  .cc2-mesh-stat p { font-size: 11px; }
+  .cc2-mesh-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .cc2-mesh-actions button { padding: 8px 12px; gap: 8px; }
+  .cc2-mesh-actions button > svg { width: 20px; height: 20px; }
+  .cc2-mesh-actions strong { font-size: 12px; }
+  .cc2-mesh-actions small { font-size: 11px; margin-top: 2px; }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  .cc2-control-bottom { margin-top: 12px; gap: 12px; }
+  @container page (min-width: 720px) {
+    .cc2-control-bottom { align-items: stretch; }
+    .cc2-control-bottom > div > section { height: 100%; }
+  }
+  @container page (min-width: 1020px) {
+    .cc2-control-bottom { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cc2-control-bottom > div { grid-column: span 2; }
+  }
+}
+
+/* Control preview: numeric fan targets and matched desktop card edges. */
+.cc2-camera-dock, .cc2-persistent-camera { display: contents; }
+.cc2-fan-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) auto; align-items: center; gap: 12px; }
+.cc2-fan-row > input[type="range"] { min-width: 0; width: 100%; }
+.cc2-fan-value input { padding-inline: 4px; }
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  @container page (min-width: 1020px) {
+    .cc2-control-columns { align-items: stretch; }
+  }
+}
+@media (max-width: 420px) {
+  .cc2-fan-row { gap: 8px; grid-template-columns: minmax(0, 1fr) auto; }
+  .cc2-fan-row > span:first-child { grid-column: 1 / -1; }
+}
+
+/* The bell shares the emergency-action area; touch targets remain 44 px. */
+.cc2-emergency-stop { min-width: 44px; font-size: 12px; }
+@media (max-width: 900px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
+  .cc2-header-action-label { display: none; }
+  .cc2-header-actions { min-width: 0; flex-shrink: 1; }
+  .cc2-header-status { min-width: 0; }
+  .cc2-header-status > div { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .cc2-portrait-brand { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+
+/* The whole native file input opens the chooser: make that full hit area visible. */
+.cc2-update-file {
+  min-height: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 6px;
+  background: var(--field);
+  color: var(--text);
+  cursor: pointer;
+}
+.cc2-update-file::file-selector-button {
+  margin-inline-end: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  padding: 6px 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  cursor: inherit;
+}
+.cc2-update-file:not(:disabled):hover::file-selector-button {
+  border-color: var(--cyan);
+}
+.cc2-update-file:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+/* A single physical bed view; all drawing stays in the browser and stays still but for the loading dot. */
+.cc2-camera-frame.cc2-camera-bare { height: 100%; min-height: 0; }
+.cc2-object-map-frame { max-width: 480px; margin-inline: auto; }
+.cc2-object-map-plate {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 24px;
+  background: linear-gradient(145deg, var(--panel), var(--field));
+  box-shadow: inset 0 0 0 5px var(--panel), 0 4px 16px #0002;
+}
+.cc2-object-map-surface {
+  position: relative;
+  aspect-ratio: 1;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  background: var(--field);
+}
+.cc2-object-map-grid { stroke: var(--edge); stroke-width: .5; }
+.cc2-object-map-outline {
+  fill: var(--muted);
+  fill-opacity: .12;
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.cc2-object-map-outline-pick { pointer-events: all; cursor: pointer; }
+.cc2-object-map-outline-pick:hover { fill-opacity: .24; stroke-width: 1.6; }
+.cc2-object-map-outline[data-current="true"] { fill: var(--amber); stroke: var(--amber); stroke-width: 1.6; }
+.cc2-object-map-outline[data-selected="true"] { fill: var(--cyan); stroke: var(--cyan); fill-opacity: .25; }
+.cc2-object-map-outline[data-excluded="true"] { fill: var(--red); stroke: var(--red); fill-opacity: .05; stroke-dasharray: 3 2; }
+.cc2-object-map-marker {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, 50%);
+  border: 2px solid var(--muted);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  box-shadow: 0 2px 5px #0003;
+}
+.cc2-object-map-marker:hover:not(:disabled) { border-color: var(--cyan); }
+.cc2-object-map-marker[data-current="true"]:not([data-excluded]) {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--amber) 35%, transparent);
+}
+.cc2-object-map-marker[data-selected="true"] { border-color: var(--cyan); background: var(--cyan); color: var(--ink); }
+.cc2-object-map-marker[data-excluded="true"] { border-color: var(--red); color: var(--red); text-decoration: line-through; opacity: .65; }
+.cc2-object-map-marker:disabled { cursor: not-allowed; }
+.cc2-object-map-marker:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
+/* On the layer path the number keeps the look it has on the Objects tab and only moves beside the object:
+   its right edge sits at the anchor, so it never covers the object's lines. */
+.cc2-object-map-marker[data-layer-badge="true"] {
+  z-index: 2;
+  transform: translate(-100%, 50%);
+}
+.cc2-object-map-list { max-height: 300px; }
+.cc2-object-map-expanded .cc2-object-map-frame {
+  max-width: min(680px, calc(100vh - 22rem));
+}
+.cc2-object-map-expanded .cc2-object-map-plate { padding: 14px; }
+.cc2-object-map-embedded .cc2-object-map-frame { max-width: min(760px, 100%); }
+.cc2-object-map-expanded .cc2-object-map-list { max-height: min(480px, calc(100vh - 22rem)); }
+.cc2-object-map-expanded[data-bed-map-tab="layer"] .cc2-object-map-outline { fill: none; stroke-width: .6; }
+/* The layer path keeps the outlines thin and unfilled so its lines stay readable; the colours are those of the
+   Objects tab: current amber, excluded red and dashed, selected cyan. */
+.cc2-object-map-expanded[data-bed-map-tab="layer"] .cc2-object-map-outline[data-current="true"] { stroke-width: 1.2; }
+.cc2-object-map-expanded[data-bed-map-tab="layer"] .cc2-object-map-outline[data-excluded="true"] { stroke-width: 1; }
+/* The layer path keeps the outlines thin; the selected object still has to stand out from the lines inside it. */
+.cc2-object-map-expanded[data-bed-map-tab="layer"] .cc2-object-map-outline[data-selected="true"] {
+  fill: var(--cyan);
+  fill-opacity: .1;
+  stroke-width: 1.4;
+}
+.cc2-object-preview-stage {
+  display: grid;
+  place-items: center;
+  height: clamp(150px, 26vh, 240px);
+}
+.cc2-object-preview-line {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+@container page (min-width: 900px) {
+  .cc2-object-map-expanded .cc2-object-map-layout { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+}
+
+.cc2-layer-path {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.cc2-layer-path-skipped { stroke: var(--muted); stroke-width: 1.25px; opacity: .3; }
+.cc2-layer-path-prev { stroke: var(--muted); stroke-width: 2.5px; opacity: .28; }
+.cc2-layer-path-remain { stroke-width: 1.25px; opacity: .35; }
+.cc2-layer-path-printed { stroke-width: 2.75px; opacity: 1; }
+.cc2-layer-nozzle-dot {
+  position: absolute;
+  z-index: 4;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+  background: var(--cyan);
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 55%, transparent);
+  pointer-events: none;
+}
+.cc2-layer-path-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--cyan);
+}
+.cc2-layer-nozzle-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cyan);
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 55%, transparent);
+}
+.cc2-layer-loading-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 8px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--cyan);
+  animation: cc2-layer-loading-pulse 1s ease-in-out infinite;
+}
+@keyframes cc2-layer-loading-pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .cc2-layer-loading-dot { animation: none; } }
+.cc2-layer-path-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--field) 85%, transparent);
+  color: var(--muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+.cc2-layer-path-stale { opacity: .35; }
+.cc2-layer-path-direction { fill: var(--cyan); opacity: .7; }
+
+/* Keep the compact query identical to COMPACT in components/layout.tsx: the sheet starts
+   below the header so the emergency stop stays visible and tappable on a phone. */
+@media (max-width: 900px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
+  .cc2-dialog-sheet {
+    top: 68px;
+    padding: 0;
+    place-items: stretch;
+  }
+  .cc2-dialog-sheet > [role="dialog"] {
+    width: 100% !important;
+    max-width: none;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+    border-left-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 0;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .cc2-dialog-sheet { top: 52px; }
+}
+
+.cc2-canvas-slot-data>div, .cc2-canvas-remaining>div:first-child { border:0; padding:0; gap:8px; }
+.cc2-canvas-slot-data>div>span, .cc2-canvas-remaining>div:first-child>span { color:var(--muted); }
+
+.cc2-canvas-actionbar { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; }
+.cc2-canvas-actionheading>div { margin:0; padding:0; border:0; }
+.cc2-canvas-rfid-toggle { margin-left:auto; }
+.cc2-canvas-rfid-toggle:empty { display:none; }
+
+[data-canvas-action-reason] { min-height:4.35em; }
+@container page (min-width:720px) { [data-canvas-action-reason] { min-height:1.45em; } }
+
+/* The status pill sits on the page background, so retain its panel contrast. */
+.cc2-canvas-overview .cc2-canvas-connection { background:var(--panel); }
+
+/* Paused-camera artwork from pezso92's Dashboard preview (#187), kept static. */
+.cc2-camera-paused {
+  isolation: isolate;
+  background: radial-gradient(ellipse at 52% 36%, color-mix(in srgb, var(--cyan) 14%, transparent), transparent 58%),
+    linear-gradient(145deg, color-mix(in srgb, var(--panel) 78%, #16384a), color-mix(in srgb, var(--bg) 84%, #102b3a));
+}
+.cc2-camera-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .2;
+  background-image: linear-gradient(#17445b 1px, transparent 1px), linear-gradient(90deg, #17445b 1px, transparent 1px);
+  background-size: 36px 36px;
+  transform: perspective(240px) rotateX(50deg) scale(1.35);
+  transform-origin: center 80%;
+}
+.cc2-camera-paused::before {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+  top: 18%; left: 28%; width: 44%; height: 48%;
+  border: 2px solid color-mix(in srgb, var(--cyan) 38%, var(--edge));
+  border-radius: 4px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--panel) 50%, #234252), color-mix(in srgb, var(--bg) 55%, #10232d));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--edge) 60%, transparent);
+}
+.cc2-camera-paused::after {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+  top: 28%; left: 43%; width: 14%; height: 25%;
+  border: 2px solid color-mix(in srgb, var(--muted) 70%, var(--edge));
+  border-radius: 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 60%, #315061), color-mix(in srgb, var(--bg) 55%, #132a36));
+}
+.cc2-camera-idle-controls { bottom: 2px; }
+:root:is([data-theme="light"], [data-theme="aurora"], [data-theme="dune"], [data-theme="rose"]) .cc2-camera-paused {
+  background: radial-gradient(ellipse at 52% 36%, color-mix(in srgb, var(--cyan) 12%, transparent), transparent 58%), linear-gradient(145deg, #e9f1f4, #dce8ed);
+}
+:root:is([data-theme="light"], [data-theme="aurora"], [data-theme="dune"], [data-theme="rose"]) .cc2-camera-grid { opacity: .12; }
+:root:is([data-theme="light"], [data-theme="aurora"], [data-theme="dune"], [data-theme="rose"]) .cc2-camera-paused::before { border-color: #9bb1bc; background: linear-gradient(135deg, #d6e4ea, #edf3f5); }
+:root:is([data-theme="light"], [data-theme="aurora"], [data-theme="dune"], [data-theme="rose"]) .cc2-camera-paused::after { border-color: #879eaa; background: linear-gradient(180deg, #c4d7df, #e1ebef); }
+
+/* Fit the slider into the existing heading space instead of adding another card row. */
+.cc2-tuning-field > .cc2-tuning-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 2px 8px;
+  margin: 0 0 4px;
+}
+.cc2-tuning-heading label { margin: 0; }
+.cc2-tuning-field .cc2-tuning-slider {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+.cc2-tuning-slider:disabled { cursor: default; }
+
+/* Preview refinement: the camera option belongs in its header, not in the video column. */
+.cc2-camera-card > div:first-child > span:last-child { min-width: 0; }
+.cc2-quick-actions > div:first-child { min-height: 24px; margin-bottom: 6px; padding-bottom: 6px; }
+.cc2-quick-actions > div:first-child button { min-height: 26px; padding-block: 2px; }
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  .cc2-quick-actions .cc2-quick-grid > button { min-height: 36px; padding: 4px 6px; line-height: 1.25; gap: 6px; }
+}
+@media (hover: none), (pointer: coarse) {
+  .cc2-camera-preference { position: relative; }
+  .cc2-camera-preference::before { content: ""; position: absolute; inset: -12px 0; }
+  .cc2-quick-actions .cc2-quick-grid > button { min-height: 44px; padding-block: 6px; }
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  .cc2-main .cc2-camera-card .cc2-camera-stop { min-height: 24px; padding-block: 0; }
+}
+
+
+/* Keep all six Pressure Advance decimals readable in the compact Control card. */
+.cc2-tuning-field input.cc2-pressure-value { width: 96px; }
+
+/* Compact calibration tools and full-width material profiles. */
+.cc2-control-columns > div { min-width: 0; align-content: start; }
+.cc2-control-columns .cc2-tuning-fields { gap: 10px; }
+.cc2-rotation-tools input { min-width: 0; }
+.cc2-rotation-tools button { white-space: normal; }
+.cc2-rotation-tools pre { max-height: 6rem; }
+.cc2-cell-tools { max-width: 56rem; }
+.cc2-profile-fields > * { min-width: 0; }
+.cc2-job-temperatures small { overflow-wrap: anywhere; }
+
+/* Keep the reviewed management heading and divider fixed; lower only its
+ * controls by one Control element (~32.8px), carrying EXHAUST with them. */
+.cc2-camera-fan-management > .cc2-exhaust-grille { padding-top: 2.8rem; }
+
+/* Share desktop row boundaries while distributing movement controls naturally. */
+@media (hover: hover) and (pointer: fine) and (min-width: 901px) and (min-height: 501px) {
+  @container page (min-width: 1020px) {
+    .cc2-control-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto; align-items: stretch; }
+    .cc2-control-columns > div { display: contents; }
+    .cc2-control-columns .cc2-movement { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; justify-content: space-between; }
+    .cc2-control-columns .cc2-temperatures { grid-column: 2; grid-row: 1; }
+    .cc2-control-columns .cc2-live-offset { grid-column: 3; grid-row: 1; }
+    .cc2-control-columns .cc2-fans { grid-column: 2; grid-row: 2; }
+    /* Preserve the reviewed first-slider position while separating chamber
+     * management below the three fan rows, away from the card's bottom edge. */
+    .cc2-control-columns .cc2-fan-controls { padding-top: 1.915rem; }
+    .cc2-control-columns .cc2-camera-fan-management { margin-top: 2.25rem; }
+    .cc2-control-columns .cc2-tuning { grid-column: 3; grid-row: 2; }
+    .cc2-movement .cc2-shaper { min-height: 190px; flex: 0 0 auto; padding-top: 14px; margin-top: 14px; }
+    .cc2-movement .cc2-shaper > button { min-height: 44px; margin-top: 8px; }
+    .cc2-movement .cc2-shaper > p { line-height: 1.5; }
+  }
+}
+
+
+/* ---------- Design layer: surfaces, hierarchy, details ---------- */
+body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
+b, strong, .tabular-nums, input[type=number], input[inputmode] { font-variant-numeric: tabular-nums; }
+.cc2-main section {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  border-color: color-mix(in srgb, var(--edge) 85%, transparent);
+}
+.cc2-main section h2 { letter-spacing: -.005em; }
+
+/* Card header: icon sits in a tinted chip, the divider is a quiet hairline. */
+.cc2-card-head { border-bottom-color: color-mix(in srgb, var(--edge) 60%, transparent); }
+.cc2-card-chip {
+  display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px;
+  background: color-mix(in srgb, var(--cyan) 14%, transparent);
+  color: var(--cyan);
+}
+.cc2-card-chip > svg { width: 16px; height: 16px; }
+
+/* Rows: label muted, value strong, hairline dividers that vanish on the last row. */
+.cc2-row { border-bottom-color: color-mix(in srgb, var(--edge) 55%, transparent); }
+.cc2-row:last-child { border-bottom: 0; }
+.cc2-row > span { color: var(--muted); }
+
+/* Sidebar: grouped, with a pill-style active marker. */
+.cc2-sidebar { background: color-mix(in srgb, var(--panel) 92%, var(--bg)); }
+.cc2-nav-group { padding: 14px 18px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--muted); white-space: nowrap; text-transform: uppercase; }
+.cc2-nav-group:first-child { padding-top: 6px; }
+.cc2-nav-sep { height: 1px; border: 0; margin: 8px 14px; background: color-mix(in srgb, var(--edge) 70%, transparent); }
+.cc2-nav-link { margin-inline: 8px; border-radius: 8px; border-left-width: 0 !important; padding-left: 12px !important; position: relative; }
+.cc2-nav-link[aria-current="page"] { background: color-mix(in srgb, var(--cyan) 13%, transparent) !important; font-weight: 600; }
+.cc2-nav-link[aria-current="page"]::before {
+  content: ""; position: absolute; left: -8px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--cyan);
+}
+.cc2-main-collapsed-hint { display: none; }
+
+/* Header: one status cluster, a divider before the safety actions. */
+.cc2-topbar { background: color-mix(in srgb, var(--panel) 94%, var(--bg)); }
+.cc2-header-status, .cc2-header-link { border-color: color-mix(in srgb, var(--edge) 80%, transparent); background: color-mix(in srgb, var(--field) 55%, transparent); }
+.cc2-header-divider { width: 1px; align-self: stretch; margin-block: 10px; background: var(--edge); opacity: .7; }
+.cc2-emergency-stop { background: color-mix(in srgb, var(--red) 16%, transparent) !important; letter-spacing: .01em; }
+.cc2-emergency-stop:hover { background: color-mix(in srgb, var(--red) 26%, transparent) !important; }
+
+/* Temperature tiles (Dashboard): the figures people watch most. */
+.cc2-temp-tile { border: 1px solid color-mix(in srgb, var(--edge) 70%, transparent); border-radius: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--field) 55%, transparent); }
+.cc2-temp-tile-value { font-size: 22px; font-weight: 600; line-height: 1.15; }
+.cc2-temp-tile-value small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 2px; }
+.cc2-temp-tile-bar { height: 4px; margin-top: 8px; border-radius: 2px; background: color-mix(in srgb, var(--edge) 80%, transparent); overflow: hidden; }
+.cc2-temp-tile-bar > i { display: block; height: 100%; border-radius: 2px; background: currentColor; transition: width .6s ease; }
+
+/* Job progress: thicker bar with a soft glow. */
+.cc2-progress-fill { box-shadow: 0 0 12px color-mix(in srgb, var(--cyan) 45%, transparent); }
+
+/* Inputs: calmer fields, clearer focus. */
+.cc2-main input:not([type=range], [type=checkbox], [type=radio], [type=file]), .cc2-main select, .cc2-main textarea { border-radius: 8px; }
+.cc2-main input:not([type=range], [type=checkbox], [type=radio], [type=file]):focus, .cc2-main select:focus, .cc2-main textarea:focus {
+  outline: 0; border-color: var(--cyan); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 22%, transparent);
+}
+
+/* Fan tiles share the card height equally, so no empty band is left under them. */
+.cc2-fan-tile { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.cc2-fan-tile .cc2-temp-tile-bar { height: 6px; }
+
+/* ---------- Polish: elevation utilities, motion, selection, scrollbars ---------- */
+@utility shadow-pop { box-shadow: var(--shadow-pop); }
+@utility shadow-glow { box-shadow: var(--shadow-glow); }
+.cc2-emergency-stop { box-shadow: 0 0 0 1px color-mix(in srgb, var(--red) 40%, transparent), 0 2px 12px -2px color-mix(in srgb, var(--red) 45%, transparent); }
+::selection { background: color-mix(in srgb, var(--cyan) 32%, transparent); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .75; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, var(--edge)) transparent; }
+
+/* Dialogs and toasts rise in. The toast animates the individual `translate` property
+   (what Tailwind uses for -translate-x-1/2) so it never drifts sideways while entering. */
+@keyframes cc2-rise { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+@keyframes cc2-fade { from { opacity: 0; } }
+@keyframes cc2-toast-in { from { opacity: 0; translate: -50% 10px; } }
+@media (prefers-reduced-motion: no-preference) {
+  [role="dialog"] { animation: cc2-rise 200ms cubic-bezier(.2, .7, .2, 1) both; }
+  [role="presentation"]:has(> [role="dialog"]) { animation: cc2-fade 160ms ease-out both; }
+  .cc2-toast { animation: cc2-toast-in 220ms cubic-bezier(.2, .7, .2, 1) both; }
+}
+
+.cc2-main section section { box-shadow: none; }
+
+/* Mini player: the live camera in a small window above every page, the header (30) and the side menu (20), so it can be
+   put anywhere in the browser window. Notices (40), dialogs (50) and toasts (70) stay above it, and on a phone the menu
+   drawer (backdrop 36, menu 37) too. */
+.cc2-miniplayer {
+  position: fixed; z-index: 35; display: flex; flex-direction: column; overflow: hidden;
+  container: cc2-mini / inline-size;
+  border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow-pop);
+}
+.cc2-mini-video { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; touch-action: none; user-select: none; }
+.cc2-mini-video .cc2-camera-frame { border: 0; border-radius: 0; }
+.cc2-mini-video .cc2-camera-frame img { transform: translate(var(--mtx, 0px), var(--mty, 0px)) scale(var(--mz, 1)); }
+.cc2-miniplayer :focus-visible { outline-offset: -3px; }
+.cc2-mini-badge {
+  position: absolute; display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 4px;
+  font-size: 11px; line-height: 1.4; pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--text);
+}
+.cc2-mini-live { left: 8px; top: 8px; color: var(--green); }
+.cc2-mini-zoom { left: 8px; bottom: 8px; }
+/* The bar is on top, 44 px high. Left to right: size handle (the top left corner), grip, pause, name, zoom, close.
+   Every control is at least 44 x 44 px for a finger; the drawn shape inside is smaller. The exception: the zoom
+   buttons are 32 px wide (their hit area is 44 px high). Pressing anywhere on the bar that is not another button moves
+   the window; so do the thin strips at the left, right and bottom edge (the frame). */
+.cc2-mini-bar {
+  display: flex; align-items: center; height: 44px; background: var(--panel); border-bottom: 1px solid var(--edge);
+  cursor: grab; touch-action: none; user-select: none;
+}
+.cc2-mini-bar:active { cursor: grabbing; }
+.cc2-mini-bar button, .cc2-mini-bar .cc2-mini-size { cursor: pointer; }
+.cc2-mini-bar .cc2-mini-grip { cursor: grab; }
+.cc2-mini-bar .cc2-mini-grip:active { cursor: grabbing; }
+.cc2-mini-size { width: 44px; height: 44px; flex: none; display: grid; place-items: center; cursor: nwse-resize !important; touch-action: none; color: var(--text); }
+.cc2-mini-size svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.cc2-mini-grip { width: 44px; height: 44px; flex: none; display: grid; place-items: center; color: var(--muted); touch-action: none; }
+.cc2-mini-close, .cc2-mini-play { width: 44px; height: 44px; flex: none; display: grid; place-items: center; }
+.cc2-mini-close > span, .cc2-mini-play > span {
+  display: grid; place-items: center; border-radius: 9999px; border: 1px solid var(--edge); color: var(--text);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+}
+.cc2-mini-close > span { width: 28px; height: 28px; }
+.cc2-mini-play > span { width: 32px; height: 32px; border-color: var(--cyan); background: var(--cyan); color: var(--ink); }
+.cc2-mini-zoombar { display: flex; flex: none; align-items: center; margin-left: auto; }
+.cc2-mini-zoombutton {
+  position: relative; min-width: 32px; height: 32px; padding-inline: 4px; display: grid; place-items: center;
+  border: 1px solid var(--edge); border-radius: 6px; background: var(--field); color: var(--text); font-size: 12px;
+}
+.cc2-mini-zoombutton[aria-disabled="true"] { opacity: .35; cursor: default !important; }
+.cc2-mini-zoomlabel { width: 36px; text-align: center; font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; }
+/* The drawn button is 32 px; its invisible hit area is 44 x 44 px for a finger. Where the bar has no room for more
+   than 32 px side by side (below 278 px) the hit area is 44 px high and as wide as the button. */
+.cc2-mini-zoombutton::before { content: ""; position: absolute; inset: -6px; }
+.cc2-mini-reset-slot { display: inline-flex; width: 44px; justify-content: flex-end; } /* always there, so the buttons never move when the reset button appears */
+.cc2-mini-edge { position: absolute; z-index: 2; cursor: grab; touch-action: none; user-select: none; }
+.cc2-mini-edge:active { cursor: grabbing; }
+.cc2-mini-edge-l, .cc2-mini-edge-r { top: 45px; bottom: 0; width: 6px; }
+.cc2-mini-edge-l { left: 0; }
+.cc2-mini-edge-r { right: 0; }
+.cc2-mini-edge-b { left: 0; right: 0; bottom: 0; height: 6px; }
+/* Widths below are the inner width of the window (window width - 2 px border). Bar budget: size, grip, pause and close
+   are 44 px each, zoom - + 64 px (+ 34 px readout, + 44 px reset). */
+@container cc2-mini (max-width: 337px) { .cc2-mini-reset-slot { display: none; } }
+@container cc2-mini (max-width: 277px) { .cc2-mini-zoomlabel { display: none; } .cc2-mini-grip { width: 40px; } .cc2-mini-zoombutton::before { inset: -6px 0; } }
+@container cc2-mini (max-width: 237px) { .cc2-mini-zoombar { display: none; } .cc2-mini-close { margin-left: auto; } }
+/* The smallest phone windows (below 198 px): no room for the close button in the bar, it sits on the picture. */
+@container cc2-mini (max-width: 195px) { .cc2-mini-close { position: absolute; z-index: 3; right: 0; top: 44px; } }
