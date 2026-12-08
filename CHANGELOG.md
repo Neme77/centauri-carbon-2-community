@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- European Portuguese (Português, Portugal) for the web interface, with all 2,100 messages translated and regional browser-language detection. Translation supplied by **Neme77**.
+
 - Experimental long-press pop-ups on the V4.4.4 touchscreen Home: hold the Nozzle card to choose the installed nozzle, or the Build plate card to choose the plate and bed mesh, from the CC2 Control plate library, as native LVGL panels built into an owner-supplied copy of the screen program (`experimental/native-popups`). The payload goes into free space the program already has, so the file layout is unchanged. Implemented and tested on a CC2 by **Noahwhite2014** with Claude Code (#465; replaces #315).
 
 This experimental development feature is excluded from the published 1.2.31 packages.
