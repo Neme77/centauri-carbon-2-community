@@ -67,6 +67,57 @@ class Sources(unittest.TestCase):
         with self.assertRaises(ValueError):
             recolor(data + b"foreign", entry)
 
+    def background_fixture(self):
+        background = bytes((47, 48, 47, 255))
+        rgba = bytearray(background * 25)
+        rgba[:4] = bytes((47, 48, 47, 0))
+        rgba[4:8] = bytes((48, 49, 48, 89))  # Rounded, partially transparent edge.
+        for pos in (6, 7, 8, 11, 13, 16, 17, 18):
+            rgba[pos*4:pos*4+4] = bytes((240, 240, 240, 255))
+        expected = bytearray(rgba)
+        # The matching centre pixel is enclosed by artwork, not background.
+        for pos in range(25):
+            if pos not in (0, 6, 7, 8, 11, 12, 13, 16, 17, 18):
+                expected[pos*4:pos*4+3] = bytes((23, 30, 41))
+        data = encode(5, 5, rgba)
+        entry = dict(name='fixture.png', baseline_sha256=patch.sha(data),
+                     width=5, height=5, operation='background', seed=[2, 0],
+                     source_rgb=[47, 48, 47], target_rgb=[23, 30, 41],
+                     background_pixels=15, expected_rgba_sha256=patch.sha(expected))
+        return data, entry, bytes(expected)
+
+    def test_background_preserves_artwork_transparency_and_disconnected_greys(self):
+        data, entry, expected = self.background_fixture()
+        result = decode(recolor(data, entry))
+        self.assertEqual(result, (5, 5, expected))
+        self.assertEqual(result[2][3::4], decode(data)[2][3::4])
+
+    def test_background_rejects_changed_recipe_or_input(self):
+        data, entry, _ = self.background_fixture()
+        for change in (dict(seed=[2, 2], background_pixels=15), dict(seed=[5, 0]),
+                       dict(background_pixels=16), dict(width=6),
+                       dict(expected_rgba_sha256='0'*64), dict(operation='unknown')):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                recolor(data, {**entry, **change})
+        with self.assertRaises(ValueError):
+            recolor(data + b'foreign', entry)
+
+    def test_fan_backgrounds_are_in_every_supported_installation_set(self):
+        names = {'ctl_bg_fan_404x220.png', 'ctl_model_fan_bg_186x151.png',
+                 'ctl_aux_fan_bg_186x200.png', 'ctl_box_fan_bg_186x39.png',
+                 'ctl_top_fan_425x32.png'}
+        entries = json.loads((HERE / 'recolor-plan.json').read_text())['assets']
+        backgrounds = {e['name']: e for e in entries if e.get('operation') == 'background'}
+        self.assertEqual(set(backgrounds), names)
+        pins = {name: (old, new) for old, new, name in
+                (line.split() for line in (HERE / 'baseline-pins.txt').read_text().splitlines())}
+        upgrade = json.loads((HERE / 'upgrade-pins.json').read_text())
+        for name, entry in backgrounds.items():
+            self.assertEqual(pins['images/'+name][0], entry['baseline_sha256'])
+            self.assertEqual(upgrade['images/'+name], entry['baseline_sha256'])
+            self.assertGreater(entry['background_pixels'], 0)
+            self.assertLessEqual(entry['background_pixels'], entry['width']*entry['height'])
+
 
 if __name__ == "__main__":
     unittest.main()

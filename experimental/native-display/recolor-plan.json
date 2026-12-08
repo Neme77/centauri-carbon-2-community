@@ -350,6 +350,121 @@
       "width": 166,
       "height": 127,
       "expected_rgba_sha256": "3fc8246d76329c53cfabe08c389f26528a450d9e4bced601606f8086a456c577"
+    },
+    {
+      "name": "ctl_bg_fan_404x220.png",
+      "baseline_sha256": "d0005996d15b8851a1a6cf084960f8b03ade3ed7caf24c4857b7219daa584e9d",
+      "width": 404,
+      "height": 220,
+      "operation": "background",
+      "source_rgb": [
+        30,
+        30,
+        32
+      ],
+      "target_rgb": [
+        14,
+        18,
+        26
+      ],
+      "seed": [
+        202,
+        0
+      ],
+      "background_pixels": 88820,
+      "expected_rgba_sha256": "eae1b6f95c3d8b20ec91f2bdab177dca5e200083314c1e54e7da6e92e6ccb988"
+    },
+    {
+      "name": "ctl_model_fan_bg_186x151.png",
+      "baseline_sha256": "01603bcce1150cd6dda84078817c260f091a63a2b1eb92535188ccc760501248",
+      "width": 186,
+      "height": 151,
+      "operation": "background",
+      "source_rgb": [
+        47,
+        48,
+        47
+      ],
+      "target_rgb": [
+        23,
+        30,
+        41
+      ],
+      "seed": [
+        93,
+        0
+      ],
+      "background_pixels": 21737,
+      "expected_rgba_sha256": "9572721ae1b0bdf9f4714f4ea5fd344fad85926f051a682ec6b23eb7ca995380"
+    },
+    {
+      "name": "ctl_aux_fan_bg_186x200.png",
+      "baseline_sha256": "a822e3f8adf195b4b79972bedaceba2ef7b7b8999005f3b2fbcb14e51c388aff",
+      "width": 186,
+      "height": 200,
+      "operation": "background",
+      "source_rgb": [
+        47,
+        48,
+        47
+      ],
+      "target_rgb": [
+        23,
+        30,
+        41
+      ],
+      "seed": [
+        93,
+        0
+      ],
+      "background_pixels": 31429,
+      "expected_rgba_sha256": "c7dfcdcf067b505bb239d30d2cce54b25a8214d6e841cb74ac01484475121d86"
+    },
+    {
+      "name": "ctl_box_fan_bg_186x39.png",
+      "baseline_sha256": "8abe3627aadbd05bd22423fee0cacda5512d4970002ffd57ad812f1a1f07a431",
+      "width": 186,
+      "height": 39,
+      "operation": "background",
+      "source_rgb": [
+        47,
+        48,
+        47
+      ],
+      "target_rgb": [
+        23,
+        30,
+        41
+      ],
+      "seed": [
+        93,
+        0
+      ],
+      "background_pixels": 6928,
+      "expected_rgba_sha256": "d33c14836ff8b6987466e3c040de2fc94a0cbe3bd573bff367e56835c12800eb"
+    },
+    {
+      "name": "ctl_top_fan_425x32.png",
+      "baseline_sha256": "9cba0241d5f7942604b30930ace7bd6d05c9817c1c6d4d1cbe56decb7cab24b4",
+      "width": 425,
+      "height": 32,
+      "operation": "background",
+      "source_rgb": [
+        30,
+        30,
+        32
+      ],
+      "target_rgb": [
+        14,
+        18,
+        26
+      ],
+      "seed": [
+        212,
+        0
+      ],
+      "background_pixels": 10760,
+      "expected_rgba_sha256": "09ee51ebef86ab815dfeb33276a0b009ec05b7576b4a36c1d95bcad74241e05f"
     }
   ]
 }
