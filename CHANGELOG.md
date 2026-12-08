@@ -16,6 +16,10 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 - Print dialog: each tool now starts on the one Canvas slot that holds the G-code's filament (same material and colour, slot not reported empty), so an exact match no longer has to be clicked. No match or two matching slots leave the tool unset as before; the operator still confirms the start and can choose another slot or, for a queued job, another filament. Requested and implemented by **AJIADb9** (#475).
 
+### Fixed
+
+- Native touchscreen: theme the five remaining fan-panel backgrounds to match the dark page and card surfaces, preserving their embedded artwork, dimensions and transparency. Reported by **pezso92**, implemented by **Neme77** (issue #484; #486).
+
 ## [CC2 Control 1.2.31] - 2026-12-03
 
 ### Release integration
