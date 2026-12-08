@@ -90,6 +90,27 @@ try {
   const destination = page.getByText('Destination', { exact: true }).locator('..')
   const usbTarget = destination.getByText('USB drive / Models / Spare & Repair', { exact: true })
   await usbTarget.waitFor()
+  // Selecting a file and clearing its details via the breadcrumb must leave both upload controls in place.
+  const details = page.getByRole('region', { name: 'File details' })
+  const emptyDetails = details.getByText('Select a G-code file to view its details.', { exact: true })
+  const uploadPositions = () => Promise.all(['Select G-code file', 'Upload G-code'].map(name =>
+    page.getByRole('button', { name, exact: true }).evaluate(button => {
+      const { left, top } = button.getBoundingClientRect()
+      return { x: left + window.scrollX, y: top + window.scrollY }
+    })
+  ))
+  await emptyDetails.waitFor()
+  const beforeSelection = await uploadPositions()
+  await rows.getByRole('button', { name: 'existing.gcode', exact: true }).click()
+  await details.getByRole('heading', { name: 'Models/Spare & Repair/existing.gcode', exact: true }).waitFor()
+  const afterSelection = await uploadPositions()
+  await page.getByRole('navigation', { name: 'Folder path' }).getByRole('button', { name: 'Models', exact: true }).click()
+  await emptyDetails.waitFor()
+  const afterClearing = await uploadPositions()
+  assert.deepEqual(afterSelection, beforeSelection, 'desktop upload controls stay in place when details expand')
+  assert.deepEqual(afterClearing, afterSelection, 'desktop upload controls stay in place when details clear')
+  await page.getByRole('button', { name: 'Spare & Repair', exact: true }).click()
+  await usbTarget.waitFor()
   await page.locator('input[type=file]').setInputFiles({
     name: 'Bracket.gcode', mimeType: 'application/octet-stream', buffer: Buffer.from('G28\n'),
   })
@@ -119,7 +140,7 @@ try {
   await page.waitForTimeout(200)
   assert.equal((await page.evaluate(() => window.__libraryRequests)).length, 2, 'repeated cursor refuses an unbounded loop')
   assert.deepEqual(errors, [])
-  console.log('PASS: 300-file library, bounded cursors, size admission, mobile, and USB folder upload destination retained while browsing (XHR body mocked)')
+  console.log('PASS: stationary desktop upload controls, 300-file library, bounded cursors, size admission, mobile, and USB folder upload destination retained while browsing (XHR body mocked)')
 } finally {
   await browser.close()
   await demo.cleanup()

@@ -521,8 +521,8 @@ export const Files = () => {
             ))}
         </Card>
         <div class="grid min-w-0 gap-3.5">
-          <Detail entry={sel} onPrint={e => startFileOfSize(e.storage, e.file.path, e.file.size)} onDelete={remove} />
           <Upload location={location} busy={busy} setBusy={setBusy} refresh={refresh} />
+          <Detail entry={sel} onPrint={e => startFileOfSize(e.storage, e.file.path, e.file.size)} onDelete={remove} />
         </div>
       </div>
     </Page>

@@ -479,5 +479,10 @@
   "images/setting_z_offset_question_menu_bg.png": "1dd2df1431698f61e51cc3328e2e7a1eb569d35579fd95f48fc44684dc0e962c",
   "images/setting_z_offset_tips.png": "22151876af30f7bbc6b53041cf3c65279c643158ec9436f3e35c1b1e8fab7044",
   "images/setting_z_offset_unit_default_bg.png": "c92728c61b25cb4d7990fb2e9209706b6ebbff59e43bcf3f381411a5cd5b5ade",
-  "images/setting_z_offset_unit_pressed_bg.png": "23c3dc327bae2bae410dffa39d5600ca62b6cd3f26f42f4ea3236febd9165a7e"
+  "images/setting_z_offset_unit_pressed_bg.png": "23c3dc327bae2bae410dffa39d5600ca62b6cd3f26f42f4ea3236febd9165a7e",
+  "images/ctl_bg_fan_404x220.png": "d0005996d15b8851a1a6cf084960f8b03ade3ed7caf24c4857b7219daa584e9d",
+  "images/ctl_model_fan_bg_186x151.png": "01603bcce1150cd6dda84078817c260f091a63a2b1eb92535188ccc760501248",
+  "images/ctl_aux_fan_bg_186x200.png": "a822e3f8adf195b4b79972bedaceba2ef7b7b8999005f3b2fbcb14e51c388aff",
+  "images/ctl_box_fan_bg_186x39.png": "8abe3627aadbd05bd22423fee0cacda5512d4970002ffd57ad812f1a1f07a431",
+  "images/ctl_top_fan_425x32.png": "9cba0241d5f7942604b30930ace7bd6d05c9817c1c6d4d1cbe56decb7cab24b4"
 }

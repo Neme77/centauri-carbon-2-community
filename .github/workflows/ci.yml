@@ -306,6 +306,37 @@ jobs:
       - name: Launcher tests
         run: python3 builder/current/launch_helpers/tests/test_launcher.py
 
+  line-endings:
+    name: Line endings and pinned inputs
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request checks out its merge commit: the first parent is the base.
+          fetch-depth: 2
+
+      - name: Line-ending check self-test
+        run: python3 .github/scripts/test_check_line_endings.py
+
+      - name: No whole-file line-ending conversion of existing files
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            python3 .github/scripts/check-line-endings.py HEAD^1 HEAD
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] && git fetch --no-tags --depth=1 origin "$BEFORE"; then
+            python3 .github/scripts/check-line-endings.py "$BEFORE" HEAD
+          else
+            echo "No previous commit to compare with; skipped."
+          fi
+
+      - name: Pinned builder inputs and source snapshot still match their SHA-256
+        run: |
+          python3 builder/current/tests/test_pinned_inputs.py
+          python3 builder/current/tests/test_cc2_control_source_snapshot.py
+          python3 builder/current/tests/test_44_port_static.py
+
   reactor-fixtures:
     name: Experimental reactor (host fixtures)
     runs-on: ubuntu-26.04

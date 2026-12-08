@@ -16,6 +16,12 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 - Files opens in **Internal memory** and highlights the selected storage. Switch to **USB drive** at the top, open folders, navigate with the breadcrumb, and search within the current folder and its subfolders. Implemented by **Andrew McDaniel** with Codex (#478).
 - Files uploads into the folder currently open on Internal memory or USB drive. The upload card and confirmation display the full destination path. Implemented by **Andrew McDaniel** with Codex (#478).
+- Print dialog: each tool now starts on the one Canvas slot that holds the G-code's filament (same material and colour, slot not reported empty), so an exact match no longer has to be clicked. No match or two matching slots leave the tool unset as before; the operator still confirms the start and can choose another slot or, for a queued job, another filament. Requested and implemented by **AJIADb9** (#475).
+
+### Fixed
+
+- Files keeps the upload controls in place when selecting a file or clearing its details. Implemented by **Andrew McDaniel** with Codex (#478).
+- Native touchscreen: theme the five remaining fan-panel backgrounds to match the dark page and card surfaces, preserving their embedded artwork, dimensions and transparency. Reported by **pezso92**, implemented by **Neme77** (issue #484; #486).
 
 ## [CC2 Control 1.2.31] - 2026-12-03
 
