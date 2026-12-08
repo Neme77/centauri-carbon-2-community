@@ -18,7 +18,7 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
-- Native touchscreen: theme the five remaining fan-panel backgrounds to match the dark page and card surfaces, preserving their embedded artwork, dimensions and transparency. Reported by **pezso92**, implemented by **Neme77** (issue #484).
+- Native touchscreen: theme the five remaining fan-panel backgrounds to match the dark page and card surfaces, preserving their embedded artwork, dimensions and transparency. Reported by **pezso92**, implemented by **Neme77** (issue #484; #486).
 
 ## [CC2 Control 1.2.31] - 2026-12-03
 
