@@ -171,6 +171,8 @@ User-defined material presets are stored under `/opt/usr/cc2-control`.
 
 The G-code library lists printable files from internal memory and USB storage, including nested folders and thumbnails where available. USB jobs are validated and imported before the printer's native print-start workflow is used. Every row of the list shows the picture embedded in its file, the same one the Queue and History lists show; a picture is read from the printer once, for the rows on screen.
 
+The print dialog starts each tool of a Canvas print on the one slot that holds the file's filament: the same material (the slot's type, or its name when it reports no type) and colour, in a slot that is not reported empty. When no slot or more than one slot holds it, or the file states no material or colour, the tool stays unset. The operator can choose another slot, and nothing starts until **Start print** or **Add to queue** is pressed.
+
 ## Spools
 
 **Spools** keeps a filament inventory and knows which spool sits in which Canvas slot or on the external spool holder. It is off until **Turn on spool tracking** is pressed on that page; the inventory can be edited either way.
