@@ -520,6 +520,17 @@ never touched.
 headers, for example with 409 because the name exists, it first reads the rest of the
 request body, so a browser receives the error instead of a reset connection.
 
+The raw upload query takes `storage=internal|usb` and a URL-encoded basename in
+`name`. It accepts an existing relative directory in an optional URL-encoded
+`folder` parameter between them. For example,
+`?storage=usb&folder=Models%2FSpare%20Parts&name=Bracket.gcode` uploads to
+`Models/Spare Parts/Bracket.gcode` on the USB drive. Omit `folder` to use the
+storage root. Uploads rely on the listing's path length and depth limits.
+Missing or unsafe directories are refused. A transfer whose destination changes
+before publication fails and its temporary file is removed.
+Invalid query paths carry the code `file_upload_invalid_path`. Missing, unsafe
+or changed folders carry `file_upload_folder_unavailable`.
+
 ## Copying a G-code file between storages
 
 `POST /api/gcode-files/copy` copies one G-code file from one storage to the other (`internal` and `usb`). The body

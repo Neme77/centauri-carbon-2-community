@@ -35,6 +35,10 @@ two copies. The total upload deadline is 30 minutes, with the existing idle
 receive timeout; the browser waits 30 minutes plus 30 seconds. Uploading never
 starts a print automatically.
 
+The Files page uploads to the drive and folder shown in the browser at confirmation.
+The raw endpoint accepts an optional relative folder and stages the transfer in that
+directory. An unavailable, removed or replaced folder causes an upload error.
+
 ## Validation before release
 
 Host integration tests cover older files, timestamp ties, case-only names, nested

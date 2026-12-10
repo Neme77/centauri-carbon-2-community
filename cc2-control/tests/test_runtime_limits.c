@@ -17,6 +17,7 @@ int main(void){
  char root[]="/tmp/cc2-expired-upload-XXXXXX";assert(mkdtemp(root));gcode_internal_root=root;
  assert(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));gcode_upload_job *expired=calloc(1,sizeof(*expired));assert(expired);
  expired->fd=pair[0];expired->content_length=20;strcpy(expired->storage,"internal");strcpy(expired->name,"expired.gcode");
+ struct stat folder; expired->directory=gcode_upload_directory(root,"internal","",&folder); assert(expired->directory>=0);
  clock_gettime(CLOCK_MONOTONIC,&expired->started);expired->started.tv_sec-=UPLOAD_TOTAL_SECONDS+1;
  assert(upload_slot_acquire());gcode_upload_worker(expired);
  n=read(pair[1],reply,sizeof(reply)-1);assert(n>0);reply[n]=0;assert(strstr(reply,"408 Request Timeout"));
