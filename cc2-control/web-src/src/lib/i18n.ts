@@ -15,6 +15,7 @@ export const LANGUAGE_NAMES: Record<string, string> = {
   cs: 'Čeština',
   hu: 'Magyar',
   es: 'Español',
+  pt: 'Português (Portugal)',
 }
 
 // Use displayed native names, a fixed collation and accent-insensitive ordering on every device.
