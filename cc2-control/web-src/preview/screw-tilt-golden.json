@@ -1,5 +1,5 @@
 {
- "source": "klippy/extras/screws_tilt_adjust.py probe_finalize, run on random heights",
+ "source": "klippy/extras/screws_tilt_adjust.py probe_finalize, run on random heights and on every exact half-minute tie (Python rounds those to even)",
  "cases": [
   {
    "thread": "CCW-M5",
@@ -767,6 +767,438 @@
     "CCW 00:24",
     "CCW 00:09",
     "CCW 00:10"
+   ]
+  },
+  {
+   "thread": "CW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    -0.0125,
+    0.0,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CW 00:02",
+    "CW 00:00",
+    "CW 00:00"
+   ]
+  },
+  {
+   "thread": "CCW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    -0.0375,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CCW 00:00",
+    "CCW 00:04",
+    "CCW 00:00"
+   ]
+  },
+  {
+   "thread": "CW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    0.0,
+    -0.0625
+   ],
+   "rows": [
+    "base",
+    "CW 00:00",
+    "CW 00:00",
+    "CW 00:08"
+   ]
+  },
+  {
+   "thread": "CCW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    -0.0875,
+    0.0,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CCW 00:10",
+    "CCW 00:00",
+    "CCW 00:00"
+   ]
+  },
+  {
+   "thread": "CW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    -0.1125,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CW 00:00",
+    "CW 00:14",
+    "CW 00:00"
+   ]
+  },
+  {
+   "thread": "CCW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    0.0,
+    -0.1375
+   ],
+   "rows": [
+    "base",
+    "CCW 00:00",
+    "CCW 00:00",
+    "CCW 00:16"
+   ]
+  },
+  {
+   "thread": "CW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    -0.1625,
+    0.0,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CW 00:20",
+    "CW 00:00",
+    "CW 00:00"
+   ]
+  },
+  {
+   "thread": "CCW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    -0.1875,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CCW 00:00",
+    "CCW 00:22",
+    "CCW 00:00"
+   ]
+  },
+  {
+   "thread": "CW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    0.0,
+    -0.2125
+   ],
+   "rows": [
+    "base",
+    "CW 00:00",
+    "CW 00:00",
+    "CW 00:26"
+   ]
+  },
+  {
+   "thread": "CCW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    -0.2375,
+    0.0,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CCW 00:28",
+    "CCW 00:00",
+    "CCW 00:00"
+   ]
+  },
+  {
+   "thread": "CW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    -0.2625,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CW 00:00",
+    "CW 00:32",
+    "CW 00:00"
+   ]
+  },
+  {
+   "thread": "CCW-M3",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    0.0,
+    -0.2875
+   ],
+   "rows": [
+    "base",
+    "CCW 00:00",
+    "CCW 00:00",
+    "CCW 00:34"
+   ]
+  },
+  {
+   "thread": "CW-M4",
+   "direction": "none",
+   "z": [
+    0.0,
+    -0.0525,
+    0.0,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CW 00:04",
+    "CW 00:00",
+    "CW 00:00"
+   ]
+  },
+  {
+   "thread": "CCW-M4",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    -0.0875,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CCW 00:00",
+    "CCW 00:08",
+    "CCW 00:00"
+   ]
+  },
+  {
+   "thread": "CW-M4",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    0.0,
+    -0.1575
+   ],
+   "rows": [
+    "base",
+    "CW 00:00",
+    "CW 00:00",
+    "CW 00:14"
+   ]
+  },
+  {
+   "thread": "CCW-M4",
+   "direction": "none",
+   "z": [
+    0.0,
+    -0.1925,
+    0.0,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CCW 00:16",
+    "CCW 00:00",
+    "CCW 00:00"
+   ]
+  },
+  {
+   "thread": "CW-M4",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    -0.2275,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CW 00:00",
+    "CW 00:20",
+    "CW 00:00"
+   ]
+  },
+  {
+   "thread": "CCW-M4",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    0.0,
+    -0.2975
+   ],
+   "rows": [
+    "base",
+    "CCW 00:00",
+    "CCW 00:00",
+    "CCW 00:26"
+   ]
+  },
+  {
+   "thread": "CW-M5",
+   "direction": "none",
+   "z": [
+    0.0,
+    -0.06,
+    0.0,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CW 00:04",
+    "CW 00:00",
+    "CW 00:00"
+   ]
+  },
+  {
+   "thread": "CCW-M5",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    -0.1,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CCW 00:00",
+    "CCW 00:08",
+    "CCW 00:00"
+   ]
+  },
+  {
+   "thread": "CW-M5",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    0.0,
+    -0.26
+   ],
+   "rows": [
+    "base",
+    "CW 00:00",
+    "CW 00:00",
+    "CW 00:20"
+   ]
+  },
+  {
+   "thread": "CCW-M6",
+   "direction": "none",
+   "z": [
+    0.0,
+    -0.025,
+    0.0,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CCW 00:02",
+    "CCW 00:00",
+    "CCW 00:00"
+   ]
+  },
+  {
+   "thread": "CW-M6",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    -0.075,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CW 00:00",
+    "CW 00:04",
+    "CW 00:00"
+   ]
+  },
+  {
+   "thread": "CCW-M6",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    0.0,
+    -0.125
+   ],
+   "rows": [
+    "base",
+    "CCW 00:00",
+    "CCW 00:00",
+    "CCW 00:08"
+   ]
+  },
+  {
+   "thread": "CW-M6",
+   "direction": "none",
+   "z": [
+    0.0,
+    -0.175,
+    0.0,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CW 00:10",
+    "CW 00:00",
+    "CW 00:00"
+   ]
+  },
+  {
+   "thread": "CCW-M6",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    -0.225,
+    0.0
+   ],
+   "rows": [
+    "base",
+    "CCW 00:00",
+    "CCW 00:14",
+    "CCW 00:00"
+   ]
+  },
+  {
+   "thread": "CW-M6",
+   "direction": "none",
+   "z": [
+    0.0,
+    0.0,
+    0.0,
+    -0.275
+   ],
+   "rows": [
+    "base",
+    "CW 00:00",
+    "CW 00:00",
+    "CW 00:16"
    ]
   }
  ]

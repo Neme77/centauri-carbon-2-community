@@ -5,6 +5,7 @@ import { Input, Select } from '@/components/ui/field'
 import { Dot } from '@/components/ui/badge'
 import { Notice } from '@/components/shared'
 import { control, errText, notify, request } from '@/lib/api'
+import { ask } from '@/lib/confirm'
 import { type Key, t, tpl } from '@/lib/i18n'
 import { usePoll } from '@/lib/poll'
 import { tempOk } from '@/lib/plates'
@@ -85,17 +86,21 @@ export const SimpleTilt = () => {
     sending.current = true
     try {
       const target = Number(bed)
-      // The earlier result goes away when the new measurement is sent (it would otherwise stay on show while the head moves).
-      const previous = await request('/api/console')
-      screwText.set({ text: '', minGeneration: Number(previous.generation) + 1 })
       const action = target === 60 ? 'screws:measure' : `screws:measure:${target}`
       const question = tpl('bed.start_the_four_screw_load_cell', { temp: String(target), seconds: SCREW_SETTLE_S })
-      if (await control(action, question)) {
+      // Cancelling the question must leave the last measurement on show: nothing is cleared before the answer.
+      if (!(await ask(question))) return
+      // The earlier result goes away when the new measurement is sent (it would otherwise stay on show while the head moves);
+      // if the printer refuses the command it comes back.
+      const earlier = screwText.get()
+      const previous = await request('/api/console')
+      screwText.set({ text: '', minGeneration: Number(previous.generation) + 1 })
+      if (await control(action)) {
         job.current = { at: performance.now(), sawBusy: false }
         setFailed(false)
         setPending(true)
         await Promise.all([refreshPrinter(), refreshConsole()])
-      }
+      } else screwText.set(earlier)
     } catch (e) {
       notify(errText(e), 'error')
     } finally {

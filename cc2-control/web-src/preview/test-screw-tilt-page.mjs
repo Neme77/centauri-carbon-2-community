@@ -76,6 +76,13 @@ try {
   assert.match(report, /front right screw : x=227\.2, y=25\.9, z=0\.00000 : adjust CW 00:09/)
   assert.equal(await page.getByRole('button', { name: 'Measure again' }).isVisible(), true, 'the button now measures again')
 
+  // Cancelling the question keeps the last measurement on show and sends nothing.
+  await page.getByRole('button', { name: 'Measure again' }).click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  assert.equal(await page.getByTestId('tilt-grid').isVisible(), true, 'cancelled: the last measurement stays')
+  assert.equal(await adjust('Front right'), 'CW 00:09')
+  assert.deepEqual(sent, ['screws:measure'], 'cancelled: nothing new is sent')
+
   // The other thread turns every direction around, without a new measurement.
   await page.locator('select').nth(0).selectOption('CW-M4')
   assert.equal(await adjust('Front right'), 'CCW 00:09')

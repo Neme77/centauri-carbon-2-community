@@ -20,6 +20,14 @@ const PITCH_MM: Record<string, number> = { M3: 0.5, M4: 0.7, M5: 0.8, M6: 1.0 }
 export const tiltPitch = (thread: TiltThread) => PITCH_MM[thread.slice(-2)] ?? 0.5
 const isClockwiseThread = (thread: TiltThread) => thread.startsWith('CW-')
 
+// Python's round(): an exact half goes to the even number (4.5 is 4, 5.5 is 6), Math.round always goes up. Klipper rounds
+// the minutes of a turn with Python's round, so the two differ by a minute exactly at 0.0375 mm on an M3 screw and the like.
+const roundHalfEven = (x: number) => {
+  const low = Math.floor(x)
+  const rest = x - low
+  return rest < 0.5 ? low : rest > 0.5 ? low + 1 : low % 2 === 0 ? low : low + 1
+}
+
 export type TiltRow = {
   index: number
   z: number
@@ -50,7 +58,7 @@ export function tiltCalculate(z: number[], thread: TiltThread, direction: TiltDi
     const size = Math.abs(adjust)
     let turns = Math.trunc(size)
     // Klipper can print "01:60"; the minutes are carried over into the turns here.
-    let minutes = Math.round((size - turns) * 60)
+    let minutes = roundHalfEven((size - turns) * 60)
     if (minutes === 60) {
       turns += 1
       minutes = 0

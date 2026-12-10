@@ -7,6 +7,9 @@ import { readFileSync } from 'node:fs'
 const { tiltCalculate, tiltAdjust, tiltPitch, parseTiltThread, parseTiltDirection, tiltReport } = await import('../src/lib/screws-tilt.ts')
 const golden = JSON.parse(readFileSync(new URL('./screw-tilt-golden.json', import.meta.url), 'utf8'))
 assert.ok(golden.cases.length >= 40, 'enough golden cases')
+// Klipper rounds the minutes with Python's round(): an exact half goes to the even minute.
+assert.equal(tiltAdjust(tiltCalculate([0, -0.0375, 0, 0], 'CW-M3')[1]), 'CW 00:04', '4.5 minutes is 4, not 5')
+assert.equal(tiltAdjust(tiltCalculate([0, -0.0125, 0, 0], 'CW-M3')[1]), 'CW 00:02', '1.5 minutes is 2')
 const text = row => (row.base ? 'base' : tiltAdjust(row))
 for (const c of golden.cases) {
   const rows = tiltCalculate(c.z, c.thread, c.direction)
