@@ -2098,5 +2098,12 @@
   "bed.lvl_bar_open": "Ir para a sessão",
   "bed.lvl_header_word": "Nivelamento",
   "bed.cal_header_word": "Calibração da malha",
-  "spools.spoolman_id_value": "Spoolman #{id}"
+  "spools.spoolman_id_value": "Spoolman #{id}",
+  "files.file_browser": "Explorador de ficheiros",
+  "files.file_details": "Detalhes do ficheiro",
+  "files.folder_path": "Caminho da pasta",
+  "files.no_g_code_in_folder": "Não existem ficheiros G-code nesta pasta.",
+  "files.up_one_folder": "Subir uma pasta",
+  "files.upload_folder_unavailable": "A pasta de destino não está disponível. Atualize os Ficheiros e escolha novamente uma pasta.",
+  "files.upload_invalid_path": "O caminho de destino ou o nome do ficheiro G-code é inválido ou demasiado longo."
 }
