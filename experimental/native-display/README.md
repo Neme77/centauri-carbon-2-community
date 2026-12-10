@@ -17,6 +17,9 @@ remain responsible for their functions. This is not a replacement printer UI.
 - Green Wi-Fi, fan selection/checkmarks and print-history accents become cyan.
   Original printer/Canvas illustrations, filament colours and warning/error
   resources are not recoloured.
+- The five `ctl_*` fan backgrounds use the same dark page/card palette as the
+  other panels. Only their connected flat backgrounds and rounded edges change;
+  dimensions, alpha, embedded illustrations and button artwork stay unchanged.
 
 ## Source and provenance boundary
 
@@ -37,7 +40,11 @@ icons retain the accompanying ISC notice. No font files are included. PNGs are
 the pinned installation assets; SVG editing/rasterization must regenerate their
 manifest before use. `png_palette.py` derives 50 selected cyan glyphs from exact
 locally supplied stock PNGs, preserving their dimensions, alpha and non-green
-pixels. It uses a lossless standard-library PNG encoder; its compression differs
+pixels. Five additional recipes select the connected fan backgrounds from a
+pinned seed, preserving disconnected matching greys within the artwork. Each
+recipe pins the input hash, dimensions, selected pixel count and output RGBA hash.
+The same input PNG bytes were verified on the supported .07 and .13 bases.
+It uses a lossless standard-library PNG encoder; its compression differs
 from the earlier private preview's renderer.
 
 ## Private build

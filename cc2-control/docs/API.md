@@ -23,6 +23,7 @@ Example response:
   "cc2_control": "1.1.31",
   "api_version": 1,
   "printer_uuid": "...",
+  "printer_name": "CC2",
   "services": {
     "cc2_control": 8081,
     "moonraker_compat": 7125
@@ -63,6 +64,20 @@ Example response:
 }
 ```
 
+`printer_name` is the name set in Settings → Appearance (see *Printer name* below); `CC2` until one is set. The
+OrcaSlicer/Moonraker compatibility answer `/server/info` keeps its fixed `"hostname":"CC2"`.
+
+## Printer name
+
+One name per printer, for a farm of several CC2s. `PUT /api/preferences` with `{"printer_name":"..."}` saves it with the
+other UI preferences; `GET /api/preferences` and `GET /api/v1/system/info` report it (`CC2` until one is set). It is 1 to 24
+ASCII letters, digits, spaces, `-`, `_` or `.`, with no space at either end and no two in a row (otherwise `400`
+"Unsupported UI preference"), so it can be shown in a page and used in a Spoolman choice as it is. The page shows a name
+other than `CC2` in the browser tab title and in the header. The preferences file, and a backup's preferences, carry the
+name only when it is not `CC2`: a backup without one restores on older versions, a backup with one is refused by versions
+that do not know the key. A changed name (saved, or restored from a backup) retires the old name's Spoolman slot labels
+(see *Spoolman sync*).
+
 ## Compatibility contract
 
 - `api_version` is the discovery schema version. New optional fields may be added within v1.
@@ -71,11 +86,34 @@ Example response:
 - `services` reports the actual ports selected at CC2 Control startup.
 - `printer_uuid` may be empty until printer telemetry has supplied it.
 
+## Browser guard for every request
+
+Every request to the CC2 Control HTTP service is checked before the route is looked at (`src/http_guard.h`,
+called from `src/main.c`). A request is refused with `403` and `{"error":"Untrusted HTTP host or browser origin"}`
+when: the `Host` header is missing or is not one of the printer's own addresses or names (this stops DNS
+rebinding); an `Origin` header is present and is not `http://` plus the `Host` value; `Sec-Fetch-Site` is
+`cross-site`; a `Host`, `Origin`, `Sec-Fetch-Site` or `X-CC2-Request` header is repeated or malformed; or a
+`Transfer-Encoding` header is present. In addition, every request that changes something (any method other than
+`GET`, `HEAD` and `OPTIONS`, so every `POST` and `PUT` below) must carry `X-CC2-Request: 1`; without it the answer
+is the same `403`. The one exception is `POST /api/files/local` without `Origin` and `Sec-Fetch-Site` headers,
+which is how OrcaSlicer's own upload arrives. The route descriptions below do not repeat this rule.
+
 ## LAN access-code setup and rotation
 
 - `GET /api/setup` reports credential and MQTT synchronization state.
 - `POST /api/setup` accepts the initial LAN access code during first-run setup.
 - `POST /api/setup/revalidate` atomically replaces an existing LAN code and restarts only CC2 Control.
+
+## LAN code confirmation
+
+`POST /api/access/verify` checks the LAN code that the request carries in the `X-CC2-LAN` header and changes
+nothing; the body is not read. It answers `200` with `{"verified":true}`, or `401` with
+`{"error":"LAN code confirmation required or temporarily locked"}` when the header is missing or repeated, the
+code is wrong, or the lock is on. After 5 wrong codes in a row every code is refused for 60 seconds, the correct
+one included; a correct code resets the count. The count and the lock are the ones every other route that asks for
+`X-CC2-LAN` uses (application updates, `POST /api/experiments`, bed heating, the nozzle expansion calibration and
+the backup import), so a wrong code sent here counts against them. The route needs `X-CC2-Request: 1` like every
+other `POST`. See [REMEMBER_LAN.md](REMEMBER_LAN.md) for how the page uses it.
 
 ## OrcaSlicer Canvas filament synchronization
 
@@ -142,6 +180,47 @@ open until the watch is decided.
 - `POST /api/canvas/auto-refill` with body `on` or `off` sends method 2004. It answers `409` while the printer
   has not reported the setting. After the printer accepts the change, CC2 Control requests the Canvas state
   again so the new value is read back from the printer.
+
+## Canvas refresh
+
+`POST /api/canvas/refresh` asks the printer for its Canvas state again (MQTT method 2005) and restarts the
+automatic discovery attempts. It carries no Canvas data itself: read the result with `GET /api/canvas`. It answers
+`202` with `{"accepted":true,"method":2005}`, or `503` with `{"accepted":false,"error":"MQTT API client is not
+ready"}` when there is no MQTT connection or the printer serial is not known. While the application is not yet
+registered with the printer no 2005 request is sent: the reply is still `202`, and the registration and Canvas
+discovery start again instead.
+
+## Runout: continue from another Canvas slot
+
+When a Canvas slot runs empty during a print, the firmware pauses at the waste box and reports event 1211 at
+level 1. These routes let the page continue the print from another loaded slot.
+
+`GET /api/runout` returns `{"available":…,"reason":…,"match_material":…,"job":{…}}`. `available` is `true`
+(with `reason` `"none"`) only while the print is paused on a settled runout; otherwise `reason` names why not:
+`printer_unavailable` (no fresh native telemetry), `not_paused`, `not_runout`, `busy` (a continue is running),
+`log_unavailable`, `map_unknown` (the tool-to-slot map of this print cannot be read from the printer's log),
+`slot_unknown` or `canvas_unavailable`. `job` is the last continue: `state` (`idle`, `running`, `done`, `failed`),
+`slot` and `from` (`-1` while idle), `automatic`, `message` and `auto_note`. When `available` is `true` the reply
+also has `slot` (the empty slot), `tools` (the tools that used it), `material` and `slots`: for each of the four
+slots `slot`, `status` (`-1` unknown), `type`, `color`, `eligible` (loaded in the Canvas and not the empty slot) and
+`same_material`.
+
+`POST /api/runout/continue` with the body `slot=N` (`N` from 0 to 3) points every tool that used the empty slot at
+slot `N` and resumes: it sends one `CANVAS_SET_COLOR_TABLE` with the whole map (only the empty slot's tools
+changed), `M109` to the print's nozzle temperature (else the middle of the new slot's range) and `RESUME`. It
+answers `202` with `{"accepted":true,"reason":"none"}` once the job is accepted; the command is sent by the
+service afterwards, so follow `job` in `GET /api/runout`. A body that is not `slot=0` to `slot=3` answers `400`
+with `reason` `bad_request`. When a continue is not possible the answer is `409` with `{"accepted":false,"reason":…}`:
+one of the reasons above, or `slot_not_loaded`, `temperature_unknown` or `map_too_large`. Until the first byte is
+written the job is checked again on every cycle and dropped unsent (`state` `failed`, `message` beginning
+`Not sent: the print changed`) if the runout, the print start, the map or the slot changed. Once written, the
+reply is awaited for at most 10 minutes (`No reply from the printer within 10 minutes; check the print`).
+
+`POST /api/runout/match-material` with the body `on` or `off` stores the "match material only" setting
+(`200` with `{"accepted":true}`, `400` for another body, `500` with `reason` `save_failed`). It is off by
+default. With it on, when the firmware's own auto refill is enabled and has given up on a runout, the service
+continues once per runout event from the first loaded slot with the same material type; `auto_note` is
+`no_matching_slot` when there is none. It relies on the material labels the Canvas reports.
 
 ## Canvas pull-back after the cut
 
@@ -441,6 +520,67 @@ never touched.
 headers, for example with 409 because the name exists, it first reads the rest of the
 request body, so a browser receives the error instead of a reset connection.
 
+The raw upload query takes `storage=internal|usb` and a URL-encoded basename in
+`name`. It accepts an existing relative directory in an optional URL-encoded
+`folder` parameter between them. For example,
+`?storage=usb&folder=Models%2FSpare%20Parts&name=Bracket.gcode` uploads to
+`Models/Spare Parts/Bracket.gcode` on the USB drive. Omit `folder` to use the
+storage root. Uploads rely on the listing's path length and depth limits.
+Missing or unsafe directories are refused. A transfer whose destination changes
+before publication fails and its temporary file is removed.
+Invalid query paths carry the code `file_upload_invalid_path`. Missing, unsafe
+or changed folders carry `file_upload_folder_unavailable`.
+
+## Copying a G-code file between storages
+
+`POST /api/gcode-files/copy` copies one G-code file from one storage to the other (`internal` and `usb`). The body
+is text with three lines: the source storage, the destination storage, and the file name (relative to the source
+storage). The two storages must differ and the destination must be writable. The printer must be idle with a
+status no older than 15 seconds (`409`, `Printer must be idle and connected`). The copy keeps the base name of the file and
+never overwrites: an existing destination answers `409` (`Destination file already exists`). The data is written to
+`<name>.part`, flushed and renamed, so an interrupted copy leaves no partial file under the final name. It
+answers `201` with `{"copied":true}`; `400` for a malformed request, an unknown or unwritable storage or a name that
+is not a plain G-code file name; `404` when the source is missing, not a regular file or a symbolic link; and
+`409` (`Cannot copy this file`) when reading, writing or renaming fails.
+
+## Object exclusion list
+
+`GET /api/exclude-objects` returns the objects of the running job together with the excluded and the current
+object. The body is the printer's own `objects/query` reply for `exclude_object`, with the `objects` list put
+into its `exclude_object` object. The list is read from the printer once per job and cached; an empty list is
+asked again after 5 seconds, then at growing intervals up to 5 minutes, or after 5 seconds once the stream reports a
+current object. The excluded and current objects come from the telemetry stream, or, while it is unavailable, from a
+query that is shared for one second between clients. The route only reads. It answers `503` with
+`{"available":false,"error":…}` and one of `Object definitions unavailable`, `Object status unavailable` or
+`Invalid object status response`. See [OBJECT_EXCLUSION.md](OBJECT_EXCLUSION.md) for the page.
+
+Both caches are invalidated when the filename, job UUID, MQTT job-start counter,
+native job-reset counter or either connection generation changes. Reusing the
+same filename therefore cannot reuse a previous job's object map. Invalidation
+keeps the existing five-second definition-query limit; while a new list cannot
+yet be read, the route returns `503` rather than the previous job's objects.
+`POST /api/control` with `object:exclude:<name>` requires a connected, registered
+MQTT session, a known printing machine state and a message no more than 15 seconds
+old, with neither a missing nor a future timestamp; otherwise it returns `409`
+without queueing the command.
+
+## Upload-and-print confirmation and the version route
+
+An upload to `POST /api/files/local` whose form field `print` is `true` or `1` (OrcaSlicer's upload-and-print) is stored first; the
+print itself starts only after the operator has confirmed the Canvas mapping in the page. The upload must find the
+printer idle (`409`, `Printer must be idle for upload-and-print`), and only one such request can wait
+(`409`, `Another upload-and-print awaits Canvas confirmation`).
+
+`GET /api/orca/pending-print` returns `{"pending":…,"filename":…,"generation":…}`. A waiting request expires after
+one hour.
+
+`POST /api/orca/pending-print/clear` with the `generation` as a decimal number in the body drops the waiting request
+(`200`, `{"cleared":true}`). An empty, oversized, zero or non-numeric body answers `400`
+(`Invalid generation`); no waiting request, or another generation, answers `409` (`Print request no longer pending`).
+
+`GET /api/version` returns the fixed OctoPrint-style answer
+`{"api":"0.1","server":"1.11.0","text":"OctoPrint 1.11.0 (CC2 Control compatibility)"}`. It reads no printer state.
+
 ## Timelapse print option
 
 `POST /api/gcode-files/print` accepts an optional sixth newline-separated field after storage,
@@ -458,6 +598,26 @@ Saved-mesh starts include the flag as native method 1020 `config.delay_video`.
 Calibrated starts first send method 1019 with `params.config.delay_video` and a unique request ID.
 A matching successful acknowledgement is required within 1.5 seconds before the existing calibrated
 G-code start runs; rejection, disconnect or timeout prevents the start. Both modes require printer validation.
+
+## External filament source
+
+These two routes belong to the experimental external feed with the Canvas connected; see
+[EXTERNAL_FEED_EXPERIMENT.md](EXTERNAL_FEED_EXPERIMENT.md) and [EXTERNAL_FILAMENT.md](EXTERNAL_FILAMENT.md).
+
+`GET /api/external-filament` reads the native Canvas state and returns `available`, `idle`, `experiment` (the
+external feed experiment is on), `source` (`canvas` or `external`), `can_select`, `can_unload`, `temperature` and
+`filament` (the printer's filament record, or `null`). `available` needs fresh MQTT (no older than 15 seconds), a
+native readback and either a disconnected Canvas or the experiment. `can_select` needs the experiment, a connected
+Canvas, an idle printer, no active Canvas channel and a toolhead sensor that sees no filament.
+
+`POST /api/filament-source` with the body `external` or `canvas` selects the source by sending
+`USED_CANVAS_DEV USED_CANVAS=0` (external) or `USED_CANVAS_DEV USED_CANVAS=1` (Canvas) on the printer's local socket,
+then stores the choice as a preference and answers like `GET /api/external-filament`. Any other body answers `400`
+(`Invalid filament source`). It answers `409` (`Source change requires the enabled experiment, fresh Idle state,
+connected Canvas and an empty printhead`) unless the experiment is on, no console command, application update or
+plate verification is running, the printer is idle with fresh status, the Canvas is connected with no active
+channel, and the toolhead sensor sees no filament. It answers `503` when the printer does not acknowledge the
+command (the stored choice is not changed) or when the choice cannot be saved.
 
 ## External feed print starts
 
@@ -815,6 +975,30 @@ its `output_len` and `instance` can show the stored text again whenever `unchang
 is the one it sent; the Console page and the screw view of the web interface do. An older CC2 Control ignores
 the parameter and always replies in full (without `instance`), so a client must not rely on `unchanged`.
 
+## Console commands and monitor
+
+`POST /api/console/command` runs one console command; its output is read with `GET /api/console`. The body is the
+command: whitespace around it is trimmed, it must be 1 to 511 bytes and a single line. It answers `202` with
+`{"accepted":true}` once the command is started. A body of the wrong length answers `400` with
+`{"accepted":false,"error":"Invalid command length"}`. A refused command answers `409` with
+`{"accepted":false,"error":<reason>}`: the printer is not connected, its status is missing or stale (older than 20
+seconds), the printer is printing or not idle, X, Y and Z are not homed before a command that may move the
+printer (`G28`, range-checked direct `G0`/`G1` moves and non-motion commands excepted), the command can bypass
+homing or motion limits, or `Another command is running`. A pending `SAVE_CONFIG` change or a running plate
+verification refuses it with `409` and `{"ok":false,"error":…}`. The exact command `M112` (any case) is sent
+straight to the firmware's emergency stop socket and does not wait for the console; it is answered `202` once
+sent, and if that fails it takes the ordinary path above.
+
+`POST /api/console/clear` empties the console output: `200` with `{"cleared":true}`, or `409` with
+`{"cleared":false,"error":"Cannot clear while a command is running"}`.
+
+`POST /api/console/monitor` returns the G-code reports the printer sent on its own, without sending a command:
+`{"connected":…,"sequence":…,"dropped":…,"frames":[…]}`, the frames as strings, oldest first. `connected` is `true`
+while the telemetry connection is fresh. Calling it renews a 12-second capture lease; reports are kept only while
+a lease is active, at most 32 of them of fewer than 1024 bytes each, and at most 20 per second are taken. `dropped`
+counts the reports that were overwritten or not taken. `POST /api/console/monitor/clear` empties the stored
+reports and resets `sequence` and `dropped`, then answers like `POST /api/console/monitor`.
+
 ## Heater PID calibration
 
 `GET /api/pid` returns the selected heater, busy/ready/failed flags and the last
@@ -1145,16 +1329,45 @@ for any spool you link to it: CC2 Control periodically reports the grams this pr
 into the local entry — the same way a refill or an edit made in Spoolman's own web UI would otherwise never
 reach the printer.
 
-- `POST /api/spoolman` (`url`, `basic_auth`) configures it. `url` must be `http://host[:port][/base]` —
-  there is no TLS stack linked into this binary, so `https://` is refused. An empty `url` turns sync off.
+- `POST /api/spoolman` (`url`, `basic_auth`) configures it. `url` must be `http://IPv4[:port][/base]` —
+  there is no TLS stack linked into this binary, so `https://` is refused, and a host name is refused too
+  (the printer connects to an address and never resolves a name). The port is digits only, and the base path
+  goes into the request line as it is, so it may hold only what a URL path may (letters, digits,
+  `-._~!$&'()*+,;=:@/` and `%XX`); a space, a control character, `?` or `#` is refused. An empty `url` turns sync off.
   `basic_auth` is `user:pass` for a reverse proxy some self-hosters put in front of Spoolman; Spoolman
   itself needs no key. `GET /api/spools` reports `spoolman_url` and `spoolman_has_auth` (never the secret
   itself).
+- The slot field (see docs/SPOOLMAN.md). The labels are the printer name (above) and the place: `<name> Canvas 1` to
+  `<name> Canvas 4` and `<name> External` (`CC2 Canvas 1` by default), so several printers can share one field; a value is
+  removed only when it is one of this printer's labels. `POST /api/spoolman` also takes `slot_sync` (`0` or `1`, otherwise `400`
+  `spoolman_bad_flag`) and `slot_key` (the Spoolman spool extra field key, 1 to 64 of `a-z`, `0-9` and `_` as Spoolman
+  requires, otherwise `400` `spoolman_bad_slot_key`; empty means the default `cc2_slot`). Neither is a change of server:
+  no new generation, nothing moves to the list of unsent usage. Switching it on or changing the key starts the next cycle
+  at once. `GET /api/spools` reports `spoolman_slot_sync` and `spoolman_slot_key` (the key in use). When it is on, each
+  cycle compares every linked spool it read with the slot it sits in and sends `PATCH /api/v1/spool/{id}` with only
+  `{"extra":{"<key>":"\"Canvas 1\""}}` (`Canvas 1` to `Canvas 4`, `External`) or `{"extra":{"<key>":null}}` when they
+  differ; a Spoolman spool not linked here that holds one of these labels is cleared too. Before the first write of a cycle
+  it reads `GET /api/v1/field/spool` and writes nothing unless the key is a single choice field offering all five labels.
+  A new key, or a new printer name, puts the old key/name pair on a list (at most 4, saved with the library, not in a
+  backup; only once the slot field has been on at some time, `spoolman_slot_used` in the library); while the field is on
+  and written, the following cycles remove that pair's labels under its key (one other key is read per cycle), and drop the
+  pair once a cycle that read every linked spool and the whole list found none of them left, or once the old key's field
+  is gone from Spoolman.
+- `POST /api/spoolman/slot-field` (Create field in Spoolman): `202` once it runs; a request while one runs joins it;
+  `409` `spoolman_off`, `400` `spoolman_no_url` / `spoolman_bad_url`. It reads `GET /api/v1/field/spool`; without the key it
+  sends `POST /api/v1/field/spool/{key}` with `{"name":"CC2 slot","field_type":"choice","multi_choice":false,"choices":[the five
+  labels]}`; with a single choice field that lacks some labels it sends the same request with the field's own name, order,
+  default and choices, and the missing labels added at the end (Spoolman only adds choices: it refuses to remove one or to
+  change the type). The reply must list the field with every label. Afterwards the next sync cycle starts at once.
 - Link a spool to Spoolman's own numeric spool id with `/api/spools/save` `spoolman_id` (digits only; a
   Spoolman spool can be linked to one local spool only, otherwise `409`; changing or emptying the id discards
   anything still queued or in flight for the old link, and replies to requests started under the old link are
-  ignored). Changing the server URL or login does the same for every spool. Exported backups leave out the
-  proxy login and the sync accounting, and a restore leaves sync off until it is configured again.
+  ignored). Changing the server URL or login ends requests still running for the old one; what was queued or in flight
+  for every spool is moved to the list of unsent usage (below) instead of being thrown away, and a change of URL
+  marks the still linked spools as connected to the old server (`spoolman_stale_links`); the URL is compared as host, port
+  and base path, so a trailing slash or the default port written out is not a change. Emptying the URL (sync off)
+  puts nothing on the list, and a full list refuses the change with `409`. Exported backups leave out the
+  proxy login, the sync accounting and that list, and a restore leaves sync off until it is configured again.
 - Sync runs on the same cadence as the local library's own periodic save (at most once every two minutes),
   in a background thread — never on the request-handling thread, so a slow or unreachable Spoolman cannot
   stall the printer connection.
@@ -1166,16 +1379,79 @@ reach the printer.
   in `unsent` for the next cycle. A request that may have been applied (the connection dropped after the request
   went out, a 5xx, a truncated or unreadable reply) is **not** retried: the next read of `used_weight` settles
   it — it grew by the grams, so it was applied; it did not, so the grams return to `unsent`; it changed in some
-  other way or the baseline is gone (a restart in the middle of a request), so the grams are dropped rather than
-  risk charging them twice, and the pull brings the spool to Spoolman's own figure.
+  other way or the baseline is gone (a restart in the middle of a request), so the grams are never sent again (rather
+  than risk charging them twice); they go on the list of unsent usage as `unsure`, and the pull brings the spool to
+  Spoolman's own figure.
 - A pull sets the remaining weight to Spoolman's figure minus what Spoolman has not been told about yet
   (`unsent` + `inflight`), so usage charged while a request was in flight is kept.
 - Replies are read whole or rejected: headers and `Content-Length` or chunked framing are checked, a reply that
-  is cut short is an unknown outcome, and a reply larger than its buffer (8 KiB for one spool, 128 KiB for the
-  spool list) is refused, never truncated. Numbers and texts from Spoolman pass the same bounded parsers as
+  is cut short is an unknown outcome, and a reply larger than its buffer (64 KiB for one spool and for one
+  page of the spool list) is refused, never truncated; a chunk larger than the buffer counts as too large, so a page
+  of the list is halved. A reply with a `Content-Length` is complete when its body is in, also when a proxy keeps the
+  connection open. A request has 15 seconds in all; a sync cycle starts no new work after 90 seconds (a job that has begun is finished, up to
+  three requests, so a cycle lasts about 135 seconds at most); usage the cycle did not reach stays queued and the next cycle starts there. Numbers and texts from Spoolman pass the same bounded parsers as
   local data; a value that fails is ignored.
   A filament `color_hex` of six (`RRGGBB`) or eight (`RRGGBBAA`) hex digits is taken as `#RRGGBB`; the transparency is
-  dropped; any other length, or a character that is not a hex digit, leaves the colour out.
+  dropped; any other length, or a character that is not a hex digit, leaves the colour out. Without a `color_hex`,
+  the first colour of `multi_color_hexes` is used. Texts may carry JSON escapes (`\u00fc`, surrogate pairs) and are
+  read as UTF-8; one that is not storable (quotes, backslashes, control characters, too long) is left out.
+- Auto-import: each cycle also reads Spoolman's spool list in pages (`GET /api/v1/spool?sort=id:asc&limit=20&offset=N`,
+  at most 64 requests; a page that does not fit is halved, a spool that cannot be read is skipped and counted) and
+  creates a local spool, once, for every non-archived Spoolman spool without a link, up to the room left in the
+  library. It takes the filament's name, material, colour, the maker (`filament.vendor.name`) as the brand, the
+  weight and the tare (`spool_weight` of the spool, the filament, or the maker). A linked spool is refreshed from the same
+  list when it is in it. Spoolman is the source of truth for a linked spool: its name, material, colour, brand and
+  remaining weight overwrite local edits at the next sync. A Spoolman spool with no start weight is not imported;
+  a linked one keeps its weight and still takes the other fields.
+- `GET /api/spoolman` reports the last cycle: `{enabled, configured, last_sync, result, http, unsent_spools,
+  unsent_grams, inflight_spools, held_entries, held_grams, list:{pages, read, new, unreadable, no_weight, library_full, too_large,
+  no_material, no_colour}, archived_linked, linked_no_weight, orphaned:[ids], orphaned_count, slot:{enabled, key, name,
+  labels:[5], result, http, choice, written, cleared, pending, retired, create:{busy, result, http, added}}}`. `slot.result` is the slot field's own outcome, separate from `result`: `off`,
+  `never` (on, no cycle has run with it yet), `ok`, `tracking_off`, `waiting` (the old-connections question is open),
+  `field_missing`, `field_type` (not a single choice field), `choice_missing` (`choice` names the first missing label),
+  `clear_unsupported` (Spoolman before 0.26 answers 422 to null), `refused` (a 4xx, or a 200 that does not show the value;
+  `http` has the status) or `failed` (no usable answer or a 5xx; written again next cycle). `written` and `cleared` count
+  the values set and removed in the last cycle, `pending` those that differ and were not written, `retired` the old
+  key/name pairs still being cleaned. `create` is the last Create field in Spoolman for the current server settings:
+  `result` `none`, `created`, `updated` (`added` labels), `already`, `field_type` (the key is a field of another type, or a
+  multiple choice one: Spoolman cannot change it), `refused` (a 4xx, with `http`, or a reply without the labels) or `failed`
+  (no usable answer). `result` is `ok`, `unreachable`,
+  `unauthorized` (401), `forbidden` (403), `not_found`, `server_error`, `refused`, `bad_reply`, `too_large`, `timeout`,
+  `bad_url`, or `never` before the first cycle. `list.read` counts the spools the cycle looked at: it stops after the page on which the library is full and every linked spool has been seen, so with a full library it is lower than the number of spools in Spoolman, and `library_full` counts only the spools seen before it stopped. A linked spool Spoolman answers 404 for is listed in `orphaned`, but only while Spoolman's list answers in that cycle (a wrong base path says 404 for everything); only when it answers 404 in two cycles in a row does its usage go on the list of unsent usage (`held_entries`, `held_grams`); one 404, or an error answer in between, leaves it queued and starts the count again. A log line
+  is written only when the result or the orphaned set changes.
+- The list of unsent usage (see docs/SPOOLMAN.md). `GET /api/spools` carries it: `spoolman_held` is a list of
+  `{id, spool, name, grams, time, reason, spoolman_id, sending}` (`reason` is `login_changed`, `server_changed`,
+  `not_found` or `unsure`; `spool` and `name` are the spool on this printer, `spoolman_id` the Spoolman spool it was meant
+  for; `sending` while a request for it is out), and `spoolman_stale_links` is the number of spools still linked to
+  numbers of the old server after a change of the address. At most 32 entries; amounts for the same spool, link and
+  reason are added to one. Nothing on the list is sent by itself. `spoolman_gen` is the generation of the server
+  settings: it changes with every change of the address or the login (a restore of a backup too) and differs after every
+  start of CC2 Control, but not when the same server is written differently or the sync is switched off and on. A
+  `login_changed` entry becomes `server_changed` when the address changes later, because its number then belongs to the
+  old server.
+  - `POST /api/spoolman/held/send`: a line `gen=<spoolman_gen>` (the generation the spools were chosen under, taken from
+    the catalog the page chose from) and one line `<entry id>=<Spoolman spool id>` for each chosen entry. `202` once the
+    request has started (the result shows in `spoolman_held`: a sent entry is gone, one that could not be sent stays,
+    one whose answer is lost and not settled by the used weight becomes `unsure`, one whose spool Spoolman does not
+    have becomes `not_found`). `400` without `gen` or with one that is not a number, or without a spool id, `409` when `gen` is not the
+    current generation (the address or login changed since the spools were chosen: nothing is sent, not to the new server
+    either; the page asks again), `400` also when one entry is named twice (`1` and `01` are the same entry), `404` for an unknown entry, `409` for an `unsure` entry or one
+    being sent, while the sync is off, or while another Spoolman request is running (a sync cycle can take up to about 135 s; try again).
+  - `POST /api/spoolman/held/discard` (`id`) takes one entry off the list and sends nothing (`404`, or `409` while it is being sent).
+  - `POST /api/spoolman/unlink-old` unlinks the spools that were linked when the address changed (the spools stay; their pending
+    grams go on the list); spools imported from the new server since, and links set by hand, stay linked. `409` when there are no old connections or the list is full.
+  - `POST /api/spoolman/keep-old` says the address change was the same server: the spools keep their links and
+    `spoolman_stale_links` goes back to 0. `409` when there are no old connections. While `spoolman_stale_links` is set, what
+    a sync reads from Spoolman is not applied to those spools (name, material, colour, brand, weight) and no usage is
+    sent to Spoolman (it stays unsent and is dealt with after the choice); importing new spools goes on.
+  - `GET /api/spoolman/catalog` (the choice next to each entry) is read in the same sorted pages as the sync, at most 200 spools;
+    `truncated` is `true` when Spoolman has more. It carries `gen`, the generation of the server settings the list was read
+    under. A list read under another generation is never served: after a change of the address or login the answer has
+    the new `gen`, no spools and the error `Not fetched yet` until `POST /api/spoolman/catalog/refresh` has read the new
+    server; a read that was started for the old server and ends later is dropped and does not count as `loading`.
+  - Refusals of the Spoolman endpoints (`/api/spoolman`, `/api/spoolman/held/*`, `/api/spoolman/unlink-old`, `/api/spoolman/catalog*`) carry a stable `code` next to the existing English `error`: `{"ok":false,"error":"…","code":"spoolman_busy"}`. The HTTP statuses and the English texts are unchanged; the UI translates the code and shows the English text for a code it does not know. Refusals without a code are the general ones (`Invalid request`, `Out of memory`). Codes: `spoolman_bad_url` (400, the address), `spoolman_bad_flag` (400), `spoolman_auth_too_long` (400), `spoolman_held_full` (409, a change of the address or login with the list full), `spoolman_off` (409), `spoolman_held_unknown` (404), `spoolman_held_twice` (400), `spoolman_pick_spool` (400), `spoolman_held_unsure` (409), `spoolman_held_sending` (409), `spoolman_busy` (409), `spoolman_start_failed` (500), `spoolman_no_old` (409), `spoolman_settings_changed` (409, the generation of `held/send` is not the current one), `spoolman_catalog_off` (409), `spoolman_no_url` (400), `spoolman_catalog_too_large` (500).
+  - A change of the address or login (`POST /api/spoolman`) starts the next sync cycle at once instead of waiting for the two-minute interval; until it has run, `GET /api/spoolman` answers `never`.
+  - The list is saved with the spool library, is not part of a backup, and a spool library file from before it has none of its keys.
 
 ## Bounded asynchronous G-code analysis
 
@@ -1215,7 +1491,9 @@ native text or null if missing, invalid or longer than 1023 encoded JSON bytes.
 The same response includes `printer_alert`, the latest WARNING or CRITICAL
 report in the same format. Informational and RESUME events still update
 `printer_report` and leave `printer_alert` intact. The UI renders alert text and
-remembers explicit dismissal across reloads. Consecutive identical native reports retain their event ID;
+remembers explicit dismissal across reloads. When `message` is empty, the UI shows the
+translated text of ELEGOO's published error code table for known codes, with a link to the
+matching wiki.elegoo.com page; native text always takes precedence. Consecutive identical native reports retain their event ID;
 a warning following a RESUME is a new event, even with the same error code.
 The vendor stream does not provide an authoritative occurrence ID, so repeated
 identical warnings without an intervening transition cannot be distinguished.
@@ -1266,6 +1544,45 @@ keeps stored profiles and the active matrix independent and covers successful,
 ignored/refused loads, missing/wrong matrix data, busy/stale guards and pending
 post-restart activation. A controlled V4.4 printer trial is required before release.
 
+## Application update status and index
+
+`GET /api/app-update/status` reports `{"enabled":…,"ready":…,"busy":…,"installed":…,"firmware":…,"job":…,"phase":…,
+"version":…,"progress_log":…}`. `enabled` means the installed update programs are present and trusted; `ready` that
+nothing local blocks an update (no console job, calibration tool, load-cell session, pending rotation distance change,
+bed heating or plate verification, and, with quiet motors on, Normal confirmed); `busy` that an update is running.
+`installed` is the CC2 Control version and `firmware` the community firmware version. `job` is the 32-character id of
+the current job (empty when none) and `phase` its state: `none`, `queued`, `uploading`, `downloading`, `verifying`,
+`installing`, `complete`, `failed`, `interrupted` or `reconciled`. A job left in an active phase while nothing runs
+is reported as `interrupted`; a `failed` or `interrupted` job whose version is installed is reported as
+`reconciled`, with `job` and `version` empty. `version` is the verified package version once known. The route is
+read-only and needs no LAN code. The whole update flow is described in [APPLICATION_UPDATES.md](APPLICATION_UPDATES.md).
+
+`GET /api/app-update/catalog` returns the stored, verified update index (at most 8 KiB), or
+`{"schema":1,"expires":0,"releases":[]}` when none is stored. `POST /api/app-update/catalog` takes a signed index as
+the body (starting with `CC2CAT1` and a newline, 74 to 8264 bytes). The installed verifier checks its signature
+before it is stored, and the reply is the stored index like the `GET`. No LAN code is asked for: only an index
+that the installed trust anchor signed is accepted. `400` is `Invalid or unavailable signed update index` (update
+programs missing, wrong size or prefix, an update is running or the storage is not private) or
+`Update index signature rejected`; `503` is `Update storage unavailable`.
+
+## Network manager
+
+`GET /api/network/manager` returns the state of the Connections manager: `schema`, `installed`, `state_valid`,
+`configured`, `ready` (installed, valid state, and the printer idle and cold as for an application update), `busy`,
+`last_exit`, `phase` (`idle`, `applying`, `pending`, `saving`, `restoring`, `failed`), `config` (the effective
+configuration), `saved`, `actual` (the current Wi-Fi and Ethernet leases), `last_error`, `pending` (`null`, or
+`phase`, `seconds`, `interface`, `ip`, `token`, `origin` and `previous_origin` of a change waiting for
+confirmation), `networks` (the last scan, or `null`), `diagnostic`, `usb`, `automatic_selection` and `temporary`
+(both `false`). `config` and `saved` hold `schema`, `ethernet_support`, `selected` (`wifi` or `ethernet`) and, for
+`wifi` and `ethernet`, `enabled`, `method` (`dhcp` or `static`), `ip`, `prefix`, `gateway`, `dns1`, `dns2` and
+`ssid`; no Wi-Fi password is part of the reply. `503` is `Network state unavailable`. Changes are made with
+`POST /api/network/action` and `POST /api/network/scan`.
+
+`/api/network/select` and `/api/network/trial` are retired: they answer `410` with
+`{"error":"Reload CC2 Control to use the Connections manager"}` for every method, which tells a page from before
+the Connections manager to reload. The browser guard above runs first: a request that fails it, including a `POST`
+without `X-CC2-Request: 1`, gets the `403` instead.
+
 ## Experimental feature preferences
 
 `GET /api/experiments` reports the stored choices, actual Canvas UDS availability,
@@ -1278,6 +1595,22 @@ revokes old direct-state authority and sends no motion/heating command. Disablin
 Quiet controls, or changing Canvas while they are enabled, requires a successful
 explicit Normal command on the current UDS connection. Invalid storage is not
 overwritten. See [experimental features](EXPERIMENTAL_FEATURES.md) for limitations.
+
+## Exhaust minimum during a print
+
+`GET /api/cavity-fan-floor` returns `{"installed":…,"ready":…,"printing":…,"minimum":…}`: whether the native
+exhaust component is installed and ready, whether it is on a running print, and the minimum requested for that
+print in percent (`null` when none is requested).
+
+`POST /api/cavity-fan-floor` takes the minimum as an integer from 0 to 100 in the body. `0` withdraws the request
+and leaves the exhaust to the printer (`202`, `{"accepted":true,"automatic":true}`); it does not force the fan to
+zero. A value above 0 needs a connected, registered printer in machine status 2 (printing) with a status no older
+than 15 seconds, and the native component on that print. It writes the request for the component and answers
+`202` with `{"accepted":true,"applies_on_native_cycle":true}`; the component applies it on its own cycle. If the print
+changes while the request is written, the request is removed again. Errors are `{"ok":false,"error":…}`: `400`
+(`Exhaust minimum must be an integer from 0 to 100`), `409` (`Native exhaust minimum component is not ready`,
+`Exhaust minimum requires a fresh running print and its native component`, `Print state changed; exhaust minimum was
+not retained`) and `503` (`Cannot release exhaust minimum`, `Cannot write exhaust minimum request`).
 
 ## Experimental bed heating
 
@@ -1438,6 +1771,37 @@ changed spool by itself, so while a start from the Canvas is on offer (printer i
 every `GET /api/queue` keeps the Canvas watched for 15 s, as `GET /api/canvas` does: one 2005 request per
 10 s, none during a print.
 
+## Material presets
+
+`GET /api/material-presets` returns the stored preset list, or the built-in list when none is stored or the stored
+one fails the check below. `PUT /api/material-presets` replaces it. The body is not parsed and no element is
+checked. It is accepted when it is 2 to 8192 bytes long; after leading and trailing whitespace is cut off it starts
+with `[` and ends with `]`; the strings `"name"`, `"nozzle"` and `"bed"` each occur somewhere in the text; and every
+character is a letter, a digit, whitespace or one of `[]{}":,._+#-`. It is saved by writing a temporary file and
+renaming it: `200` with `{"saved":true}`; `400` with `{"saved":false,"error":"Invalid preset data"}`; `500` with
+`{"saved":false,"error":"Cannot save presets"}`.
+
+## Read-only status routes
+
+None of these changes anything, and none asks for a LAN code.
+
+- `GET /api/snapshot` returns the printer's last MQTT information reply (method 1002) as the printer sent it, or
+  `{"available":false}` when none has been stored. A reply that does not fit the buffer is not stored.
+- `GET /api/mqtt-diagnostic` returns plain text: the Canvas discovery state (`disconnected`, `settling`,
+  `discovering`, `complete` or `exhausted; use Sync`) with the MQTT connection and request counters, followed by the
+  most recent MQTT messages the service kept, one per line. The kept messages start again when their buffer is full.
+- `GET /api/rfid/lifecycle/scan-readiness`, `GET /api/rfid/lifecycle/restore-readiness` and
+  `GET /api/rfid/lifecycle/host-restore-readiness` answer `200` with `{"ready":true}` or `{"ready":false}`, for the
+  installer's RFID lifecycle check. All need the maintenance barrier and an idle, cold printer read natively
+  (state standby, complete or cancelled, no motion, both heaters off and below their limits); `scan-readiness` also
+  needs a native RFID scan running, not cancelled, on the same identity, with the Canvas connected;
+  `restore-readiness` also needs that no console command, update, network change, calibration, bed heating or pending change is running; `host-restore-readiness` adds the connected
+  Canvas.
+- `GET /api/rfid/lifecycle/canvas-observation` answers only to a request from the printer itself (`127.0.0.1`;
+  every other peer gets `403`). It returns `{"available":…,"machine_status":…,"source":"mqtt"}` and, when a Canvas
+  snapshot exists, the printer's raw MQTT Canvas reply as `telemetry`. Like `GET /api/canvas` it keeps the Canvas
+  watched for 15 seconds.
+
 ## Completed print readback
 
 `GET /api/printer` adds `print.native` when the existing UDS cache has a fresh
@@ -1452,3 +1816,9 @@ this notice does not acknowledge or operate the physical display.
 Nozzle expansion: `POST /api/experiments` accepts `nozzle-expansion:on` / `nozzle-expansion:off` with the existing LAN authorization and idle/cold checks. The choice defaults to off and migrates schema-1/2 settings without enabling it. `GET /api/nozzle-expansion` adds `enabled`; start/factory require the enabled, valid experiment. Recovery and an already-required restart do not require opting in.
 
 Screw pitch and alignment settings: `POST /api/experiments` accepts `mesh-align-settings:on` / `mesh-align-settings:off` with the same LAN authorization and idle/cold checks, and `GET /api/experiments` reports `mesh_align_settings`. It defaults to off. It only shows the settings block of the same name on Bed Levelling → Bed alignment (tilt span, the shape-warning and nearly-flat limits, screw positions, row order of the mesh and the screw pitch, 0.3 to 1.5 mm per turn, saved in the browser); without it the page uses the CC2 defaults, among them the CC2's own M4 screw (0.7 mm per turn, clockwise seen from below raises the corner). It sends nothing to the printer. The stored choices use schema 4; a schema-3 file keeps its choices with this one off.
+
+### Manual Spoolman synchronization
+
+`POST /api/spoolman/sync` starts the regular sync immediately, bypassing only its two-minute timer. Uses saved settings and existing usage/import safeguards. Returns `202 {"ok":true}` when started or when an existing worker/results are already pending; repeated requests do not queue extra cycles. Disabled integration returns `409` (`spoolman_off`), missing/invalid URL `400` (`spoolman_no_url` / `spoolman_bad_url`), unavailable library `503`, and allocation/thread start failure `500` (`spoolman_start_failed`). Normal browser mutation guards apply.
+
+`GET /api/spoolman` additionally returns `busy`: true while a sync/send worker or its main-thread results are pending, false after those results have been applied. Reading status never starts a sync. Existing `result` and `last_sync` keep their meaning; clients should not report completion while `busy` is true.

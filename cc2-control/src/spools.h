@@ -40,6 +40,7 @@
 #define SPOOL_LOAD_MM 2000.0     /* at most this much is extruded before the printer names the first tray */
 
 #define SPOOLMAN_ID_MAX 15   /* Spoolman's own integer spool id, decimal text, "" = not linked */
+#define SPOOLMAN_HELD_MAX 32 /* amounts that were not sent to Spoolman and wait for the user's decision */
 
 typedef struct {
     char id[SPOOL_ID_LEN + 1];
@@ -57,7 +58,28 @@ typedef struct {
      * Spoolman's used_weight just before that request, or < 0 when it was not seen. Both are kept across restarts. */
     double spoolman_inflight, spoolman_base;
     unsigned spoolman_gen;                         /* bumped when the Spoolman link changes; not saved */
+    int spoolman_miss;                             /* sync cycles in a row in which Spoolman answered 404 for it; not saved */
+    int spoolman_stale;                            /* the address changed and this spool is still linked to a number of the old server; saved */
 } spool_entry;
+
+/* Usage that was meant for Spoolman and is NOT going to be sent by itself: the sync neither retries nor forgets it.
+ * The user decides per entry (spoolman.h: send it to a spool they choose, or do not send it). `reason` says why it
+ * is here, and the page shows a text for each one. Entries are saved with the library, not with a backup. */
+enum { SPOOLMAN_HELD_LOGIN = 1,      /* the login to Spoolman changed: the spool is the same */
+       SPOOLMAN_HELD_SERVER,         /* the Spoolman address changed: the old number belongs to the old server */
+       SPOOLMAN_HELD_NOT_FOUND,      /* Spoolman does not have the spool (any more) */
+       SPOOLMAN_HELD_UNSURE };       /* sent before, the answer never arrived: it may be counted already; never resent */
+
+typedef struct {
+    unsigned id;                          /* never reused in one library */
+    char spool[SPOOL_ID_LEN + 1];         /* the spool on this printer ("" or a spool that is gone since) */
+    char name[SPOOL_TEXT_MAX + 1];        /* its name when the entry was made */
+    char spoolman_id[SPOOLMAN_ID_MAX + 1];/* the Spoolman spool it was meant for */
+    double grams;
+    long long time;                       /* unix seconds of the last amount added */
+    int reason;                           /* SPOOLMAN_HELD_* */
+    int sending;                          /* a request for it is out; saved, so a restart makes it "unsure" */
+} spoolman_held_entry;
 
 /* One Canvas tray as the printer reports it. */
 typedef struct {
@@ -100,6 +122,16 @@ typedef struct {
 
 #define SPOOLMAN_URL_MAX 255
 #define SPOOLMAN_AUTH_MAX 127   /* "user:pass" for a reverse proxy; Spoolman itself needs no key */
+#define SPOOLMAN_SLOT_KEY_MAX 64            /* Spoolman's own limit for an extra field key: ^[a-z0-9_]+$, 1..64 */
+#define SPOOLMAN_SLOT_KEY_DEFAULT "cc2_slot"
+#define SPOOLMAN_SLOT_RETIRED_MAX 4         /* earlier key/printer-name pairs whose values are still to be removed */
+
+/* A key and a printer name the slot field was written under before one of them changed: the values this printer wrote
+ * then (that key, that name's labels) are removed by the next cycles, and the pair is dropped once none is left. */
+typedef struct {
+    char key[SPOOLMAN_SLOT_KEY_MAX + 1];
+    char name[PRINTER_NAME_MAX + 1];
+} spoolman_slot_identity;
 
 typedef struct {
     int enabled, count, log_count;
@@ -110,12 +142,34 @@ typedef struct {
     spool_event log[SPOOL_LOG_MAX]; /* oldest first */
     char spoolman_url[SPOOLMAN_URL_MAX + 1];       /* "" = Spoolman sync off; e.g. "http://192.0.2.5:7912" */
     char spoolman_basic_auth[SPOOLMAN_AUTH_MAX + 1]; /* "" = none; "user:pass" for a reverse proxy in front of Spoolman */
+    spoolman_held_entry held[SPOOLMAN_HELD_MAX];   /* not part of a backup: it belongs to this printer's Spoolman link */
+    int held_count;
+    unsigned held_last_id;
+    /* Optional: write the Canvas slot of each linked spool into a Spoolman spool extra field (spoolman.h). Off by
+     * default; saved with the library, not with a backup. An empty key means SPOOLMAN_SLOT_KEY_DEFAULT. */
+    int spoolman_slot_sync;
+    char spoolman_slot_key[SPOOLMAN_SLOT_KEY_MAX + 1];
+    spoolman_slot_identity slot_retired[SPOOLMAN_SLOT_RETIRED_MAX];
+    int slot_retired_count;
+    int spoolman_slot_used;   /* the slot field has been switched on at some time: it may have written values; saved */
 } spool_store;
 
 static spool_store spools;
 static int spools_available;
 /* Bumped when the Spoolman server settings change: results of a request started under an older value are dropped. */
 static unsigned spoolman_epoch;
+/* What the page ties a loaded Spoolman catalog and the spools chosen from it to (`spoolman_gen` in GET /api/spools,
+ * `gen` in the catalog, `gen` in "Send selected"). It changes with every change of the server settings, and it differs
+ * after every start of CC2 Control (the epoch alone starts at 0 again, so a page left open across a restart could meet
+ * the same number for another server). Main thread only. */
+static unsigned spoolman_gen_base;
+static unsigned spoolman_generation(void) {
+    if (!spoolman_gen_base) {
+        spoolman_gen_base = ((unsigned)time(NULL) * 2654435761u) ^ (unsigned)getpid();
+        if (!spoolman_gen_base) spoolman_gen_base = 1;
+    }
+    return spoolman_gen_base + spoolman_epoch;
+}
 static const char *spools_error = "Spool library not loaded";
 static unsigned long spools_revision = 1;  /* changes the UI must notice; live remaining excluded */
 static int spools_dirty, spools_urgent;
@@ -125,6 +179,48 @@ static unsigned long spools_canvas_seen;
 /* Tests replace the clocks. */
 static long long (*spools_clock)(void) = monotonic_ms;
 static time_t (*spools_wall)(time_t *) = time;
+
+/* Puts grams that will not be sent by themselves on the list for the user to decide. Amounts for the same spool,
+ * link and reason are added to one entry. Returns 0, and changes nothing, when the list is full. */
+static int spoolman_hold(const spool_entry *sp, double grams, int reason) {
+    spool_store *store = &spools;
+    if (!(grams > 0)) return 1;
+    long long now = (long long)spools_wall(NULL);
+    for (int i = 0; i < store->held_count; ++i) {
+        spoolman_held_entry *h = &store->held[i];
+        if (!h->sending && h->reason == reason && !strcmp(h->spool, sp->id) && !strcmp(h->spoolman_id, sp->spoolman_id)) {
+            h->grams += grams;
+            if (h->grams > 1e6) h->grams = 1e6;
+            h->time = now;
+            return 1;
+        }
+    }
+    if (store->held_count >= SPOOLMAN_HELD_MAX) return 0;
+    spoolman_held_entry *h = &store->held[store->held_count++];
+    memset(h, 0, sizeof(*h));
+    h->id = ++store->held_last_id;
+    snprintf(h->spool, sizeof(h->spool), "%s", sp->id);
+    snprintf(h->name, sizeof(h->name), "%s", sp->name);
+    snprintf(h->spoolman_id, sizeof(h->spoolman_id), "%s", sp->spoolman_id);
+    h->grams = grams > 1e6 ? 1e6 : grams;
+    h->time = now;
+    h->reason = reason;
+    return 1;
+}
+
+/* A Spoolman extra field key as Spoolman accepts it: lowercase letters, digits and underscores, 1 to 64 of them. */
+static int spoolman_slot_key_ok(const char *key) {
+    size_t n = strlen(key);
+    if (!n || n > SPOOLMAN_SLOT_KEY_MAX) return 0;
+    for (size_t i = 0; i < n; ++i)
+        if (!((key[i] >= 'a' && key[i] <= 'z') || (key[i] >= '0' && key[i] <= '9') || key[i] == '_')) return 0;
+    return 1;
+}
+
+/* The key the slots are written to: the one set, else the default. */
+static const char *spoolman_slot_key_of(const spool_store *store) {
+    return store->spoolman_slot_key[0] ? store->spoolman_slot_key : SPOOLMAN_SLOT_KEY_DEFAULT;
+}
 
 /* ---- values ------------------------------------------------------------------------ */
 
@@ -221,6 +317,14 @@ static spool_entry *spool_find(const char *id) {
     return NULL;
 }
 
+/* Spools that are still linked to a number of the old server after the address changed, and wait for the user's
+ * decision (spoolman.h: keep or remove the old connections). */
+static int spoolman_stale_count(void) {
+    int n = 0;
+    for (int i = 0; i < spools.count; ++i) if (spools.spools[i].spoolman_id[0] && spools.spools[i].spoolman_stale) n++;
+    return n;
+}
+
 /* For Spoolman auto-import (spoolman.h): is this Spoolman spool already linked to a local one? */
 static spool_entry *spool_find_by_spoolman_id(const char *spoolman_id) {
     if (!spoolman_id || !spoolman_id[0]) return NULL;
@@ -284,6 +388,24 @@ static void spools_touch(int urgent) {
     spools_revision++;
     spools_dirty = 1;
     if (urgent) spools_urgent = 1;
+}
+
+/* The key or the printer name changed: what this printer wrote under the old pair is removed by the next cycles
+ * (spoolman.h). The oldest pair goes when the list is full; a pair already on it is not added twice. */
+static void spoolman_slot_identity_changed(const char *key, const char *name) {
+    /* Without a Spoolman address, or while the slot field has never been on, nothing was written there and the library
+     * need not change. */
+    if (!spools_available || !spools.spoolman_url[0] || !(spools.spoolman_slot_sync || spools.spoolman_slot_used)) return;
+    for (int i = 0; i < spools.slot_retired_count; ++i)
+        if (!strcmp(spools.slot_retired[i].key, key) && !strcmp(spools.slot_retired[i].name, name)) return;
+    if (spools.slot_retired_count == SPOOLMAN_SLOT_RETIRED_MAX) {
+        memmove(&spools.slot_retired[0], &spools.slot_retired[1], sizeof(spools.slot_retired[0]) * (SPOOLMAN_SLOT_RETIRED_MAX - 1));
+        spools.slot_retired_count--;
+    }
+    spoolman_slot_identity *r = &spools.slot_retired[spools.slot_retired_count++];
+    snprintf(r->key, sizeof(r->key), "%s", key);
+    snprintf(r->name, sizeof(r->name), "%s", name);
+    spools_touch(1);
 }
 
 static void spools_log(char kind, const char *spool, int slot, double grams, double mm, const char *job,
@@ -627,9 +749,10 @@ static void spools_entry_json(json_builder *b, const spool_entry *s, int backup)
         s->remaining, s->tare, s->low, s->price);
     json_builder_string(b, s->note);
     json_builder_printf(b, ",\"created\":%lld,\"used\":%lld,\"archived\":%s,\"spoolman_id\":\"%s\","
-                        "\"spoolman_unsent\":%.4f,\"spoolman_inflight\":%.4f,\"spoolman_base\":%.4f}", s->created, s->used,
+                        "\"spoolman_unsent\":%.4f,\"spoolman_inflight\":%.4f,\"spoolman_base\":%.4f%s}", s->created, s->used,
                         s->archived ? "true" : "false", s->spoolman_id, backup ? 0.0 : s->spoolman_unsent,
-                        backup ? 0.0 : s->spoolman_inflight, backup ? -1.0 : s->spoolman_base);
+                        backup ? 0.0 : s->spoolman_inflight, backup ? -1.0 : s->spoolman_base,
+                        !backup && s->spoolman_stale ? ",\"spoolman_stale\":true" : "");   /* only when set */
 }
 
 static void spools_tray_json(json_builder *b, const spool_tray *t) {
@@ -669,6 +792,25 @@ static char *spools_encode_ex(const spool_store *store, size_t *length, int back
     json_builder_printf(&b, ",\"spoolman_enabled\":%s", !backup && store->spoolman_enabled ? "true" : "false");
     json_builder_printf(&b, ",\"spoolman_basic_auth\":");
     json_builder_string(&b, backup ? "" : store->spoolman_basic_auth);
+    if (!backup) {
+        /* Not in a backup: bk_spools() accepts only the keys it knows, and a restored backup starts with it off. */
+        json_builder_printf(&b, ",\"spoolman_slot_sync\":%s,\"spoolman_slot_key\":", store->spoolman_slot_sync ? "true" : "false");
+        json_builder_string(&b, spoolman_slot_key_of(store));
+        json_builder_printf(&b, ",\"spoolman_slot_retired\":[");
+        for (int i = 0; i < store->slot_retired_count; ++i)   /* both texts are plain ASCII: nothing to escape */
+            json_builder_printf(&b, "%s{\"key\":\"%s\",\"name\":\"%s\"}", i ? "," : "", store->slot_retired[i].key,
+                                store->slot_retired[i].name);
+        json_builder_printf(&b, "],\"spoolman_slot_used\":%s", store->spoolman_slot_used ? "true" : "false");
+        json_builder_printf(&b, ",\"spoolman_held_last_id\":%u,\"spoolman_held\":[", store->held_last_id);
+        for (int i = 0; i < store->held_count; ++i) {
+            const spoolman_held_entry *h = &store->held[i];
+            json_builder_printf(&b, "%s{\"id\":%u,\"spool\":\"%s\",\"name\":", i ? "," : "", h->id, h->spool);
+            json_builder_string(&b, h->name);
+            json_builder_printf(&b, ",\"spoolman_id\":\"%s\",\"grams\":%.4f,\"time\":%lld,\"reason\":%d,\"sending\":%s}",
+                                h->spoolman_id, h->grams, h->time, h->reason, h->sending ? "true" : "false");
+        }
+        json_builder_printf(&b, "]");
+    }
     json_builder_printf(&b, ",\"slots\":[");
     for (int i = 0; i < SPOOL_SLOTS; ++i) {
         const spool_slot *s = &store->slots[i];
@@ -826,6 +968,31 @@ static int spools_parse_entry(const char *obj, const char *end, spool_entry *s) 
         s->spoolman_inflight < 0 || s->spoolman_inflight > 1e6) s->spoolman_inflight = 0;
     if (!s->spoolman_inflight || !plates_member_double(obj, end, "spoolman_base", &s->spoolman_base) ||
         s->spoolman_base < 0 || s->spoolman_base > 1e9) s->spoolman_base = -1;
+    int stale = 0;
+    s->spoolman_stale = s->spoolman_id[0] && spools_bool_member(obj, end, "spoolman_stale", &stale) && stale;
+    return 1;
+}
+
+/* One entry of the list of amounts not sent to Spoolman. One that cannot be read is left out, never a failed load. */
+static int spools_parse_held(const char *obj, const char *end, spoolman_held_entry *h) {
+    const char *text; int length;
+    double id, reason, grams;
+    memset(h, 0, sizeof(*h));
+    if (!plates_member_double(obj, end, "id", &id) || id < 1 || id > 4e9 || id != floor(id) ||
+        !plates_member_double(obj, end, "reason", &reason) || reason < SPOOLMAN_HELD_LOGIN ||
+        reason > SPOOLMAN_HELD_UNSURE || reason != floor(reason) ||
+        !plates_member_double(obj, end, "grams", &grams) || !(grams > 0) || grams > 1e6 ||
+        !spools_id_member(obj, end, "spool", h->spool) ||
+        !spools_text_member(obj, end, "name", h->name, sizeof(h->name), SPOOL_TEXT_MAX, 1) ||
+        !spools_time_member(obj, end, "time", &h->time) ||
+        !json_member_raw_string(obj, end, "spoolman_id", &text, &length) || length < 0 || length > SPOOLMAN_ID_MAX)
+        return 0;
+    memcpy(h->spoolman_id, text, (size_t)length); h->spoolman_id[length] = 0;
+    if (!spoolman_id_ok(h->spoolman_id)) return 0;
+    h->id = (unsigned)id; h->reason = (int)reason; h->grams = grams;
+    /* A request was out when CC2 Control stopped: it may have been applied, so it is never sent again. */
+    int sending = 0;
+    if (spools_bool_member(obj, end, "sending", &sending) && sending) h->reason = SPOOLMAN_HELD_UNSURE;
     return 1;
 }
 
@@ -971,6 +1138,53 @@ static void spools_load(void) {
             if (!json_member_raw_string(root, root_end, "spoolman_basic_auth", &text2, &len2) || len2 < 0 ||
                 (size_t)len2 > SPOOLMAN_AUTH_MAX) spools.spoolman_basic_auth[0] = 0;
             else { memcpy(spools.spoolman_basic_auth, text2, (size_t)len2); spools.spoolman_basic_auth[len2] = 0; }
+            /* Also optional: a file from before the list of unsent amounts has none of these keys. */
+            double last = 0;
+            if (plates_member_double(root, root_end, "spoolman_held_last_id", &last) && last >= 0 && last <= 4e9 && last == floor(last))
+                spools.held_last_id = (unsigned)last;
+            const char *held_end = NULL, *held = json_member_object(root, root_end, "spoolman_held", '[', &held_end);
+            for (const char *item = held ? json_next_element(held, held_end) : NULL; item;) {
+                const char *item_end = json_container_end(item, held_end);
+                if (!item_end) break;
+                spoolman_held_entry entry;
+                int duplicate = 0;
+                if (spools_parse_held(item, item_end, &entry) && spools.held_count < SPOOLMAN_HELD_MAX) {
+                    for (int i = 0; i < spools.held_count; ++i) if (spools.held[i].id == entry.id) duplicate = 1;
+                    if (!duplicate) {
+                        spools.held[spools.held_count++] = entry;
+                        if (entry.id > spools.held_last_id) spools.held_last_id = entry.id;
+                    }
+                }
+                item = json_next_element(item_end, held_end);
+            }
+            /* Also optional: a file from before the slot field has neither key (off, default key). A key that is not
+             * one Spoolman accepts is replaced by the default rather than failing the whole library. */
+            if (json_member(root, root_end, "spoolman_slot_sync") &&
+                !spools_bool_member(root, root_end, "spoolman_slot_sync", &spools.spoolman_slot_sync)) ok = 0;
+            if (json_member(root, root_end, "spoolman_slot_used") &&
+                !spools_bool_member(root, root_end, "spoolman_slot_used", &spools.spoolman_slot_used)) ok = 0;
+            if (spools.spoolman_slot_sync) spools.spoolman_slot_used = 1;   /* a file from before the flag */
+            if (json_member_raw_string(root, root_end, "spoolman_slot_key", &text2, &len2) && len2 > 0 &&
+                len2 <= SPOOLMAN_SLOT_KEY_MAX) {
+                memcpy(spools.spoolman_slot_key, text2, (size_t)len2); spools.spoolman_slot_key[len2] = 0;
+                if (!spoolman_slot_key_ok(spools.spoolman_slot_key)) spools.spoolman_slot_key[0] = 0;
+            }
+            const char *retired_end = NULL, *retired = json_member_object(root, root_end, "spoolman_slot_retired", '[', &retired_end);
+            for (const char *item = retired ? json_next_element(retired, retired_end) : NULL; item;) {
+                const char *item_end = json_container_end(item, retired_end);
+                if (!item_end) break;
+                spoolman_slot_identity r; memset(&r, 0, sizeof(r));
+                const char *t; int n;
+                if (spools.slot_retired_count < SPOOLMAN_SLOT_RETIRED_MAX &&
+                    json_member_raw_string(item, item_end, "key", &t, &n) && n > 0 && n <= SPOOLMAN_SLOT_KEY_MAX &&
+                    (memcpy(r.key, t, (size_t)n), spoolman_slot_key_ok(r.key)) &&
+                    json_member_raw_string(item, item_end, "name", &t, &n) && n > 0 && n <= PRINTER_NAME_MAX &&
+                    printer_name_valid(t, (size_t)n)) {
+                    memcpy(r.name, t, (size_t)n);
+                    spools.slot_retired[spools.slot_retired_count++] = r;
+                }
+                item = json_next_element(item_end, retired_end);
+            }
             /* Existing configured installations stay enabled; fresh installs are off. */
             if (!json_member(root, root_end, "spoolman_enabled"))
                 spools.spoolman_enabled = spools.spoolman_url[0] != 0;
@@ -1008,7 +1222,7 @@ static void spools_tick(const mqtt_client *mqtt) {
 
 /* ---- HTTP ------------------------------------------------------------------------------------ */
 
-#define SPOOL_FIELDS_MAX 16
+#define SPOOL_FIELDS_MAX (SPOOLMAN_HELD_MAX + 1)   /* one "send selected" carries up to SPOOLMAN_HELD_MAX amounts and the generation */
 typedef struct {
     int count;
     char key[SPOOL_FIELDS_MAX][16];
@@ -1052,6 +1266,15 @@ static void spools_fail(int fd, int status, const char *error) {
     char body[320], escaped[256];
     json_escape(escaped, sizeof(escaped), error);
     snprintf(body, sizeof(body), "{\"ok\":false,\"error\":\"%s\"}\n", escaped);
+    spools_reply(fd, status, body);
+}
+
+/* Like spools_fail, plus a stable `code` (lowercase letters and underscores) that the page translates; status and
+ * English text stay as they were, for everyone who reads `error`. */
+static void spools_fail_code(int fd, int status, const char *code, const char *error) {
+    char body[400], escaped[256];
+    json_escape(escaped, sizeof(escaped), error);
+    snprintf(body, sizeof(body), "{\"ok\":false,\"error\":\"%s\",\"code\":\"%s\"}\n", escaped, code);
     spools_reply(fd, status, body);
 }
 
@@ -1158,7 +1381,20 @@ static void spools_get_response(int fd, const mqtt_client *mqtt) {
         spools.enabled ? "true" : "false", spools_revision, canvas ? "true" : "false", spools_active_tray(mqtt));
     json_builder_string(&b, spools.spoolman_url);
     json_builder_printf(&b, ",\"spoolman_enabled\":%s", spools.spoolman_enabled ? "true" : "false");
-    json_builder_printf(&b, ",\"spoolman_has_auth\":%s,\"slots\":[", spools.spoolman_basic_auth[0] ? "true" : "false");
+    json_builder_printf(&b, ",\"spoolman_has_auth\":%s", spools.spoolman_basic_auth[0] ? "true" : "false");
+    json_builder_printf(&b, ",\"spoolman_gen\":%u", spoolman_generation());
+    json_builder_printf(&b, ",\"spoolman_slot_sync\":%s,\"spoolman_slot_key\":", spools.spoolman_slot_sync ? "true" : "false");
+    json_builder_string(&b, spoolman_slot_key_of(&spools));
+    json_builder_printf(&b, ",\"spoolman_stale_links\":%d,\"spoolman_held\":[", spoolman_stale_count());
+    for (int i = 0; i < spools.held_count; ++i) {
+        const spoolman_held_entry *h = &spools.held[i];
+        static const char *reasons[] = {"", "login_changed", "server_changed", "not_found", "unsure"};
+        json_builder_printf(&b, "%s{\"id\":%u,\"spool\":\"%s\",\"name\":", i ? "," : "", h->id, h->spool);
+        json_builder_string(&b, h->name);
+        json_builder_printf(&b, ",\"spoolman_id\":\"%s\",\"grams\":%.2f,\"time\":%lld,\"reason\":\"%s\",\"sending\":%s}",
+                            h->spoolman_id, h->grams, h->time, reasons[h->reason], h->sending ? "true" : "false");
+    }
+    json_builder_printf(&b, "],\"slots\":[");
     for (int i = 0; i < SPOOL_SLOTS; ++i) {
         const spool_slot *s = &spools.slots[i];
         json_builder_printf(&b, "%s{\"slot\":%d,\"spool\":\"%s\",\"last\":\"%s\",\"question\":\"%s\","
@@ -1281,6 +1517,8 @@ static void spools_save_response(int fd, const mqtt_client *mqtt, const char *bo
             s.spoolman_unsent = s.spoolman_inflight = 0;
             s.spoolman_base = -1;
             s.spoolman_gen++;
+            s.spoolman_miss = 0;
+            s.spoolman_stale = 0;                      /* a link set by hand belongs to the server in use */
         }
     }
     int slot = -1;

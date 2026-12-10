@@ -1,6 +1,6 @@
 import { store } from './store'
-import { post, request } from './api'
-import type { Key } from './i18n'
+import { errText, post, request } from './api'
+import { type Key, t, tpl } from './i18n'
 
 // Spool library kept by CC2 Control (/api/spools). Spools sit in the four Canvas trays (slots 0-3) or on
 // the external spool holder (slot 4) and are charged with the filament the printer extrudes from them.
@@ -60,6 +60,34 @@ export type SpoolLibrary = {
   spoolman_enabled: boolean
   spoolman_url: string
   spoolman_has_auth: boolean
+  // Usage that was not sent to Spoolman and waits for the user's decision (spoolman.h), and how many spools are
+  // still linked to numbers of the old server after an address change.
+  spoolman_held?: HeldEntry[]
+  spoolman_stale_links?: number
+  // Changes with every change of the Spoolman address or login (and after every start of the printer program): what was
+  // read from Spoolman and what was chosen from it is only valid under the generation it was read under.
+  spoolman_gen?: number
+  // Write each linked spool's slot into a Spoolman spool extra field (off by default; absent on older backends).
+  spoolman_slot_sync?: boolean
+  spoolman_slot_key?: string
+}
+export type HeldReason = 'login_changed' | 'server_changed' | 'not_found' | 'unsure'
+export type HeldEntry = {
+  id: number
+  spool: string
+  name: string
+  spoolman_id: string
+  grams: number
+  time: number
+  reason: HeldReason
+  sending: boolean
+}
+export type SpoolmanCatalog = {
+  gen?: number // the generation of the server settings the list was read under (SpoolLibrary.spoolman_gen)
+  loading: boolean
+  error: string
+  spools: { id: string; name: string; material: string; color: string; remaining: number }[]
+  truncated?: boolean // Spoolman has more spools than the list holds
 }
 // What /api/printer carries so that every page notices an open question.
 export type SpoolSummary = { enabled: boolean; revision: number; questions: number[] } | null | undefined
@@ -134,6 +162,9 @@ export const g = (v: number) => (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v)
 export const percent = (s: Spool) => Math.max(0, Math.min(100, (s.remaining / Math.max(1, s.net)) * 100))
 export const isLow = (s: Spool) => s.remaining <= Math.max(0, s.low)
 export const spoolLabel = (s: Spool) => s.name || [s.brand, s.material].filter(Boolean).join(' ')
+export const spoolmanLabel = (s: Pick<Spool, 'spoolman_id'>) =>
+  s.spoolman_id ? tpl('spools.spoolman_id_value', { id: s.spoolman_id }) : ''
+export const spoolChoiceLabel = (s: Spool) => [spoolLabel(s), spoolmanLabel(s)].filter(Boolean).join(' · ')
 export const slotOf = (lib: SpoolLibrary, id: string) => lib.slots.find(x => x.spool === id)?.slot ?? -1
 export const findSpool = (lib: SpoolLibrary | null, id: string) => (id && lib?.spools.find(s => s.id === id)) || null
 
@@ -211,9 +242,9 @@ export const isSealed = (s: Spool) => s.remaining >= s.net - 1
 // by hand for one colour differ a little; a name without a colour word ("PLA Matte" with material PLA) does
 // not put red and blue spools on one row.
 const colourKey = (s: Spool) => `${norm(colourName(s))}|${colourWord(s.color)}`
-// Spools that differ only in how much is left: the same product, colour value and size.
+// Linked physical spools remain distinct even when their product, colour and size match.
 export const twinKey = (s: Spool) =>
-  `${norm(s.brand)}|${norm(s.material)}|${colourKey(s)}|${s.color.toUpperCase()}|${s.net}`
+  `${norm(s.brand)}|${norm(s.material)}|${colourKey(s)}|${s.color.toUpperCase()}|${s.net}|${s.spoolman_id || ''}`
 
 // Colour-wheel order: whites, greys and blacks first (light to dark), then by hue from red.
 const wheel = (hex: string) => {
@@ -307,7 +338,17 @@ export function spoolHierarchy(list: Spool[]): SpoolBrand[] {
 }
 
 export const matches = (s: Spool, query: string) =>
-  !query.trim() || [s.name, s.brand, s.material, s.note, s.color].some(v => norm(v).includes(norm(query)))
+  !query.trim() ||
+  [
+    s.name,
+    s.brand,
+    s.material,
+    s.note,
+    s.color,
+    s.spoolman_id,
+    s.spoolman_id ? `#${s.spoolman_id}` : '',
+    spoolmanLabel(s),
+  ].some(v => norm(v || '').includes(norm(query)))
 
 // The product line a tray names, from its base type on, without the maker's own word before it: Elegoo's Rapid
 // PLA+ spools name "RAPID PLA+", which is the line "PLA+" of "PLA". A name in which no word starts a line of the
@@ -374,5 +415,169 @@ export const dismissSlot = (slot: number) => post('/api/spools/dismiss', lines({
 export const adjustSpool = (id: string, weight: { remaining: number } | { gross: number }) =>
   post('/api/spools/adjust', lines({ id, ...weight }))
 export const setTracking = (on: boolean) => post('/api/spools/enable', on ? 'on' : 'off')
-export const saveSpoolmanConfig = (fields: { enabled?: boolean; url?: string; basic_auth?: string }) =>
-  post('/api/spoolman', lines(fields))
+export const saveSpoolmanConfig = (fields: {
+  enabled?: boolean
+  url?: string
+  basic_auth?: string
+  slot_sync?: boolean
+  slot_key?: string
+}) => post('/api/spoolman', lines(fields))
+
+// The list of usage that was not sent to Spoolman. Nothing here runs by itself: every call is a button.
+// `gen` is the generation the spools were chosen under: the printer refuses the request (409) when the address or the login
+// changed since, instead of reading the numbers against another server.
+export const sendHeld = (picks: Record<string, string>, gen: number | undefined) =>
+  post('/api/spoolman/held/send', `gen=${gen ?? ''}\n${lines(picks)}`)
+export const discardHeld = (id: number) => post('/api/spoolman/held/discard', lines({ id }))
+export const unlinkOldConnections = () => post('/api/spoolman/unlink-old')
+export const keepOldConnections = () => post('/api/spoolman/keep-old')
+// Spoolman's own spools, for the choice next to each entry: asks the server to read them, then waits for the answer.
+export async function loadSpoolmanCatalog(): Promise<SpoolmanCatalog> {
+  await post('/api/spoolman/catalog/refresh')
+  let catalog = (await request('/api/spoolman/catalog')) as SpoolmanCatalog
+  for (let i = 0; catalog.loading && i < 40; i++) {
+    await new Promise(done => setTimeout(done, 500))
+    catalog = (await request('/api/spoolman/catalog')) as SpoolmanCatalog
+  }
+  return catalog
+}
+// What the printer's last sync with Spoolman did (GET /api/spoolman). It only reads the printer's memory, not Spoolman.
+// One shared copy: the status line of the Spoolman card and the list of unsent usage read the same one, so a page that
+// is refreshed often still asks the printer once per poll.
+export const syncSpoolman = () => post('/api/spoolman/sync')
+export type SpoolmanStatus = {
+  busy?: boolean // running worker or results waiting to be applied; absent on older backends
+  enabled: boolean
+  configured: boolean
+  last_sync: number // seconds; 0 = no sync yet under the current settings
+  result: string // never | ok | unreachable | unauthorized | forbidden | not_found | server_error | refused | bad_reply | too_large | timeout | bad_url
+  http: number
+  list?: { no_weight?: number; library_full?: number }
+  // The slot field (absent on older backends). result: off | never | ok | tracking_off | waiting | field_missing |
+  // field_type | choice_missing | clear_unsupported | refused | failed
+  slot?: {
+    enabled: boolean
+    key: string
+    name?: string
+    labels?: string[] // this printer's five labels, "<name> Canvas 1" .. "<name> External"
+    result: string
+    http: number
+    choice: string
+    pending: number
+    retired?: number // earlier key/name pairs whose values are still being removed
+    // "Create field in Spoolman": none | created | updated | already | field_type | refused | failed
+    create?: { busy: boolean; result: string; http: number; added: number }
+  }
+}
+export const spoolmanState = store({ data: null as SpoolmanStatus | null })
+export async function refreshSpoolmanStatus() {
+  try {
+    spoolmanState.set({ data: (await request('/api/spoolman')) as SpoolmanStatus })
+  } catch {
+    /* the last answer stays; the next poll asks again */
+  }
+}
+
+type StatusLine = { ok: boolean; text: Key; hint?: Key; vars: { n?: number; http?: number } }
+const PROBLEMS: Record<string, { text: Key; hint?: Key }> = {
+  bad_url: { text: 'spools.sm_bad_url', hint: 'spools.sm_bad_url_hint' },
+  unauthorized: { text: 'spools.sm_login', hint: 'spools.sm_login_hint' },
+  forbidden: { text: 'spools.sm_login', hint: 'spools.sm_login_hint' },
+  unreachable: { text: 'spools.sm_unreachable', hint: 'spools.sm_unreachable_hint' },
+  timeout: { text: 'spools.sm_timeout', hint: 'spools.sm_timeout_hint' },
+  bad_reply: { text: 'spools.sm_bad_reply', hint: 'spools.sm_bad_reply_hint' },
+  too_large: { text: 'spools.sm_too_large', hint: 'spools.sm_too_large_hint' },
+  not_found: { text: 'spools.sm_not_found', hint: 'spools.sm_not_found_hint' },
+  server_error: { text: 'spools.sm_server' },
+  refused: { text: 'spools.sm_refused' },
+}
+// One line for the Spoolman card, or none (sync off, no address, nothing read yet). `result` is the first thing that went
+// wrong in the last cycle; only when it is "ok" do the counters of the list say anything. Rank: result, then spools
+// without a weight, then a full library.
+export function spoolmanLine(s: SpoolmanStatus | null): StatusLine | null {
+  if (!s?.enabled || !s.configured) return null
+  if (s.busy) return { ok: true, text: 'spools.sm_syncing', vars: {} }
+  const problem = PROBLEMS[s.result]
+  if (problem) return { ok: false, ...problem, vars: { http: s.http } }
+  if (s.result === 'never') return { ok: true, text: 'spools.sm_never', vars: {} }
+  if (s.result !== 'ok') return null
+  const noWeight = s.list?.no_weight ?? 0
+  const full = s.list?.library_full ?? 0
+  if (noWeight > 0)
+    return { ok: false, text: 'spools.sm_no_weight', hint: 'spools.sm_no_weight_hint', vars: { n: noWeight } }
+  if (full > 0)
+    return { ok: false, text: 'spools.sm_library_full', hint: 'spools.sm_library_full_hint', vars: { n: full } }
+  return { ok: true, text: 'spools.sm_ok', vars: {} }
+}
+
+// One line for the slot field, or none (off). Its own line: a field Spoolman does not have is not a failed sync.
+const SLOT_LINES: Record<string, { ok: boolean; text: Key; hint?: Key }> = {
+  never: { ok: true, text: 'spools.sm_slot_never' },
+  ok: { ok: true, text: 'spools.sm_slot_ok' },
+  tracking_off: { ok: false, text: 'spools.sm_slot_tracking_off' },
+  waiting: { ok: false, text: 'spools.sm_slot_waiting' },
+  field_missing: { ok: false, text: 'spools.sm_slot_field_missing', hint: 'spools.sm_slot_field_hint' },
+  field_type: { ok: false, text: 'spools.sm_slot_field_type', hint: 'spools.sm_slot_field_hint' },
+  choice_missing: { ok: false, text: 'spools.sm_slot_choice_missing', hint: 'spools.sm_slot_field_hint' },
+  clear_unsupported: { ok: false, text: 'spools.sm_slot_clear_unsupported' },
+  refused: { ok: false, text: 'spools.sm_slot_refused' },
+  failed: { ok: false, text: 'spools.sm_slot_failed' },
+}
+export function spoolmanSlotLine(s: SpoolmanStatus | null) {
+  if (!s?.enabled || !s.configured || !s.slot?.enabled) return null
+  const line = SLOT_LINES[s.slot.result]
+  // "Up to date" only when the sync itself read Spoolman: a cycle that could not read it compared nothing.
+  if (!line || (s.slot.result === 'ok' && s.result !== 'ok')) return null
+  return { ...line, vars: { key: s.slot.key, choice: s.slot.choice, http: s.slot.http } }
+}
+
+// "Create field in Spoolman": the printer makes the field, or adds this printer's missing labels to it (202, then the
+// result shows in GET /api/spoolman, slot.create).
+export const createSlotField = () => post('/api/spoolman/slot-field')
+const CREATE_LINES: Record<string, { ok: boolean; text: Key }> = {
+  created: { ok: true, text: 'spools.sm_slot_create_created' },
+  updated: { ok: true, text: 'spools.sm_slot_create_updated' },
+  already: { ok: true, text: 'spools.sm_slot_create_already' },
+  field_type: { ok: false, text: 'spools.sm_slot_create_field_type' },
+  refused: { ok: false, text: 'spools.sm_slot_create_refused' },
+  failed: { ok: false, text: 'spools.sm_slot_create_failed' },
+}
+export function spoolmanCreateLine(s: SpoolmanStatus | null) {
+  const c = s?.slot?.create
+  if (!c) return null
+  if (c.busy) return { ok: true, text: 'spools.sm_slot_create_busy' as Key, vars: { key: '', n: 0, http: 0 } }
+  const line = CREATE_LINES[c.result]
+  return line ? { ...line, vars: { key: s?.slot?.key ?? '', n: c.added, http: c.http } } : null
+}
+
+// The printer's refusals of the Spoolman functions carry a stable `code` (docs/API.md); the English `error` stays for
+// everyone else. A code this page does not know falls back to that English text.
+const REFUSALS: Record<string, Key> = {
+  spoolman_bad_url: 'spools.err_bad_url',
+  spoolman_auth_too_long: 'spools.err_auth_too_long',
+  spoolman_bad_flag: 'spools.err_bad_flag',
+  spoolman_bad_slot_key: 'spools.err_bad_slot_key',
+  spoolman_held_full: 'spools.err_held_full',
+  spoolman_off: 'spools.err_off',
+  spoolman_catalog_off: 'spools.err_off',
+  spoolman_held_unknown: 'spools.err_held_unknown',
+  spoolman_held_twice: 'spools.err_held_twice',
+  spoolman_pick_spool: 'spools.err_pick_spool',
+  spoolman_held_unsure: 'spools.err_held_unsure',
+  spoolman_held_sending: 'spools.err_held_sending',
+  spoolman_busy: 'spools.err_busy',
+  spoolman_start_failed: 'spools.err_start_failed',
+  spoolman_no_old: 'spools.err_no_old',
+  spoolman_no_url: 'spools.err_no_url',
+  spoolman_catalog_too_large: 'spools.err_catalog_too_large',
+  spoolman_settings_changed: 'spools.held_settings_changed',
+}
+const refusalKey = (error: any): Key | undefined => {
+  const code = String(error?.data?.code)
+  return Object.keys(REFUSALS).includes(code) ? REFUSALS[code] : undefined
+}
+// The text of a refusal in the page's language; without a known code, the printer's English text as before.
+export const refusalText = (error: any) => {
+  const key = refusalKey(error)
+  return key ? t(key) : errText(error)
+}

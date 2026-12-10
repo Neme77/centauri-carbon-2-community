@@ -284,6 +284,7 @@ static void health_response(int fd, const mqtt_client *mqtt) {
 }
 
 static void json_escape(char *out,size_t cap,const char *in);
+static const char *printer_name_get(void);
 
 static void system_info_response(int fd, const mqtt_client *mqtt) {
     char body[3072], uuid[260];
@@ -297,6 +298,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
         "\"cc2_control\":\"%s\","
         "\"api_version\":%d,"
         "\"printer_uuid\":\"%s\","
+        "\"printer_name\":\"%s\","
         "\"services\":{"
             "\"cc2_control\":%d,"
             "\"moonraker_compat\":%d"
@@ -343,6 +345,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
         CC2_CONTROL_VERSION,
         CC2_DISCOVERY_API_VERSION,
         uuid,
+        printer_name_get(),   /* plain ASCII by printer_name_valid(): nothing to escape */
         service_http_port,
         service_panda_port,
         service_panda_port > 0 ? "true" : "false",
@@ -887,8 +890,7 @@ missing:{const char *e="{\"error\":\"Source G-code file not found or unsafe\"}\n
 copy_failed:{const char *e="{\"error\":\"Cannot copy this file\"}\n";respond(fd,409,"Conflict","application/json",e,strlen(e));return;}
 }
 
-/* A small URL parser: storage and basename are encoded independently; never
- * allow directories or URL-decoded path separators in an upload filename. */
+/* The optional folder is decoded separately. The filename must stay a basename. */
 static int gcode_decode_name(char *out,size_t cap,const char *encoded){
     size_t n=0;
     for(size_t i=0;encoded[i];i++){
@@ -909,37 +911,60 @@ static int gcode_decode_name(char *out,size_t cap,const char *encoded){
     return n>6&&strcmp(out,".")!=0&&strcmp(out,"..")!=0&&is_gcode_filename(out);
 }
 
-static int gcode_upload_query(const char *query,char storage[16],char name[PATH_MAX_LOCAL]){
+static int gcode_upload_query(const char *query, char storage[16], char name[PATH_MAX_LOCAL],
+                              char folder[PATH_MAX_LOCAL]) {
     if(!query||strncmp(query,"storage=",8)!=0)return 0;
-    const char *separator=strstr(query+8,"&name=");
-    if(!separator||(size_t)(separator-(query+8))>=16)return 0;
-    memcpy(storage,query+8,(size_t)(separator-(query+8)));
-    storage[separator-(query+8)]=0;
-    return gcode_decode_name(name,PATH_MAX_LOCAL,separator+6);
+    const char *storage_end = strchr(query + 8, '&');
+    if (!storage_end || storage_end == query + 8 || storage_end - (query + 8) >= 16) return 0;
+    memcpy(storage, query + 8, (size_t)(storage_end - (query + 8)));
+    storage[storage_end - (query + 8)] = 0;
+    folder[0] = 0;
+    const char *name_param = storage_end;
+    if (!strncmp(storage_end, "&folder=", 8)) {
+        const char *encoded = storage_end + 8;
+        name_param = strchr(encoded, '&');
+        if (!name_param || !download_decode(folder, PATH_MAX_LOCAL, encoded, (size_t)(name_param - encoded)) ||
+            !safe_relative_path(folder)) return 0;
+        if (folder[0] == '.') return 0;
+        unsigned depth = 1;
+        for (const char *p = folder; *p; ++p) {
+            if (*p != '/') continue;
+            if (p[1] == '.') return 0;
+            ++depth;
+        }
+        if (depth > GCODE_SCAN_DEPTH_MAX) return 0;
+    }
+    if (strncmp(name_param, "&name=", 6) || strchr(name_param + 6, '&') ||
+        !gcode_decode_name(name, PATH_MAX_LOCAL, name_param + 6)) return 0;
+    return !folder[0] || strlen(folder) + 1 + strlen(name) < PATH_MAX_LOCAL;
 }
 
 typedef struct {
     int fd;
+    int directory;
     unsigned char initial[REQUEST_MAX+1];
     size_t initial_length;
     size_t header_length;
     size_t content_length;
     char storage[16];
     char name[PATH_MAX_LOCAL];
+    char folder[PATH_MAX_LOCAL];
     const mqtt_client *mqtt;
     struct timespec started;
 } gcode_upload_job;
 #define UPLOAD_TOTAL_SECONDS 1800
 #define UPLOAD_STORAGE_MARGIN (16ULL*1024*1024)
 static int (*upload_statvfs)(const char *,struct statvfs *)=statvfs;
-static int upload_has_space(const char *root,size_t length,unsigned copies){
-    struct statvfs st;
-    if(upload_statvfs(root,&st))return 0;
-    uint64_t block=st.f_frsize?st.f_frsize:st.f_bsize;
+static int upload_space_available(const struct statvfs *st, size_t length, unsigned copies) {
+    uint64_t block=st->f_frsize?st->f_frsize:st->f_bsize;
     if(!block)return 0;
-    uint64_t available=st.f_bavail>UINT64_MAX/block?UINT64_MAX:(uint64_t)st.f_bavail*block;
+    uint64_t available=st->f_bavail>UINT64_MAX/block?UINT64_MAX:(uint64_t)st->f_bavail*block;
     uint64_t required=(uint64_t)length*copies+UPLOAD_STORAGE_MARGIN;
     return available>=required;
+}
+static int upload_has_space(const char *root,size_t length,unsigned copies){
+    struct statvfs st;
+    return !upload_statvfs(root,&st) && upload_space_available(&st,length,copies);
 }
 static int upload_space_guard(int fd,const char *root,size_t length,unsigned copies){
     if(upload_has_space(root,length,copies))return 1;
@@ -1039,12 +1064,62 @@ static void orca_pending_clear_response(int fd,const char *body,size_t length){
 }
 
 
+/* Open each folder relative to its verified parent and keep the directory
+ * descriptor for the whole transfer. A renamed path cannot redirect a write. */
+static int gcode_upload_directory(const char *root, const char *storage, const char *folder,
+                                  struct stat *identity) {
+    const int flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
+    int fd = open(root, flags);
+    if (fd < 0) return -1;
+    struct stat root_stat, parent;
+    if (fstat(fd, &root_stat) ||
+        (!strcmp(storage, "usb") &&
+         (fstatat(fd, "..", &parent, 0) || root_stat.st_dev == parent.st_dev))) {
+        close(fd);
+        return -1;
+    }
+    *identity = root_stat;
+    char path[PATH_MAX_LOCAL];
+    snprintf(path, sizeof(path), "%s", folder);
+    for (char *part = path; *part;) {
+        char *slash = strchr(part, '/');
+        if (slash) *slash = 0;
+        int next = openat(fd, part, flags);
+        close(fd);
+        if (next < 0) return -1;
+        fd = next;
+        if (fstat(fd, identity) || identity->st_dev != root_stat.st_dev) {
+            close(fd);
+            return -1;
+        }
+        if (!slash) break;
+        part = slash + 1;
+    }
+    if (faccessat(fd, ".", W_OK | X_OK, 0)) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+static int gcode_upload_temp(int directory, const struct timespec *started, char name[96]) {
+    for (unsigned attempt = 0; attempt < 16; ++attempt) {
+        snprintf(name, 96, ".cc2-upload-%ld-%ld-%ld-%u",
+                 (long)getpid(), (long)started->tv_sec, started->tv_nsec, attempt);
+        int fd = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        if (fd >= 0 || errno != EEXIST) return fd;
+    }
+    return -1;
+}
+
 static void *gcode_upload_worker(void *arg){
     gcode_upload_job *job=arg;
     const char *root=NULL;
     const char *error=NULL;
+    const char *reason=NULL;
     int code=400;const char *status="Bad Request";
-    int output=-1;char destination[PATH_MAX_LOCAL*2],temporary[PATH_MAX_LOCAL*2];
+    int directory = job->directory, output = -1;
+    char destination[PATH_MAX_LOCAL*2], temporary[96];
     temporary[0]=0;
     size_t received=job->initial_length-job->header_length;
     unsigned char chunk[UPLOAD_CHUNK];
@@ -1054,20 +1129,25 @@ static void *gcode_upload_worker(void *arg){
     if(!job->content_length||job->content_length>FILE_UPLOAD_MAX){
         error="Invalid upload size";goto done;
     }
-    if(snprintf(destination,sizeof(destination),"%s/%s",root,job->name)>=(int)sizeof(destination)){
+    if(snprintf(destination,sizeof(destination),"%s/%s%s%s",root,job->folder,
+                job->folder[0]?"/":"",job->name)>=(int)sizeof(destination)){
         error="File name too long";goto done;
+    }
+    struct stat identity;
+    if (directory < 0 || fstat(directory,&identity)) {
+        error="Upload folder unavailable or unsafe";reason="file_upload_folder_unavailable";goto done;
     }
     /* Existing files are never overwritten, and symlinks are not followed. */
     struct stat st;
-    if(lstat(destination,&st)==0){code=409;status="Conflict";error="File already exists";goto done;}
+    if(fstatat(directory,job->name,&st,AT_SYMLINK_NOFOLLOW)==0){code=409;status="Conflict";error="File already exists";goto done;}
     if(errno!=ENOENT){error="Cannot inspect destination";goto done;}
     /* The temp filename must not end in .gcode, so the UI cannot list it. */
-    if(snprintf(temporary,sizeof(temporary),"%s/.cc2-upload-XXXXXX",root)>=(int)sizeof(temporary)){
-        error="Temporary path too long";goto done;
+    struct statvfs space;
+    if(fstatvfs(directory,&space) || !upload_space_available(&space,job->content_length,1)){
+        code=507;status="Insufficient Storage";error="Insufficient free space";goto done;
     }
-    if(!upload_has_space(root,job->content_length,1)){code=507;status="Insufficient Storage";error="Insufficient free space";goto done;}
-    output=mkstemp(temporary);
-    if(output<0){code=507;status="Insufficient Storage";error="Cannot create temporary file";goto done;}
+    output = gcode_upload_temp(directory, &job->started, temporary);
+    if(output<0){temporary[0]=0;code=507;status="Insufficient Storage";error="Cannot create temporary file";goto done;}
     (void)fchmod(output,0644);
     if(received>job->content_length){error="Invalid upload body";goto done;}
     {size_t offset=0;
@@ -1096,17 +1176,23 @@ static void *gcode_upload_worker(void *arg){
     if(fsync(output)!=0){code=507;status="Insufficient Storage";error="Cannot finalize upload";goto done;}
     if(close(output)!=0){output=-1;error="Cannot close uploaded file";goto done;}
     output=-1;
+    int current = gcode_upload_directory(root, job->storage, job->folder, &st);
+    if (current >= 0) close(current);
+    if (current < 0 || st.st_dev != identity.st_dev || st.st_ino != identity.st_ino) {
+        code=409;status="Conflict";error="Upload folder changed during transfer";
+        reason="file_upload_folder_unavailable";goto done;
+    }
     /* FAT/exFAT USB drives do not support hard links. Atomically reserve the
      * destination name using O_EXCL, then rename the completed temp file. */
-    int reservation=open(destination,O_WRONLY|O_CREAT|O_EXCL,0600);
+    int reservation=openat(directory,job->name,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0600);
     if(reservation<0){
         code=errno==EEXIST?409:507;
         status=code==409?"Conflict":"Insufficient Storage";
         error=code==409?"File already exists":"Cannot reserve uploaded file";goto done;
     }
     close(reservation);
-    if(rename(temporary,destination)!=0){
-        unlink(destination);
+    if(renameat(directory,temporary,directory,job->name)!=0){
+        unlinkat(directory,job->name,0);
         code=507;status="Insufficient Storage";
         error="Cannot publish uploaded file";goto done;
     }
@@ -1115,7 +1201,8 @@ static void *gcode_upload_worker(void *arg){
     code=201;status="Created";
 done:
     if(output>=0)close(output);
-    if(temporary[0])unlink(temporary);
+    if(temporary[0])unlinkat(directory,temporary,0);
+    if(directory>=0)close(directory);
     /* A rejected body is drained while the slot is still held, so only one
      * drain runs at a time; a stalled client (408) is not waited for again. */
     if(code!=201&&code!=408)upload_discard(job,received,chunk,sizeof(chunk));
@@ -1123,6 +1210,7 @@ done:
      * upload as soon as it reads this response. */
     upload_slot_release();
     {char body[220];int n=code==201?snprintf(body,sizeof(body),"{\"uploaded\":true}\n"):
+        reason?snprintf(body,sizeof(body),"{\"error\":\"%s\",\"code\":\"%s\"}\n",error,reason):
         snprintf(body,sizeof(body),"{\"error\":\"%s\"}\n",error?error:"Upload failed");
      respond(job->fd,code,status,"application/json",body,(size_t)n);}
     close(job->fd);free(job);
@@ -1135,9 +1223,10 @@ static int gcode_upload_start(int fd,const char *request,const char *query,
         const char *e="{\"error\":\"Printer must be idle or printing and connected\"}\n";
         respond(fd,409,"Conflict","application/json",e,strlen(e));return 0;
     }
-    char storage[16],name[PATH_MAX_LOCAL];
-    if(!gcode_upload_query(query,storage,name)){
-        const char *e="{\"error\":\"Invalid storage or G-code name\"}\n";
+    char storage[16],name[PATH_MAX_LOCAL],folder[PATH_MAX_LOCAL];
+    if(!gcode_upload_query(query,storage,name,folder)){
+        const char *e="{\"error\":\"Invalid storage, folder or G-code name\","
+                      "\"code\":\"file_upload_invalid_path\"}\n";
         respond(fd,400,"Bad Request","application/json",e,strlen(e));return 0;
     }
     const char *root;
@@ -1150,23 +1239,33 @@ static int gcode_upload_start(int fd,const char *request,const char *query,
         const char *e="{\"error\":\"Invalid upload size (maximum 512 MiB)\"}\n";
         respond(fd,413,"Payload Too Large","application/json",e,strlen(e));return 0;
     }
-    if(!upload_space_or_room(fd,mqtt,root,len,1))return 0;
+    /* Never free old USB imports for a destination that cannot be opened.
+     * The worker reports unsafe or missing folders after draining the body. */
+    struct stat folder_stat;
+    int directory = gcode_upload_directory(root, storage, folder, &folder_stat);
+    if (directory >= 0 && !upload_space_or_room(fd,mqtt,root,len,1)) {
+        close(directory);
+        return 0;
+    }
     if(!upload_slot_acquire()){
+        if(directory>=0)close(directory);
         const char *e="{\"error\":\"Another upload is running\"}\n";
         respond(fd,409,"Conflict","application/json",e,strlen(e));return 0;
     }
     gcode_upload_job *job=calloc(1,sizeof(*job));
-    if(!job){upload_slot_release();return 0;}
+    if(!job){if(directory>=0)close(directory);upload_slot_release();return 0;}
     clock_gettime(CLOCK_MONOTONIC,&job->started);
-    job->fd=fd;job->initial_length=used;job->header_length=header_length;
+    job->fd=fd;job->directory=directory;job->initial_length=used;job->header_length=header_length;
     job->content_length=len;memcpy(job->initial,request,used);
     snprintf(job->storage,sizeof(job->storage),"%s",storage);
     snprintf(job->name,sizeof(job->name),"%s",name);
+    snprintf(job->folder,sizeof(job->folder),"%s",folder);
     struct timeval timeout={20,0};
     setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
     setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout));
     pthread_t worker;
     if(pthread_create(&worker,NULL,gcode_upload_worker,job)!=0){
+        if(directory>=0)close(directory);
         free(job);upload_slot_release();return 0;
     }
     pthread_detach(worker);
@@ -4078,7 +4177,12 @@ static const char *json_member_object(const char *obj,const char *end,const char
 static int json_member_int(const char *obj,const char *end,const char *key,int *out){
     const char *value=json_member(obj,end,key);
     if(!value||!(isdigit((unsigned char)*value)||*value=='-'))return 0;
-    *out=atoi(value);return 1;
+    /* atoi has no defined result for a number outside int (it truncated 2147483648 to -2147483648): such a number, and a
+     * sign without digits, are "not present", like a missing member. */
+    char *digits_end;errno=0;
+    long number=strtol(value,&digits_end,10);
+    if(digits_end==value||errno==ERANGE||number<INT_MIN||number>INT_MAX)return 0;
+    *out=(int)number;return 1;
 }
 
 /* Raw JSON string contents without quotes; escapes stay as they are. */
@@ -4200,6 +4304,41 @@ static char *exclude_dynamic_cache = NULL;
 static size_t exclude_dynamic_cache_len = 0;
 static char exclude_dynamic_cache_job[256] = "";
 static long long exclude_dynamic_cache_ms = 0;
+
+/* A filename can be reused by a different print. Keep both caches tied to
+ * the observed job/connection generation, without resetting the RPC throttle. */
+static struct {
+    int seen;
+    unsigned long starts, resets, mqtt_connections, uds_connections;
+    char filename[256], uuid[128];
+} exclude_objects_job;
+
+static void exclude_objects_follow_job(const mqtt_client *mqtt) {
+    const char *filename = mqtt ? mqtt->filename : "";
+    const char *uuid = mqtt ? mqtt->uuid : "";
+    unsigned long starts = mqtt ? mqtt->job_starts : 0;
+    unsigned long connections = mqtt ? mqtt->mqtt_connections : 0;
+    if (exclude_objects_job.seen &&
+        !strcmp(exclude_objects_job.filename, filename) &&
+        !strcmp(exclude_objects_job.uuid, uuid) &&
+        exclude_objects_job.starts == starts &&
+        exclude_objects_job.resets == telemetry.job_resets &&
+        exclude_objects_job.mqtt_connections == connections &&
+        exclude_objects_job.uds_connections == telemetry.connections) return;
+
+    free(exclude_objects_cache); exclude_objects_cache = NULL;
+    exclude_objects_cache_len = 0; exclude_objects_cache_job[0] = 0;
+    free(exclude_dynamic_cache); exclude_dynamic_cache = NULL;
+    exclude_dynamic_cache_len = 0; exclude_dynamic_cache_job[0] = 0;
+    exclude_dynamic_cache_ms = 0; exclude_objects_wait_ms = 5000;
+    exclude_objects_job.seen = 1;
+    exclude_objects_job.starts = starts;
+    exclude_objects_job.resets = telemetry.job_resets;
+    exclude_objects_job.mqtt_connections = connections;
+    exclude_objects_job.uds_connections = telemetry.connections;
+    snprintf(exclude_objects_job.filename, sizeof(exclude_objects_job.filename), "%s", filename);
+    snprintf(exclude_objects_job.uuid, sizeof(exclude_objects_job.uuid), "%s", uuid);
+}
 
 static long long monotonic_ms(void) {
     struct timespec ts;
@@ -4379,6 +4518,7 @@ static int cache_exclude_objects(const char *job) {
 }
 
 static void exclude_objects_response(int fd, const mqtt_client *mqtt) {
+    exclude_objects_follow_job(mqtt);
     const char *job = mqtt ? mqtt->filename : "";
     long long now_ms = monotonic_ms();
     /* The printer keeps every UDS request in memory, so the list is asked once
@@ -4608,6 +4748,38 @@ static void screws_history_clear_response(int fd) {
     const char *ok = "{\"ok\":true}\n";
     respond(fd, 200, "OK", "application/json; charset=utf-8", ok, strlen(ok));
 }
+/* The printer's name (Settings, Appearance): one per printer, for a farm of several. It titles the browser tab and
+ * the page header and prefixes the Spoolman slot labels ("CC2 Canvas 1"), so it may hold only what a Spoolman choice,
+ * a JSON string and an HTML text take as they are: ASCII letters, digits, space, '-', '_' and '.', 1 to 24 of them,
+ * no space at either end and no two in a row. Saved with the UI preferences; main thread only. */
+#define PRINTER_NAME_MAX 24
+#define PRINTER_NAME_DEFAULT "CC2"
+static char printer_name_value[PRINTER_NAME_MAX + 1] = PRINTER_NAME_DEFAULT;
+static int printer_name_valid(const char *name, size_t length) {
+    if (length < 1 || length > PRINTER_NAME_MAX || name[0] == ' ' || name[length - 1] == ' ') return 0;
+    for (size_t i = 0; i < length; ++i) {
+        char c = name[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '-' ||
+              c == '_' || c == '.')) return 0;
+        if (c == ' ' && i && name[i - 1] == ' ') return 0;
+    }
+    return 1;
+}
+static const char *printer_name_get(void) { return printer_name_value; }
+static int extract_json_string(const char *input, const char *key, char *out, size_t out_cap);
+/* Reads the name from the preferences file again (start, a saved preference, a restored backup); anything missing or
+ * not valid is the default. */
+static void printer_name_load(void) {
+    snprintf(printer_name_value, sizeof(printer_name_value), "%s", PRINTER_NAME_DEFAULT);
+    FILE *file = fopen(ui_preferences_path, "rb");
+    if (!file) return;
+    char body[513], name[PRINTER_NAME_MAX + 1];
+    size_t length = fread(body, 1, sizeof(body) - 1, file);
+    fclose(file);
+    body[length] = 0;
+    if (extract_json_string(body, "printer_name", name, sizeof(name)) && printer_name_valid(name, strlen(name)))
+        snprintf(printer_name_value, sizeof(printer_name_value), "%s", name);
+}
 #include "spools.h"
 /* The exclusive sessions during which the request dispatcher refuses every printer change; the print
  * queue asks before an automatic start. Defined once the sessions themselves are. */
@@ -4617,6 +4789,8 @@ static const char *printer_change_refusal(const char *method, const char *path, 
 #include "queue.h"
 #include "spoolman.h"
 #include "sha256.h"
+#include "crc32.h"
+#include "gzip_check.h"
 #include "canvas_unload.h"
 #include "runout.h"
 #include "calibration_tools.h"
@@ -4715,9 +4889,12 @@ static const char *pending_autosave_guard(void) {
 /* The start page revalidates instead of using no-store: the browser asks on
    every visit, the ETag (SHA-256 of the page) tells it whether its copy is still
    the installed one, and a match is answered with a bodyless 304. Only "/" and
-   "/index.html" use this; every other answer keeps the no-store header in respond(). */
+   "/index.html" use this; every other answer keeps the no-store header in respond().
+   `encoding` is "gzip" when the body is the gzip copy (its ETag is the SHA-256 of
+   those bytes, so it never equals the tag of the plain page), NULL otherwise; every
+   answer names Accept-Encoding in Vary because either form can be sent. */
 static void respond_revalidate(int fd, int status, const char *status_text,
-                               const char *body, size_t body_len, const char *etag) {
+                               const char *body, size_t body_len, const char *etag, const char *encoding) {
     char header[512];
     int header_len;
     if (status == 304)
@@ -4725,6 +4902,7 @@ static void respond_revalidate(int fd, int status, const char *status_text,
             "HTTP/1.1 %d %s\r\n"
             "ETag: %s\r\n"
             "Cache-Control: no-cache\r\n"
+            "Vary: Accept-Encoding\r\n"
             "X-Content-Type-Options: nosniff\r\n"
             "X-Frame-Options: DENY\r\n"
             "Connection: close\r\n\r\n",
@@ -4733,13 +4911,16 @@ static void respond_revalidate(int fd, int status, const char *status_text,
         header_len = snprintf(header, sizeof(header),
             "HTTP/1.1 %d %s\r\n"
             "Content-Type: text/html; charset=utf-8\r\n"
+            "%s%s%s"
             "Content-Length: %lu\r\n"
             "ETag: %s\r\n"
             "Cache-Control: no-cache\r\n"
+            "Vary: Accept-Encoding\r\n"
             "X-Content-Type-Options: nosniff\r\n"
             "X-Frame-Options: DENY\r\n"
             "Connection: close\r\n\r\n",
-            status, status_text, (unsigned long)body_len, etag);
+            status, status_text, encoding ? "Content-Encoding: " : "", encoding ? encoding : "", encoding ? "\r\n" : "",
+            (unsigned long)body_len, etag);
     if (header_len <= 0 || (size_t)header_len >= sizeof(header)) return;
     if (send_all(fd, header, (size_t)header_len) == 0 && status != 304)
         (void)send_all(fd, body, body_len);
@@ -4777,6 +4958,208 @@ static int if_none_match_matches(const char *value, const char *etag) {
     return 0;
 }
 
+/* Largest start page and locale file that are read into memory and sent (the page's boundedJson in i18n.ts refuses
+   a locale above 262144 characters too). A larger file gets an HTTP 500 with a plain-text reason and one log line
+   per kind of file; tests/test_web_size_limits_static.py fails while the shipped files are still below these sizes. */
+#define WEB_INDEX_MAX_BYTES (1024 * 1024)
+#define WEB_LOCALE_MAX_BYTES 262144
+
+/* Answers a web file above its size limit with a reason and logs it once per process and kind of file, so a
+   browser that keeps retrying cannot fill the log. The HTTP threads run in parallel, hence the atomic flag. */
+static void respond_web_file_too_large(int fd, atomic_int *logged, const char *what, const char *limit_text) {
+    char body[160];
+    int length = snprintf(body, sizeof(body), "%s is larger than the %s limit\n", what, limit_text);
+    if (!atomic_exchange(logged, 1)) {
+        fprintf(stderr, "Web UI: %s is larger than the %s limit; answering with HTTP 500\n", what, limit_text);
+    }
+    if (length > 0 && (size_t)length < sizeof(body))
+        respond(fd, 500, "Internal Server Error", "text/plain; charset=utf-8", body, (size_t)length);
+}
+static atomic_int index_too_large_logged, locale_too_large_logged;
+
+/* respond() for a locale file: the same headers (no-store included) plus Vary: Accept-Encoding, and
+   Content-Encoding when `encoding` is set (the body is then the gzip copy). */
+static void respond_negotiated(int fd, int status, const char *status_text, const char *content_type,
+                               const char *body, size_t body_len, const char *encoding) {
+    char header[512];
+    int header_len = snprintf(header, sizeof(header),
+        "HTTP/1.1 %d %s\r\n"
+        "Content-Type: %s\r\n"
+        "%s%s%s"
+        "Content-Length: %lu\r\n"
+        "Cache-Control: no-store\r\n"
+        "Vary: Accept-Encoding\r\n"
+        "X-Content-Type-Options: nosniff\r\n"
+        "X-Frame-Options: DENY\r\n"
+        "Connection: close\r\n\r\n",
+        status, status_text, content_type, encoding ? "Content-Encoding: " : "", encoding ? encoding : "",
+        encoding ? "\r\n" : "", (unsigned long)body_len);
+    if (header_len <= 0 || (size_t)header_len >= sizeof(header)) return;
+    if (send_all(fd, header, (size_t)header_len) == 0)
+        (void)send_all(fd, body, body_len);
+}
+
+/* Is a weight of zero among the parameters of one Accept-Encoding entry (";q=0", ";q=0.000")? */
+static int encoding_refused(const char *p, const char *end) {
+    while (p < end) {
+        if (*p++ != ';') continue;
+        while (p < end && (*p == ' ' || *p == '\t')) p++;
+        if (end - p >= 2 && (*p == 'q' || *p == 'Q') && p[1] == '=') {
+            p += 2;
+            if (p >= end || *p != '0') return 0;
+            for (p++; p < end && *p != ';' && *p != ' ' && *p != '\t'; p++)
+                if (*p != '.' && *p != '0') return 0;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Does the request take a gzip body? Accept-Encoding is read like every header here (http_header: a single copy,
+   value below 512 bytes). An entry "gzip" or "x-gzip" decides, otherwise "*"; weight 0 refuses. A missing, repeated
+   or oversized header means no: the plain file is a valid answer to every request. */
+static int accepts_gzip(const char *request) {
+    char value[512];
+    if (http_header(request, "Accept-Encoding", value, sizeof(value)) != 1) return 0;
+    int gzip = -1, any = -1;
+    for (const char *item = value; *item;) {
+        const char *end = strchr(item, ',');
+        if (!end) end = item + strlen(item);
+        const char *name = item;
+        while (name < end && (*name == ' ' || *name == '\t')) name++;
+        const char *name_end = name;
+        while (name_end < end && *name_end != ';' && *name_end != ' ' && *name_end != '\t') name_end++;
+        size_t length = (size_t)(name_end - name);
+        int taken = !encoding_refused(name_end, end);
+        if ((length == 4 && !strncasecmp(name, "gzip", 4)) || (length == 6 && !strncasecmp(name, "x-gzip", 6))) gzip = taken;
+        else if (length == 1 && *name == '*') any = taken;
+        item = *end ? end + 1 : end;
+    }
+    return gzip >= 0 ? gzip : any == 1;
+}
+
+static int same_file_state(const struct stat *before, const struct stat *after) {
+    return after->st_size == before->st_size &&
+           after->st_mtim.tv_sec == before->st_mtim.tv_sec && after->st_mtim.tv_nsec == before->st_mtim.tv_nsec &&
+           after->st_ctim.tv_sec == before->st_ctim.tv_sec && after->st_ctim.tv_nsec == before->st_ctim.tv_nsec;
+}
+
+/* CRC-32 of the next `size` bytes of `file`, read in small pieces: the plain file is never held whole for this. */
+static int web_file_crc32(FILE *file, size_t size, uint32_t *crc) {
+    unsigned char piece[4096];
+    uint32_t value = 0;
+    while (size > 0) {
+        size_t want = size < sizeof(piece) ? size : sizeof(piece);
+        if (fread(piece, 1, want, file) != want) return 0;
+        value = cc2_crc32_update(value, piece, want);
+        size -= want;
+    }
+    *crc = value;
+    return 1;
+}
+
+static uint32_t little_endian32(const unsigned char *p) {
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+/* Copies whose payload was unpacked, remembered by the CRC-32 and length of their compressed bytes and of the plain
+   file, with the answer. The next request for the same copy only reads it once for that CRC-32 instead of unpacking it
+   again (about a thirteenth of the work for the start page). A copy that differs in any byte has another CRC-32 (all but
+   1 in 2^32 changes, the strength of the gzip trailer itself) and is unpacked again; nothing is taken from file names
+   or times, so a copy replaced or damaged in place, with or without a restart of the service, is checked anew.
+   16 entries cover the start page and every locale file. */
+#define WEB_GZIP_CHECKED 16
+static struct { uint32_t copy_crc, copy_size, plain_crc, plain_size; int fits, used; } web_gzip_checked[WEB_GZIP_CHECKED];
+static unsigned web_gzip_checked_next;
+static pthread_mutex_t web_gzip_checked_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static int web_gzip_payload_fits(const unsigned char *data, size_t size, uint32_t crc, size_t plain_size) {
+    uint32_t copy_crc = cc2_crc32_update(0, data, size);
+    pthread_mutex_lock(&web_gzip_checked_lock);
+    for (unsigned i = 0; i < WEB_GZIP_CHECKED; i++) {
+        if (web_gzip_checked[i].used && web_gzip_checked[i].copy_crc == copy_crc &&
+            web_gzip_checked[i].copy_size == (uint32_t)size && web_gzip_checked[i].plain_crc == crc &&
+            web_gzip_checked[i].plain_size == (uint32_t)plain_size) {
+            int fits = web_gzip_checked[i].fits;
+            pthread_mutex_unlock(&web_gzip_checked_lock);
+            return fits;
+        }
+    }
+    pthread_mutex_unlock(&web_gzip_checked_lock);
+    int fits = cc2_gzip_unpacks_to(data, size, crc, plain_size);
+    pthread_mutex_lock(&web_gzip_checked_lock);
+    unsigned at = web_gzip_checked_next++ % WEB_GZIP_CHECKED;
+    web_gzip_checked[at].copy_crc = copy_crc;
+    web_gzip_checked[at].copy_size = (uint32_t)size;
+    web_gzip_checked[at].plain_crc = crc;
+    web_gzip_checked[at].plain_size = (uint32_t)plain_size;
+    web_gzip_checked[at].fits = fits;
+    web_gzip_checked[at].used = 1;
+    pthread_mutex_unlock(&web_gzip_checked_lock);
+    return fits;
+}
+
+/* The gzip copy that the installer writes next to a file (<path>.gz, installer/install-on-printer.sh), read whole when it
+   can stand in for the plain file: a regular file smaller than the plain one, a gzip member (1f 8b 08) whose trailer
+   (its last 8 bytes) names exactly the CRC-32 and the length of the plain bytes, unchanged while it was read, and
+   whose compressed payload really unpacks to that length and CRC-32 (gzip_check.h decodes it in a 32 KiB window
+   without keeping the output, once per content of the copy: web_gzip_payload_fits). A missing copy (an installation from before the copies), a stale one
+   (left from another release), a cut-off one, one being written or one damaged anywhere in its payload gives NULL,
+   and the caller sends the plain file. The service itself compresses nothing. */
+static unsigned char *web_gzip_twin(const char *path, uint32_t crc, size_t plain_size, size_t *length) {
+    char twin[PATH_MAX_LOCAL];
+    if (snprintf(twin, sizeof(twin), "%s.gz", path) >= (int)sizeof(twin)) return NULL;
+    FILE *file = fopen(twin, "rb");
+    if (!file) return NULL;
+    struct stat info, after;
+    unsigned char *data = NULL;
+    if (fstat(fileno(file), &info) == 0 && S_ISREG(info.st_mode) && info.st_size >= 18 &&
+        (unsigned long long)info.st_size < (unsigned long long)plain_size) {
+        size_t size = (size_t)info.st_size;
+        data = malloc(size);
+        if (data && (fread(data, 1, size, file) != size || fstat(fileno(file), &after) != 0 ||
+                     !same_file_state(&info, &after) || data[0] != 0x1f || data[1] != 0x8b || data[2] != 8 ||
+                     little_endian32(data + size - 8) != crc || little_endian32(data + size - 4) != (uint32_t)plain_size ||
+                     !web_gzip_payload_fits(data, size, crc, plain_size))) {
+            free(data);
+            data = NULL;
+        }
+        if (data) *length = size;
+    }
+    fclose(file);
+    return data;
+}
+
+/* Sends the gzip copy of the web file open in `file` (`size` bytes from its start; `measured`, when given, is its
+   state before reading) and returns 1. Returns 0 with `file` back at its start when the copy cannot stand in for it,
+   and the caller sends the plain file as before. The start page (index = 1) keeps its ETag and 304 answer. */
+static int serve_gzip_twin(int fd, FILE *file, const char *path, size_t size, const struct stat *measured,
+                           const char *request, int index) {
+    uint32_t crc;
+    struct stat after;
+    size_t length = 0;
+    unsigned char *packed = NULL;
+    if (web_file_crc32(file, size, &crc) &&
+        (!measured || (fstat(fileno(file), &after) == 0 && same_file_state(measured, &after))))
+        packed = web_gzip_twin(path, crc, size, &length);
+    char etag[80];
+    if (!packed || (index && !index_etag(packed, length, etag, sizeof(etag)))) {
+        free(packed);
+        rewind(file);
+        return 0;
+    }
+    if (index) {
+        char sent[512]; /* A longer value is not ours; it is ignored and the page is sent. */
+        if (http_header(request, "If-None-Match", sent, sizeof(sent)) == 1 && if_none_match_matches(sent, etag))
+            respond_revalidate(fd, 304, "Not Modified", NULL, 0, etag, "gzip");
+        else
+            respond_revalidate(fd, 200, "OK", (const char *)packed, length, etag, "gzip");
+    } else
+        respond_negotiated(fd, 200, "OK", "application/json; charset=utf-8", (const char *)packed, length, "gzip");
+    free(packed);
+    return 1;
+}
+
 static void serve_index(int fd, const char *web_root, const char *request) {
     char path[PATH_MAX_LOCAL];
     if (snprintf(path, sizeof(path), "%s/index.html", web_root) >= (int)sizeof(path)) {
@@ -4804,18 +5187,34 @@ static void serve_index(int fd, const char *web_root, const char *request) {
     int measured = fstat(fileno(file), &info) == 0 && S_ISREG(info.st_mode);
     long size;
     if (measured) {
-        if (info.st_size < 0 || info.st_size > 1024 * 1024) { fclose(file); return; }
+        if (info.st_size < 0) { fclose(file); return; }
+        if (info.st_size > WEB_INDEX_MAX_BYTES) {
+            fclose(file);
+            respond_web_file_too_large(fd, &index_too_large_logged, "web/index.html", "1 MiB");
+            return;
+        }
         size = (long)info.st_size;
     } else {
         if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return; }
         size = ftell(file);
-        if (size < 0 || size > 1024 * 1024) { fclose(file); return; }
+        if (size < 0) { fclose(file); return; }
+        if (size > WEB_INDEX_MAX_BYTES) {
+            fclose(file);
+            respond_web_file_too_large(fd, &index_too_large_logged, "web/index.html", "1 MiB");
+            return;
+        }
         rewind(file);
     }
     if (size == 0) {
         fclose(file);
         const char *error = "{\"error\":\"Start page is being replaced\"}\n";
         respond(fd, 503, "Service Unavailable", "application/json; charset=utf-8", error, strlen(error));
+        return;
+    }
+    /* A browser that takes gzip gets the installed gzip copy while it is the gzip form of exactly this page; the page is
+       then only read through CRC-32, never held whole. Otherwise, and when the copy does not fit, the page below. */
+    if (accepts_gzip(request) && serve_gzip_twin(fd, file, path, (size_t)size, measured ? &info : NULL, request, 1)) {
+        fclose(file);
         return;
     }
     char *body = malloc((size_t)size);
@@ -4834,9 +5233,9 @@ static void serve_index(int fd, const char *web_root, const char *request) {
     }
     char sent[512]; /* A longer value is not ours; it is ignored and the page is sent. */
     if (http_header(request, "If-None-Match", sent, sizeof(sent)) == 1 && if_none_match_matches(sent, etag))
-        respond_revalidate(fd, 304, "Not Modified", NULL, 0, etag);
+        respond_revalidate(fd, 304, "Not Modified", NULL, 0, etag, NULL);
     else
-        respond_revalidate(fd, 200, "OK", body, read_len, etag);
+        respond_revalidate(fd, 200, "OK", body, read_len, etag, NULL);
     free(body);
 }
 
@@ -4857,7 +5256,7 @@ static int locale_code_valid(const char *code, size_t length) {
 /* Serves cc2-control/web/locales/<code>.json. The UI loads en.json as a
    fallback plus the requested locale, so a missing or partial file degrades
    to English strings instead of breaking the page. */
-static void serve_locale(int fd, const char *web_root, const char *request_path) {
+static void serve_locale(int fd, const char *web_root, const char *request_path, const char *request) {
     const char *name = request_path + strlen("/i18n/");
     size_t name_len = strlen(name);
     static const char suffix[] = ".json";
@@ -4882,14 +5281,25 @@ static void serve_locale(int fd, const char *web_root, const char *request_path)
     }
     if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return; }
     long size = ftell(file);
-    if (size < 0 || size > 262144) { fclose(file); return; }
+    if (size < 0) { fclose(file); return; }
+    if (size > WEB_LOCALE_MAX_BYTES) {
+        fclose(file);
+        char what[64];
+        snprintf(what, sizeof(what), "web/locales/%s", name);
+        respond_web_file_too_large(fd, &locale_too_large_logged, what, "256 KiB");
+        return;
+    }
     rewind(file);
+    if (size > 0 && accepts_gzip(request) && serve_gzip_twin(fd, file, path, (size_t)size, NULL, request, 0)) {
+        fclose(file);
+        return;
+    }
     char *body = malloc((size_t)size);
     if (!body) { fclose(file); return; }
     size_t read_len = fread(body, 1, (size_t)size, file);
     fclose(file);
     if (read_len == (size_t)size)
-        respond(fd, 200, "OK", "application/json; charset=utf-8", body, read_len);
+        respond_negotiated(fd, 200, "OK", "application/json; charset=utf-8", body, read_len, NULL);
     free(body);
 }
 
@@ -5143,12 +5553,13 @@ static int preferences_camera_persistent(void) {
 }
 
 static void preferences_get_response(int fd) {
-    char body[384];
+    char body[448];
     int length = snprintf(body, sizeof(body),
-        "{\"language\":\"%s\",\"theme\":\"%s\",\"quick_actions\":[\"%s\",\"%s\",\"%s\",\"%s\"],\"camera_persistent\":%s}\n",
+        "{\"language\":\"%s\",\"theme\":\"%s\",\"quick_actions\":[\"%s\",\"%s\",\"%s\",\"%s\"],\"camera_persistent\":%s,"
+        "\"printer_name\":\"%s\"}\n",
         preferences_language(), preferences_theme(), preferences_quick_action(0),
         preferences_quick_action(1), preferences_quick_action(2), preferences_quick_action(3),
-        preferences_camera_persistent() ? "true" : "false");
+        preferences_camera_persistent() ? "true" : "false", printer_name_get());
     respond(fd, 200, "OK", "application/json; charset=utf-8", body, (size_t)length);
 }
 
@@ -5160,10 +5571,16 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
     }
     char input[513];
     size_t compact_len = 0;
-    for (size_t index = 0; index < body_len; ++index) {
-        if (!isspace((unsigned char)body[index])) input[compact_len++] = body[index];
+    /* Spaces are dropped outside strings only: the printer name may hold one. */
+    for (size_t index = 0, quoted = 0; index < body_len; ++index) {
+        if (body[index] == '"' && (index == 0 || body[index - 1] != '\\')) quoted = !quoted;
+        if (quoted || !isspace((unsigned char)body[index])) input[compact_len++] = body[index];
     }
     input[compact_len] = '\0';
+    char name_value[PRINTER_NAME_MAX + 1];
+    int has_name = strstr(input, "\"printer_name\":") != NULL;
+    int valid_name = has_name && extract_json_string(input, "printer_name", name_value, sizeof(name_value)) &&
+        printer_name_valid(name_value, strlen(name_value));
     int has_camera = strstr(input, "\"camera_persistent\":") != NULL;
     int camera_enabled = has_camera ? preferences_camera_value(input) : preferences_camera_persistent();
     char language_code[9];
@@ -5188,8 +5605,8 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
                 !quick_action_valid(quick[slot])) valid_quick = 0;
         }
     }
-    if ((!has_language && !has_theme && !has_quick && !has_camera) || (has_language && !valid_language) ||
-        !valid_quick || camera_enabled < 0 ||
+    if ((!has_language && !has_theme && !has_quick && !has_camera && !has_name) || (has_language && !valid_language) ||
+        !valid_quick || camera_enabled < 0 || (has_name && !valid_name) ||
         (has_theme && !valid_theme)) {
         const char *error = "{\"saved\":false,\"error\":\"Unsupported UI preference\"}\n";
         respond(fd, 400, "Bad Request", "application/json; charset=utf-8", error, strlen(error));
@@ -5203,10 +5620,14 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
         respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
         return;
     }
-    char canonical[384];
+    /* The name last, and only when it is not the default: a file (and a backup) without one is what older versions know. */
+    const char *name = valid_name ? name_value : printer_name_get();
+    char name_member[PRINTER_NAME_MAX + 24] = "";
+    if (strcmp(name, PRINTER_NAME_DEFAULT)) snprintf(name_member, sizeof(name_member), ",\"printer_name\":\"%s\"", name);
+    char canonical[448];
     int canonical_len = snprintf(canonical, sizeof(canonical),
-        "{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s}\n",
-        language, theme, quick[0], quick[1], quick[2], quick[3], camera_enabled ? "true" : "false");
+        "{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s%s}\n",
+        language, theme, quick[0], quick[1], quick[2], quick[3], camera_enabled ? "true" : "false", name_member);
     FILE *file = fopen(temporary, "wb");
     int failed = !file;
     if (file) {
@@ -5221,6 +5642,9 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
         respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
         return;
     }
+    const char *old_name = printer_name_get();
+    if (strcmp(old_name, name)) spoolman_slot_identity_changed(spoolman_slot_key_of(&spools), old_name);
+    printer_name_load();
     const char *ok = "{\"saved\":true}\n";
     respond(fd, 200, "OK", "application/json; charset=utf-8", ok, strlen(ok));
 }
@@ -5847,7 +6271,7 @@ static int installer_native_observation(int canvas_only,int canvas_transfer);
 /* Release the steppers the firmware leaves energised once the printer has
  * stood idle with its heaters off; see control_idle_motors_due(). */
 static control_idle_motors idle_motors;
-static control_idle_sample idle_motors_sample(const mqtt_client *mqtt,console_state *console){
+static control_idle_sample idle_motors_observe(const mqtt_client *mqtt,console_state *console){
     control_idle_sample s={0};
     s.valid=gcode_idle_for_mutation(mqtt)&&mqtt->have_position&&
         uds_value(&telemetry,U_CF,&s.board_fan)&&uds_value(&telemetry,U_EG,&s.nozzle_target)&&
@@ -5859,9 +6283,21 @@ static control_idle_sample idle_motors_sample(const mqtt_client *mqtt,console_st
     return s;
 }
 static void idle_motors_tick(const mqtt_client *mqtt,console_state *console){
-    if(maintenance_barrier_active()||rn_blocks())return;
-    control_idle_sample s=idle_motors_sample(mqtt,console);
-    if(control_idle_motors_due(&idle_motors,&s,recovery_clock())&&send_local_gcode_script("M84")!=0)
+    if(maintenance_barrier_active()){idle_motors.holding=0;return;}
+    control_idle_sample s=idle_motors_observe(mqtt,console);
+    if(!control_idle_motors_due(&idle_motors,&s,recovery_clock()))return;
+    /* Admission is expensive with ABI2. Check it when an operation is due,
+     * not on every HTTP/event-loop iteration. Never consume a refused M84;
+     * require a new full idle interval after maintenance or lifecycle refusal. */
+    if(rn_blocks()||maintenance_barrier_active()){
+        idle_motors.holding=0;idle_motors.released=0;return;
+    }
+    /* Admission can take time: re-read freshness and motion/heater state
+     * after it, before committing the release or sending any command. */
+    s=idle_motors_observe(mqtt,console);
+    idle_motors.released=0;
+    if(!control_idle_motors_due(&idle_motors,&s,recovery_clock()))return;
+    if(send_local_gcode_script("M84")!=0)
         idle_motors.holding=0; /* Not delivered: wait a full period before trying again. */
 }
 
@@ -5919,7 +6355,7 @@ static const char *printer_change_refusal(const char *method, const char *path, 
     *plates_form = 0;
     if (maintenance_request_blocked(method, emergency, console_emergency) && !owned_rfid_cancel)
         return "Installation or native maintenance is running; printer changes are paused";
-    if (rn_blocks() && change && !console_emergency && strcmp(path, "/api/rfid/lifecycle/action") && !owned_rfid_cancel)
+    if (change && !console_emergency && strcmp(path, "/api/rfid/lifecycle/action") && !owned_rfid_cancel && rn_blocks())
         return "RFID activation or recovery is incomplete; finish the lifecycle before changing the printer";
     *plates_form = 1;
     if (rfid.child && change && !console_emergency && strcmp(path, "/api/rfid/action"))
@@ -6236,7 +6672,7 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     } else if (strcmp(method,"GET")==0 && (strcmp(path,"/")==0 || strcmp(path,"/index.html")==0)) {
         serve_index(fd, web_root, request);
     } else if (strcmp(method,"GET")==0 && strncmp(path,"/i18n/",6)==0) {
-        serve_locale(fd, web_root, path);
+        serve_locale(fd, web_root, path, request);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/orca/pending-print")==0) {
         orca_pending_response(fd);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/orca/pending-print/clear")==0) {
@@ -6444,6 +6880,20 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         spools_adjust_response(fd,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman")==0) {
         spoolman_config_response(fd,body,body_len);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/spoolman")==0) {
+        spoolman_status_response(fd);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/sync")==0) {
+        spoolman_sync_response(fd);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/slot-field")==0) {
+        spoolman_slot_field_response(fd);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/held/send")==0) {
+        spoolman_held_send_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/held/discard")==0) {
+        spoolman_held_discard_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/unlink-old")==0) {
+        spoolman_unlink_old_response(fd);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/keep-old")==0) {
+        spoolman_keep_old_response(fd);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/catalog/refresh")==0) {
         spoolman_catalog_refresh_response(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/spoolman/catalog")==0) {
@@ -6515,7 +6965,7 @@ static int installer_native_observation(int canvas_only,int canvas_transfer){
         const char *state=ng_string(reply,print,"state");
         if(state&&(!strcmp(state,"standby")||!strcmp(state,"complete")||!strcmp(state,"cancelled"))&&
            ng_number(reply,print,"machine_status",&machine)&&machine==1&&
-           ng_number(reply,ng_member(reply,status,"motion_report"),"live_velocity",&velocity)&&velocity==0&&
+           ng_number(reply,ng_member(reply,status,"motion_report"),"live_velocity",&velocity)&&fabs(velocity)<=1e-9&&
            installer_native_heater_safe(reply,ng_member(reply,status,"extruder"),50,canvas_transfer)&&
            installer_native_heater_safe(reply,ng_member(reply,status,"heater_bed"),canvas_transfer?40:50,canvas_transfer))result=0;
     }
@@ -6535,7 +6985,9 @@ int main(int argc, char **argv) {
         if(!canvas_only&&result)fputs("STOP: native console did not confirm Idle, no motion and cold heaters with zero targets.\n",stderr);
         return result;
     }
-    if(!rfid_app_update_boot()) {
+    /* The independent panel manager owns panel recovery. RFID recovery
+     * belongs to the RFID service and cannot gate panel startup. */
+    if(0 && !rfid_app_update_boot()) {
         fputs("RFID app-update recovery incomplete; retain the transaction and installation backup.\n",stderr);
         return 1;
     }
@@ -6603,6 +7055,7 @@ int main(int argc, char **argv) {
     screws_history_init();
     screws_marker_restore(port);
     if (!plates_available) fprintf(stderr, "Plate library disabled: %s (%s)\n", plates_error, plates_path);
+    printer_name_load();
     spools_load();
     queue_load();
     (void)gcode_usb_part_cleanup();

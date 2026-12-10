@@ -79,8 +79,8 @@ def reqhash(p,h,label):
  if a!=h: raise RuntimeError(f"{label} SHA256 mismatch\n expected {h}\n actual   {a}")
  print(f"[OK] {label}: {a[:16]}...")
 
-CC2_CONTROL_SOURCE_COMMIT='f3a8a6e051f95e8cea5e933f30f6f33115cc6b07'
-CC2_CONTROL_SOURCE_SHA256='5dc688943cf16d006a537d2f20e6abbc483dedd9bf6fa93e68c1685628b27357'
+CC2_CONTROL_SOURCE_COMMIT='441eeacc6ecc58ee0f1fa1804e9ac8284fe47558'
+CC2_CONTROL_SOURCE_SHA256='c88d9330bb6d2379800a1b40eaf7844ebe2f9f45fde21879edcbe60e15f3f9e2'
 CC2_CONTROL_FILES=('cc2-control','web/index.html','defaults/material-presets.json','start.sh','launch.sh','cc2-control.init','cc2-configure')
 CC2_UPDATE_FILES=('cc2-update-worker', 'cc2-https-download', 'update-runner.sh', 'ca-bundle.pem', 'updater-trusted-key.json', 'THIRD_PARTY_NOTICES.txt')
 # Translation files are optional and open-ended (one per language), unlike the
@@ -455,9 +455,9 @@ INTEGRATION_INPUTS = {
  'experimental/native-display/package.py': 'b75ee7d630ed35379dab70e2d8dc1b95ef67826b44a0d97327bae0a0d0465a79',
  'experimental/native-display/patch.py': '678b7ab79ce4c068128e2784c09bf6bda044e13be930486da70b10dcce5ac919',
  'experimental/native-display/patch-plan.json': 'ade9b489f067dc3e1eaab3cbff99144a27304975087b077d3e0d9748d55e7ab5',
- 'experimental/native-display/baseline-pins.txt': 'e1a46291a7c34c75d9019369921a495038c9f8cb04a04243662d5464f69b088f',
- 'experimental/native-display/png_palette.py': '9cbe383c4f751bd94f01e32205e90f46835e2ed50427901e3cce2ae3e0c9a161',
- 'experimental/native-display/recolor-plan.json': 'fa1d698f33efab313c56dc835734c129e3711e165d7fbccb18e8b8f3307b492c',
+ 'experimental/native-display/baseline-pins.txt': '7e1646c4fd77cfe93e01bbcbf6fe8b8dc521dfe78ba35c0ba55903554ca62889',
+ 'experimental/native-display/png_palette.py': 'cdbc0182479e8b67c1b242cd8833ff4bfdfadde6ff396dc0c654cef88813ea04',
+ 'experimental/native-display/recolor-plan.json': '2d6e55fec184d7c64f11a02b05937eaf581821c4c81bcf954e089cec1b2e8f0c',
  'experimental/native-display/elf_layout.py': '9d1c016043f5a29133b7285c128d986e1c933281b89818df0b93c6b883dc3a82',
  'experimental/native-display/assets/manifest.json': '1d5cd2cda513a7e726fb821c3a165c1443875fa769c029e600bd195a8a25a8e7',
  'experimental/native-display/manage.sh': '081f50e94bfe8ff5aff8894364f7bfb81d03ba6041fd4d85441db60d113ee0d0',

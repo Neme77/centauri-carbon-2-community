@@ -74,7 +74,8 @@
     "text": "Material",
     "locales": [
       "de",
-      "es"
+      "es",
+      "pt"
     ],
     "reason": "Same spelling in these languages"
   },
@@ -95,6 +96,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -105,7 +107,8 @@
     "text": "Console",
     "locales": [
       "fr",
-      "it"
+      "it",
+      "pt"
     ],
     "reason": "Same spelling in these languages"
   },
@@ -166,7 +169,8 @@
       "cs",
       "de",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Unit, symbol or slot/tool notation shared by these locales"
   },
@@ -208,7 +212,8 @@
       "de",
       "hu",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
   },
@@ -298,7 +303,8 @@
       "de",
       "hu",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
   },
@@ -341,6 +347,7 @@
     "text": "Time-lapse",
     "locales": [
       "es",
+      "pt",
       "tr"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
@@ -363,6 +370,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -420,6 +428,7 @@
       "fr",
       "it",
       "pl",
+      "pt",
       "tr"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
@@ -456,7 +465,8 @@
     "text": "Slot {slot}: {from} → {to}",
     "locales": [
       "de",
-      "it"
+      "it",
+      "pt"
     ],
     "reason": "Unit, symbol or slot/tool notation shared by these locales"
   },
@@ -470,6 +480,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -486,6 +497,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -499,12 +511,20 @@
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
   },
+  "spools.held_col_date": {
+    "text": "Date",
+    "locales": [
+      "fr"
+    ],
+    "reason": "Same spelling in these languages"
+  },
   "control.motor_mode_normal": {
     "text": "Normal",
     "locales": [
       "de",
       "es",
       "fr",
+      "pt",
       "tr"
     ],
     "reason": "Same spelling in these languages"
@@ -519,6 +539,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -541,6 +562,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -557,6 +579,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr"
     ],
@@ -581,7 +604,8 @@
     "text": "Gateway",
     "locales": [
       "de",
-      "it"
+      "it",
+      "pt"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
   },
@@ -616,6 +640,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "zh"
     ],
@@ -638,6 +663,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -650,7 +676,8 @@
       "cs",
       "de",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Unit, symbol or slot/tool notation shared by these locales"
   },
@@ -663,7 +690,8 @@
       "fr",
       "hu",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Unit, symbol or slot/tool notation shared by these locales"
   },
@@ -696,7 +724,8 @@
       "fr",
       "hu",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
   },
@@ -758,5 +787,29 @@
       "de"
     ],
     "reason": "Same spelling in these languages"
+  },
+  "spools.spoolman_id_value": {
+    "text": "Spoolman #{id}",
+    "locales": [
+      "cs",
+      "de",
+      "es",
+      "fr",
+      "hu",
+      "it",
+      "pl",
+      "pt",
+      "ru",
+      "tr",
+      "zh"
+    ],
+    "reason": "Spoolman is the product name; the rest is a numeric spool identifier, with no English prose to translate. The exact text and each admitted locale are pinned."
+  },
+  "settings.elegooslicer_title": {
+    "text": "ElegooSlicer (experimental)",
+    "locales": [
+      "pt"
+    ],
+    "reason": "ElegooSlicer is the product name; experimental has the same spelling in Portuguese."
   }
 }

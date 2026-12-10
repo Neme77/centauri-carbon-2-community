@@ -482,6 +482,12 @@ static void bk_response(int fd,const char *path,const char *request,const char *
             spools_revision++;
             spools_canvas_seen=0;
         }
+        if(mask&BK_PREFS){
+            /* The restored name is the printer's from now on; what the old name wrote in Spoolman goes. */
+            char old_name[PRINTER_NAME_MAX+1];snprintf(old_name,sizeof(old_name),"%s",printer_name_get());
+            printer_name_load();
+            if(strcmp(old_name,printer_name_get()))spoolman_slot_identity_changed(spoolman_slot_key_of(&spools),old_name);
+        }
         bk_discard();
         plates_reply(fd,200,"{\"restored\":true,\"physical_verification_required\":true}");
         return;
