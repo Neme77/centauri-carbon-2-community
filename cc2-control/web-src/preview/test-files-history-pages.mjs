@@ -188,7 +188,8 @@ try {
   await search.fill('')
   await page.getByRole('button', { name: 'Prototypes', exact: true }).press('Enter')
   await path.locator('[aria-current="location"]').filter({ hasText: /^Prototypes$/ }).waitFor()
-  assert.equal(await path.evaluate(el => el === document.activeElement), true)
+  // The breadcrumb renders before the effect moves focus to it.
+  await path.and(page.locator(':focus')).waitFor()
   await file.click()
   await page.getByRole('heading', { name: deepFile.path, exact: true }).waitFor()
   await up.click()
