@@ -1,13 +1,5 @@
 # Analysis of ELEGOO firmware 2.2.0.3
 
-### Summary
-
-ELEGOO firmware 2.2.0.3 (OTA `02.02.00.03`) raises the version whitelist of the printer daemon from `[02.01.01.00, 99.99.99.99]` to `[02.02.00.00, 99.99.99.99]`. Keys and signatures are unchanged, so signing is not the blocker; the version range check is. A printer on 2.2.0.3 will very likely reject every package whose package-list version is below `02.02.00.00`, including the current community package (`02.01.01.13`) and the downgrade package (`02.01.01.07`).
-
-The proposed way back: ship the same community package, but with a version `>= 02.02.00.00` in `ota-package-list.json`, signed with the existing signing process. There is exactly one marked spot for that in this PR (section "PLACEHOLDER").
-
-This PR contains the complete analysis so you can rebuild the package yourself. It contains no step-by-step instructions and no other code changes.
-
 ### Evidence levels used below
 
 | Level | Meaning |
@@ -70,48 +62,8 @@ A second possible lock (read): `swupdate_cmd.sh` passes `-N $swu_version` to swu
 | Community 4.4.4 | 02.01.01.13 | valid (measured) | below range (read) | rejected (not verified on device) |
 | ELEGOO .13 | 02.01.01.13 | valid (measured) | below range (read) | rejected (not verified on device) |
 | Downgrade 4.4.3 | 02.01.01.07 | valid (measured) | below range (read) | rejected (not verified on device) |
-| Community package repacked with version >= 02.02.00.00 | e.g. 02.02.00.04 | your signing process | inside range (read) | accepted (not verified on device) |
 
-### 6. Proposed way (read, not verified on device)
-
-Build the community stick package as before, but set the `version` in `ota-package-list.json` to at least `02.02.00.00` (sensible: higher than `02.02.00.03`, so it also counts as "newer"), and sign again. The content (community rootfs with SSH) can stay the same. The community firmware then ships its own open whitelist, and up- and downgrade work as before.
-
-### PLACEHOLDER: the one spot to change
-
-**This is the only place in this PR that needs your input.** No other code is changed.
-
-File: `ota-package-list.json` (inside your package build)
-
-Before (current community package):
-
-```json
-{
-  "packages": [ { "file": "<unchanged>", "hash": "<unchanged>" } ],
-  "version": "02.01.01.13",
-  "update_class": "00.00.00.00"
-}
-```
-
-After (placeholder, replace the marked value):
-
-```json
-{
-  "packages": [ { "file": "<unchanged>", "hash": "<unchanged>" } ],
-  "version": "<<< SET >= 02.02.00.04 HERE >>>",
-  "update_class": "00.00.00.00"
-}
-```
-
-One-line diff:
-
-```
--  "version": "02.01.01.13",
-+  "version": "<<< SET >= 02.02.00.04 HERE >>>",
-```
-
-Lower bound from the 2.2.0.3 whitelist is `02.02.00.00`; `02.02.00.04` or higher is suggested so it ranks above `02.02.00.03`. The package must be signed again afterwards.
-
-### 7. Open points: only a real printer can answer these (all not verified on device)
+### 6. Open points: only a real printer can answer these (all not verified on device)
 
 1. Is the boundary inclusive (is `02.02.00.00` itself allowed)? The code reads that way; never seen on a device.
 2. Does the second GUI path (files `ccpro_eeb001_...` -> `swupdate_cmd.sh -i` directly) bypass the whitelist? The strings exist in both GUI versions.
@@ -120,7 +72,7 @@ Lower bound from the 2.2.0.3 whitelist is `02.02.00.00`; `02.02.00.04` or higher
 5. Does the old community partition (the other A/B half) still boot? Switching would need root or UART.
 6. What exactly does the display show when an update is rejected?
 
-### 8. Limits of this analysis
+### 7. Limits of this analysis
 
 - Everything was done on a Mac with the files. No printer was touched.
 - Firmware scripts were read, never executed.
