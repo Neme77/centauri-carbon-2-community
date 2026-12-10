@@ -34,7 +34,7 @@ const PAGES: Page[] = [
 
 // Routes live in the URL hash (#files, #bed/plates, #bed/align, #bed/nozzle): the backend only serves /, so no server change is needed.
 // #camera is the separate camera window opened from the camera card; it is not a menu page.
-export type BedTab = 'mesh' | 'plates' | 'align' | 'nozzle'
+export type BedTab = 'mesh' | 'plates' | 'align' | 'tilt' | 'nozzle'
 export type SettingsTab = 'connection' | 'integrations' | 'appearance' | 'about' | 'updates' | 'backup'
 const SETTINGS_TABS: SettingsTab[] = ['connection', 'integrations', 'appearance', 'about', 'updates', 'backup']
 const route = () => {
@@ -44,7 +44,7 @@ const route = () => {
     // #bed/screws and #bed/align, the two tabs this one replaced, both lead to Bed alignment.
     bed: (p === 'bed' && (sub === 'screws' || sub === 'align')
       ? 'align'
-      : p === 'bed' && (sub === 'plates' || sub === 'nozzle')
+      : p === 'bed' && (sub === 'plates' || sub === 'nozzle' || sub === 'tilt')
         ? sub
         : 'mesh') as BedTab,
     settings: (p === 'settings' && SETTINGS_TABS.includes(sub as SettingsTab) ? sub : 'connection') as SettingsTab,

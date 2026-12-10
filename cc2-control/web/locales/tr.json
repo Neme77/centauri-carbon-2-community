@@ -2102,5 +2102,22 @@
   "bed.lvl_bar_open": "Oturuma git",
   "bed.lvl_header_word": "Seviyeleme",
   "bed.cal_header_word": "Ağ kalibrasyonu",
-  "spools.spoolman_id_value": "Spoolman #{id}"
+  "spools.spoolman_id_value": "Spoolman #{id}",
+  "tilt.tab": "Basit vida eğimi",
+  "tilt.title": "Basit vida eğimi hesabı",
+  "tilt.sub": "Klipper'ın SCREWS_TILT_CALCULATE komutu, tablanın dört vidası için: bir ölçüm, sonra her vida için bir döndürme.",
+  "tilt.bed_temp": "Tabla sıcaklığı (°C)",
+  "tilt.thread": "Vida dişi",
+  "tilt.direction": "Yön",
+  "tilt.direction_none": "İlk vida referanstır",
+  "tilt.direction_cw": "Tüm dönüşler saat yönünde",
+  "tilt.direction_ccw": "Tüm dönüşler saat yönünün tersine",
+  "tilt.run": "SCREWS_TILT_CALCULATE çalıştır",
+  "tilt.run_again": "Yeniden ölç",
+  "tilt.measuring": "Dört vida ölçülüyor…",
+  "tilt.thread_note": "CCW-M4, COSMOS'un Centauri Carbon 2 için kullandığı ayardır. Başka bir diş yönleri tersine çevirir, tıpkı Klipper'daki gibi. Yön seçilmezse sol ön vida referanstır ve döndürülmez.",
+  "tilt.failed": "Ölçüm tamamlanmadı. Nedeni Konsol sayfasında görülür.",
+  "tilt.result": "Sonuç",
+  "tilt.base": "Referans vida",
+  "tilt.read_note": "01:20, 1 tam tur ve turun 20 dakikası demektir. CW ve CCW yukarıdan bakıldığında, vida başı çevrilerek geçerlidir. Çevirdikten sonra yeniden ölç."
 }

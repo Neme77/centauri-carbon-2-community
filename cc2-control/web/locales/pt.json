@@ -2102,5 +2102,22 @@
   "files.no_g_code_in_folder": "Não existem ficheiros G-code nesta pasta.",
   "files.up_one_folder": "Subir uma pasta",
   "files.upload_folder_unavailable": "A pasta de destino não está disponível. Atualize os Ficheiros e escolha novamente uma pasta.",
-  "files.upload_invalid_path": "O caminho de destino ou o nome do ficheiro G-code é inválido ou demasiado longo."
+  "files.upload_invalid_path": "O caminho de destino ou o nome do ficheiro G-code é inválido ou demasiado longo.",
+  "tilt.tab": "Inclinação simples dos parafusos",
+  "tilt.title": "Cálculo simples da inclinação dos parafusos",
+  "tilt.sub": "SCREWS_TILT_CALCULATE do Klipper para os quatro parafusos da mesa: uma medição e depois uma rotação por parafuso.",
+  "tilt.bed_temp": "Temperatura da mesa (°C)",
+  "tilt.thread": "Rosca do parafuso",
+  "tilt.direction": "Sentido",
+  "tilt.direction_none": "O primeiro parafuso é a base",
+  "tilt.direction_cw": "Todas as rotações no sentido horário",
+  "tilt.direction_ccw": "Todas as rotações no sentido anti-horário",
+  "tilt.run": "Executar SCREWS_TILT_CALCULATE",
+  "tilt.run_again": "Medir novamente",
+  "tilt.measuring": "A medir os quatro parafusos…",
+  "tilt.thread_note": "CCW-M4 é a definição que o COSMOS usa para a Centauri Carbon 2. Outra rosca inverte os sentidos, como no Klipper. Sem sentido definido, o parafuso frontal esquerdo é a base e não se roda.",
+  "tilt.failed": "A medição não terminou. A página Console mostra o motivo.",
+  "tilt.result": "Resultado",
+  "tilt.base": "Parafuso base",
+  "tilt.read_note": "01:20 significa 1 volta completa e 20 minutos de volta. CW e CCW vêem-se de cima, rodando a cabeça do parafuso. Depois de rodar, meça novamente."
 }

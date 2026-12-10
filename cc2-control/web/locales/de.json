@@ -2102,5 +2102,22 @@
   "bed.lvl_bar_open": "Zur Sitzung",
   "bed.lvl_header_word": "Nivellierung",
   "bed.cal_header_word": "Mesh-Kalibrierung",
-  "spools.spoolman_id_value": "Spoolman #{id}"
+  "spools.spoolman_id_value": "Spoolman #{id}",
+  "tilt.tab": "Einfache Schraubenneigung",
+  "tilt.title": "Einfache Schraubenneigung berechnen",
+  "tilt.sub": "Klippers SCREWS_TILT_CALCULATE für die vier Bettschrauben: eine Messung, dann eine Drehung pro Schraube.",
+  "tilt.bed_temp": "Betttemperatur (°C)",
+  "tilt.thread": "Schraubengewinde",
+  "tilt.direction": "Richtung",
+  "tilt.direction_none": "Erste Schraube ist die Basis",
+  "tilt.direction_cw": "Alle Drehungen im Uhrzeigersinn",
+  "tilt.direction_ccw": "Alle Drehungen gegen den Uhrzeigersinn",
+  "tilt.run": "SCREWS_TILT_CALCULATE ausführen",
+  "tilt.run_again": "Erneut messen",
+  "tilt.measuring": "Die vier Schrauben werden gemessen…",
+  "tilt.thread_note": "CCW-M4 ist die Einstellung, die COSMOS für die Centauri Carbon 2 verwendet. Ein anderes Gewinde kehrt die Richtungen um, wie in Klipper. Ohne Richtung ist die Schraube vorne links die Basis und wird nicht gedreht.",
+  "tilt.failed": "Die Messung wurde nicht abgeschlossen. Die Seite Konsole zeigt den Grund.",
+  "tilt.result": "Ergebnis",
+  "tilt.base": "Basisschraube",
+  "tilt.read_note": "01:20 bedeutet 1 volle Umdrehung und 20 Minuten einer Umdrehung. CW und CCW gelten von oben gesehen, am Schraubenkopf gedreht. Nach dem Drehen erneut messen."
 }
