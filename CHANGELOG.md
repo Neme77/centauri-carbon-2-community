@@ -14,7 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 This experimental development feature is excluded from the published 1.2.31 packages.
 
-- Bed Levelling: new "Simple screw tilt" tab with **Simple Screw Tilt Calculate**, Klipper's `SCREWS_TILT_CALCULATE` for the four bed screws. One four-corner measurement (the same one as "Measure only (quick)") gives one `adjust CW 01:15` per screw, with Klipper's screw thread table (`CW-M3` to `CCW-M6`, default `CCW-M4` as in COSMOS), the first screw as the base or Klipper's `DIRECTION` (all turns CW or CCW), and the report in Klipper's wording. It sits beside the full Bed alignment tools and changes nothing in them.
+- Bed Levelling: new "Simple screw tilt" tab with **Simple Screw Tilt Calculate**, Klipper's `SCREWS_TILT_CALCULATE` for the four bed screws. One four-corner measurement (the same one as "Measure only (quick)") gives one `adjust CW 01:15` per screw, with Klipper's screw thread table (`CW-M3` to `CCW-M6`, default `CCW-M4` as in COSMOS), the first screw as the base or Klipper's `DIRECTION` (all turns CW or CCW), and the report in Klipper's wording. It sits beside the full Bed alignment tools and changes nothing in them (#493).
 
 ### Changed
 
