@@ -41,6 +41,7 @@
     "test:languages": "node preview/test-polish-czech.mjs",
     "test:hungarian": "node preview/test-hungarian.mjs",
     "test:spanish": "node preview/test-spanish.mjs",
+    "test:portuguese": "node preview/test-portuguese.mjs",
     "test:materials": "node preview/test-material-presets.mjs",
     "test:list-pages": "node preview/test-files-history-pages.mjs",
     "test:file-pictures": "node preview/test-file-pictures.mjs",
