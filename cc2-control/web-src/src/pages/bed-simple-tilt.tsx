@@ -4,12 +4,14 @@ import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/field'
 import { Dot } from '@/components/ui/badge'
 import { Notice } from '@/components/shared'
+import { NumMark } from '@/components/num-mark'
+import { TiltBedMap, TurnIcon } from '@/components/tilt-bed-map'
 import { control, errText, notify, request } from '@/lib/api'
 import { ask } from '@/lib/confirm'
 import { type Key, t, tpl } from '@/lib/i18n'
 import { usePoll } from '@/lib/poll'
 import { tempOk } from '@/lib/plates'
-import { SCREW_KEYS, SCREW_SETTLE_S, screwValues } from '@/lib/screws'
+import { SCREW_CORNERS, SCREW_KEYS, SCREW_SETTLE_S, screwValues } from '@/lib/screws'
 import {
   parseTiltDirection,
   parseTiltThread,
@@ -112,68 +114,74 @@ export const SimpleTilt = () => {
     <>
       <Card>
         <CardHead icon="target" title="tilt.title" sub="tilt.sub" />
-        <div class="grid gap-3 sm:grid-cols-3">
-          <label class="flex flex-col gap-1 text-xs text-muted">
-            {t('tilt.bed_temp')}
-            <Input
-              inputMode="numeric"
-              value={bed}
-              disabled={running}
-              aria-invalid={!tempOk(bed)}
-              onInput={e => {
-                setBed(e.currentTarget.value)
-                ls.set(BED_KEY, e.currentTarget.value)
-              }}
-            />
-          </label>
-          <label class="flex flex-col gap-1 text-xs text-muted">
-            {t('tilt.thread')}
-            <Select
-              value={thread}
-              onChange={e => {
-                const next = parseTiltThread(e.currentTarget.value)
-                setThread(next)
-                ls.set(THREAD_KEY, next)
-              }}
-            >
-              {TILT_THREADS.map(x => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label class="flex flex-col gap-1 text-xs text-muted">
-            {t('tilt.direction')}
-            <Select
-              value={direction}
-              onChange={e => {
-                const next = parseTiltDirection(e.currentTarget.value)
-                setDirection(next)
-                ls.set(DIRECTION_KEY, next)
-              }}
-            >
-              {TILT_DIRECTIONS.map(x => (
-                <option key={x} value={x}>
-                  {t(DIRECTION_LABEL[x])}
-                </option>
-              ))}
-            </Select>
-          </label>
+        <div class="flex flex-col gap-3.5 md:flex-row md:items-start">
+          {/* The drawing shows the numbered screws from the start; after a measurement it shows the turns too. */}
+          <TiltBedMap rows={running ? null : rows} />
+          <div class="min-w-0 flex-1">
+            <div class="grid gap-3 sm:grid-cols-3">
+              <label class="flex flex-col gap-1 text-xs text-muted">
+                {t('tilt.bed_temp')}
+                <Input
+                  inputMode="numeric"
+                  value={bed}
+                  disabled={running}
+                  aria-invalid={!tempOk(bed)}
+                  onInput={e => {
+                    setBed(e.currentTarget.value)
+                    ls.set(BED_KEY, e.currentTarget.value)
+                  }}
+                />
+              </label>
+              <label class="flex flex-col gap-1 text-xs text-muted">
+                {t('tilt.thread')}
+                <Select
+                  value={thread}
+                  onChange={e => {
+                    const next = parseTiltThread(e.currentTarget.value)
+                    setThread(next)
+                    ls.set(THREAD_KEY, next)
+                  }}
+                >
+                  {TILT_THREADS.map(x => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label class="flex flex-col gap-1 text-xs text-muted">
+                {t('tilt.direction')}
+                <Select
+                  value={direction}
+                  onChange={e => {
+                    const next = parseTiltDirection(e.currentTarget.value)
+                    setDirection(next)
+                    ls.set(DIRECTION_KEY, next)
+                  }}
+                >
+                  {TILT_DIRECTIONS.map(x => (
+                    <option key={x} value={x}>
+                      {t(DIRECTION_LABEL[x])}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-2.5">
+              <Button variant="primary" disabled={running || !tempOk(bed)} onClick={() => void start()}>
+                {t(rows ? 'tilt.run_again' : 'tilt.run')}
+              </Button>
+              {running && (
+                <span class="flex items-center gap-2 text-xs text-muted" role="status">
+                  <Dot c="blue" />
+                  {t('tilt.measuring')}
+                </span>
+              )}
+            </div>
+            <Notice>{t('tilt.thread_note')}</Notice>
+            {failed && !running && <Notice>{t('tilt.failed')}</Notice>}
+          </div>
         </div>
-        <div class="mt-3 flex flex-wrap items-center gap-2.5">
-          <Button variant="primary" disabled={running || !tempOk(bed)} onClick={() => void start()}>
-            {t(rows ? 'tilt.run_again' : 'tilt.run')}
-          </Button>
-          {running && (
-            <span class="flex items-center gap-2 text-xs text-muted" role="status">
-              <Dot c="blue" />
-              {t('tilt.measuring')}
-            </span>
-          )}
-        </div>
-        <Notice>{t('tilt.thread_note')}</Notice>
-        {failed && !running && <Notice>{t('tilt.failed')}</Notice>}
       </Card>
       {rows && !running && (
         <Card class="mt-3.5">
@@ -187,8 +195,12 @@ export const SimpleTilt = () => {
                   data-screw={row.base ? 'base' : tiltAdjust(row)}
                   class={cn('rounded-md border bg-field px-3 py-2.5', row.base ? 'border-cyan' : 'border-edge')}
                 >
-                  <div class="text-xs text-muted">{t(label)}</div>
-                  <div class="mt-1 text-lg font-semibold tabular-nums">
+                  <div class="flex items-center gap-2 text-xs text-muted">
+                    <NumMark n={SCREW_CORNERS[index].n} picked={row.base} />
+                    {t(label)}
+                  </div>
+                  <div class="mt-1 flex items-center gap-2 text-lg font-semibold tabular-nums">
+                    {!row.base && (row.turns > 0 || row.minutes > 0) && <TurnIcon row={row} />}
                     {row.base ? t('tilt.base') : tiltAdjust(row)}
                   </div>
                   <div class="text-xs text-muted tabular-nums">z={row.z.toFixed(5)}</div>

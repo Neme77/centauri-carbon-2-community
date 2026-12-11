@@ -2282,5 +2282,6 @@
   "tilt.failed": "Ölçüm tamamlanmadı. Nedeni Konsol sayfasında görülür.",
   "tilt.result": "Sonuç",
   "tilt.base": "Referans vida",
-  "tilt.read_note": "01:20, 1 tam tur ve turun 20 dakikası demektir. CW ve CCW yukarıdan bakıldığında, vida başı çevrilerek geçerlidir. Çevirdikten sonra yeniden ölç."
+  "tilt.read_note": "01:20, 1 tam tur ve turun 20 dakikası demektir. CW ve CCW yukarıdan bakıldığında, vida başı çevrilerek geçerlidir. Çevirdikten sonra yeniden ölç.",
+  "tilt.map_label": "Yukarıdan görülen tabla ve 1-4 arası numaralı dört vida; oklar her vidanın çevrilme yönünü gösterir"
 }

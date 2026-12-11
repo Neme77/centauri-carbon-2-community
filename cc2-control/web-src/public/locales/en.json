@@ -2282,5 +2282,6 @@
   "tilt.failed": "The measurement did not finish. The Console page shows why.",
   "tilt.result": "Result",
   "tilt.base": "Base screw",
-  "tilt.read_note": "01:20 means 1 full turn and 20 minutes of a turn. CW and CCW are seen from above, turning the screw head. Measure again after turning."
+  "tilt.read_note": "01:20 means 1 full turn and 20 minutes of a turn. CW and CCW are seen from above, turning the screw head. Measure again after turning.",
+  "tilt.map_label": "The bed seen from above with the four screws numbered 1 to 4; the arrows show the way to turn each screw"
 }

@@ -2282,5 +2282,6 @@
   "tilt.failed": "Pomiar nie został zakończony. Powód pokazuje strona Konsola.",
   "tilt.result": "Wynik",
   "tilt.base": "Śruba bazowa",
-  "tilt.read_note": "01:20 oznacza 1 pełny obrót i 20 minut obrotu. CW i CCW są widziane z góry, przy obracaniu łba śruby. Po przekręceniu zmierz ponownie."
+  "tilt.read_note": "01:20 oznacza 1 pełny obrót i 20 minut obrotu. CW i CCW są widziane z góry, przy obracaniu łba śruby. Po przekręceniu zmierz ponownie.",
+  "tilt.map_label": "Stół widziany z góry z czterema śrubami ponumerowanymi od 1 do 4; strzałki pokazują kierunek obrotu każdej śruby"
 }
