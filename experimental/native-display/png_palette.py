@@ -95,6 +95,46 @@ def recolor_background(width, height, rgba, entry):
     return pixels
 
 
+# The .13 control page draws its cells, keypad, panels and buttons from a second
+# resource set (ctl_*_WxH) in four neutral greys. Each grey becomes the theme
+# colour of the same role; antialiased greys between them follow the same line,
+# and from light grey up (icons, text) every pixel stays as it is. Green
+# accents become the theme cyan with their own brightness. Every other pixel
+# (orange heat glyphs, illustrations, alpha) is unchanged.
+GREY_RAMP = (
+    (0, (6, 8, 12)),
+    (31, (14, 18, 26)),     # page and panels (stock 30,30,32)
+    (47, (23, 30, 41)),     # cards (stock 47,48,47)
+    (56, (28, 37, 50)),     # tracks and tips (stock 56,56,55)
+    (60, (32, 44, 60)),     # keys and active cells (stock 60,62,59)
+    (80, (42, 53, 69)),     # raised buttons (stock 80,80,80)
+    (140, (140, 140, 140)),
+)
+
+
+def grey_ramp_pixel(r, g, b):
+    if max(r, g, b) - min(r, g, b) <= 8:
+        level = (r + g + b) / 3
+        if level >= GREY_RAMP[-1][0]:
+            return r, g, b
+        for (l0, c0), (l1, c1) in zip(GREY_RAMP, GREY_RAMP[1:]):
+            if level <= l1:
+                t = (level - l0) / (l1 - l0)
+                return tuple(int(round(a + (b2 - a) * t)) for a, b2 in zip(c0, c1))
+    if g > r * 1.3 and g > b * 1.3:
+        k = min(1.0, g / 175)
+        return tuple(min(255, int(round(c * k))) for c in (126, 234, 216))
+    return r, g, b
+
+
+def grey_ramp(rgba):
+    pixels = bytearray(rgba)
+    for i in range(0, len(pixels), 4):
+        if pixels[i+3]:
+            pixels[i:i+3] = bytes(grey_ramp_pixel(*pixels[i:i+3]))
+    return pixels
+
+
 def recolor(data, entry):
     # Check exact owner-supplied bytes before decoding any resource.
     if hashlib.sha256(data).hexdigest()!=entry['baseline_sha256']:
@@ -105,6 +145,8 @@ def recolor(data, entry):
     operation = entry.get('operation', 'green_glyph')
     if operation == 'background':
         pixels = recolor_background(width, height, rgba, entry)
+    elif operation == 'grey_ramp':
+        pixels = grey_ramp(rgba)
     elif operation == 'green_glyph':
         pixels=bytearray(rgba)
         for i in range(0,len(pixels),4):

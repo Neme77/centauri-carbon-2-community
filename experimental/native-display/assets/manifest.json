@@ -2580,6 +2580,24 @@
       "sha256": "23c3dc327bae2bae410dffa39d5600ca62b6cd3f26f42f4ea3236febd9165a7e",
       "width": 64,
       "height": 30
+    },
+    {
+      "name": "ctrl_fan_illustration_fan_detail_model.png",
+      "sha256": "bd2a45bfa490354beed114a2c918859d1f671fc9dc9059b4d04aa10ef68192c0",
+      "width": 348,
+      "height": 196
+    },
+    {
+      "name": "ctrl_fan_illustration_fan_detail_aux.png",
+      "sha256": "63ddf1f15c71e5fef01c10c90cc03847683b499520fdbfcc9502ec38915a8b9c",
+      "width": 417,
+      "height": 374
+    },
+    {
+      "name": "ctrl_fan_illustration_fan_detail_out.png",
+      "sha256": "de795a8f07a2c2472a65ead3e2302a0b0d7123424f66dc883ed92ebaf8bf70ca",
+      "width": 353,
+      "height": 199
     }
   ]
 }

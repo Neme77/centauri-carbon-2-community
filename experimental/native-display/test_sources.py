@@ -7,9 +7,10 @@ import struct
 import unittest
 
 import patch
-from png_palette import decode, encode, recolor
+from png_palette import decode, encode, grey_ramp_pixel, recolor
 
 HERE = Path(__file__).resolve().parent
+FAN_DETAIL_DRAWINGS = {f'ctrl_fan_illustration_fan_detail_{k}.png' for k in ('model', 'aux', 'out')}
 
 
 class Sources(unittest.TestCase):
@@ -46,11 +47,14 @@ class Sources(unittest.TestCase):
 
     def test_authored_artwork_integrity(self):
         assets = json.loads((HERE / "assets/manifest.json").read_text())["assets"]
-        self.assertEqual(len(assets), 430)
+        self.assertEqual(len(assets), 433)
         for entry in assets:
             name = entry["name"]
             self.assertEqual(Path(name).name, name)
-            self.assertNotIn("illustration", name)
+            # Vendor illustrations stay original, except the three fan photographs
+            # of the detail popups, which are replaced by authored line drawings.
+            if name not in FAN_DETAIL_DRAWINGS:
+                self.assertNotIn("illustration", name)
             data = (HERE / "assets/png" / name).read_bytes()
             self.assertEqual(hashlib.sha256(data).hexdigest(), entry["sha256"])
             width, height, _ = decode(data)
@@ -117,6 +121,37 @@ class Sources(unittest.TestCase):
             self.assertEqual(upgrade['images/'+name], entry['baseline_sha256'])
             self.assertGreater(entry['background_pixels'], 0)
             self.assertLessEqual(entry['background_pixels'], entry['width']*entry['height'])
+
+    def test_grey_ramp_maps_the_four_stock_greys_and_keeps_everything_else(self):
+        # The four greys of the .13 control set become the theme colours of the same role.
+        self.assertEqual(grey_ramp_pixel(30, 30, 32), (14, 18, 26))
+        self.assertEqual(grey_ramp_pixel(47, 48, 47), (23, 30, 41))
+        self.assertEqual(grey_ramp_pixel(60, 62, 59), (32, 44, 60))
+        self.assertEqual(grey_ramp_pixel(80, 80, 80), (42, 53, 69))
+        # Light greys and white (icons, digits) and orange heat glyphs are untouched.
+        for pixel in ((255, 255, 255), (211, 211, 211), (162, 162, 163), (255, 102, 0)):
+            self.assertEqual(grey_ramp_pixel(*pixel), pixel)
+        # Green accents become the theme cyan; the stock bright green is full cyan.
+        self.assertEqual(grey_ramp_pixel(76, 175, 80), (126, 234, 216))
+        r, g, b = grey_ramp_pixel(20, 60, 22)
+        self.assertTrue(g > r and g > b and g < 234)
+
+    def test_control_page_set_is_recoloured_and_pinned(self):
+        entries = json.loads((HERE / 'recolor-plan.json').read_text())['assets']
+        ramp = {e['name']: e for e in entries if e.get('operation') == 'grey_ramp'}
+        self.assertEqual(len(ramp), 68)
+        self.assertTrue(all(name.startswith('ctl_') for name in ramp))
+        pins = {name: (old, new) for old, new, name in
+                (line.split() for line in (HERE / 'baseline-pins.txt').read_text().splitlines())}
+        upgrade = json.loads((HERE / 'upgrade-pins.json').read_text())
+        for name, entry in ramp.items():
+            self.assertEqual(pins['images/'+name][0], entry['baseline_sha256'])
+            self.assertEqual(upgrade['images/'+name], entry['baseline_sha256'])
+        manifest = {e['name']: e for e in json.loads((HERE / 'assets/manifest.json').read_text())['assets']}
+        for name in FAN_DETAIL_DRAWINGS:
+            self.assertEqual(pins['images/'+name][1], manifest[name]['sha256'])
+            self.assertIn('images/'+name, upgrade)
+            self.assertNotIn(name, {e['name'] for e in entries})
 
 
 if __name__ == "__main__":
