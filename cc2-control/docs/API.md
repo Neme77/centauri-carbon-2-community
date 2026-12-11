@@ -124,8 +124,10 @@ clock with it, only when all of these hold:
 
 - the printer clock is before 2026-01-01 UTC, a date this code cannot have been built before. A clock that NTP or a
   browser has already set is never moved, forwards or backwards, so the clock is set at most once per boot;
-- the time sent is from 2026-01-01 UTC to 40 years later;
-- the printer service reports idle within 15 s and no session of CC2 Control is running. The refusals every other
+- the time sent is from 2026-01-01 UTC to 40 years later, and no later than the system clock can hold: the printer
+  is built with a 32-bit `time_t`, which ends on 2038-01-19 03:14:07 UTC;
+- the printer service reports idle within 15 s, no session of CC2 Control is running and no screw adjustment is under
+  way (a screw session, a quick screw measurement, its bed hold time or the heaters-off that ends a session). The refusals every other
   `POST` gets during maintenance, an application update or a calibration come first.
 
 | Answer | Meaning |

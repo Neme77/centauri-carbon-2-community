@@ -50,6 +50,11 @@ int main(void) {
     assert(clock_sync_decide(120, browser) == CLOCK_SYNC_IMPLAUSIBLE);
     assert(clock_sync_decide(120, -1) == CLOCK_SYNC_IMPLAUSIBLE);
     assert(clock_sync_decide(120, (CLOCK_SYNC_FLOOR + CLOCK_SYNC_SPAN + 1) * 1000) == CLOCK_SYNC_IMPLAUSIBLE);
+    /* A 32-bit time_t (the printer's ARM build) ends on 2038-01-19 03:14:07 UTC: a later time would wrap to 1901. */
+    assert(clock_sync_decide_within(120, 2147483647000LL, 2147483647LL) == CLOCK_SYNC_SET);
+    assert(clock_sync_decide_within(120, 2147483648000LL, 2147483647LL) == CLOCK_SYNC_IMPLAUSIBLE);
+    assert(clock_sync_decide_within(120, 2524608000000LL, 2147483647LL) == CLOCK_SYNC_IMPLAUSIBLE); /* 2050 */
+    assert(CLOCK_SYNC_TIME_MAX == (sizeof(time_t) >= 8 ? CLOCK_SYNC_FLOOR + CLOCK_SYNC_SPAN : 2147483647LL));
 
     /* The body: decimal milliseconds and white space only. */
     assert(clock_sync_parse("1796947200456", strlen("1796947200456")) == today);
@@ -91,6 +96,33 @@ int main(void) {
     mqtt.connected = 0;
     assert(ask("1796947200456", &mqtt, &console) == 409 && fake_set_ms == -1);
     mqtt.connected = 1;
+    /* Screw adjustment: the printer reports idle between measurements, but the clock waits. */
+    screws_soak.stage = SOAK_SOAKING; /* bed hold time before a screw measurement */
+    assert(ask("1796947200456", &mqtt, &console) == 409 && fake_set_ms == -1);
+    screws_soak.stage = SOAK_IDLE;
+    char script[4096], why[256];
+    mqtt.have_position = 1;
+    strcpy(mqtt.homed_axes, "xyz");
+    assert(control_build_script("screws:measure", &mqtt, script, sizeof(script), why, sizeof(why)));
+    control_screws_note_quick(1); /* a quick four-corner measurement is queued */
+    assert(control_screws_measuring());
+    assert(ask("1796947200456", &mqtt, &console) == 409 && fake_set_ms == -1);
+    control_screws_note_job(1);
+    (void)control_screws_tick(&mqtt, 1, 1, 1, 0, time(NULL));
+    control_screws_job job;
+    (void)control_screws_take_finished(&job);
+    assert(!control_screws_measuring());
+    control_screws_heaters_off_sent();
+    assert(control_build_script("screws:tram:start", &mqtt, script, sizeof(script), why, sizeof(why)));
+    control_screws_note_action("screws:tram:start");
+    control_screws_note_job(2);
+    (void)control_screws_tick(&mqtt, 1, 1, 2, 0, time(NULL));
+    assert(control_screws_take_finished(&job) && control_screws_session_active()); /* a screw session is open */
+    assert(ask("1796947200456", &mqtt, &console) == 409 && fake_set_ms == -1);
+    assert(control_build_script("screws:tram:end", &mqtt, script, sizeof(script), why, sizeof(why)));
+    control_screws_note_action("screws:tram:end");
+    control_screws_heaters_off_sent();
+    assert(!control_screws_session_active() && !control_screws_measuring() && !control_screws_heaters_off_pending());
     /* The system refuses. */
     fake_set_fails = 1;
     assert(ask("1796947200456", &mqtt, &console) == 500 && fake_set_ms == -1);
