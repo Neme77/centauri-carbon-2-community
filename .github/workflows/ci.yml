@@ -349,6 +349,12 @@ jobs:
         run: |
           g++ -std=c++11 -O0 -g -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover=all experimental/combined-test/reactor/bridge_test.cpp -o /tmp/cc2-reactor-bridge
           /tmp/cc2-reactor-bridge
+      - name: Reactor bridge of the qualified firmware port (ASan/UBSan, both profiles)
+        run: |
+          g++ -std=c++11 -O0 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all experimental/firmware-port/reactor/bridge_test.cpp -o /tmp/cc2-fw-bridge-07
+          /tmp/cc2-fw-bridge-07
+          g++ -std=c++11 -O0 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all -DCC2_REACTOR_STOCK13 experimental/firmware-port/reactor/bridge_test.cpp -o /tmp/cc2-fw-bridge-13
+          /tmp/cc2-fw-bridge-13
       - name: Installer and archive simulations
         run: |
           python3 experimental/combined-test/test_installer.py
