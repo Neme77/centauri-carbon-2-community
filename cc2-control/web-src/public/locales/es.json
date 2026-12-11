@@ -2282,5 +2282,6 @@
   "tilt.failed": "La medición no terminó. La página Consola muestra el motivo.",
   "tilt.result": "Resultado",
   "tilt.base": "Tornillo base",
-  "tilt.read_note": "01:20 significa 1 vuelta completa y 20 minutos de vuelta. CW y CCW se ven desde arriba, girando la cabeza del tornillo. Tras girar, mide de nuevo."
+  "tilt.read_note": "01:20 significa 1 vuelta completa y 20 minutos de vuelta. CW y CCW se ven desde arriba, girando la cabeza del tornillo. Tras girar, mide de nuevo.",
+  "tilt.map_label": "La cama vista desde arriba con los cuatro tornillos numerados del 1 al 4; las flechas indican el sentido de giro de cada tornillo"
 }

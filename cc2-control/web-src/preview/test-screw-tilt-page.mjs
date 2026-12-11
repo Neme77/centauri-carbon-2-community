@@ -52,6 +52,13 @@ try {
   await page.goto(`${origin}/#bed/tilt`)
   await page.getByRole('heading', { name: 'Simple Screw Tilt Calculate' }).waitFor()
   assert.equal(await page.getByTestId('tilt-grid').count(), 0, 'no result before a measurement')
+  // The drawing of the bed is there from the start: four numbered screws at their real places, nothing to turn yet.
+  const map = page.getByTestId('tilt-bed-map')
+  assert.equal(await map.isVisible(), true, 'the bed drawing shows before a measurement')
+  assert.deepEqual(await map.locator('[data-screw-map] > text').allTextContents(), ['1', '2', '3', '4'])
+  assert.equal(await map.locator('[data-screw-map] path').count(), 0, 'no arrows before a measurement')
+  const box = await map.locator('svg').boundingBox()
+  assert.ok(Math.abs(box.width - box.height) < 1, 'the 256 x 256 mm bed is drawn square')
 
   // A bed temperature outside 30 to 110 locks the button.
   const run = page.getByRole('button', { name: 'Run SCREWS_TILT_CALCULATE' })
@@ -72,6 +79,19 @@ try {
   assert.equal(await adjust('Front right'), 'CW 00:09')
   assert.equal(await adjust('Back right'), 'CCW 00:00')
   assert.equal(await adjust('Back left'), 'CCW 00:03')
+  // The drawing gets the same turns: an arrow on each screw to turn, mirrored for CCW, none on the base screw.
+  const onMap = id => map.locator(`[data-screw-map="${id}"]`)
+  assert.equal(await onMap('FL').getAttribute('data-screw-turn'), 'base')
+  assert.equal(await onMap('FL').locator('path').count(), 0, 'the base screw has no arrow')
+  assert.equal(await onMap('FR').getAttribute('data-screw-turn'), 'CW 00:09')
+  assert.equal(await onMap('FR').locator('path').count(), 1)
+  assert.doesNotMatch((await onMap('FR').locator('g').getAttribute('transform')) ?? '', /scale/, 'CW is not mirrored')
+  assert.equal(await onMap('RL').getAttribute('data-screw-turn'), 'CCW 00:03')
+  assert.match((await onMap('RL').locator('g').getAttribute('transform')) ?? '', /scale\(-1 1\)/, 'CCW is the mirror image')
+  // A "00:00" turn is nothing to turn: no arrow on the drawing or in the tile.
+  assert.equal(await onMap('RR').locator('path').count(), 0)
+  assert.equal(await tile('Back right').locator('[data-turn]').count(), 0)
+  assert.equal(await tile('Front right').locator('[data-turn="CW"]').count(), 1)
   const report = await page.getByTestId('tilt-report').innerText()
   assert.match(report, /front right screw : x=227\.2, y=25\.9, z=0\.00000 : adjust CW 00:09/)
   assert.equal(await page.getByRole('button', { name: 'Measure again' }).isVisible(), true, 'the button now measures again')

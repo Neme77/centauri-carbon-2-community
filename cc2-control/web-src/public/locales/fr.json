@@ -2282,5 +2282,6 @@
   "tilt.failed": "La mesure ne s'est pas terminée. La page Console en donne la raison.",
   "tilt.result": "Résultat",
   "tilt.base": "Vis de base",
-  "tilt.read_note": "01:20 signifie 1 tour complet et 20 minutes de tour. CW et CCW se lisent vus de dessus, en tournant la tête de la vis. Mesurez à nouveau après avoir tourné."
+  "tilt.read_note": "01:20 signifie 1 tour complet et 20 minutes de tour. CW et CCW se lisent vus de dessus, en tournant la tête de la vis. Mesurez à nouveau après avoir tourné.",
+  "tilt.map_label": "Le plateau vu de dessus avec les quatre vis numérotées de 1 à 4 ; les flèches indiquent le sens de rotation de chaque vis"
 }

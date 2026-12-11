@@ -2282,5 +2282,6 @@
   "tilt.failed": "A mérés nem fejeződött be. Az ok a Konzol oldalon látható.",
   "tilt.result": "Eredmény",
   "tilt.base": "Alapcsavar",
-  "tilt.read_note": "A 01:20 jelentése: 1 teljes fordulat és a fordulat 20 perce. A CW és a CCW felülről nézve értendő, a csavarfejet forgatva. Fordítás után mérj újra."
+  "tilt.read_note": "A 01:20 jelentése: 1 teljes fordulat és a fordulat 20 perce. A CW és a CCW felülről nézve értendő, a csavarfejet forgatva. Fordítás után mérj újra.",
+  "tilt.map_label": "A tárgyasztal felülnézetből, a négy csavar 1-től 4-ig számozva; a nyilak mutatják az egyes csavarok forgatási irányát"
 }
