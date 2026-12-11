@@ -16,6 +16,13 @@ HERE = Path(__file__).resolve().parent
 sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+ABSENT='0'*64
+
+
+def state(path):
+    return path.read_bytes() if path.exists() or path.is_symlink() else None
+
+
 def fixture(root, scenario):
     base, gui, images = root/'component', root/'native/gui', root/'images/theme_default'
     for p in (base, gui.parent, images, root/'etc/init.d', root/'etc/rc.d', root/'proc/123', root/'bin', root/'fb'):
@@ -33,8 +40,11 @@ def fixture(root, scenario):
         p=images/name;p.write_bytes(('ORIGINAL '+name).encode());p.chmod(0o644)
         (base/'images'/name).write_bytes(('NEW '+name).encode());(base/'images'/name).chmod(0o644)
         originals['images/'+name]=p
+    # 3.png: missing from the stock set and added by the refresh (pinned before = 64 zeros).
+    (base/'images/3.png').write_bytes(b'NEW 3.png');(base/'images/3.png').chmod(0o644)
+    originals['images/3.png']=images/'3.png'
     (base/'pins.sh').write_text(f"GUI_SHA={sha(gui)}\nINIT_SHA={sha(init)}\n")
-    (base/'file-pins.txt').write_text(''.join(f'{sha(p)} {sha(base/name)} {name}\n' for name,p in originals.items()))
+    (base/'file-pins.txt').write_text(''.join(f'{sha(p) if p.exists() else ABSENT} {sha(base/name)} {name}\n' for name,p in originals.items()))
     shutil.copyfile(HERE/'thermal.awk',base/'thermal.awk')
     script=(HERE/'manage.sh').read_text()
     for old,new in [('BASE=/opt/usr/cc2-native-display','BASE='+shlex.quote(str(base))),
@@ -68,6 +78,7 @@ def fixture(root, scenario):
     if scenario=='update-busy':update['busy']=True
     if scenario=='foreign-gui':gui.write_bytes(b'FOREIGN GUI')
     if scenario=='foreign-image':(images/'1.png').write_bytes(b'FOREIGN IMAGE')
+    if scenario=='foreign-new':(images/'3.png').write_bytes(b'FOREIGN NEW FILE')
     if scenario=='preload':(proc/'environ').write_bytes(b'LD_PRELOAD=/foreign.so\0')
     for name,value in [('printer',printer),('uds',uds),('manager',manager),('update',update)]:
         (root/(name+'.json')).write_text(json.dumps(value,separators=(',',':'))+'\n')
@@ -86,8 +97,9 @@ def fixture(root, scenario):
 *api/network/manager*) cat {shlex.quote(str(root/'manager.json'))};;
 *api/app-update/status*) cat {shlex.quote(str(root/'update.json'))};;
 *) exit 2;; esac''')
-    if scenario=='copy-failure':
-        command('cp',f'''case "$*" in *'/2.png.cc2-native-display-'*)
+    if scenario in ('copy-failure','copy-failure-new'):
+        failing='3.png' if scenario=='copy-failure-new' else '2.png'
+        command('cp',f'''case "$*" in *'/{failing}.cc2-native-display-'*)
 if [ ! -f {shlex.quote(str(root/'failed-once'))} ];then touch {shlex.quote(str(root/'failed-once'))};exit 1;fi;;esac
 exec /bin/cp "$@"''')
     if scenario=='stalled-http':command('wget','exec /bin/sleep 30')
@@ -95,7 +107,7 @@ exec /bin/cp "$@"''')
     if scenario=='bad-geometry':(root/'fb/modes').write_text('U:480x272p-60\n')
     if scenario=='damaged-payload':(base/'images/1.png').write_bytes(b'TAMPER')
     env=dict(os.environ,PATH=str(commands)+':'+os.environ['PATH'])
-    before={name:p.read_bytes() for name,p in originals.items()}
+    before={name:state(p) for name,p in originals.items()}
     return base,gui,images,init,link,originals,before,env
 
 
@@ -107,7 +119,8 @@ def run():
         assert syntax.returncode==0,syntax.stderr
         for scenario in ('non-root','check','success','retained-complete','copy-failure','hot','heating','printing',
                          'active-session','network-pending','update-busy','foreign-gui','foreign-image',
-                         'preload','symlink-image','bad-geometry','damaged-payload','stalled-http'):
+                         'preload','symlink-image','bad-geometry','damaged-payload','stalled-http',
+                         'foreign-new','copy-failure-new'):
             with tempfile.TemporaryDirectory(prefix='cc2 native display ') as tmp:
                 root=Path(tmp);base,gui,images,init,link,originals,before,env=fixture(root,scenario)
                 action='check' if scenario=='check' else 'install'
@@ -117,6 +130,7 @@ def run():
                 assert init.read_text()=='UNCHANGED NATIVE STARTUP\n' and link.readlink()==Path('../init.d/printer')
                 if scenario in ('success','retained-complete'):
                     assert all(p.read_bytes()==(base/name).read_bytes() for name,p in originals.items())
+                    assert (images/'3.png').read_bytes()==b'NEW 3.png', 'install adds the missing file'
                     # Foreign edits after installation must never be overwritten.
                     (images/'1.png').write_bytes(b'FOREIGN AFTER INSTALL')
                     refused=subprocess.run([*shell,str(base/'manage.sh'),'restore'],env=env,capture_output=True,text=True,timeout=30)
@@ -127,12 +141,15 @@ def run():
                     (base/'images/1.png').write_bytes(b'DAMAGED UNUSED PAYLOAD')
                     restored=subprocess.run([*shell,str(base/'manage.sh'),'restore'],env=env,capture_output=True,text=True,timeout=30)
                     assert restored.returncode==0,(restored.stdout,restored.stderr)
-                    assert all(p.read_bytes()==before[name] for name,p in originals.items())
+                    assert all(state(p)==before[name] for name,p in originals.items())
+                    assert not (images/'3.png').exists(), 'restore removes the added file'
                     assert list((base/'state').glob('backup-*')), 'Original backup must remain'
                 else:
-                    assert all(p.read_bytes()==before[name] for name,p in originals.items()),scenario
+                    assert all(state(p)==before[name] for name,p in originals.items()),scenario
+                    if scenario=='foreign-new':assert (images/'3.png').read_bytes()==b'FOREIGN NEW FILE'
+                    elif scenario!='symlink-image':assert not (images/'3.png').exists(),scenario
                 if scenario=='non-root':assert 'STOP: root_required' in result.stderr
-                if scenario=='copy-failure':assert 'ROLLBACK PASSED' in result.stderr
+                if scenario in ('copy-failure','copy-failure-new'):assert 'ROLLBACK PASSED' in result.stderr
                 assert not (base/'state/lock').exists()
                 print('PASS',shell,scenario,flush=True)
     print('PASS: native disk installer/restore on dash and BusyBox; guards, rollback, exact recovery, foreign edit/symlink refusal; no printer or vendor executable accessed')

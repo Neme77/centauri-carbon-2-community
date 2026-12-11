@@ -47,7 +47,7 @@ class Sources(unittest.TestCase):
 
     def test_authored_artwork_integrity(self):
         assets = json.loads((HERE / "assets/manifest.json").read_text())["assets"]
-        self.assertEqual(len(assets), 433)
+        self.assertEqual(len(assets), 434)
         for entry in assets:
             name = entry["name"]
             self.assertEqual(Path(name).name, name)
@@ -152,6 +152,18 @@ class Sources(unittest.TestCase):
             self.assertEqual(pins['images/'+name][1], manifest[name]['sha256'])
             self.assertIn('images/'+name, upgrade)
             self.assertNotIn(name, {e['name'] for e in entries})
+
+    def test_added_resource_is_authored_and_absent_in_stock(self):
+        pins = {name: (old, new) for old, new, name in
+                (line.split() for line in (HERE / 'baseline-pins.txt').read_text().splitlines())}
+        added = {name for name, (old, _) in pins.items() if old == '0' * 64}
+        self.assertEqual(added, {'images/ctl_box_temp_64x55.png'})
+        manifest = {e['name']: e for e in json.loads((HERE / 'assets/manifest.json').read_text())['assets']}
+        entry = manifest['ctl_box_temp_64x55.png']
+        self.assertEqual(pins['images/ctl_box_temp_64x55.png'][1], entry['sha256'])
+        self.assertEqual((entry['width'], entry['height']), (64, 55))
+        upgrade = json.loads((HERE / 'upgrade-pins.json').read_text())
+        self.assertEqual(upgrade['images/ctl_box_temp_64x55.png'], '0' * 64)
 
 
 if __name__ == "__main__":

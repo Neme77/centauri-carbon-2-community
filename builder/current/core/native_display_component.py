@@ -28,6 +28,9 @@ PRESERVED = {
     'images/home_menu_illustration_printer_light_on.png':
         '32d03b7b46acc68f5e0e0dedfb5930a8f091d44cc185c4036477d89f9e076ffb',
 }
+# A pinned 'before' of 64 zeros: the stock image set lacks the file and the
+# presentation adds it (a resource the native GUI names but the image omits).
+ABSENT = '0' * 64
 
 
 def output_matches(name, data, expected):
@@ -77,7 +80,7 @@ def pins():
     return result
 
 
-def target(root, name):
+def target(root, name, missing_ok=False):
     relative = ('opt/bin/ec-eeb001-gui' if name == 'gui/ec-eeb001-gui'
                 else 'opt/inst/images/theme_default/' + PurePosixPath(name).name)
     path = root / relative
@@ -86,9 +89,16 @@ def target(root, name):
             break
         if parent.is_symlink():
             raise RuntimeError('Symlink in native display firmware target')
+    if missing_ok and not path.exists() and not path.is_symlink():
+        return path
     if not path.is_file():
         raise RuntimeError('Missing native display firmware resource: ' + name)
     return path
+
+
+def current(root, name):
+    path = target(root, name, missing_ok=True)
+    return ABSENT if not path.exists() else sha(path.read_bytes())
 
 
 def audit(root):
@@ -137,7 +147,7 @@ def install_images(root):
     expected = {name: digests for name, digests in pins().items()
                 if name.startswith('images/')}
     for name, (before, _) in expected.items():
-        if sha(target(root, name).read_bytes()) != before:
+        if current(root, name) != before:
             raise RuntimeError('Unsupported native display firmware baseline: ' + name)
     sys.path.insert(0, str(SOURCE))
     try:
@@ -151,7 +161,7 @@ def install_images(root):
         if not output_matches(name, data, expected[name][1]):
             raise RuntimeError('Generated native display identity differs: ' + name)
     for name, data in changes.items():
-        path = target(root, name)
+        path = target(root, name, missing_ok=expected[name][0] == ABSENT)
         path.write_bytes(data)
         path.chmod(0o644)
     audit_images(root)
@@ -162,7 +172,7 @@ def install(root):
     expected = pins()
     # Validate the complete source set before changing any extracted file.
     for name, (before, _after) in expected.items():
-        if sha(target(root, name).read_bytes()) != before:
+        if current(root, name) != before:
             raise RuntimeError('Unsupported native display firmware baseline: ' + name)
     with tempfile.TemporaryDirectory(prefix='cc2-native-display-') as temporary:
         output = Path(temporary) / 'component.tar.gz'
@@ -195,7 +205,7 @@ def install(root):
         if sha(changes[gui]) != GUI_SHA256:
             raise RuntimeError('Unexpected native display with thumbnail patch')
         for name, data in changes.items():
-            path = target(root, name)
+            path = target(root, name, missing_ok=expected[name][0] == ABSENT)
             path.write_bytes(data)
             path.chmod(0o755 if name.startswith('gui/') else 0o644)
     audit(root)

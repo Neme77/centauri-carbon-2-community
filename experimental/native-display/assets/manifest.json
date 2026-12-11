@@ -2598,6 +2598,12 @@
       "sha256": "de795a8f07a2c2472a65ead3e2302a0b0d7123424f66dc883ed92ebaf8bf70ca",
       "width": 353,
       "height": 199
+    },
+    {
+      "name": "ctl_box_temp_64x55.png",
+      "sha256": "ae13a6d0c354cfa6317284075f01fc9cd0115e515d7f455235e9c89b5f09b423",
+      "width": 64,
+      "height": 55
     }
   ]
 }

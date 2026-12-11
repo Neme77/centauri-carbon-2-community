@@ -448,19 +448,19 @@ REACTOR_HELPER_SHA256='6f503bf0aa116c5478f38b3805fb9a148206e277b9ba07f82f894f676
 CAMERA_HELPER_SHA256='4b79c897a5f83910681a5eaac10c4c58296939bdc7bee6683c604df70b154c40'
 INTEGRATION_HELPERS = {
  'connections_component.py': 'a92320c1f86be88e71c741c23111f31991603868f1cf3bb453c22cd3ae7bdcfa',
- 'native_display_component.py': '2c9a271b02af60bcb0751f192db5607c950649bf7bac7e948c39ebca5acb1647',
+ 'native_display_component.py': '901695ca5b9d150ecfdb03acab7739e55a56976dbed71d6748f7149a8e6056d4',
  'resource_update.py': '672f1b369e31723a52f79e24e55e58c31ff3185ec763c14394d78c65ddd789e1',
 }
 INTEGRATION_INPUTS = {
  'experimental/native-display/package.py': 'b75ee7d630ed35379dab70e2d8dc1b95ef67826b44a0d97327bae0a0d0465a79',
  'experimental/native-display/patch.py': '678b7ab79ce4c068128e2784c09bf6bda044e13be930486da70b10dcce5ac919',
  'experimental/native-display/patch-plan.json': 'ade9b489f067dc3e1eaab3cbff99144a27304975087b077d3e0d9748d55e7ab5',
- 'experimental/native-display/baseline-pins.txt': 'e1d41976a9f7467fad07b18fa7e9f0aa724083076778fc04bddfa7c2e6a63ad5',
+ 'experimental/native-display/baseline-pins.txt': '3cb2ffafcd3fe8ab357d46e029ca5e9e0029a70e8cd0a497c5803eae0c684385',
  'experimental/native-display/png_palette.py': '20e9285e58ff69ce87793f2c1132c3b16ae16be635ff35f08bb0c137809ef27c',
  'experimental/native-display/recolor-plan.json': '41af1be8ff87b009a10183f69f7b98ba74a7114f82fdef4b6ca25287d31c653f',
  'experimental/native-display/elf_layout.py': '9d1c016043f5a29133b7285c128d986e1c933281b89818df0b93c6b883dc3a82',
- 'experimental/native-display/assets/manifest.json': '96204458f015026b7d0594fc6d9950d69af232561f8d990b555d659ed7bf476c',
- 'experimental/native-display/manage.sh': '081f50e94bfe8ff5aff8894364f7bfb81d03ba6041fd4d85441db60d113ee0d0',
+ 'experimental/native-display/assets/manifest.json': 'b80464f1410900d73fd9c3e53862e109f607a6afed2d2415be323ca73353c3ba',
+ 'experimental/native-display/manage.sh': '7aa5b31a4c8d2077a0ed0952e05abcaaa8e4d080fe2da05ea98339d374b12188',
  'experimental/native-display/thermal.awk': '1cb4534a5c6b447cfd8dd963c125614115effeb4d469b61e0eb0f50469f2d749',
  'experimental/native-display/LICENSE-LUCIDE.txt': '6fc5b7332939dd5c61af3a5f97450f7bc05d4a396dd0bc21ac341716b3b05096',
  'builder/current/components/connections/firmware-seed.sh': 'fe9f93e04145fdfb9b656a8316d36eb38102cfcf0dfb51c18d6136c4515e38b0',
