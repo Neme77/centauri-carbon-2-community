@@ -6321,6 +6321,7 @@ static void motor_mode_tick(const mqtt_client *mqtt,console_state *console){
 
 static int installer_native_status(int canvas_only);
 #include "app_updates.h"
+#include "clock_sync.h"
 #include "app_update_catalog.h"
 #include "bed_drying.h"
 #include "nozzle_expansion.h"
@@ -6679,6 +6680,8 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         orca_pending_clear_response(fd,body,body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/version")==0) {
         orca_version_response(fd);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/clock")==0) {
+        clock_sync_response(fd, mqtt, console, body, body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/health")==0) {
         health_response(fd, mqtt);
     } else if (strcmp(method,"GET")==0 && (strcmp(path,"/api/v1/system/info")==0 || strcmp(path,"/api/system/capabilities")==0)) {

@@ -115,6 +115,32 @@ one included; a correct code resets the count. The count and the lock are the on
 the backup import), so a wrong code sent here counts against them. The route needs `X-CC2-Request: 1` like every
 other `POST`. See [REMEMBER_LAN.md](REMEMBER_LAN.md) for how the page uses it.
 
+## Printer clock from the browser
+
+Without internet the printer gets no time (no NTP, no battery clock) and starts at 1970 on every boot; files
+uploaded or imported then get a 1970 date, which the Files page cannot order. `POST /api/clock` takes the browser
+time as decimal milliseconds since 1970 in a plain-text body (white space around it allowed) and sets the system
+clock with it, only when all of these hold:
+
+- the printer clock is before 2026-01-01 UTC, a date this code cannot have been built before. A clock that NTP or a
+  browser has already set is never moved, forwards or backwards, so the clock is set at most once per boot;
+- the time sent is from 2026-01-01 UTC to 40 years later;
+- the printer service reports idle within 15 s and no session of CC2 Control is running. The refusals every other
+  `POST` gets during maintenance, an application update or a calibration come first.
+
+| Answer | Meaning |
+|---|---|
+| `200 {"clock":"valid","now":…}` | the printer clock was already right; nothing changed |
+| `200 {"clock":"set","now":…}` | the clock was set; `now` is the new time in seconds |
+| `400 {"clock":"unchanged",…}` | the body is not milliseconds, or the time is not plausible |
+| `409 {"clock":"unchanged",…}` | the printer is not idle (or a session refuses printer changes) |
+| `500 {"clock":"unchanged",…}` | the system refused to set the clock |
+
+The page sends the time once it opens and asks again every 5 minutes until an answer is `200`, `400` or `404`
+(after a `409`, a `500` or a network error it keeps asking; `web-src/src/lib/clock.ts`). Files dated before the
+clock was set keep their date. The route needs `X-CC2-Request: 1` like every other `POST`; it needs no LAN code,
+because it can only correct a clock that is clearly wrong.
+
 ## OrcaSlicer Canvas filament synchronization
 
 - `GET /server/info` reports the live CC2 Control MQTT readiness state in Moonraker-compatible form.
