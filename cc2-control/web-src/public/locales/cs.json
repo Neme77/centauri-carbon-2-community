@@ -2282,5 +2282,6 @@
   "tilt.failed": "Měření nebylo dokončeno. Důvod ukazuje stránka Konzole.",
   "tilt.result": "Výsledek",
   "tilt.base": "Základní šroub",
-  "tilt.read_note": "01:20 znamená 1 celou otáčku a 20 minut otáčky. CW a CCW jsou při pohledu shora, otáčením hlavy šroubu. Po otočení změřte znovu."
+  "tilt.read_note": "01:20 znamená 1 celou otáčku a 20 minut otáčky. CW a CCW jsou při pohledu shora, otáčením hlavy šroubu. Po otočení změřte znovu.",
+  "tilt.map_label": "Podložka shora se čtyřmi šrouby očíslovanými 1 až 4; šipky ukazují směr otáčení každého šroubu"
 }

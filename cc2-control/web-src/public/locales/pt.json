@@ -2282,5 +2282,6 @@
   "tilt.failed": "A medição não terminou. A página Console mostra o motivo.",
   "tilt.result": "Resultado",
   "tilt.base": "Parafuso base",
-  "tilt.read_note": "01:20 significa 1 volta completa e 20 minutos de volta. CW e CCW vêem-se de cima, rodando a cabeça do parafuso. Depois de rodar, meça novamente."
+  "tilt.read_note": "01:20 significa 1 volta completa e 20 minutos de volta. CW e CCW vêem-se de cima, rodando a cabeça do parafuso. Depois de rodar, meça novamente.",
+  "tilt.map_label": "A mesa vista de cima com os quatro parafusos numerados de 1 a 4; as setas indicam o sentido de rotação de cada parafuso"
 }

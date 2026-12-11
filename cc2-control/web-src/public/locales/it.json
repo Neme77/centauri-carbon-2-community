@@ -2282,5 +2282,6 @@
   "tilt.failed": "La misura non è stata completata. La pagina Console ne mostra il motivo.",
   "tilt.result": "Risultato",
   "tilt.base": "Vite base",
-  "tilt.read_note": "01:20 significa 1 giro intero e 20 minuti di giro. CW e CCW sono visti dall'alto, ruotando la testa della vite. Dopo aver girato, misura di nuovo."
+  "tilt.read_note": "01:20 significa 1 giro intero e 20 minuti di giro. CW e CCW sono visti dall'alto, ruotando la testa della vite. Dopo aver girato, misura di nuovo.",
+  "tilt.map_label": "Il piatto visto dall'alto con le quattro viti numerate da 1 a 4; le frecce indicano il verso in cui girare ogni vite"
 }
