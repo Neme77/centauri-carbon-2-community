@@ -2102,5 +2102,22 @@
   "bed.lvl_bar_open": "К сессии",
   "bed.lvl_header_word": "Выравнивание",
   "bed.cal_header_word": "Калибровка сетки",
-  "spools.spoolman_id_value": "Spoolman #{id}"
+  "spools.spoolman_id_value": "Spoolman #{id}",
+  "tilt.tab": "Простой наклон винтов",
+  "tilt.title": "Простой расчёт наклона винтов",
+  "tilt.sub": "SCREWS_TILT_CALCULATE из Klipper для четырёх винтов стола: одно измерение, затем один поворот на каждый винт.",
+  "tilt.bed_temp": "Температура стола (°C)",
+  "tilt.thread": "Резьба винта",
+  "tilt.direction": "Направление",
+  "tilt.direction_none": "Первый винт — базовый",
+  "tilt.direction_cw": "Все повороты по часовой стрелке",
+  "tilt.direction_ccw": "Все повороты против часовой стрелки",
+  "tilt.run": "Запустить SCREWS_TILT_CALCULATE",
+  "tilt.run_again": "Измерить снова",
+  "tilt.measuring": "Измерение четырёх винтов…",
+  "tilt.thread_note": "CCW-M4 — настройка, которую COSMOS использует для Centauri Carbon 2. Другая резьба меняет направления на обратные, как в Klipper. Без заданного направления базовым считается передний левый винт, его не вращают.",
+  "tilt.failed": "Измерение не завершилось. Причина указана на странице «Консоль».",
+  "tilt.result": "Результат",
+  "tilt.base": "Базовый винт",
+  "tilt.read_note": "01:20 означает 1 полный оборот и 20 минут оборота. CW и CCW — если смотреть сверху, вращая головку винта. После поворота измерьте снова."
 }

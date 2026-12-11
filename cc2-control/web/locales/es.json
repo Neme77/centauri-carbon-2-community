@@ -2102,5 +2102,22 @@
   "bed.lvl_bar_open": "Ir a la sesión",
   "bed.lvl_header_word": "Nivelación",
   "bed.cal_header_word": "Calibración malla",
-  "spools.spoolman_id_value": "Spoolman #{id}"
+  "spools.spoolman_id_value": "Spoolman #{id}",
+  "tilt.tab": "Inclinación de tornillos simple",
+  "tilt.title": "Cálculo simple de la inclinación de los tornillos",
+  "tilt.sub": "SCREWS_TILT_CALCULATE de Klipper para los cuatro tornillos de la cama: una medición y después un giro por tornillo.",
+  "tilt.bed_temp": "Temperatura de la cama (°C)",
+  "tilt.thread": "Rosca del tornillo",
+  "tilt.direction": "Sentido",
+  "tilt.direction_none": "El primer tornillo es la base",
+  "tilt.direction_cw": "Todos los giros en sentido horario",
+  "tilt.direction_ccw": "Todos los giros en sentido antihorario",
+  "tilt.run": "Ejecutar SCREWS_TILT_CALCULATE",
+  "tilt.run_again": "Medir de nuevo",
+  "tilt.measuring": "Midiendo los cuatro tornillos…",
+  "tilt.thread_note": "CCW-M4 es el ajuste que COSMOS usa para la Centauri Carbon 2. Otra rosca invierte los sentidos, como en Klipper. Sin sentido fijo, el tornillo delantero izquierdo es la base y no se gira.",
+  "tilt.failed": "La medición no terminó. La página Consola muestra el motivo.",
+  "tilt.result": "Resultado",
+  "tilt.base": "Tornillo base",
+  "tilt.read_note": "01:20 significa 1 vuelta completa y 20 minutos de vuelta. CW y CCW se ven desde arriba, girando la cabeza del tornillo. Tras girar, mide de nuevo."
 }

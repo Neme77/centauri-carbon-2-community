@@ -2102,5 +2102,22 @@
   "bed.lvl_bar_open": "Do sesji",
   "bed.lvl_header_word": "Poziomowanie",
   "bed.cal_header_word": "Kalibracja siatki",
-  "spools.spoolman_id_value": "Spoolman #{id}"
+  "spools.spoolman_id_value": "Spoolman #{id}",
+  "tilt.tab": "Proste nachylenie śrub",
+  "tilt.title": "Proste obliczanie nachylenia śrub",
+  "tilt.sub": "SCREWS_TILT_CALCULATE z Klippera dla czterech śrub stołu: jeden pomiar, potem jeden obrót na śrubę.",
+  "tilt.bed_temp": "Temperatura stołu (°C)",
+  "tilt.thread": "Gwint śruby",
+  "tilt.direction": "Kierunek",
+  "tilt.direction_none": "Pierwsza śruba jest bazą",
+  "tilt.direction_cw": "Wszystkie obroty zgodnie z ruchem wskazówek zegara",
+  "tilt.direction_ccw": "Wszystkie obroty przeciwnie do ruchu wskazówek zegara",
+  "tilt.run": "Uruchom SCREWS_TILT_CALCULATE",
+  "tilt.run_again": "Zmierz ponownie",
+  "tilt.measuring": "Pomiar czterech śrub…",
+  "tilt.thread_note": "CCW-M4 to ustawienie, którego COSMOS używa dla Centauri Carbon 2. Inny gwint odwraca kierunki, tak jak w Klipperze. Bez wybranego kierunku śruba z przodu po lewej jest bazą i nie jest obracana.",
+  "tilt.failed": "Pomiar nie został zakończony. Powód pokazuje strona Konsola.",
+  "tilt.result": "Wynik",
+  "tilt.base": "Śruba bazowa",
+  "tilt.read_note": "01:20 oznacza 1 pełny obrót i 20 minut obrotu. CW i CCW są widziane z góry, przy obracaniu łba śruby. Po przekręceniu zmierz ponownie."
 }

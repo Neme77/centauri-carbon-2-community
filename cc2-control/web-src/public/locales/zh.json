@@ -2102,5 +2102,22 @@
   "bed.lvl_bar_open": "前往会话",
   "bed.lvl_header_word": "调平",
   "bed.cal_header_word": "网格校准",
-  "spools.spoolman_id_value": "Spoolman #{id}"
+  "spools.spoolman_id_value": "Spoolman #{id}",
+  "tilt.tab": "简易螺丝倾斜",
+  "tilt.title": "简易螺丝倾斜计算",
+  "tilt.sub": "Klipper 的 SCREWS_TILT_CALCULATE，用于热床的四颗螺丝：测量一次，然后每颗螺丝给出一个转动量。",
+  "tilt.bed_temp": "热床温度（°C）",
+  "tilt.thread": "螺丝螺纹",
+  "tilt.direction": "方向",
+  "tilt.direction_none": "第一颗螺丝为基准",
+  "tilt.direction_cw": "全部顺时针转动",
+  "tilt.direction_ccw": "全部逆时针转动",
+  "tilt.run": "运行 SCREWS_TILT_CALCULATE",
+  "tilt.run_again": "重新测量",
+  "tilt.measuring": "正在测量四颗螺丝…",
+  "tilt.thread_note": "CCW-M4 是 COSMOS 为 Centauri Carbon 2 使用的设置。换成其他螺纹会使方向反转，与 Klipper 相同。未指定方向时，左前螺丝为基准，不需要转动。",
+  "tilt.failed": "测量未完成。原因可在“控制台”页面查看。",
+  "tilt.result": "结果",
+  "tilt.base": "基准螺丝",
+  "tilt.read_note": "01:20 表示 1 整圈加 20 分钟（一圈为 60 分钟）。CW 和 CCW 均为从上方观察、转动螺丝头。转动后请重新测量。"
 }

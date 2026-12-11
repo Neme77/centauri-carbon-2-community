@@ -2102,5 +2102,22 @@
   "bed.lvl_bar_open": "Alla sessione",
   "bed.lvl_header_word": "Livellamento",
   "bed.cal_header_word": "Calibrazione mesh",
-  "spools.spoolman_id_value": "Spoolman #{id}"
+  "spools.spoolman_id_value": "Spoolman #{id}",
+  "tilt.tab": "Inclinazione viti semplice",
+  "tilt.title": "Calcolo semplice dell'inclinazione delle viti",
+  "tilt.sub": "SCREWS_TILT_CALCULATE di Klipper per le quattro viti del piatto: una misura, poi un giro da dare a ogni vite.",
+  "tilt.bed_temp": "Temperatura del piatto (°C)",
+  "tilt.thread": "Filettatura della vite",
+  "tilt.direction": "Direzione",
+  "tilt.direction_none": "La prima vite è la base",
+  "tilt.direction_cw": "Tutte le rotazioni in senso orario",
+  "tilt.direction_ccw": "Tutte le rotazioni in senso antiorario",
+  "tilt.run": "Esegui SCREWS_TILT_CALCULATE",
+  "tilt.run_again": "Misura di nuovo",
+  "tilt.measuring": "Misura delle quattro viti in corso…",
+  "tilt.thread_note": "CCW-M4 è l'impostazione che COSMOS usa per la Centauri Carbon 2. Un'altra filettatura inverte i versi, come in Klipper. Senza direzione la vite anteriore sinistra è la base e non si gira.",
+  "tilt.failed": "La misura non è stata completata. La pagina Console ne mostra il motivo.",
+  "tilt.result": "Risultato",
+  "tilt.base": "Vite base",
+  "tilt.read_note": "01:20 significa 1 giro intero e 20 minuti di giro. CW e CCW sono visti dall'alto, ruotando la testa della vite. Dopo aver girato, misura di nuovo."
 }

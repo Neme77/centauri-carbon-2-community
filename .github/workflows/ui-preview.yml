@@ -109,6 +109,8 @@ jobs:
           npm run test:usb-stall
           npm run test:not-printable-2gib
           npm run test:large-file-confirm
+      - name: Verify Simple Screw Tilt Calculate against Klipper's results and in the browser
+        run: npm run test:screw-tilt
       - name: Verify file deletion retry right after a stopped print
         run: npm run test:delete-retry
       - name: Verify screw tramming plan, session and layout
