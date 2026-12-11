@@ -2580,6 +2580,18 @@
       "sha256": "23c3dc327bae2bae410dffa39d5600ca62b6cd3f26f42f4ea3236febd9165a7e",
       "width": 64,
       "height": 30
+    },
+    {
+      "name": "ctl_model_fan_bg_186x151.png",
+      "sha256": "cba00f6eb37be24457ee3e6db3e757e40c16e8c95f23f8fb90f65cbd572f9650",
+      "width": 186,
+      "height": 151
+    },
+    {
+      "name": "ctl_aux_fan_bg_186x200.png",
+      "sha256": "1e5c2bd8aa89ea0015df8f3bf7c938cbc61bbd28b3ec7d716bc6e1d4e7a09200",
+      "width": 186,
+      "height": 200
     }
   ]
 }

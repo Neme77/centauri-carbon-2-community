@@ -46,7 +46,7 @@ class Sources(unittest.TestCase):
 
     def test_authored_artwork_integrity(self):
         assets = json.loads((HERE / "assets/manifest.json").read_text())["assets"]
-        self.assertEqual(len(assets), 430)
+        self.assertEqual(len(assets), 432)
         for entry in assets:
             name = entry["name"]
             self.assertEqual(Path(name).name, name)
@@ -103,12 +103,15 @@ class Sources(unittest.TestCase):
             recolor(data + b'foreign', entry)
 
     def test_fan_backgrounds_are_in_every_supported_installation_set(self):
-        names = {'ctl_bg_fan_404x220.png', 'ctl_model_fan_bg_186x151.png',
-                 'ctl_aux_fan_bg_186x200.png', 'ctl_box_fan_bg_186x39.png',
-                 'ctl_top_fan_425x32.png'}
+        recolored = {'ctl_bg_fan_404x220.png', 'ctl_box_fan_bg_186x39.png',
+                     'ctl_top_fan_425x32.png'}
+        # The two popup cards held a vendor photograph of the fan: they are
+        # authored replacements, never a recolour of the photograph.
+        authored = {'ctl_model_fan_bg_186x151.png', 'ctl_aux_fan_bg_186x200.png'}
         entries = json.loads((HERE / 'recolor-plan.json').read_text())['assets']
         backgrounds = {e['name']: e for e in entries if e.get('operation') == 'background'}
-        self.assertEqual(set(backgrounds), names)
+        self.assertEqual(set(backgrounds), recolored)
+        self.assertFalse(authored & {e['name'] for e in entries})
         pins = {name: (old, new) for old, new, name in
                 (line.split() for line in (HERE / 'baseline-pins.txt').read_text().splitlines())}
         upgrade = json.loads((HERE / 'upgrade-pins.json').read_text())
@@ -117,6 +120,18 @@ class Sources(unittest.TestCase):
             self.assertEqual(upgrade['images/'+name], entry['baseline_sha256'])
             self.assertGreater(entry['background_pixels'], 0)
             self.assertLessEqual(entry['background_pixels'], entry['width']*entry['height'])
+        manifest = {e['name']: e for e in json.loads(
+            (HERE / 'assets/manifest.json').read_text())['assets']}
+        for name in authored:
+            data = (HERE / 'assets/png' / name).read_bytes()
+            self.assertEqual(pins['images/'+name][1], hashlib.sha256(data).hexdigest())
+            self.assertEqual(manifest[name]['sha256'], pins['images/'+name][1])
+            self.assertIn('images/'+name, upgrade)
+            width, height, rgba = decode(data)
+            self.assertEqual(f'{width}x{height}', name.rsplit('_', 1)[1][:-4])
+            # Opaque card with the theme colour at its centre (no photograph).
+            centre = (height // 2 * width + width // 2) * 4
+            self.assertEqual(rgba[centre+3], 255)
 
 
 if __name__ == "__main__":
