@@ -2583,13 +2583,13 @@
     },
     {
       "name": "ctl_model_fan_bg_186x151.png",
-      "sha256": "cba00f6eb37be24457ee3e6db3e757e40c16e8c95f23f8fb90f65cbd572f9650",
+      "sha256": "2b628a86e8b4b57ccd92b25c1410bb1912613ee37481102e88d78d22e8b4355f",
       "width": 186,
       "height": 151
     },
     {
       "name": "ctl_aux_fan_bg_186x200.png",
-      "sha256": "1e5c2bd8aa89ea0015df8f3bf7c938cbc61bbd28b3ec7d716bc6e1d4e7a09200",
+      "sha256": "a6ba3dd268e2f4e7db2e38bea37f1d7fd23e3c0f276a0bfa7e6c7348062e8d68",
       "width": 186,
       "height": 200
     }
