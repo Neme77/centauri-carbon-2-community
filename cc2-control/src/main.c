@@ -79,7 +79,9 @@ static int z_offset_readback(double *value){
     return 1;
 }
 
-#define REQUEST_MAX 12288
+/* 16 KiB: an appearance document with several layouts and profiles is larger
+ * than the old 12 KiB, and the bounded parser refuses anything above this. */
+#define REQUEST_MAX 16384
 #define FILE_UPLOAD_MAX (512UL * 1024UL * 1024UL)
 #define UPLOAD_CHUNK 16384
 #define PATH_MAX_LOCAL 512
@@ -320,7 +322,8 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
             "\"canvas_auto_refill\":true,"
             "\"canvas_unload_distance\":true,"
             "\"bed_plates\":true,"
-            "\"spool_tracking\":true"
+            "\"spool_tracking\":true,"
+            "\"appearance_profiles\":true"
         "},"
         "\"endpoints\":{"
             "\"printer\":\"/api/printer\","
@@ -334,6 +337,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
             "\"plates\":\"/api/plates\","
             "\"screws_history\":\"/api/screws/history\","
             "\"spools\":\"/api/spools\","
+            "\"appearance\":\"/api/appearance\","
             "\"discovery\":\"/api/v1/system/info\""
         "},"
         "\"runtime\":{"
@@ -6321,6 +6325,8 @@ static void motor_mode_tick(const mqtt_client *mqtt,console_state *console){
 
 static int installer_native_status(int canvas_only);
 #include "app_updates.h"
+/* Browser appearance storage (themes, layouts, widgets and profiles). */
+#include "appearance.h"
 #include "app_update_catalog.h"
 #include "bed_drying.h"
 #include "nozzle_expansion.h"
@@ -6756,6 +6762,22 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         preferences_get_response(fd);
     } else if (strcmp(method,"PUT")==0 && strcmp(path,"/api/preferences")==0) {
         preferences_put_response(fd,body,body_len);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/appearance")==0) {
+        ap_get_response(fd);
+    } else if (strcmp(method,"PUT")==0 && strcmp(path,"/api/appearance")==0) {
+        ap_put_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/themes")==0) {
+        ap_theme_put_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/themes/delete")==0) {
+        ap_theme_delete_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/profiles")==0) {
+        ap_profile_put_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/profiles/delete")==0) {
+        ap_profile_delete_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/profiles/apply")==0) {
+        ap_profile_apply_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/reset")==0) {
+        ap_reset_response(fd,body,body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/gcode-files")==0) {
         gcode_files_response(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/gcode-files/page")==0) {

@@ -1812,3 +1812,35 @@ Screw pitch and alignment settings: `POST /api/experiments` accepts `mesh-align-
 `POST /api/spoolman/sync` starts the regular sync immediately, bypassing only its two-minute timer. Uses saved settings and existing usage/import safeguards. Returns `202 {"ok":true}` when started or when an existing worker/results are already pending; repeated requests do not queue extra cycles. Disabled integration returns `409` (`spoolman_off`), missing/invalid URL `400` (`spoolman_no_url` / `spoolman_bad_url`), unavailable library `503`, and allocation/thread start failure `500` (`spoolman_start_failed`). Normal browser mutation guards apply.
 
 `GET /api/spoolman` additionally returns `busy`: true while a sync/send worker or its main-thread results are pending, false after those results have been applied. Reading status never starts a sync. Existing `result` and `last_sync` keep their meaning; clients should not report completion while `busy` is true.
+
+
+## Browser appearance
+
+The Appearance studio stores browser themes, dashboard layouts, widgets and
+profiles in `appearance.json` beside the UI preferences. It preserves the
+previous accepted document as `appearance.json.bak`. All mutations use the
+usual same-origin/request-header checks and bounded, field-validated JSON.
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/api/appearance` | Current version-1 document and recovery diagnostics |
+| PUT | `/api/appearance` | Merge active profile, dashboard settings and themes |
+| POST | `/api/appearance/themes` | Upsert one `{ "theme": { ... } }` |
+| POST | `/api/appearance/themes/delete` | Delete a custom theme by `{ "id": "custom-example" }` |
+| POST | `/api/appearance/profiles` | Upsert one `{ "profile": { ... } }`, optionally with its theme |
+| POST | `/api/appearance/profiles/apply` | Apply a named `{ "id": "example" }` |
+| POST | `/api/appearance/profiles/delete` | Delete a custom profile by id |
+| POST | `/api/appearance/reset` | Restore default active appearance; `{ "profiles": true }` also clears custom libraries |
+
+The document contains `version`, `activeProfile`, `dashboard`, `themes` and
+`profiles`. GET also reports `recovered`, `unsupported` and `error` diagnostics.
+Up to eight custom themes, four layouts, nine allowed widget kinds and six
+profiles are supported. Colours are named `#rrggbb` values, with bounded
+sizes, enums and identifiers. Arbitrary CSS/HTML/JavaScript is not accepted.
+The stored document is limited to 32 KiB; the browser uses per-item mutation
+endpoints so full libraries do not have to fit in one HTTP request.
+
+Only browser appearance is included. Touchscreen fields in experimental
+exports are ignored, and no `/api/display` routes are exposed. Appearance has
+its own versioned JSON export/import; the printer's four-section backup format
+is unchanged. See [Browser appearance](../../docs/APPEARANCE.md).
