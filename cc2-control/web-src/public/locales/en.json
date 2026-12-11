@@ -2265,5 +2265,22 @@
   "appearance.recovered_error": "Stored appearance was not usable: {error}. Defaults are shown; saving replaces the file and keeps a backup.",
   "appearance.recovered_unknown": "an unreadable document",
   "appearance.delete_profile_name": "Delete {name}",
-  "appearance.reset_colours": "Reset colours"
+  "appearance.reset_colours": "Reset colours",
+  "tilt.tab": "Simple screw tilt",
+  "tilt.title": "Simple Screw Tilt Calculate",
+  "tilt.sub": "Klipper's SCREWS_TILT_CALCULATE for the four bed screws: one measurement, then one turn per screw.",
+  "tilt.bed_temp": "Bed temperature (°C)",
+  "tilt.thread": "Screw thread",
+  "tilt.direction": "Direction",
+  "tilt.direction_none": "First screw is the base",
+  "tilt.direction_cw": "All turns clockwise",
+  "tilt.direction_ccw": "All turns counter-clockwise",
+  "tilt.run": "Run SCREWS_TILT_CALCULATE",
+  "tilt.run_again": "Measure again",
+  "tilt.measuring": "Measuring the four screws…",
+  "tilt.thread_note": "CCW-M4 is the setting COSMOS uses for the Centauri Carbon 2. Another thread turns the directions around, as in Klipper. Without a direction the front left screw is the base and is not turned.",
+  "tilt.failed": "The measurement did not finish. The Console page shows why.",
+  "tilt.result": "Result",
+  "tilt.base": "Base screw",
+  "tilt.read_note": "01:20 means 1 full turn and 20 minutes of a turn. CW and CCW are seen from above, turning the screw head. Measure again after turning."
 }

@@ -2265,5 +2265,22 @@
   "appearance.theme": "Tema",
   "appearance.custom_layout_default_name": "A minha disposição",
   "settings.appearance_studio_hint": "Personalize temas, disposições, widgets e perfis.",
-  "settings.open_appearance_studio": "Abrir editor de aspeto"
+  "settings.open_appearance_studio": "Abrir editor de aspeto",
+  "tilt.tab": "Inclinação simples dos parafusos",
+  "tilt.title": "Cálculo simples da inclinação dos parafusos",
+  "tilt.sub": "SCREWS_TILT_CALCULATE do Klipper para os quatro parafusos da mesa: uma medição e depois uma rotação por parafuso.",
+  "tilt.bed_temp": "Temperatura da mesa (°C)",
+  "tilt.thread": "Rosca do parafuso",
+  "tilt.direction": "Sentido",
+  "tilt.direction_none": "O primeiro parafuso é a base",
+  "tilt.direction_cw": "Todas as rotações no sentido horário",
+  "tilt.direction_ccw": "Todas as rotações no sentido anti-horário",
+  "tilt.run": "Executar SCREWS_TILT_CALCULATE",
+  "tilt.run_again": "Medir novamente",
+  "tilt.measuring": "A medir os quatro parafusos…",
+  "tilt.thread_note": "CCW-M4 é a definição que o COSMOS usa para a Centauri Carbon 2. Outra rosca inverte os sentidos, como no Klipper. Sem sentido definido, o parafuso frontal esquerdo é a base e não se roda.",
+  "tilt.failed": "A medição não terminou. A página Console mostra o motivo.",
+  "tilt.result": "Resultado",
+  "tilt.base": "Parafuso base",
+  "tilt.read_note": "01:20 significa 1 volta completa e 20 minutos de volta. CW e CCW vêem-se de cima, rodando a cabeça do parafuso. Depois de rodar, meça novamente."
 }

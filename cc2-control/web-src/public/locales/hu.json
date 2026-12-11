@@ -2265,5 +2265,22 @@
   "appearance.recovered_error": "A mentett megjelenés nem volt használható: {error}. Az alapértékek láthatók; mentéskor a fájl lecserélődik, és mentés készül.",
   "appearance.recovered_unknown": "olvashatatlan dokumentum",
   "appearance.delete_profile_name": "{name} törlése",
-  "appearance.reset_colours": "Színek visszaállítása"
+  "appearance.reset_colours": "Színek visszaállítása",
+  "tilt.tab": "Egyszerű csavardőlés",
+  "tilt.title": "Egyszerű csavardőlés-számítás",
+  "tilt.sub": "A Klipper SCREWS_TILT_CALCULATE parancsa az asztal négy csavarjához: egy mérés, majd csavaronként egy fordítás.",
+  "tilt.bed_temp": "Asztalhőmérséklet (°C)",
+  "tilt.thread": "Csavarmenet",
+  "tilt.direction": "Irány",
+  "tilt.direction_none": "Az első csavar az alap",
+  "tilt.direction_cw": "Minden fordítás óramutató járásával megegyezően",
+  "tilt.direction_ccw": "Minden fordítás óramutató járásával ellentétesen",
+  "tilt.run": "SCREWS_TILT_CALCULATE futtatása",
+  "tilt.run_again": "Mérés újra",
+  "tilt.measuring": "A négy csavar mérése…",
+  "tilt.thread_note": "A CCW-M4 az a beállítás, amelyet a COSMOS a Centauri Carbon 2-höz használ. Másik menet megfordítja az irányokat, mint a Klipperben. Irány nélkül a bal első csavar az alap, és nem kell forgatni.",
+  "tilt.failed": "A mérés nem fejeződött be. Az ok a Konzol oldalon látható.",
+  "tilt.result": "Eredmény",
+  "tilt.base": "Alapcsavar",
+  "tilt.read_note": "A 01:20 jelentése: 1 teljes fordulat és a fordulat 20 perce. A CW és a CCW felülről nézve értendő, a csavarfejet forgatva. Fordítás után mérj újra."
 }

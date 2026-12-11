@@ -2265,5 +2265,22 @@
   "appearance.recovered_error": "L’apparence enregistrée était inutilisable : {error}. Les valeurs par défaut sont affichées ; l’enregistrement remplace le fichier et conserve une sauvegarde.",
   "appearance.recovered_unknown": "un document illisible",
   "appearance.delete_profile_name": "Supprimer {name}",
-  "appearance.reset_colours": "Réinitialiser les couleurs"
+  "appearance.reset_colours": "Réinitialiser les couleurs",
+  "tilt.tab": "Inclinaison des vis simple",
+  "tilt.title": "Calcul simple de l'inclinaison des vis",
+  "tilt.sub": "SCREWS_TILT_CALCULATE de Klipper pour les quatre vis du plateau : une mesure, puis un tour par vis.",
+  "tilt.bed_temp": "Température du plateau (°C)",
+  "tilt.thread": "Filetage de la vis",
+  "tilt.direction": "Sens",
+  "tilt.direction_none": "La première vis sert de base",
+  "tilt.direction_cw": "Tous les tours dans le sens horaire",
+  "tilt.direction_ccw": "Tous les tours dans le sens antihoraire",
+  "tilt.run": "Lancer SCREWS_TILT_CALCULATE",
+  "tilt.run_again": "Mesurer à nouveau",
+  "tilt.measuring": "Mesure des quatre vis en cours…",
+  "tilt.thread_note": "CCW-M4 est le réglage que COSMOS utilise pour la Centauri Carbon 2. Un autre filetage inverse les sens, comme dans Klipper. Sans sens imposé, la vis avant gauche sert de base et ne se tourne pas.",
+  "tilt.failed": "La mesure ne s'est pas terminée. La page Console en donne la raison.",
+  "tilt.result": "Résultat",
+  "tilt.base": "Vis de base",
+  "tilt.read_note": "01:20 signifie 1 tour complet et 20 minutes de tour. CW et CCW se lisent vus de dessus, en tournant la tête de la vis. Mesurez à nouveau après avoir tourné."
 }

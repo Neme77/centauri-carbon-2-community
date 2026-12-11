@@ -2265,5 +2265,22 @@
   "appearance.recovered_error": "Uložený vzhled nebyl použitelný: {error}. Zobrazují se výchozí hodnoty; uložení soubor nahradí a zachová zálohu.",
   "appearance.recovered_unknown": "nečitelný dokument",
   "appearance.delete_profile_name": "Smazat {name}",
-  "appearance.reset_colours": "Obnovit barvy"
+  "appearance.reset_colours": "Obnovit barvy",
+  "tilt.tab": "Jednoduchý náklon šroubů",
+  "tilt.title": "Jednoduchý výpočet náklonu šroubů",
+  "tilt.sub": "SCREWS_TILT_CALCULATE z Klipperu pro čtyři šrouby podložky: jedno měření a pak jedno otočení na šroub.",
+  "tilt.bed_temp": "Teplota podložky (°C)",
+  "tilt.thread": "Závit šroubu",
+  "tilt.direction": "Směr",
+  "tilt.direction_none": "První šroub je základ",
+  "tilt.direction_cw": "Všechna otočení po směru hodinových ručiček",
+  "tilt.direction_ccw": "Všechna otočení proti směru hodinových ručiček",
+  "tilt.run": "Spustit SCREWS_TILT_CALCULATE",
+  "tilt.run_again": "Změřit znovu",
+  "tilt.measuring": "Měření čtyř šroubů…",
+  "tilt.thread_note": "CCW-M4 je nastavení, které COSMOS používá pro Centauri Carbon 2. Jiný závit otočí směry, stejně jako v Klipperu. Bez zadaného směru je základem levý přední šroub a neotáčí se.",
+  "tilt.failed": "Měření nebylo dokončeno. Důvod ukazuje stránka Konzole.",
+  "tilt.result": "Výsledek",
+  "tilt.base": "Základní šroub",
+  "tilt.read_note": "01:20 znamená 1 celou otáčku a 20 minut otáčky. CW a CCW jsou při pohledu shora, otáčením hlavy šroubu. Po otočení změřte znovu."
 }
