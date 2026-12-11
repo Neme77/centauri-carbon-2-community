@@ -85,6 +85,23 @@ with tempfile.TemporaryDirectory(prefix="cc2-smoke-") as temporary:
         status, body = clear_history(True)
         assert status == 200 and json.loads(body) == {"ok": True}, f"history clear returned {status} {body!r}"
         assert (state / "screw-history.txt").read_text(encoding="ascii") == "cc2-screw-history 1\n", "history file not written"
+        # The browser clock (POST /api/clock) never moves a clock that is already right: the host's is, so the
+        # answer is "valid" and nothing is set; without the browser marker the request is refused.
+        def send_clock(marker):
+            headers = {"X-CC2-Request": "1"} if marker else {}
+            data = str(int(time.time() * 1000)).encode()
+            req = urllib.request.Request(base + "/api/clock", data=data, method="POST", headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=5) as response:
+                    return response.status, response.read()
+            except urllib.error.HTTPError as error:
+                return error.code, error.read()
+        status, body = get(base + "/api/health")
+        assert json.loads(body).get("clock_valid") is True, f"/api/health does not report the host clock as valid: {body!r}"
+        status, _ = send_clock(False)
+        assert status == 403, f"clock without the browser marker returned {status}"
+        status, body = send_clock(True)
+        assert status == 200 and json.loads(body).get("clock") == "valid", f"/api/clock returned {status} {body!r}"
         status, _ = get(base + "/definitely-not-a-route")
         assert status == 404, f"unknown route returned {status}"
         # Browser remembering checks the supplied code without returning it or

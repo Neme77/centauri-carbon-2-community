@@ -1299,6 +1299,9 @@ export function previewPlugin(): Plugin {
               return reply({ error: 'Endpoint unavailable in isolated preview' }, 404)
           }
         }
+        // The demo machine's clock is right (its health has no clock_valid: false), so the page never sends this.
+        if (req.method === 'POST' && path === '/api/clock')
+          return reply({ clock: 'valid', now: Math.floor(Date.now() / 1000) })
         if (req.method === 'POST' && path === '/api/gcode-files/metadata') {
           return reply({
             layers: 227,
