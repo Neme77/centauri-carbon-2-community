@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 This experimental development feature is excluded from the published 1.2.31 packages.
 
+- Bed Levelling, Simple screw tilt: a to-scale drawing of the bed seen from above, with the four screws numbered 1 to 4 at their real places, is shown from the start; after a measurement it shows a round arrow on every screw to turn (mirrored for CCW, stronger colour for a larger turn) and the turn next to it, and each result tile gets the screw number and the same arrow. Requested by **Neme77**, implemented with Claude Code (#498).
+
 - Bed Levelling: new "Simple screw tilt" tab with **Simple Screw Tilt Calculate**, Klipper's `SCREWS_TILT_CALCULATE` for the four bed screws. One four-corner measurement (the same one as "Measure only (quick)") gives one `adjust CW 01:15` per screw, with Klipper's screw thread table (`CW-M3` to `CCW-M6`, default `CCW-M4` as in COSMOS), the first screw as the base or Klipper's `DIRECTION` (all turns CW or CCW), and the report in Klipper's wording. It sits beside the full Bed alignment tools and changes nothing in them (#493).
 
 ### Changed
