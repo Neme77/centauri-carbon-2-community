@@ -39,3 +39,5 @@ different purposes. Experimental branches are not a published stable update.
 - [Isolated UI preview](UI_PREVIEW.md).
 - [Community credits and original contributions](CONTRIBUTORS.md).
 - [Version history](../CHANGELOG.md), [release notes](https://github.com/Neme77/centauri-carbon-2-community/releases) and [third-party notices](../NOTICE.md).
+
+- [Browser appearance, themes, layouts and profiles](APPEARANCE.md)
