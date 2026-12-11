@@ -2,8 +2,8 @@
  *
  * Without internet the printer never gets the time (no NTP, no battery clock): it starts at 1970 on every boot, and the
  * files uploaded or imported then get a 1970 date, which the Files page cannot order (they end up after every dated
- * file). A browser that opens CC2 Control knows the time, so the page sends it (milliseconds since 1970, plain text) and
- * this sets the system clock, only when
+ * file). A browser that opens CC2 Control knows the time: GET /api/health reports "clock_valid", and only when it is
+ * false the page sends its time (milliseconds since 1970, plain text) and this sets the system clock, only when
  * - the printer clock is clearly wrong: before CLOCK_SYNC_FLOOR, a date this code cannot have been built before; a
  *   clock that NTP or a browser already set is never moved again, forwards or backwards;
  * - the time sent is plausible: from CLOCK_SYNC_FLOOR to 40 years later (a browser with a wrong clock of its own,
@@ -59,6 +59,10 @@ static int clock_sync_set_real(long long ms) {
 /* Replaced by the tests: a host test must not move the clock of the machine it runs on. */
 static long long (*clock_sync_now)(void) = clock_sync_now_real;
 static int (*clock_sync_set)(long long ms) = clock_sync_set_real;
+
+/* Reported by GET /api/health as "clock_valid": the page sends its time only when this is false, so a printer whose
+ * clock is right never gets a request (and a page that only looks sends nothing). */
+static int clock_sync_clock_valid(void) { return clock_sync_now() >= CLOCK_SYNC_FLOOR; }
 
 static void clock_sync_reply(int fd, int code, const char *status, const char *clock, const char *error, long long now) {
     char reply[256];

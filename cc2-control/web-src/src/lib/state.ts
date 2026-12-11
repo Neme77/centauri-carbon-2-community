@@ -1,5 +1,6 @@
 import { store, ls } from './store'
 import { request } from './api'
+import { syncPrinterClock } from './clock'
 import { duration, finishTime } from './format'
 import { subState } from './machine'
 import { cornerHeights } from './screws'
@@ -154,7 +155,9 @@ export async function refreshPrinter() {
 
 export async function refreshHealth() {
   try {
-    health.set({ data: await request('/api/health') })
+    const data = await request('/api/health')
+    health.set({ data })
+    syncPrinterClock(data)
   } catch {
     /* offline */
   }

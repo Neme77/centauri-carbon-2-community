@@ -259,6 +259,7 @@ static void memory_values(long *total, long *available) {
 }
 
 static void layer_path_health_json(char *out, size_t cap);
+static int clock_sync_clock_valid(void);
 static void health_response(int fd, const mqtt_client *mqtt) {
     char body[1536], layer_path[512];
     layer_path_health_json(layer_path, sizeof(layer_path));
@@ -274,11 +275,11 @@ static void health_response(int fd, const mqtt_client *mqtt) {
     memory_values(&mem_total, &mem_available);
     int length = snprintf(body, sizeof(body),
         "{\"service\":\"cc2-control\",\"version\":\"" CC2_CONTROL_VERSION "\","
-        "\"mode\":\"protected-control\",\"uptime_seconds\":%ld,"
+        "\"mode\":\"protected-control\",\"clock_valid\":%s,\"uptime_seconds\":%ld,"
         "\"mem_total_kb\":%ld,\"mem_available_kb\":%ld,"
         "\"loadavg\":\"%s\",\"mqtt_connected\":%s,\"mqtt_registered\":%s,"
         "\"snapshot_received\":%s,\"mqtt_received_publishes\":%lu,\"mqtt_skipped_requests\":%lu,\"mqtt_skipped_request_bytes\":%lu,\"mqtt_oversized_packets\":%lu,\"mqtt_oversized_snapshots\":%lu,\"mqtt_oversized_replies\":%lu,%s}\n",
-        uptime, mem_total, mem_available, load, mqtt->connected ? "true" : "false",
+        clock_sync_clock_valid() ? "true" : "false", uptime, mem_total, mem_available, load, mqtt->connected ? "true" : "false",
         mqtt->registered ? "true" : "false", mqtt->snapshot_len ? "true" : "false",
         mqtt->received_publishes,mqtt->skipped_requests,mqtt->skipped_request_bytes,mqtt->oversized_packets,mqtt->oversized_snapshots,mqtt->oversized_replies,layer_path);
     if (length < 0 || (size_t)length >= sizeof(body)) return;

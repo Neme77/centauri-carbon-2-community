@@ -69,11 +69,13 @@ int main(void) {
 
     /* A clock that is already right: nothing is set, whatever is sent. */
     fake_now = CLOCK_SYNC_FLOOR + 1000;
+    assert(clock_sync_clock_valid());
     assert(ask("1796947200456", &mqtt, &console) == 200 && strstr(reply, "\"clock\":\"valid\"") && fake_set_ms == -1);
     assert(ask("garbage", &mqtt, &console) == 200 && fake_set_ms == -1);
 
     /* 1970 after a boot without internet. */
     fake_now = 95;
+    assert(!clock_sync_clock_valid()); /* GET /api/health reports "clock_valid":false */
     assert(ask("garbage", &mqtt, &console) == 400 && fake_set_ms == -1);
     assert(ask("1765411200123", &mqtt, &console) == 400 && fake_set_ms == -1);
     /* Not idle: printing, no fresh report from the printer service, or a session of this service. */
@@ -96,6 +98,7 @@ int main(void) {
     /* Idle: set to the millisecond, once. */
     assert(ask("1796947200456\n", &mqtt, &console) == 200 && strstr(reply, "\"clock\":\"set\""));
     assert(fake_set_ms == today && fake_now == today / 1000);
+    assert(clock_sync_clock_valid());
     assert(strstr(reply, "\"now\":1796947200"));
     fake_set_ms = -1;
     assert(ask("1796947300000", &mqtt, &console) == 200 && strstr(reply, "\"clock\":\"valid\"") && fake_set_ms == -1);

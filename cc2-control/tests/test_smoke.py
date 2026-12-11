@@ -96,6 +96,8 @@ with tempfile.TemporaryDirectory(prefix="cc2-smoke-") as temporary:
                     return response.status, response.read()
             except urllib.error.HTTPError as error:
                 return error.code, error.read()
+        status, body = get(base + "/api/health")
+        assert json.loads(body).get("clock_valid") is True, f"/api/health does not report the host clock as valid: {body!r}"
         status, _ = send_clock(False)
         assert status == 403, f"clock without the browser marker returned {status}"
         status, body = send_clock(True)

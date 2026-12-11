@@ -136,8 +136,9 @@ clock with it, only when all of these hold:
 | `409 {"clock":"unchanged",…}` | the printer is not idle (or a session refuses printer changes) |
 | `500 {"clock":"unchanged",…}` | the system refused to set the clock |
 
-The page sends the time once it opens and asks again every 5 minutes until an answer is `200`, `400` or `404`
-(after a `409`, a `500` or a network error it keeps asking; `web-src/src/lib/clock.ts`). Files dated before the
+`GET /api/health` reports `"clock_valid"`: the page sends its time only when that is `false`, so a printer whose
+clock is right never gets the request. After a `409`, a `500` or a network error it asks again with a later health
+report, at most every 5 minutes; a `400` or `404` ends it for that page (`web-src/src/lib/clock.ts`). Files dated before the
 clock was set keep their date. The route needs `X-CC2-Request: 1` like every other `POST`; it needs no LAN code,
 because it can only correct a clock that is clearly wrong.
 
