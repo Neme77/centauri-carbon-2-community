@@ -31,6 +31,11 @@
       "helper_sha256": "0549891bd9f0ef22df59ee24f79c3c19851d220d61f5ff581b79e92bca6f1bad",
       "app_sha256": "b3ce206292d551ddbe1ac4aef7f8b3c06c99cb0ceb10b24b2111559d3b20e767",
       "reason": "The .13 helper caches its qualified module paths; the app snapshot keeps the legacy module list."
+    },
+    "json.h": {
+      "helper_sha256": "266ef0aa81dc6f7af7afd0df21f644d51d971153d4d300229943ca62222e316d",
+      "app_sha256": "3d109e7c0fd5319a3565db46ec41c21386e77c313825222d326b2c1a89e505b9",
+      "reason": "Browser appearance uses json_body.h with separate bounded small/large wrappers; the qualified standalone helper retains its unchanged self-contained decoder."
     }
   }
 }

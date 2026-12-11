@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Browser Appearance studio: custom colour palettes, dashboard layouts and widgets, named profiles, and JSON import/export. Keeps the Classic layout and existing theme/language choices. Browser work by **PaperCompiler** from #454, adapted by **Neme77**; native touchscreen customization remains separate.
+- Browser Appearance studio: custom colour palettes, dashboard layouts and widgets, named profiles, and JSON import/export. Keeps the Classic layout and existing theme/language choices. Browser work by **PaperCompiler** from #454, adapted by **Neme77** (#494); native touchscreen customization remains separate.
 
 - European Portuguese (Português, Portugal) for the web interface, with all 2,100 messages translated and regional browser-language detection. Translation supplied by **Neme77** (#487).
 

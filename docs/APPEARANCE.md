@@ -15,7 +15,7 @@ Choose a shipped theme or create up to eight custom palettes. The editor accepts
 named colour values, with a live preview and contrast information. It does not
 accept arbitrary CSS or JavaScript.
 
-Classic retains the existing dashboard composition. Up to four custom layouts
+Classic retains the existing dashboard composition. Up to four layouts, including Classic,
 can select, resize, reorder and accent the same dashboard widgets. Use the drag
 handle or the arrow buttons to reorder them. Density, font, text size, corner
 radius, spacing and animations are bounded choices.
@@ -37,7 +37,7 @@ mid-import, items already saved may remain; review the resulting library.
 
 The server validates fields and stores `appearance.json` beside
 `ui-preferences.json`, retaining the previous accepted document in
-`appearance.json.bak`. Writes use a temporary file, readback and atomic rename.
+`appearance.json.bak`. Writes use a temporary file, fsync and atomic rename.
 The browser caches the active appearance for reloads and synchronises settings
 through the appearance API. Per-theme and per-profile endpoints keep individual
 requests bounded as libraries grow. Unknown fields are not persisted; the

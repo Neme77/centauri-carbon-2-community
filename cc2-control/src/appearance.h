@@ -12,7 +12,7 @@
  *
  * Depends on symbols defined earlier in main.c: respond(), json_builder,
  * json_builder_printf(), json_builder_string(), extract_json_string(),
- * preferences_theme(), ui_preferences_path, sha256_*.
+ * preferences_theme(), ui_preferences_path.
  */
 #ifndef CC2_APPEARANCE_H
 #define CC2_APPEARANCE_H
@@ -812,64 +812,6 @@ static void ap_load(void) {
     free(body);
     ap_normalize(&ap_current);
     ap_current.loaded = 1;
-}
-
-/* Readback helper for the browser appearance backup. */
-static int ap_hash_file_for_copy(const char *path, char out[65]) {
-    FILE *file = fopen(path, "rb");
-    if (!file) return 0;
-    sha256_state state;
-    sha256_init(&state);
-    unsigned char buffer[16384];
-    size_t n;
-    int ok = 1;
-    while ((n = fread(buffer, 1, sizeof(buffer), file)) > 0) sha256_update(&state, buffer, n);
-    if (ferror(file)) ok = 0;
-    fclose(file);
-    if (ok) sha256_hex(&state, out);
-    return ok;
-}
-
-/* Copy `source` over `destination` through a temporary file in the target
- * directory, fsync it, verify both hashes and rename. Returns 1 on success and
- * leaves `destination` untouched on any failure. */
-static int ap_copy_verified(const char *source, const char *destination, mode_t mode) {
-    char hash_source[65], hash_copy[65];
-    if (!ap_hash_file_for_copy(source, hash_source)) return 0;
-    char temporary[PATH_MAX_LOCAL];
-    if (snprintf(temporary, sizeof(temporary), "%s.cc2-new-%ld", destination, (long)getpid()) >=
-        (int)sizeof(temporary)) return 0;
-    unlink(temporary);
-    int in = open(source, O_RDONLY | O_CLOEXEC);
-    if (in < 0) return 0;
-    int out = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode);
-    if (out < 0) { close(in); return 0; }
-    unsigned char buffer[32768];
-    int ok = 1;
-    ssize_t n;
-    while ((n = read(in, buffer, sizeof(buffer))) > 0) {
-        size_t done = 0;
-        while (done < (size_t)n) {
-            ssize_t w = write(out, buffer + done, (size_t)n - done);
-            if (w < 0 && errno == EINTR) continue;
-            if (w <= 0) { ok = 0; break; }
-            done += (size_t)w;
-        }
-        if (!ok) break;
-    }
-    if (n < 0) ok = 0;
-    close(in);
-    if (ok && (fsync(out) != 0 || close(out) != 0)) ok = 0;
-    else if (!ok) close(out);
-    if (!ok) { unlink(temporary); return 0; }
-    if (chmod(temporary, mode) != 0 || !ap_hash_file_for_copy(temporary, hash_copy) ||
-        strcasecmp(hash_source, hash_copy)) {
-        unlink(temporary);
-        return 0;
-    }
-    if (rename(temporary, destination) != 0) { unlink(temporary); return 0; }
-    ap_sync_parent(destination);
-    return 1;
 }
 
 /* ---- HTTP ------------------------------------------------------------- */
