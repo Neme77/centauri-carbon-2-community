@@ -30,6 +30,8 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
+- Bed PID tuning waits up to 30 minutes for the native result; other console operations retain their existing deadlines and saving PID values remains explicit. Reported and tested by **Neme77** (#504).
+
 - Application backups remain importable across firmware families when their model, schema, checksum and application sections are compatible. Legacy 4.4 backups can be restored on 4.5 without restoring native firmware. Reported and tested by **Neme77** (#504).
 
 - Native touchscreen: restore the chamber temperature glyph in the standard-theme backdrop, use dark numeric keypad backdrops with the existing blue keys and white text, and theme the separate fan plus/minus bars. Follow-up to #497 and #499, reported and tested after reboot by **Neme77** on the 4.5 candidate (#501).
