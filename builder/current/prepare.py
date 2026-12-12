@@ -13,7 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 COMPONENT = ROOT / 'components/cc2-control'
 SOURCE = COMPONENT / 'source/source.zip'
-SOURCE_COMMIT='225cd459c1cf38b5b571da195aacd91da8b69171'
+SOURCE_COMMIT='8903e8be3b159ce6a5e912f4a86e795411bdb86c'
 SOURCE_SHA256='2a96f9fd02a32e49b65df0d472b0fadffec948426bb28199ff6288299bfb6519'
 RUNTIME = COMPONENT / 'runtime'
 OUTPUT = COMPONENT / 'prepared'
