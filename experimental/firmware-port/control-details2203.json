@@ -1,0 +1,66 @@
+{
+  "base_version": "02.02.00.03",
+  "input_sha256": "a8a4e19c7ff2e593d95a7ec78e009203711dd38d403c8f8914739b2a8ee62cd0",
+  "output_sha256": "fe03bda16dcb8b03b1e4bb8cae467f2787b4834c53e913ee37e3175c4c67f086",
+  "presentation_only": true,
+  "bg_colour": "ff202c3c",
+  "changes": [
+    {
+      "offset": 135080,
+      "va": "0x30fa8",
+      "function": "create_fan_ctl_button_bar",
+      "object_register": 5,
+      "before": "2030a0e30010a0e31310c7e71e30a0e31314cfe71318d7e70500a0e1ff1481e30020a0e3",
+      "after": "3c1c02e3201f4fe30500a0e10020a0e300f020e300f020e300f020e300f020e300f020e3",
+      "following_call": {
+        "hex": "203c03eb",
+        "va": "0x30fcc",
+        "mnemonic": "bl",
+        "operands": "#0x100054",
+        "target": [
+          "FUNC",
+          "lv_obj_set_style_bg_color",
+          0
+        ]
+      }
+    },
+    {
+      "offset": 135272,
+      "va": "0x31068",
+      "function": "create_fan_ctl_button_bar",
+      "object_register": 4,
+      "before": "1e30a0e31364cfe70400a0e11368d7e70020a0e3ff6486e30610a0e1",
+      "after": "3c6c02e3206f4fe30400a0e10020a0e30610a0e100f020e300f020e3",
+      "following_call": {
+        "hex": "f23b03eb",
+        "va": "0x31084",
+        "mnemonic": "bl",
+        "operands": "#0x100054",
+        "target": [
+          "FUNC",
+          "lv_obj_set_style_bg_color",
+          0
+        ]
+      }
+    },
+    {
+      "offset": 136008,
+      "va": "0x31348",
+      "function": "create_fan_ctl_button_bar_onlyfan",
+      "object_register": 4,
+      "before": "0010a0e31510c7e71e30a0e31314cfe70400a0e11318d7e70020a0e3ff1481e3",
+      "after": "3c1c02e3201f4fe30400a0e10020a0e300f020e300f020e300f020e300f020e3",
+      "following_call": {
+        "hex": "393b03eb",
+        "va": "0x31368",
+        "mnemonic": "bl",
+        "operands": "#0x100054",
+        "target": [
+          "FUNC",
+          "lv_obj_set_style_bg_color",
+          0
+        ]
+      }
+    }
+  ]
+}

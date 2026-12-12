@@ -1,0 +1,23 @@
+{
+  "base_version": "02.02.00.03",
+  "input_sha256": "03654677396460d298e380d42d7f2e4c2c152f71bd85581a32936cd8bc0db7bd",
+  "output_sha256": "2109aa394eabd07727e45c6217936b480fd116989a86ecc9319fa1faa9074711",
+  "patches": [
+    {
+      "va": "0x5d9b60",
+      "offset": 6069088,
+      "before": "0000000000e07540",
+      "after": "0000000000408f40",
+      "reason": "Retain Noahwhite2014's reviewed #172 1000 mm Canvas pullback extension on the new vendor constructor."
+    }
+  ],
+  "native_literal_loads": [
+    {
+      "va": "0x5d99fc",
+      "hex": "572b9fed",
+      "register": "d2",
+      "operands": "d2, [pc, #0x15c]"
+    }
+  ],
+  "status": "Offline pullback candidate; new VFP load and final runtime bindings pending"
+}

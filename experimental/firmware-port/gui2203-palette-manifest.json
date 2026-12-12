@@ -1,0 +1,296 @@
+{
+  "base_version": "02.02.00.03",
+  "input_sha256": "7d6d62c277927d9514967d2c7f0e4bf87944e7991a239a5090aa9d9e1be2d9b3",
+  "output_sha256": "f49f37b6ac788cdffbc863d3a631870ad65f3db5c34a9f2d759db5a1fa53563a",
+  "patches": [
+    {
+      "va": "0x2406c",
+      "offset": 82028,
+      "before": "1918d7e7",
+      "after": "451503e3"
+    },
+    {
+      "va": "0x24074",
+      "offset": 82036,
+      "before": "ff1481e3",
+      "after": "2a1f4fe3"
+    },
+    {
+      "va": "0x240b4",
+      "offset": 82100,
+      "before": "1918d7e7",
+      "after": "451503e3"
+    },
+    {
+      "va": "0x240bc",
+      "offset": 82108,
+      "before": "ff1481e3",
+      "after": "2a1f4fe3"
+    },
+    {
+      "va": "0x24138",
+      "offset": 82232,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24174",
+      "offset": 82292,
+      "before": "1818d7e7ff1481e3",
+      "after": "291e01e3171f4fe3"
+    },
+    {
+      "va": "0x241b4",
+      "offset": 82356,
+      "before": "1318d7e7",
+      "after": "451503e3"
+    },
+    {
+      "va": "0x241bc",
+      "offset": 82364,
+      "before": "ff1481e3",
+      "after": "2a1f4fe3"
+    },
+    {
+      "va": "0x241e4",
+      "offset": 82404,
+      "before": "1318d7e7",
+      "after": "3a1503e3"
+    },
+    {
+      "va": "0x241ec",
+      "offset": 82412,
+      "before": "ff1481e3",
+      "after": "211f4fe3"
+    },
+    {
+      "va": "0x24224",
+      "offset": 82468,
+      "before": "1318d7e7",
+      "after": "451503e3"
+    },
+    {
+      "va": "0x2422c",
+      "offset": 82476,
+      "before": "ff1481e3",
+      "after": "2a1f4fe3"
+    },
+    {
+      "va": "0x24284",
+      "offset": 82564,
+      "before": "1918d7e7",
+      "after": "451503e3"
+    },
+    {
+      "va": "0x2428c",
+      "offset": 82572,
+      "before": "ff1481e3",
+      "after": "2a1f4fe3"
+    },
+    {
+      "va": "0x242e8",
+      "offset": 82664,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24344",
+      "offset": 82756,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x243a0",
+      "offset": 82848,
+      "before": "1318d7e7",
+      "after": "1a1201e3"
+    },
+    {
+      "va": "0x243a8",
+      "offset": 82856,
+      "before": "ff1481e3",
+      "after": "0e1f4fe3"
+    },
+    {
+      "va": "0x243f4",
+      "offset": 82932,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24440",
+      "offset": 83008,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24538",
+      "offset": 83256,
+      "before": "1418d7e7",
+      "after": "d81a0ee3"
+    },
+    {
+      "va": "0x24540",
+      "offset": 83264,
+      "before": "ff1481e3",
+      "after": "7e1f4fe3"
+    },
+    {
+      "va": "0x245b8",
+      "offset": 83384,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x245e4",
+      "offset": 83428,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24688",
+      "offset": 83592,
+      "before": "1918d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24774",
+      "offset": 83828,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x247c0",
+      "offset": 83904,
+      "before": "1818d7e7ff1481e3",
+      "after": "291e01e3171f4fe3"
+    },
+    {
+      "va": "0x2484c",
+      "offset": 84044,
+      "before": "1918d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x248f0",
+      "offset": 84208,
+      "before": "1918d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24994",
+      "offset": 84372,
+      "before": "1918d7e7",
+      "after": "d81a0ee3"
+    },
+    {
+      "va": "0x2499c",
+      "offset": 84380,
+      "before": "ff1481e3",
+      "after": "7e1f4fe3"
+    },
+    {
+      "va": "0x24b04",
+      "offset": 84740,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24b44",
+      "offset": 84804,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24c04",
+      "offset": 84996,
+      "before": "1418d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24c30",
+      "offset": 85040,
+      "before": "1418d7e7",
+      "after": "d81a0ee3"
+    },
+    {
+      "va": "0x24c38",
+      "offset": 85048,
+      "before": "ff1481e3",
+      "after": "7e1f4fe3"
+    },
+    {
+      "va": "0x24c60",
+      "offset": 85088,
+      "before": "1818d7e7ff1481e3",
+      "after": "291e01e3171f4fe3"
+    },
+    {
+      "va": "0x24c9c",
+      "offset": 85148,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24cf4",
+      "offset": 85236,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24d4c",
+      "offset": 85324,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x24db4",
+      "offset": 85428,
+      "before": "1818d7e7ff1481e3",
+      "after": "291e01e3171f4fe3"
+    },
+    {
+      "va": "0x24e8c",
+      "offset": 85644,
+      "before": "1918d7e7ff1481e3",
+      "after": "be1a0ae39c1f4fe3"
+    },
+    {
+      "va": "0x24f18",
+      "offset": 85784,
+      "before": "1918d7e7ff1481e3",
+      "after": "be1a0ae39c1f4fe3"
+    },
+    {
+      "va": "0x24f58",
+      "offset": 85848,
+      "before": "1818d7e7ff1481e3",
+      "after": "291e01e3171f4fe3"
+    },
+    {
+      "va": "0x24fb4",
+      "offset": 85940,
+      "before": "1918d7e7ff1481e3",
+      "after": "be1a0ae39c1f4fe3"
+    },
+    {
+      "va": "0x25010",
+      "offset": 86032,
+      "before": "1518d7e7ff1481e3",
+      "after": "d81a0ee37e1f4fe3"
+    },
+    {
+      "va": "0x271c4",
+      "offset": 94660,
+      "before": "3220a0e3",
+      "after": "6420a0e3"
+    },
+    {
+      "va": "0x271dc",
+      "offset": 94684,
+      "before": "e41c00e3",
+      "after": "981a03e3"
+    }
+  ],
+  "status": "Offline existing-palette binding candidate; native GUI composition and hardware review pending"
+}
