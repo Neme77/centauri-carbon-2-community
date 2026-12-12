@@ -302,6 +302,10 @@ int main(void) {
     assert(firmware);
     firmware[14]='3';
     checksum(bad);
+    /* A different firmware label does not change application schema 1. */
+    assert(bk_parse(bad,length,data));
+    firmware[14]='/';
+    checksum(bad);
     assert(!bk_parse(bad,length,data));
     memcpy(bad,backup,length+1);
     char *ref=strstr(bad,"\"plate\":\"3333333333333333\"");
