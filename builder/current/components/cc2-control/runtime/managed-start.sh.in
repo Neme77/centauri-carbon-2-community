@@ -1,0 +1,8 @@
+#!/bin/sh
+# Invoked only by the existing cc2-control procd unit. No native boot hook.
+set -eu
+umask 077
+manager='@MANAGER@'
+[ -f "$manager" ] && [ ! -L "$manager" ] && [ -x "$manager" ] || exit 125
+printf '%s  %s\n' '@SHA256@' "$manager" | sha256sum -c - >/dev/null || exit 125
+exec "$manager" --serve

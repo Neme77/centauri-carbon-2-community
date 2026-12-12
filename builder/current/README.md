@@ -1,5 +1,13 @@
 # Current complete firmware builder
 
+## Explicit 4.5 assembly
+
+The qualified 4.5 / CC2 Control 1.2.32 / SSH image has a public offline assembly
+entry point: `python3 builder/current/assemble.py --inputs /srv/cc2-inputs`.
+Use the [assembly guide](../../docs/FIRMWARE_ASSEMBLY.md) for the read-only input
+check, external component inventory, explicit signing inputs and complete image
+verification. The legacy build path described below keeps its qualified defaults.
+
 This is the current source builder for **Community Firmware 4.4.3**
 with **CC2 Control 1.2.25**, based on the exact official CC2 **02.01.01.07** OTA.
 The integrated firmware was installed and accepted by the maintainer. The final

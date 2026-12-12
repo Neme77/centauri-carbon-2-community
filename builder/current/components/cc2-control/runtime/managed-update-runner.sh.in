@@ -1,0 +1,64 @@
+#!/bin/sh
+# Installed transport for signed panel-only releases. No initial transition.
+set -eu
+umask 077
+verifier='@VERIFIER@'
+root='@UPDATE_ROOT@'
+stage=${1:?Missing job directory}
+case "$stage" in "$root"/job-*) ;; *) exit 2;; esac
+token=${stage##*/job-}
+case "$token" in ''|*[!0-9a-f]*) exit 2;; esac
+[ "${#token}" -eq 32 ] || exit 2
+safe() {
+    path=$1
+    while [ "$path" != / ]; do
+        [ ! -L "$path" ] || return 1
+        path=${path%/*}
+        [ -n "$path" ] || path=/
+    done
+}
+safe "$stage"
+[ -d "$stage" ] && [ ! -L "$stage/package.cc2update" ] || exit 125
+safe "$verifier"
+printf '%s  %s\n' '@VERIFIER_SHA@' "$verifier" | sha256sum -c - >/dev/null
+mkdir "$stage/managed-runner.lock"
+finished=0
+phase() {
+    [ ! -L "$stage/status.new" ] && [ ! -L "$stage/status.json" ] || return 125
+    printf '{"phase":"%s","pid":%s}\n' "$1" "$$" > "$stage/status.new"
+    mv "$stage/status.new" "$stage/status.json"
+}
+finish() {
+    result=$?
+    trap - 0 1 2 15
+    if [ "$finished" != 1 ]; then phase failed || true; fi
+    rmdir "$stage/managed-runner.lock" || true
+    exit "$result"
+}
+trap finish 0
+trap 'exit 130' 1 2 15
+phase verifying
+# mkdir must fail on replay, including after an uncertain interruption.
+mkdir "$stage/managed-verified"
+[ ! -L "$stage/install.log" ] && [ ! -L "$stage/verified.json" ] || exit 125
+"$verifier" --extract "$stage/package.cc2update" "$stage/managed-verified" > "$stage/verified.json" 2> "$stage/install.log"
+installer="$stage/managed-verified/install-on-printer.sh"
+[ -f "$installer" ] && [ ! -L "$installer" ] || exit 125
+# This marker is covered by the package signature. It is a release-scope
+# contract, not a sandbox against a malicious holder of the signing key.
+# Legacy and full-transition installers have no such marker and are refused.
+if ! grep -qx '# CC2_PANEL_ONLY_V1' "$installer"; then
+    echo PANEL_ONLY_PACKAGE_REQUIRED >> "$stage/install.log"
+    exit 125
+fi
+phase installing
+if sh "$installer" >> "$stage/install.log" 2>&1; then
+    if ! grep -qx PANEL_OPERATION_COMPLETE "$stage/install.log"; then
+        echo PANEL_COMPLETION_MISSING >> "$stage/install.log"
+        exit 125
+    fi
+    phase complete
+    finished=1
+else
+    exit 125
+fi
