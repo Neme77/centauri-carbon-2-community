@@ -82,6 +82,8 @@
     "test:screw-clock": "node preview/test-screw-clock-ui.mjs",
     "test:screw-tilt": "node preview/test-screw-tilt.mjs && node preview/test-screw-tilt-page.mjs",
     "test:clock-sync": "node preview/test-clock-sync.mjs",
+    "test:firmware-versions": "node preview/test-firmware-versions.mjs",
+    "test:update-firmware-requirement": "node preview/test-update-firmware-requirement.mjs",
     "test:screw-numbers": "node preview/test-screw-numbers.mjs",
     "test:screw-strategy": "node preview/test-screw-strategy-plan.mjs && node preview/test-screw-strategy.mjs && node preview/test-screw-number-marks.mjs && node preview/test-screw-status.mjs",
     "test:screw-turn-ties": "node preview/test-screw-turn-ties.mjs",

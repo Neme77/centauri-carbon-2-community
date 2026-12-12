@@ -6,9 +6,18 @@ import { Dialog, DialogTitle } from '@/components/ui/dialog'
 import { PasswordInput } from '@/components/ui/field'
 import { ask } from '@/lib/confirm'
 import { errText, notify } from '@/lib/api'
-import { i18n, t } from '@/lib/i18n'
+import { i18n, t, tpl } from '@/lib/i18n'
 import { usePoll } from '@/lib/poll'
-import { checkUpdates, compatible, newer, refresh, releaseNotes, status, updateCatalog } from '@/lib/updates'
+import {
+  checkUpdates,
+  compatible,
+  newer,
+  refresh,
+  releaseNotes,
+  requiredFirmware,
+  status,
+  updateCatalog,
+} from '@/lib/updates'
 
 export const Updates = () => {
   usePoll(refresh, 2000)
@@ -136,7 +145,9 @@ export const Updates = () => {
         </div>
       )}
       {!state?.enabled && <p class="my-3 text-amber">{t('updates.bootstrap')}</p>}
-      <p class="my-3 text-sm text-muted">{t('updates.requirements')}</p>
+      <p data-testid="update-requirements" class="my-3 text-sm text-muted">
+        {tpl('updates.requirements', { firmware: requiredFirmware(state?.firmware) })}
+      </p>
       <label class="block max-w-md" htmlFor="update-lan-code">
         {t('settings.lan_access_code')}
         <PasswordInput

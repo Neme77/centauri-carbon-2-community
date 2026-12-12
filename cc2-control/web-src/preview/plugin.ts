@@ -1082,6 +1082,15 @@ export function previewPlugin(): Plugin {
               return reply(preferences)
             case '/api/appearance':
               return reply(appearance)
+            case '/api/firmware/versions':
+              // A made-up example in the shape of the display's versions.json: the page names no field.
+              return reply({
+                community_firmware: 'DEMO',
+                printer: {
+                  machine: { model: 'Centauri Carbon 2' },
+                  versions: [{ ota_version: '02.02.00.03' }, { toolhead_gd32_version: '00.00.00.00' }],
+                },
+              })
             case '/api/health':
               return reply({
                 service: 'cc2-control-preview',

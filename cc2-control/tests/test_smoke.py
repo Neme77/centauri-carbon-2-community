@@ -47,6 +47,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-smoke-") as temporary:
         *runner, str(binary), "--port", str(port), "--panda-port", "0",
         "--web-root", str(web_root), "--config", str(state / "cc2-control.conf"),
         "--presets", str(state / "presets.json"), "--preferences", str(state / "preferences.json"),
+        "--firmware-versions", str(state / "versions.json"),
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
     try:
@@ -96,6 +97,22 @@ with tempfile.TemporaryDirectory(prefix="cc2-smoke-") as temporary:
                     return response.status, response.read()
             except urllib.error.HTTPError as error:
                 return error.code, error.read()
+        # The display's firmware versions file, served unchanged when it is a JSON object, else null.
+        versions = state / "versions.json"
+        for content, expected in (
+            (None, None),
+            ('{"ota_version":"02.01.01.13","mcu":{"main":"1.2"}}', {"ota_version": "02.01.01.13", "mcu": {"main": "1.2"}}),
+            ("[1,2]", None),
+            ("{broken", None),
+            ("{" + '"x":"' + "a" * 17000 + '"}', None),
+        ):
+            if content is None:
+                versions.unlink(missing_ok=True)
+            else:
+                versions.write_text(content, encoding="utf-8")
+            status, body = get(base + "/api/firmware/versions")
+            reply = json.loads(body)
+            assert status == 200 and reply.get("printer") == expected and reply.get("community_firmware"), body[:200]
         status, body = get(base + "/api/health")
         assert json.loads(body).get("clock_valid") is True, f"/api/health does not report the host clock as valid: {body!r}"
         status, _ = send_clock(False)

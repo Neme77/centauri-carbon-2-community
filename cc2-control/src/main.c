@@ -6329,6 +6329,7 @@ static int installer_native_status(int canvas_only);
 #include "clock_sync.h"
 /* Browser appearance storage (themes, layouts, widgets and profiles). */
 #include "appearance.h"
+#include "firmware_versions.h"
 #include "app_update_catalog.h"
 #include "bed_drying.h"
 #include "nozzle_expansion.h"
@@ -6691,6 +6692,8 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         clock_sync_response(fd, mqtt, console, body, body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/health")==0) {
         health_response(fd, mqtt);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/firmware/versions")==0) {
+        firmware_versions_response(fd);
     } else if (strcmp(method,"GET")==0 && (strcmp(path,"/api/v1/system/info")==0 || strcmp(path,"/api/system/capabilities")==0)) {
         system_info_response(fd, mqtt);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/setup")==0) {
@@ -7040,6 +7043,7 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--spools") == 0 && i + 1 < argc) spools_path = argv[++i];
         else if (strcmp(argv[i], "--queue") == 0 && i + 1 < argc) queue_path = argv[++i];
         else if (strcmp(argv[i], "--autosave") == 0 && i + 1 < argc) printer_autosave_path = argv[++i];
+        else if (strcmp(argv[i], "--firmware-versions") == 0 && i + 1 < argc) firmware_versions_path = argv[++i];
         else if (strcmp(argv[i], "--gcode-internal") == 0 && i + 1 < argc) gcode_internal_root = argv[++i];
         else if (strcmp(argv[i], "--gcode-usb") == 0 && i + 1 < argc) gcode_usb_root = argv[++i];
         else {

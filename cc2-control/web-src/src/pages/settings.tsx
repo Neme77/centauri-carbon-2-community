@@ -7,6 +7,7 @@ import { Tag } from '@/components/ui/badge'
 import { Input, PasswordInput, Select, Switch } from '@/components/ui/field'
 import { Tabs } from '@/components/ui/tabs'
 import { GithubIcon } from '@/components/github-icon'
+import { FirmwareVersionRows } from '@/components/firmware-versions'
 import { Activity, Info, Link, Palette, Plug, RefreshCw, Undo2, Archive, FileDown } from 'lucide-preact'
 import { errText, notify, post, request } from '@/lib/api'
 import { collectDiagnostics } from '@/lib/diagnostics'
@@ -624,8 +625,9 @@ export const Settings = () => {
             <Card>
               <CardHead icon="info" title="settings.about" />
               <p class="mb-4 max-w-2xl text-[13px] leading-relaxed">{t('settings.cc2_control_is_the_local_control')}</p>
-              <div class="grid max-w-2xl grid-cols-[190px_1fr] gap-2 text-xs">
+              <div class="grid min-w-0 max-w-2xl grid-cols-1 gap-2 text-xs cc2-sm:grid-cols-[190px_minmax(0,1fr)]">
                 <Kv k="settings.version" v={h?.version || '—'} />
+                <FirmwareVersionRows />
                 <Kv
                   text="GitHub"
                   v={
