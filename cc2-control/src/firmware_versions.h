@@ -4,7 +4,7 @@
  * at most FIRMWARE_VERSIONS_MAX bytes, and only a JSON object is passed on (anything else, a missing file or a larger
  * one is reported as null, never as an error page). "community_firmware" is the CC2 Community firmware family this
  * CC2 Control was built for, as in GET /api/v1/system/info.
- * Reply: 200 {"community_firmware":"4.4","printer":{…versions.json…}|null} */
+ * Reply: 200 {"community_firmware":"<build family>","printer":{…versions.json…}|null} */
 #ifndef CC2_FIRMWARE_VERSIONS_H
 #define CC2_FIRMWARE_VERSIONS_H
 #include <errno.h>
