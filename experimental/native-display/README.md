@@ -148,3 +148,34 @@ implementation. This is not a .13 hardware test. File-list, file details,
 history, the language menu and back navigation still need physical acceptance
 on .13 before release integration. No installer or signed firmware is supplied,
 and RFID, printer services and boot configuration are outside this change.
+
+
+## Control-page follow-up
+
+The standard theme draws its chamber temperature glyph inside
+`ctrl_prepare_bg_mid.png`. Adding the alternate-theme `ctl_box_temp_64x55.png`
+alone does not restore that glyph. The authored standard backdrop now retains
+the chamber thermometer in its original temperature cell. The two numeric
+keypad backdrops use the dark card surface and keep the original dimensions
+and nozzle/bed pointers; the native blue keys and white labels are unchanged.
+
+The fan detail container and its plus/minus bar are different LVGL objects.
+After the existing popup colour step, the .13 builder also replaces the three
+exact inline colour constructions for those bars. It validates every span
+before changing bytes and preserves the object/state registers, file size,
+following LVGL calls, events, labels and geometry. Missing, repeated or
+already-modified patterns are refused.
+
+Neme77 reported successful operation after a complete manual reboot of the
+4.5 candidate on 12 December 2026. Its display patch used the same three colour
+replacements and the exact authored images in this tree. Four ARM rendering
+call replays and three image checks passed during that trial, followed by two
+Tina disk-transaction admission cases. Those unchanged results are reused.
+The legacy .13 builder binding is checked separately against its supplied
+input; it is not presented as a new physical .13 test. New vendor-free tests
+cover the public builder composition and refuse missing/foreign spans.
+
+This display change does not install firmware, restart services, enable an
+EXHAUST control or alter Canvas, RFID, credentials, calibration or boot policy.
+The private firmware startup and EXHAUST activation fixes are tracked apart
+from this display-only change. No vendor executable or image is distributed.
