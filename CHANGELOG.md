@@ -32,6 +32,7 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
+- Firmware 4.5: installing over an earlier installation no longer keeps old files in the persistent overlay (`/overlay/upper`), which hid parts of the new firmware (display program and images from the display kit, scripts, `fstab`). Once per firmware, before the overlay is mounted, everything there except SSH keys, root password, network/Wi-Fi and host name/time zone is moved to `/overlay/cc2-archive`. Reported by **Neme77**, implemented with Claude Code (#506).
 - Bed PID tuning waits up to 30 minutes for the native result; other console operations retain their existing deadlines and saving PID values remains explicit. Reported and tested by **Neme77** (#504).
 
 - Application backups remain importable across firmware families when their model, schema, checksum and application sections are compatible. Legacy 4.4 backups can be restored on 4.5 without restoring native firmware. Reported and tested by **Neme77** (#504).
