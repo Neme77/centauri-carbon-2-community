@@ -556,5 +556,7 @@
   "images/ctrl_fan_illustration_fan_detail_model.png": "740f382f0c8b1401fd375c6cb402f24a1321d1aa232579d2f1306568ad291044",
   "images/ctrl_fan_illustration_fan_detail_aux.png": "9cb66a71ba42b80c337fec82b9b12d09e3997881bb7cc1cd41345568dca1d09e",
   "images/ctrl_fan_illustration_fan_detail_out.png": "6d2f11f426260c203c2a07f3b37ca1969b283b79003e5a0d9795e57f7c642e73",
-  "images/ctl_box_temp_64x55.png": "0000000000000000000000000000000000000000000000000000000000000000"
+  "images/ctl_box_temp_64x55.png": "0000000000000000000000000000000000000000000000000000000000000000",
+  "images/ctrl_prepare_background_num_keyboard.png": "f7002b005bc956dbacd1673d83c0a68eea899325f8d740f022bf5fd128e0a89a",
+  "images/ctrl_prepare_background_num_keyboard_bed.png": "c7f54c877bf10b72715aa05ac1077d8151a1e3d408994bb433ae54543294380e"
 }

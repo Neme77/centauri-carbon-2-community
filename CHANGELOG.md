@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Settings > About shows the firmware the printer runs as its own display shows it: every entry of the display's `versions.json` (base firmware, MCU and the other parts), next to the CC2 Community firmware version; `GET /api/firmware/versions` serves it read-only. Requested by **Neme77**, implemented with Claude Code (#502).
+
 - Browser Appearance studio: custom colour palettes, dashboard layouts and widgets, named profiles, and JSON import/export. Keeps the Classic layout and existing theme/language choices. Browser work by **PaperCompiler** from #454, adapted by **Neme77** (#494); native touchscreen customization remains separate.
 
 - European Portuguese (Português, Portugal) for the web interface, with all 2,100 messages translated and regional browser-language detection. Translation supplied by **Neme77** (#487).
@@ -28,6 +29,8 @@ This experimental development feature is excluded from the published 1.2.31 pack
 - Print dialog: each tool now starts on the one Canvas slot that holds the G-code's filament (same material and colour, slot not reported empty), so an exact match no longer has to be clicked. No match or two matching slots leave the tool unset as before; the operator still confirms the start and can choose another slot or, for a queued job, another filament. Requested and implemented by **AJIADb9** (#475).
 
 ### Fixed
+
+- Native touchscreen: restore the chamber temperature glyph in the standard-theme backdrop, use dark numeric keypad backdrops with the existing blue keys and white text, and theme the separate fan plus/minus bars. Follow-up to #497 and #499, reported and tested after reboot by **Neme77** on the 4.5 candidate (#501).
 
 - Files imported or uploaded while the printer has no internet no longer get a 1970 date and no longer end up after every dated file: when CC2 Control is opened in a browser, the printer clock is set from the browser time, only when the printer clock is clearly wrong (before 2026), the browser time is plausible and the printer is idle; a clock that is already right is never changed. Files dated before keep their date (#495).
 - Files keeps the upload controls in place when selecting a file or clearing its details. Implemented by **Andrew McDaniel** with Codex (#478).
