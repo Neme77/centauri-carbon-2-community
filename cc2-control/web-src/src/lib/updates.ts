@@ -19,6 +19,11 @@ export const releaseNotes = (release: Release, language: string) => {
   }
   return { text: release.notes, language: 'en' }
 }
+// The legacy API reports family 4.4; its qualified panel updater starts at 4.4.4.
+export const requiredFirmware = (firmware?: string) => {
+  const family = typeof firmware === 'string' ? firmware.trim() : ''
+  return family === '4.4' ? '4.4.4' : family || '—'
+}
 export type Catalog = { schema: number; expires: number; releases: Release[] }
 export type Status = {
   enabled: boolean
