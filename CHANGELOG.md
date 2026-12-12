@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Settings > About shows the firmware the printer runs as its own display shows it: every entry of the display's `versions.json` (base firmware, MCU and the other parts), next to the CC2 Community firmware version; `GET /api/firmware/versions` serves it read-only. Requested by **Neme77**, implemented with Claude Code (#502).
 - Browser Appearance studio: custom colour palettes, dashboard layouts and widgets, named profiles, and JSON import/export. Keeps the Classic layout and existing theme/language choices. Browser work by **PaperCompiler** from #454, adapted by **Neme77** (#494); native touchscreen customization remains separate.
 
 - European Portuguese (Português, Portugal) for the web interface, with all 2,100 messages translated and regional browser-language detection. Translation supplied by **Neme77** (#487).
