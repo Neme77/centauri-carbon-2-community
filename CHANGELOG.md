@@ -30,6 +30,7 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 - Files imported or uploaded while the printer has no internet no longer get a 1970 date and no longer end up after every dated file: when CC2 Control is opened in a browser, the printer clock is set from the browser time, only when the printer clock is clearly wrong (before 2026), the browser time is plausible and the printer is idle; a clock that is already right is never changed. Files dated before keep their date (#495).
 - Files keeps the upload controls in place when selecting a file or clearing its details. Implemented by **Andrew McDaniel** with Codex (#478).
+- Native touchscreen (.13): the Control page (temperature cells, number keypad, panels, move and extruder buttons) used a second set of ELEGOO images that the theme did not cover; its greys now follow the theme colours and its green accents the theme cyan. The fan detail popups show a line drawing of each fan instead of the original photograph. Reported by **Neme77**, implemented with Claude Code (#497).
 - Native touchscreen: theme the five remaining fan-panel backgrounds to match the dark page and card surfaces, preserving their embedded artwork, dimensions and transparency. Reported by **pezso92**, implemented by **Neme77** (issue #484; #486).
 
 ## [CC2 Control 1.2.31] - 2026-12-03
