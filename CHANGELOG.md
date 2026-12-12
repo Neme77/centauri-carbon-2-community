@@ -30,6 +30,8 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
+- Application backups remain importable across firmware families when their model, schema, checksum and application sections are compatible. Legacy 4.4 backups can be restored on 4.5 without restoring native firmware. Reported and tested by **Neme77** (#504).
+
 - Native touchscreen: restore the chamber temperature glyph in the standard-theme backdrop, use dark numeric keypad backdrops with the existing blue keys and white text, and theme the separate fan plus/minus bars. Follow-up to #497 and #499, reported and tested after reboot by **Neme77** on the 4.5 candidate (#501).
 
 - Files imported or uploaded while the printer has no internet no longer get a 1970 date and no longer end up after every dated file: when CC2 Control is opened in a browser, the printer clock is set from the browser time, only when the printer clock is clearly wrong (before 2026), the browser time is plausible and the printer is idle; a clock that is already right is never changed. Files dated before keep their date (#495).
