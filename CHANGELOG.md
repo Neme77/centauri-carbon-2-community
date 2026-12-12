@@ -28,7 +28,7 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
-- Native touchscreen: restore the chamber temperature glyph in the standard-theme backdrop, use dark numeric keypad backdrops with the existing blue keys and white text, and theme the separate fan plus/minus bars. Follow-up to #497 and #499, reported and tested after reboot by **Neme77** on the 4.5 candidate (PR pending).
+- Native touchscreen: restore the chamber temperature glyph in the standard-theme backdrop, use dark numeric keypad backdrops with the existing blue keys and white text, and theme the separate fan plus/minus bars. Follow-up to #497 and #499, reported and tested after reboot by **Neme77** on the 4.5 candidate (#501).
 
 - Files imported or uploaded while the printer has no internet no longer get a 1970 date and no longer end up after every dated file: when CC2 Control is opened in a browser, the printer clock is set from the browser time, only when the printer clock is clearly wrong (before 2026), the browser time is plausible and the printer is idle; a clock that is already right is never changed. Files dated before keep their date (#495).
 - Files keeps the upload controls in place when selecting a file or clearing its details. Implemented by **Andrew McDaniel** with Codex (#478).
