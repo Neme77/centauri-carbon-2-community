@@ -80,6 +80,35 @@ def set_fan_popup_colour(gui):
     return output
 
 
+# Separate plus/minus bars use three inline colour constructions. Each
+# replacement keeps its object register, state and byte length; the
+# following LVGL call, button labels and events are outside these spans.
+FAN_CONTROL_BAR_COLOURS = (
+    (bytes.fromhex('2030a0e30010a0e31310c7e71e30a0e31314cfe71318d7e70500a0e1ff1481e30020a0e3'),
+     bytes.fromhex('3c1c02e3201f4fe30500a0e10020a0e300f020e300f020e300f020e300f020e300f020e3')),
+    (bytes.fromhex('1e30a0e31364cfe70400a0e11368d7e70020a0e3ff6486e30610a0e1'),
+     bytes.fromhex('3c6c02e3206f4fe30400a0e10020a0e30610a0e100f020e300f020e3')),
+    (bytes.fromhex('0010a0e31510c7e71e30a0e31314cfe70400a0e11318d7e70020a0e3ff1481e3'),
+     bytes.fromhex('3c1c02e3201f4fe30400a0e10020a0e300f020e300f020e300f020e300f020e3')),
+)
+
+
+def set_fan_control_colours(gui):
+    spans = []
+    for before, after in FAN_CONTROL_BAR_COLOURS:
+        if len(before) != len(after) or gui.count(before) != 1:
+            raise RuntimeError('Unexpected fan control bar colour instructions')
+        start = gui.index(before)
+        spans.append((start, start + len(before), after))
+    spans.sort()
+    if any(left[1] > right[0] for left, right in zip(spans, spans[1:])):
+        raise RuntimeError('Overlapping fan control bar colour instructions')
+    output = bytearray(gui)
+    for start, end, after in spans:
+        output[start:end] = after
+    return bytes(output)
+
+
 def load_patcher(name):
     filename = name + '.py'
     path = PORT_DIR / filename
@@ -192,7 +221,7 @@ def stage(root, app=None, ssh_dir=None, network_trial=False, *, stock07_gui=None
             install_cc2_control(root, component, manifest)
             audit_cc2_control(root, component, manifest)
         if stock07_gui is not None:
-            gui.write_bytes(set_fan_popup_colour(set_boot_animation_timings(gui.read_bytes())))
+            gui.write_bytes(set_fan_control_colours(set_fan_popup_colour(set_boot_animation_timings(gui.read_bytes()))))
 
 
 if __name__ == '__main__':

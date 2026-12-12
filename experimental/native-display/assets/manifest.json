@@ -1077,7 +1077,7 @@
     },
     {
       "name": "ctrl_prepare_bg_mid.png",
-      "sha256": "444c47dc28500aaf9c550548a16d50c39b5f78a5829b5892ef339b9960ee4569",
+      "sha256": "0c8965e0b15de1652f5aecae1f017eab9c6107fdab3dfb9e2fdf81098a7ed9d8",
       "width": 68,
       "height": 234
     },
@@ -2604,6 +2604,18 @@
       "sha256": "ae13a6d0c354cfa6317284075f01fc9cd0115e515d7f455235e9c89b5f09b423",
       "width": 64,
       "height": 55
+    },
+    {
+      "name": "ctrl_prepare_background_num_keyboard.png",
+      "sha256": "60ae32692d68eadc8a1e77adf0bcb3d462b1d7c885c3610be30c55c87d64720a",
+      "width": 298,
+      "height": 234
+    },
+    {
+      "name": "ctrl_prepare_background_num_keyboard_bed.png",
+      "sha256": "ac8189d4b3e61a614bc7bd23d32f0bb1927d7b853cd5e4eec26c8a56244c268b",
+      "width": 298,
+      "height": 234
     }
   ]
 }

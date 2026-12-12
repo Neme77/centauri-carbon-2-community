@@ -47,7 +47,7 @@ class Sources(unittest.TestCase):
 
     def test_authored_artwork_integrity(self):
         assets = json.loads((HERE / "assets/manifest.json").read_text())["assets"]
-        self.assertEqual(len(assets), 434)
+        self.assertEqual(len(assets), 436)
         for entry in assets:
             name = entry["name"]
             self.assertEqual(Path(name).name, name)
@@ -164,6 +164,30 @@ class Sources(unittest.TestCase):
         self.assertEqual((entry['width'], entry['height']), (64, 55))
         upgrade = json.loads((HERE / 'upgrade-pins.json').read_text())
         self.assertEqual(upgrade['images/ctl_box_temp_64x55.png'], '0' * 64)
+
+
+    def test_standard_chamber_backdrop_keeps_its_temperature_glyph(self):
+        width, height, rgba = decode((HERE / 'assets/png/ctrl_prepare_bg_mid.png').read_bytes())
+        self.assertEqual((width, height), (68, 234))
+        light = sum(all(c > 200 for c in rgba[(y*width+x)*4:(y*width+x)*4+3])
+                    and rgba[(y*width+x)*4+3] > 200
+                    for y in range(120, 154) for x in range(18, 49))
+        self.assertGreater(light, 90, 'The standard theme stores this glyph in its backdrop')
+
+    def test_numeric_keypad_backdrops_are_dark_and_keep_the_native_pointers(self):
+        for suffix, pointer in (('', 28), ('_bed', 87)):
+            with self.subTest(suffix=suffix):
+                name = 'ctrl_prepare_background_num_keyboard' + suffix + '.png'
+                width, height, rgba = decode((HERE / 'assets/png' / name).read_bytes())
+                self.assertEqual((width, height), (298, 234))
+                pos = (120*width+140)*4
+                self.assertEqual(rgba[pos:pos+4], bytes((23, 30, 41, 255)))
+                self.assertGreater(rgba[(pointer*width+294)*4+3], 200)
+                pins = {n: (old, new) for old, new, n in
+                        (line.split() for line in (HERE / 'baseline-pins.txt').read_text().splitlines())}
+                manifest = {entry['name']: entry for entry in json.loads((HERE / 'assets/manifest.json').read_text())['assets']}
+                self.assertEqual(pins['images/'+name][1], manifest[name]['sha256'])
+
 
 
 if __name__ == "__main__":
