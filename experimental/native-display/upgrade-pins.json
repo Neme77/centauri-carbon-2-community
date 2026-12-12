@@ -555,5 +555,6 @@
   "images/ctl_z_up_42x42.png": "a202bcdee9f38e605024ba5c09be57cd8847a0f2aca1a6bf6fdc628d0efc714e",
   "images/ctrl_fan_illustration_fan_detail_model.png": "740f382f0c8b1401fd375c6cb402f24a1321d1aa232579d2f1306568ad291044",
   "images/ctrl_fan_illustration_fan_detail_aux.png": "9cb66a71ba42b80c337fec82b9b12d09e3997881bb7cc1cd41345568dca1d09e",
-  "images/ctrl_fan_illustration_fan_detail_out.png": "6d2f11f426260c203c2a07f3b37ca1969b283b79003e5a0d9795e57f7c642e73"
+  "images/ctrl_fan_illustration_fan_detail_out.png": "6d2f11f426260c203c2a07f3b37ca1969b283b79003e5a0d9795e57f7c642e73",
+  "images/ctl_box_temp_64x55.png": "0000000000000000000000000000000000000000000000000000000000000000"
 }

@@ -63,6 +63,23 @@ def set_boot_animation_timings(gui):
     return gui[:themed] + bytes.fromhex('982a03e3') + gui[themed + 4:]
 
 
+# creat_fan_state_detail_popup builds its container colour inline as 0xff383838
+# (mov r3,#0x38; three bfi into r1; orr 0xff000000), outside every palette span.
+# The sequence holds no address or PC-relative operand, so it is found by its
+# exact bytes: exactly one occurrence, or the build stops. It becomes the theme
+# card colour 0xff171e29 with the same registers for lv_obj_set_style_bg_color.
+FAN_POPUP_GREY = bytes.fromhex('3830a0e30010a0e31310c7e71314cfe70020a0e31318d7e70400a0e1ff1481e3')
+FAN_POPUP_CARD = bytes.fromhex('291e01e3171f4fe30020a0e30400a0e100f020e300f020e300f020e300f020e3')
+
+
+def set_fan_popup_colour(gui):
+    if gui.count(FAN_POPUP_GREY) != 1 or FAN_POPUP_CARD in gui:
+        raise RuntimeError('Unexpected .13 fan detail popup colour instructions')
+    output = gui.replace(FAN_POPUP_GREY, FAN_POPUP_CARD)
+    print('PASS: .13 fan detail popup background set to the theme card colour')
+    return output
+
+
 def load_patcher(name):
     filename = name + '.py'
     path = PORT_DIR / filename
@@ -175,7 +192,7 @@ def stage(root, app=None, ssh_dir=None, network_trial=False, *, stock07_gui=None
             install_cc2_control(root, component, manifest)
             audit_cc2_control(root, component, manifest)
         if stock07_gui is not None:
-            gui.write_bytes(set_boot_animation_timings(gui.read_bytes()))
+            gui.write_bytes(set_fan_popup_colour(set_boot_animation_timings(gui.read_bytes())))
 
 
 if __name__ == '__main__':
