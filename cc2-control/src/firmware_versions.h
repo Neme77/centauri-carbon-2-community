@@ -1,0 +1,40 @@
+/* GET /api/firmware/versions: the firmware the printer runs, as its own display shows it.
+ * The touchscreen reads /opt/inst/firmware_version/versions.json (data_get_firmware_version in ec-eeb001-gui); this
+ * serves the same file unchanged, so Settings > About shows the same versions as the display. The file is only read:
+ * at most FIRMWARE_VERSIONS_MAX bytes, and only a JSON object is passed on (anything else, a missing file or a larger
+ * one is reported as null, never as an error page). "community_firmware" is the CC2 Community firmware family this
+ * CC2 Control was built for, as in GET /api/v1/system/info.
+ * Reply: 200 {"community_firmware":"4.4","printer":{…versions.json…}|null} */
+#ifndef CC2_FIRMWARE_VERSIONS_H
+#define CC2_FIRMWARE_VERSIONS_H
+#define FIRMWARE_VERSIONS_MAX 16384
+static const char *firmware_versions_path = "/opt/inst/firmware_version/versions.json";
+
+/* The file text when it is a JSON object within the limit, else NULL. The caller frees it. */
+static char *firmware_versions_read(size_t *length) {
+    char *text = plates_read_file(firmware_versions_path, FIRMWARE_VERSIONS_MAX, length);
+    if (!text) return NULL;
+    ngl_json *doc = malloc(sizeof(*doc)); /* ~230 KiB: never on the stack */
+    int ok = doc && ngl_json_parse(doc, text, *length) && doc->v[0].type == '{';
+    free(doc);
+    if (!ok) { free(text); return NULL; }
+    return text;
+}
+
+static void firmware_versions_response(int fd) {
+    size_t length = 0;
+    char *printer = firmware_versions_read(&length);
+    const char *head = "{\"community_firmware\":\"" CC2_COMMUNITY_FIRMWARE_VERSION "\",\"printer\":";
+    size_t size = strlen(head) + (printer ? length : 4) + 3;
+    char *body = malloc(size);
+    if (!body) {
+        free(printer);
+        respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", "{\"error\":\"memory\"}\n", 19);
+        return;
+    }
+    int used = snprintf(body, size, "%s%s}\n", head, printer ? printer : "null");
+    respond(fd, 200, "OK", "application/json; charset=utf-8", body, used > 0 ? (size_t)used : 0);
+    free(body);
+    free(printer);
+}
+#endif

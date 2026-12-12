@@ -115,6 +115,8 @@ jobs:
         run: npm run test:screw-tilt
       - name: Verify the printer clock is sent from the browser
         run: npm run test:clock-sync
+      - name: Verify Settings > About shows the printer firmware versions
+        run: npm run test:firmware-versions
       - name: Verify file deletion retry right after a stopped print
         run: npm run test:delete-retry
       - name: Verify screw tramming plan, session and layout

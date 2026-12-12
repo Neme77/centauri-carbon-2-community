@@ -1082,6 +1082,12 @@ export function previewPlugin(): Plugin {
               return reply(preferences)
             case '/api/appearance':
               return reply(appearance)
+            case '/api/firmware/versions':
+              // A made-up example in the shape of the display's versions.json: the page names no field.
+              return reply({
+                community_firmware: 'DEMO',
+                printer: { firmware_version: '02.01.01.13', mcu: { main: '00.00.12.00', toolhead: '00.00.07.00' } },
+              })
             case '/api/health':
               return reply({
                 service: 'cc2-control-preview',

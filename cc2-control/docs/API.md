@@ -115,6 +115,19 @@ one included; a correct code resets the count. The count and the lock are the on
 the backup import), so a wrong code sent here counts against them. The route needs `X-CC2-Request: 1` like every
 other `POST`. See [REMEMBER_LAN.md](REMEMBER_LAN.md) for how the page uses it.
 
+## Printer firmware versions
+
+`GET /api/firmware/versions` returns the firmware the printer runs as its own display shows it: the touchscreen reads
+`/opt/inst/firmware_version/versions.json`, and this route serves that file unchanged under `printer`, together with
+the CC2 Community firmware family this CC2 Control was built for (`community_firmware`, as in
+`GET /api/v1/system/info`). The file is only read: at most 16 KiB, and only a JSON object is passed on; a missing,
+larger or invalid file gives `"printer": null`. Settings > About shows every entry, nested ones as dotted names. The
+host binary reads another file with `--firmware-versions PATH` (the tests use it).
+
+```json
+{"community_firmware":"4.4","printer":{ ... versions.json ... }}
+```
+
 ## Printer clock from the browser
 
 Without internet the printer gets no time (no NTP, no battery clock) and starts at 1970 on every boot; files
