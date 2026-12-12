@@ -7,17 +7,44 @@
  * Reply: 200 {"community_firmware":"4.4","printer":{…versions.json…}|null} */
 #ifndef CC2_FIRMWARE_VERSIONS_H
 #define CC2_FIRMWARE_VERSIONS_H
+#include <errno.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #define FIRMWARE_VERSIONS_MAX 16384
 static const char *firmware_versions_path = "/opt/inst/firmware_version/versions.json";
 
 /* The file text when it is a JSON object within the limit, else NULL. The caller frees it. */
 static char *firmware_versions_read(size_t *length) {
-    char *text = plates_read_file(firmware_versions_path, FIRMWARE_VERSIONS_MAX, length);
-    if (!text) return NULL;
+    *length = 0;
+    /* A FIFO must never stall the HTTP server; never follow a replaced leaf symlink. */
+    int file = open(firmware_versions_path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (file < 0) return NULL;
+    struct stat st;
+    if (fstat(file, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 || st.st_size > FIRMWARE_VERSIONS_MAX) {
+        close(file);
+        return NULL;
+    }
+    char *text = malloc(FIRMWARE_VERSIONS_MAX + 1);
+    if (!text) { close(file); return NULL; }
+    size_t used = 0;
+    int failed = 0;
+    while (used <= FIRMWARE_VERSIONS_MAX) {
+        ssize_t got = read(file, text + used, FIRMWARE_VERSIONS_MAX + 1 - used);
+        if (got < 0 && errno == EINTR) continue;
+        if (got < 0) { failed = 1; break; }
+        if (!got) break;
+        used += (size_t)got;
+    }
+    close(file);
+    if (failed || used > FIRMWARE_VERSIONS_MAX) { free(text); return NULL; }
+    text[used] = 0;
     ngl_json *doc = malloc(sizeof(*doc)); /* ~230 KiB: never on the stack */
-    int ok = doc && ngl_json_parse(doc, text, *length) && doc->v[0].type == '{';
+    int ok = doc && ngl_json_parse(doc, text, used) && doc->v[0].type == '{';
     free(doc);
     if (!ok) { free(text); return NULL; }
+    *length = used;
     return text;
 }
 

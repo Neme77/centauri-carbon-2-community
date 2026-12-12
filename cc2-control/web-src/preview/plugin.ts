@@ -1086,7 +1086,10 @@ export function previewPlugin(): Plugin {
               // A made-up example in the shape of the display's versions.json: the page names no field.
               return reply({
                 community_firmware: 'DEMO',
-                printer: { firmware_version: '02.01.01.13', mcu: { main: '00.00.12.00', toolhead: '00.00.07.00' } },
+                printer: {
+                  machine: { model: 'Centauri Carbon 2' },
+                  versions: [{ ota_version: '02.02.00.03' }, { toolhead_gd32_version: '00.00.00.00' }],
+                },
               })
             case '/api/health':
               return reply({

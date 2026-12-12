@@ -122,7 +122,9 @@ other `POST`. See [REMEMBER_LAN.md](REMEMBER_LAN.md) for how the page uses it.
 the CC2 Community firmware family this CC2 Control was built for (`community_firmware`, as in
 `GET /api/v1/system/info`). The file is only read: at most 16 KiB, and only a JSON object is passed on; a missing,
 larger or invalid file gives `"printer": null`. Settings > About shows every entry, nested ones as dotted names. The
-host binary reads another file with `--firmware-versions PATH` (the tests use it).
+host binary reads another file with `--firmware-versions PATH` (the tests use it). Only regular files are accepted;
+leaf symlinks, FIFOs and devices return `null` without blocking. These are stored firmware metadata, not a live MCU
+or Canvas query; a zero value is preserved as written by ELEGOO.
 
 ```json
 {"community_firmware":"4.4","printer":{ ... versions.json ... }}

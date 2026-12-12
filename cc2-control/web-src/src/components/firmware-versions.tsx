@@ -1,3 +1,4 @@
+import { Fragment } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { request } from '@/lib/api'
 import { t } from '@/lib/i18n'
@@ -37,12 +38,15 @@ export function FirmwareVersionRows() {
       <b data-testid="community-firmware">{data?.community_firmware || '—'}</b>
       <span class="self-start">{t('settings.printer_firmware')}</span>
       {rows.length ? (
-        <dl data-testid="printer-firmware" class="m-0 grid grid-cols-[minmax(0,auto)_1fr] gap-x-3 gap-y-1">
+        <dl
+          data-testid="printer-firmware"
+          class="m-0 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-1"
+        >
           {rows.map(([name, value]) => (
-            <>
-              <dt class="font-mono text-muted">{name}</dt>
-              <dd class="m-0 font-semibold break-all tabular-nums">{value}</dd>
-            </>
+            <Fragment key={name}>
+              <dt class="min-w-0 font-mono break-all text-muted">{name}</dt>
+              <dd class="m-0 min-w-0 font-semibold break-all tabular-nums">{value}</dd>
+            </Fragment>
           ))}
         </dl>
       ) : (

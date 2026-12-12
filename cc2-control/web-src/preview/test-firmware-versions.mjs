@@ -41,6 +41,29 @@ try {
   assert.deepEqual(names, ['ota_version', 'mcu.main', 'mcu.extruder', 'parts.0', 'parts.1'])
   assert.deepEqual(values, ['02.01.01.13', '1.2', '—', 'a', '7'])
 
+  // The actual ELEGOO layout has long dotted names, including arrays of one-field objects.
+  reply = { community_firmware: '4.5', printer: {
+    machine: { model: 'Centauri Carbon 2' },
+    versions: [{ ota_version: '02.02.00.03' }, { toolhead_gd32_version: '00.00.00.00' }],
+  } }
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open()
+    assert.deepEqual(await page.locator('[data-testid="printer-firmware"] dt').allInnerTexts(),
+      ['machine.model', 'versions.0.ota_version', 'versions.1.toolhead_gd32_version'])
+    assert.deepEqual(await page.locator('[data-testid="printer-firmware"] dd').allInnerTexts(),
+      ['Centauri Carbon 2', '02.02.00.03', '00.00.00.00'])
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+    const bounds = await page.getByTestId('printer-firmware').evaluate(element => {
+      const parent = element.getBoundingClientRect()
+      return [...element.children].every(child => {
+        const box = child.getBoundingClientRect()
+        return box.left >= parent.left - 1 && box.right <= parent.right + 1
+      })
+    })
+    assert.equal(bounds, true, `Firmware fields must fit at ${width}px`)
+  }
+
   // No versions file on the printer: the row says so, the community version still shows.
   reply = { community_firmware: '4.4', printer: null }
   await open()

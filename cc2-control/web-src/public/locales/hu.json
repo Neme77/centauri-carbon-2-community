@@ -528,7 +528,7 @@
   "settings.verification_failed_error": "Ellenőrzési hiba: {error}",
   "settings.verify": "Ellenőrzés",
   "settings.version": "Verzió",
-  "settings.community_firmware": "CC2 Community firmware",
+  "settings.community_firmware": "CC2 közösségi firmware",
   "settings.printer_firmware": "Nyomtató firmware (ahogy a kijelzőn)",
   "settings.printer_firmware_unavailable": "Nem elérhető: a nyomtató nem adja meg a verziófájlt",
   "settings.waiting": "Várakozás",

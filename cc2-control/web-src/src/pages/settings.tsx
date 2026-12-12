@@ -625,7 +625,7 @@ export const Settings = () => {
             <Card>
               <CardHead icon="info" title="settings.about" />
               <p class="mb-4 max-w-2xl text-[13px] leading-relaxed">{t('settings.cc2_control_is_the_local_control')}</p>
-              <div class="grid max-w-2xl grid-cols-[190px_1fr] gap-2 text-xs">
+              <div class="grid min-w-0 max-w-2xl grid-cols-1 gap-2 text-xs cc2-sm:grid-cols-[190px_minmax(0,1fr)]">
                 <Kv k="settings.version" v={h?.version || '—'} />
                 <FirmwareVersionRows />
                 <Kv
