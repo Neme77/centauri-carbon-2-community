@@ -1,0 +1,33 @@
+#!/bin/sh
+# The service may be scheduled while the firmware publisher is still running.
+# Wait for its current source receipt before opening any managed panel code.
+set -eu
+unset LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT
+ROOT=''
+B(){ /bin/busybox "$@"; }
+READY="$ROOT/opt/usr/.cc2-fw45-ready"
+RECEIPT="$ROOT/opt/usr/.cc2-fw45-panel-source"
+SOURCE_MANIFEST="$ROOT/rom/opt/inst/cc2-panel-bootstrap/source.sha256"
+[ -f "$SOURCE_MANIFEST" ] && [ ! -L "$SOURCE_MANIFEST" ] || exit 125
+# Only the small immutable manifest is hashed, never the runtime or payload.
+SOURCE_SHA=$(B sha256sum "$SOURCE_MANIFEST")
+SOURCE_SHA=${SOURCE_SHA%% *}
+MAX_WAIT=60
+waited=0
+while :;do
+ if [ -f "$READY" ] && [ ! -L "$READY" ] &&
+    [ "$(B cat "$READY")" = CC2_FIRMWARE_45_INITIALIZED ] &&
+    [ -f "$RECEIPT" ] && [ ! -L "$RECEIPT" ] &&
+    [ "$(B cat "$RECEIPT")" = "$SOURCE_SHA" ];then
+  break
+ fi
+ [ "$waited" -lt "$MAX_WAIT" ] || {
+  echo 'STOP_CC2_FIRMWARE_START: current panel publication incomplete; retain state' >&2
+  exit 125
+ }
+ [ "$waited" != 0 ] || echo CC2_PANEL_WAITING_FOR_CURRENT_FIRMWARE_PUBLICATION
+ B sleep 1
+ waited=$((waited+1))
+done
+[ "$waited" = 0 ] || printf 'CC2_PANEL_PUBLICATION_READY waited=%s\n' "$waited"
+@MANAGED_BODY@

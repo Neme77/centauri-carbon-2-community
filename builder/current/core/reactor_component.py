@@ -67,6 +67,39 @@ def patched_printer_init(text):
             +match['indent']+'/etc/init.d/cc2-reactor-launch --prepare-only || logger -t cc2-reactor "Preparation failed; normal launcher will recheck"\n\n')
     return text[:match.start()]+prefix+text[match.start():]
 
+def final_native_hash_entry(text):
+    """Keep one full executed-image hash; retain materialization preflight."""
+    def replace(old, new):
+        nonlocal text
+        if text.count(old) != 1:
+            raise RuntimeError('Unexpected final native hash entry anchor')
+        text = text.replace(old, new)
+    source = '[ "$(sha256sum /opt/bin/elegoo_printer | awk \'{print $1}\')" = "$EXPECTED" ] || fallback "$@"\n'
+    runtime = '[ "$(sha256sum "$BASE/elegoo_printer" | awk \'{print $1}\')" = "$EXPECTED" ] || fallback "$@"\n'
+    replace(source, '')
+    replace(runtime, '')
+    replace('if [ "$CURRENT" != "$PAYLOAD" ]; then\n',
+            'if [ "$CURRENT" != "$PAYLOAD" ]; then\n    ' + source)
+    replace('    exec /opt/bin/elegoo_printer "$@"\n',
+            '    [ "$(sha256sum /opt/bin/elegoo_printer | awk \'{print $1}\')" = "$EXPECTED" ] || exit 125\n'
+            '    exec /opt/bin/elegoo_printer "$@"\n')
+    receipt = ('PAYLOAD=$(sha256sum "$SOURCE/SHA256SUMS" | awk \'{print $1}\')\n'
+               'CURRENT=$(cat "$BASE/firmware-payload.sha256" 2>/dev/null || true)\n')
+    replace(receipt, '')
+    fast = ('# This phase executes no runtime code. Retained software is fully checked\n'
+            '# by the normal launch path, including the final native image hash.\n' + receipt +
+            'if [ "$PREPARE_ONLY" -eq 1 ] &&\n'
+            '    [ -d "$BASE" ] && [ ! -L "$BASE" ] &&\n'
+            '    [ -f "$BASE/firmware-payload.sha256" ] && [ ! -L "$BASE/firmware-payload.sha256" ] &&\n'
+            '    [ -f "$BASE/elegoo_printer" ] && [ ! -L "$BASE/elegoo_printer" ] &&\n'
+            '    [ -n "$PAYLOAD" ] && [ "$CURRENT" = "$PAYLOAD" ]; then\n'
+            "    cc2_boot_note reactor 'PREPARE=retained_runtime verification_deferred_to_launch'\n"
+            '    exit 0\nfi\n')
+    anchor = '[ -z "${LD_PRELOAD:-}" ] || fallback "$@"\n'
+    replace(anchor, anchor + fast)
+    return text
+
+
 def install(root,component):
     root=Path(root);component,manifest=load(component)
     if digest(root/'opt/bin/elegoo_printer')!=VENDOR_SHA256 or digest(root/'opt/lib/libcolib.so')!=LIBCO_SHA256:

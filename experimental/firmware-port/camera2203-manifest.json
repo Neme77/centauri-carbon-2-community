@@ -1,0 +1,15 @@
+{
+  "base_version": "02.02.00.03",
+  "input_sha256": "dd83149f1bceddfbb621d561e8fb97cdccb940e5f2bff9530e7898554841df23",
+  "output_sha256": "9df4b771d3796183634210599ef78a32aaa6705e63118376e3ab6d41f29ffb0e",
+  "patches": [
+    {
+      "va": "0x13456c",
+      "offset": 1197420,
+      "before": "e80b01eb",
+      "after": "140c01eb",
+      "reason": "Keep local MJPEG running when the WAN command enables RTC"
+    }
+  ],
+  "status": "Offline candidate; new call binding checked; new native mode-branch emulation and camera hardware validation pending"
+}

@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+from typing import NamedTuple
 
 from connections_component import audit, check_native, install, NATIVE, STOCK_13, read_runtime, sha
 from firmware_builder import reqhash
@@ -10,13 +11,25 @@ from stage_stock13 import GUI_HOME_NETWORK_SHA256, PRINTER_PULLBACK13_SHA256
 from startup_stock13 import (
     CAMERA13_SHA256, CAMERA_RECOVERY13, PRINTER13_EXTENSIONS, REACTOR13_MANIFEST_SHA256,
     verify_qualified_component,
+    StartupProfile, DEFAULT_PROFILE, component_receipt,
 )
 
 
-def verify_manager(component, init):
+class ConnectionsProfile(NamedTuple):
+    """Reviewed native identities; retain the existing .13 build as the default."""
+    gui_sha256: str = GUI_HOME_NETWORK_SHA256
+    printer_sha256: str = PRINTER_PULLBACK13_SHA256
+    startup: StartupProfile = DEFAULT_PROFILE
+    extensions: StartupProfile = DEFAULT_PROFILE
+
+
+DEFAULT_CONNECTIONS_PROFILE = ConnectionsProfile()
+
+
+def verify_manager(component, init, *, profile=DEFAULT_CONNECTIONS_PROFILE):
     """Bind the qualified Connections manager to the exact staged init script."""
     component = Path(component)
-    receipt = json.loads((component / 'native13-check.json').read_bytes())
+    receipt = component_receipt(component, profile.startup)
     if not receipt.get('manager_sha256') or not receipt.get('printer_init_sha256'):
         raise RuntimeError('Missing .13 Connections manager qualification')
     check_native(component, {
@@ -26,14 +39,14 @@ def verify_manager(component, init):
     check_native(init.parent, {init.name: receipt['printer_init_sha256']})
 
 
-def prepare_profile(root, archive, component, reactor):
+def prepare_profile(root, archive, component, reactor, *, profile=DEFAULT_CONNECTIONS_PROFILE):
     """Generate the read-only Connections profile for the combined .13 RootFS."""
     root, reactor = Path(root), Path(reactor)
-    verify_manager(component, root / 'etc/init.d/printer')
+    verify_manager(component, root / 'etc/init.d/printer', profile=profile)
     modules = verify_qualified_component(component, root / 'opt/bin/ai_camera',
                                          root / 'opt/bin/elegoo_printer',
-                                         PRINTER_PULLBACK13_SHA256)
-    check_native(reactor, {'prepared-manifest.json': REACTOR13_MANIFEST_SHA256})
+                                         profile.printer_sha256, profile=profile.startup)
+    check_native(reactor, {'prepared-manifest.json': profile.startup.reactor_manifest_sha256})
     manifest = json.loads((reactor / 'prepared-manifest.json').read_bytes())
     reactor_files = manifest['files']
     startup_pin = NATIVE['etc/init.d/printer']
@@ -45,37 +58,37 @@ def prepare_profile(root, archive, component, reactor):
         'opt/inst/cc2-reactor/libcc2-reactor-v2.so': reactor_files['libcc2-reactor-v2.so'],
         recovery: modules[CAMERA_RECOVERY13],
     })
-    profile = read_runtime(archive, lan_preview=True)['profile.sh'].decode()
+    runtime_profile = read_runtime(archive, lan_preview=True)['profile.sh'].decode()
     replacements = {
-        'ec5633b17de329d5b18c3f8d8de6ebf389391a04193536d976ba167022d07b99': CAMERA13_SHA256,
-        '19712b5943b10bb8cb6aab9a4ed498ee962b28538b23c91b7ed003eb9e590745': PRINTER_PULLBACK13_SHA256,
+        'ec5633b17de329d5b18c3f8d8de6ebf389391a04193536d976ba167022d07b99': profile.startup.camera_sha256,
+        '19712b5943b10bb8cb6aab9a4ed498ee962b28538b23c91b7ed003eb9e590745': profile.printer_sha256,
         'a260865964759898cf47ed8e30e20eb8981506c1a22ada32611b9911b36b47fc': reactor_files['launcher.sh'],
         '4639364c68489ec40c4e0c4f425550f3aa19e44c2ee61ed641affdc560e7e92c': reactor_files['libcc2-reactor-v2.so'],
     }
     for old, new in replacements.items():
-        if profile.count(old) != 1:
+        if runtime_profile.count(old) != 1:
             raise RuntimeError('Unexpected Connections profile fingerprint anchor: ' + old)
-        profile = profile.replace(old, new)
-    start = profile.index("for item in 'libcc2-camera-reap-r2.so ")
-    end = profile.index('\ndone\n', start) + len('\ndone\n')
+        runtime_profile = runtime_profile.replace(old, new)
+    start = runtime_profile.index("for item in 'libcc2-camera-reap-r2.so ")
+    end = runtime_profile.index('\ndone\n', start) + len('\ndone\n')
     digest = modules[CAMERA_RECOVERY13]
     check = f'[ "$(sha /{recovery})" = {digest} ] || fail camera_component_profile\n'
-    return (profile[:start] + check + profile[end:]).encode()
+    return (runtime_profile[:start] + check + runtime_profile[end:]).encode()
 
 
-def prepare_activation(archive, component, extensions):
+def prepare_activation(archive, component, extensions, *, profile=DEFAULT_CONNECTIONS_PROFILE):
     """Prepare boot-only activation while the combined printer launcher is under test."""
     component = Path(component)
-    receipt = json.loads((component / 'native13-check.json').read_bytes())
+    receipt = component_receipt(component, profile.startup)
     shim = 'libcc2-network-compat-r1.so'
     digest = receipt['modules'][shim]
-    if (receipt['camera_sha256'] != CAMERA13_SHA256
-            or receipt['printer_sha256'] != PRINTER_PULLBACK13_SHA256):
+    if (receipt['camera_sha256'] != profile.startup.camera_sha256
+            or receipt['printer_sha256'] != profile.printer_sha256):
         raise RuntimeError('Connections activation requires the combined .13 profile')
     check_native(component, {shim: digest})
-    extension_receipt = json.loads((extensions / 'native13-check.json').read_bytes())
+    extension_receipt = component_receipt(extensions, profile.extensions)
     extension_pins = extension_receipt['modules']
-    if (extension_receipt['printer_sha256'] != PRINTER_PULLBACK13_SHA256
+    if (extension_receipt['printer_sha256'] != profile.printer_sha256
             or set(extension_pins) != set(PRINTER13_EXTENSIONS)):
         raise RuntimeError('Connections activation requires the qualified .13 printer extensions')
     check_native(extensions, extension_pins)
@@ -109,8 +122,8 @@ def prepare_activation(archive, component, extensions):
     replacements = {
         'RECOVERY=/opt/usr/cc2-control/camera/libcc2-camera-recovery-r2.so':
             'RECOVERY=/opt/inst/cc2-camera-recovery13/' + CAMERA_RECOVERY13,
-        'ec5633b17de329d5b18c3f8d8de6ebf389391a04193536d976ba167022d07b99': CAMERA13_SHA256,
-        '19712b5943b10bb8cb6aab9a4ed498ee962b28538b23c91b7ed003eb9e590745': PRINTER_PULLBACK13_SHA256,
+        'ec5633b17de329d5b18c3f8d8de6ebf389391a04193536d976ba167022d07b99': profile.startup.camera_sha256,
+        '19712b5943b10bb8cb6aab9a4ed498ee962b28538b23c91b7ed003eb9e590745': profile.printer_sha256,
         'case "$c" in "$REAP:$RECOVERY"|"$OLD:$REAP:$RECOVERY"|"$LIB:$REAP:$RECOVERY") ;;*) fail camera_preload;;esac':
             'case "$c" in "$RECOVERY") network_preload=;; "$LIB:$RECOVERY") network_preload=$LIB:;; *) fail camera_preload;;esac',
         'case "$p" in "$REACTOR"|"$OLD:$REACTOR"|"$LIB:$REACTOR") ;;*) fail printer_preload;;esac':
@@ -201,27 +214,27 @@ fi
     }
 
 
-def stage(root, archive, component, reactor, extensions):
+def stage(root, archive, component, reactor, extensions, *, profile=DEFAULT_CONNECTIONS_PROFILE):
     root = Path(root)
     gui = root / 'opt/bin/ec-eeb001-gui'
-    reqhash(gui, GUI_HOME_NETWORK_SHA256, '.13 Home and Network GUI before Connections')
+    reqhash(gui, profile.gui_sha256, 'Home and Network GUI before Connections')
     component = Path(component)
-    profile = prepare_profile(root, archive, component, reactor)
-    activation = prepare_activation(archive, component, Path(extensions))
-    receipt = json.loads((component / 'native13-check.json').read_bytes())
+    runtime_profile = prepare_profile(root, archive, component, reactor, profile=profile)
+    activation = prepare_activation(archive, component, Path(extensions), profile=profile)
+    receipt = component_receipt(component, profile.startup)
     helper, delegates = prepare_boot_delegates(root, receipt)
     native = {**STOCK_13, 'etc/init.d/printer': receipt['printer_init_sha256']}
     overrides = {
         'control': (component / 'control').read_bytes(),
         'libcc2-network-compat-r1.so': (component / 'libcc2-network-compat-r1.so').read_bytes(),
-        'profile.sh': profile,
+        'profile.sh': runtime_profile,
         'activate.sh': activation,
         'native-preload.sh': helper,
     }
     prepared, hooks = install(root, archive, lan_preview=True, native=native,
                               overrides=overrides, boot_delegates=delegates)
     audit(root, prepared, hooks, native=native)
-    reqhash(gui, GUI_HOME_NETWORK_SHA256, '.13 Home and Network GUI after Connections')
+    reqhash(gui, profile.gui_sha256, 'Home and Network GUI after Connections')
 
 
 if __name__ == '__main__':

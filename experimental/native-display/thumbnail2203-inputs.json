@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "base_version": "02.02.00.03",
+  "input_sha256": "9e531b64b9a8c71958346e47ebccf2fa0fb0b0aff0baddbe241f65749d4e66ee",
+  "source_sha256": "f82d820535c491e84a31ae9a7610890f92bb3de616d13d5d6b1dbac5b5e4dc9b",
+  "RX": [
+    1,
+    0,
+    65536,
+    65536,
+    2204948,
+    2204948,
+    5,
+    65536
+  ],
+  "RW": [
+    1,
+    2252800,
+    2318336,
+    2318336,
+    150368,
+    17852880,
+    6,
+    65536
+  ],
+  "imports": {
+    "free": 76368,
+    "fopen": 77052,
+    "__isoc99_sscanf": 77316,
+    "fgets": 77916,
+    "memcpy": 77976,
+    "malloc": 78024,
+    "strlen": 78036,
+    "fclose": 78120,
+    "strcmp": 78240,
+    "memcmp": 78396,
+    "strchr": 78564,
+    "lv_obj_get_self_width": 1026744,
+    "lv_obj_get_self_height": 1026796,
+    "lv_img_set_src": 1199248,
+    "lv_img_set_pivot": 1203052,
+    "lv_img_set_zoom": 1203400,
+    "lv_img_set_size_mode": 1203800,
+    "lv_img_get_zoom": 1203872
+  },
+  "hooks": [
+    {
+      "va": 313704,
+      "before": 3912058864,
+      "opcode": 3925868544,
+      "replacement": "cc2_extract_thumbnail",
+      "native_owner": "extract_base64_thumbnail"
+    },
+    {
+      "va": 328848,
+      "before": 3942863358,
+      "opcode": 3942645760,
+      "replacement": "cc2_set_thumbnail_src",
+      "native_owner": "disp_gcode_img_set"
+    },
+    {
+      "va": 329036,
+      "before": 3942863311,
+      "opcode": 3942645760,
+      "replacement": "cc2_set_thumbnail_src",
+      "native_owner": "gcode_img_display"
+    },
+    {
+      "va": 329392,
+      "before": 3942864260,
+      "opcode": 3942645760,
+      "replacement": "cc2_set_thumbnail_zoom",
+      "native_owner": "gcode_img_display_history"
+    },
+    {
+      "va": 329620,
+      "before": 3942863165,
+      "opcode": 3942645760,
+      "replacement": "cc2_set_thumbnail_src",
+      "native_owner": "gcode_img_set_and_display"
+    },
+    {
+      "va": 330504,
+      "before": 3942862944,
+      "opcode": 3942645760,
+      "replacement": "cc2_set_thumbnail_src",
+      "native_owner": "gcode_img_display_no_zoom"
+    },
+    {
+      "va": 335272,
+      "before": 3942861752,
+      "opcode": 3942645760,
+      "replacement": "cc2_set_thumbnail_src",
+      "native_owner": "file_process_date_update"
+    }
+  ],
+  "upstream_author": "beanbo",
+  "upstream_commit": "883f96bd978d74dcb3a11a89ecc20262de57d5a2",
+  "old_parser_and_geometry_matrices_reused": true,
+  "new_payload_compilation_and_binding_checks_pending": true
+}

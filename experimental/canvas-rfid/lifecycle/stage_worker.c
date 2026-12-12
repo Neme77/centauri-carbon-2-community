@@ -148,9 +148,20 @@ static int sc_read_plan(struct cl_store *store,struct tx_file files[8]){
     if(*line)okay=0;
     close(payload);return okay;
 }
+#ifdef SC_PANEL_ABI2
+#include "../panel-api/service_binding.h"
+#include "../panel-api/supervisor_process.h"
+#undef SC_APP_PATH
+#undef SC_APP_SHA
+#define SC_APP_PATH pb_path()
+#define SC_APP_SHA pb_sha()
+#endif
 static int sc_one_process(const char *name,const char *expected,const char *digest,pid_t *result){
     DIR *directory=opendir("/proc");if(!directory)return 0;
     unsigned found=0;int okay=1;
+#ifdef SC_PANEL_ABI2
+    unsigned supervisors=0;
+#endif
     for(;;){
         errno=0;struct dirent64 *item=readdir64(directory);
         if(!item){if(errno)okay=0;break;}
@@ -167,6 +178,12 @@ static int sc_one_process(const char *name,const char *expected,const char *dige
             if(!strncmp(base,name,length)&&!strcmp(base+length," (deleted)")){okay=0;break;}
             continue;
         }
+#ifdef SC_PANEL_ABI2
+        if(!strcmp(name,"cc2-control")&&!strcmp(exe,SC_MANAGER_ROOT "/cc2-control")){
+            if(++supervisors>1||!sc_supervisor_process(path)){okay=0;break;}
+            continue;
+        }
+#endif
         /* /proc/PID/exe is intentionally a kernel link. Follow only this
          * constructed proc path after checking its exact readlink target. */
         int executable=open(path,O_RDONLY|O_CLOEXEC);struct stat st;char actual[65];
@@ -176,7 +193,11 @@ static int sc_one_process(const char *name,const char *expected,const char *dige
         if(strcmp(exe,expected)||!valid){okay=0;break;}
         found++;*result=(pid_t)value;
     }
-    closedir(directory);return okay&&found==1;
+    closedir(directory);
+#ifdef SC_PANEL_ABI2
+    if(okay&&found==1&&!strcmp(name,"cc2-control"))okay=pb_process(*result);
+#endif
+    return okay&&found==1;
 }
 struct sc_ready {char magic[8];uint64_t nonce,token,deadline;uint32_t pid,phase;};
 _Static_assert(sizeof(struct sc_ready)==40,"RFID ready ABI");
@@ -243,6 +264,9 @@ static int sc_native_profile_mode(struct sc_ready *ready,int strict,int initial)
 static int sc_native_profile(struct sc_ready *ready,int strict){return sc_native_profile_mode(ready,strict,0);}
 static int sc_native(struct sc_ready *ready){return SC_CAVITY_BOOTSTRAP_OPTIONAL?sc_native_profile_mode(ready,0,1):sc_native_profile(ready,0);}
 static int sc_guard_command(const char *path,const char *digest,const char *action){
+    #ifdef SC_PANEL_ABI2
+    if(!pb_current())return 0;
+#endif
     if(sc_cancelled||!sc_hash(path,digest))return 0;
     pid_t child=fork();if(child<0)return 0;
     if(!child){if(setsid()<0)_exit(126);execl(path,path,action,(char*)NULL);_exit(127);}
