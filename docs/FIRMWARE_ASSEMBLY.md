@@ -38,6 +38,19 @@ The already qualified panel slot is reused with its existing Ed25519 signature;
 no panel private key is needed to assemble this image. Both the original and
 Community outer signing modes require an explicit matching RSA key.
 
+## Persistent overlay clean
+
+`/` on the printer is an overlay: the firmware image below, `/overlay/upper` (partition `rootfs_data`) above. That
+partition survives every A/B update, so a file left there by an earlier kit or tool (a display executable, images,
+init scripts, `fstab`) hides the file of the same name in the new image. The generated
+`lib/preinit/79_zz_cc2_overlay_clean` runs before the overlay is mounted, once per image (its id covers every other
+changed entry of the image). It moves everything in `upper` except the keep list to
+`/overlay/cc2-archive/<id>/run-N/upper` on the same partition, with `moved.txt` and `kept.txt`. Kept: SSH host keys,
+`passwd`/`shadow`/`group`, `etc/config/network`, `wireless`, `system`, `smartlinkd`, `wpa_supplicant*` and the
+already-run `etc/uci-defaults`. `etc` and its kept folders are rebuilt as new directories, so an opaque directory from
+before cannot hide the new image. It never stops the boot. To undo it, move the archived entries back into
+`/overlay/upper` from a shell started before the overlay is used (for example the failsafe shell).
+
 ## Read-only composition check
 
 Run with Python 3.11 or newer, on Windows or Linux:
@@ -47,9 +60,9 @@ python3 builder/current/assemble.py --inputs /srv/cc2-inputs --verify-inputs
 ```
 
 This verifies the input closure, all pins, panel payload/binding closure, runtime
-templates and the complete output recipe. It regenerates the 28 bootstrap files
+templates and the complete output recipe. It regenerates the 29 bootstrap files
 in memory and compares their exact bytes and modes with the qualified candidate.
-The recipe accounts for all 807 changed inventory entries, including directories
+The recipe accounts for all 808 changed inventory entries, including directories
 and boot links. It writes no files and needs no private key. This mode does not
 claim to have built an image or verified a fresh package signature.
 

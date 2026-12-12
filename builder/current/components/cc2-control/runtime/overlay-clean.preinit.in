@@ -1,0 +1,109 @@
+# CC2 Community: clean the persistent overlay once per installed firmware.
+#
+# / is an overlay: the read-only firmware below, /overlay/upper (partition
+# rootfs_data) above, and rootfs_data survives every A/B update. Any file left
+# in upper hides the file of the same name in the new firmware: a display
+# executable or images written by an older kit, scripts, libraries, fstab. So
+# an installation did not give the same system twice.
+#
+# Sourced by /etc/preinit (lib/preinit, after 79_format_partition and before
+# 80_mount_root), the only time upper can be changed safely: the overlay is not
+# mounted yet. Once per firmware (the id below) it moves everything in upper
+# that is not on the keep list into /overlay/cc2-archive/<id>/run-N/upper
+# (a rename on the same partition: instant, no extra space, reversible), and
+# lists it in moved.txt there (kept.txt: what came back). Kept: SSH host keys, root password files, network
+# and Wi-Fi settings, host name and time zone, and the record of the vendor
+# first-boot scripts already run (etc/uci-defaults). etc, etc/config, etc/ssh
+# and etc/uci-defaults are rebuilt as new directories holding only those
+# entries, so an opaque directory from before can never hide the new firmware.
+#
+# It never stops the boot: on any doubt it leaves upper as it is and goes on.
+# No /tmp, only shell built-ins and mount, umount, mkdir, mv, sync.
+
+cc2_overlay_clean() {
+	local dev=/dev/by-name/rootfs_data mnt=/mnt/exUDISK id=@FIRMWARE_ID@
+	local up arc done line e n=1
+	[ -b "$dev" ] && [ -d "$mnt" ] && [ ! -L "$mnt" ] || return 0
+	while read -r line; do
+		set -- $line
+		[ "$2" = "$mnt" ] && return 0
+	done </proc/mounts
+	mount -t ext4 -o rw,noatime "$dev" "$mnt" 2>/dev/null || return 0
+	up=$mnt/upper
+	done=$mnt/cc2-overlay-clean.$id
+	if [ -d "$up" ] && [ ! -L "$up" ] && [ ! -e "$done" ] && [ ! -L "$mnt/cc2-archive" ]; then
+		# A run cut short (power loss) leaves its folder; the next one takes a new folder.
+		while [ -e "$mnt/cc2-archive/$id/run-$n" ] || [ -L "$mnt/cc2-archive/$id/run-$n" ]; do n=$((n + 1)); done
+		arc=$mnt/cc2-archive/$id/run-$n
+		mkdir -p "$arc/upper" && cc2_overlay_sweep "$up" "$arc" && : >"$done"
+		echo "CC2 overlay clean $id: $(cc2_overlay_count "$arc/moved.txt") entries archived" >/dev/kmsg 2>/dev/null
+	fi
+	sync
+	umount "$mnt" 2>/dev/null
+	return 0
+}
+
+cc2_overlay_count() {
+	local n=0 line
+	[ -f "$1" ] || { echo 0; return; }
+	while read -r line; do n=$((n + 1)); done <"$1"
+	echo "$n"
+}
+
+# Move upper/$1 to the archive (keeps its relative path) and record it.
+cc2_overlay_move() {
+	local rel=$1 src=$2/$1 dst=$3/upper/$1
+	[ -e "$src" ] || [ -L "$src" ] || return 0
+	if [ -e "$dst" ] || [ -L "$dst" ]; then return 1; fi
+	mkdir -p "${dst%/*}" && mv "$src" "$dst" && echo "$rel" >>"$3/moved.txt"
+}
+
+# Bring one kept entry back from the archived directory into the new one:
+# only a regular file or an overlay whiteout (character device), never a link.
+cc2_overlay_keep() {
+	local from=$1 to=$2
+	[ -L "$from" ] && return 0
+	[ -f "$from" ] || [ -c "$from" ] || return 0
+	mv "$from" "$to" && echo "${to#$CC2_OVERLAY_UPPER/}" >>"$CC2_OVERLAY_ARCHIVE/kept.txt"
+}
+
+cc2_overlay_sweep() {
+	local up=$1 arc=$2 e n
+	CC2_OVERLAY_UPPER=$up CC2_OVERLAY_ARCHIVE=$arc
+	for e in "$up"/* "$up"/.[!.]* "$up"/..?*; do
+		[ -e "$e" ] || [ -L "$e" ] || continue
+		n=${e##*/}
+		cc2_overlay_move "$n" "$up" "$arc" || return 1
+	done
+	# etc comes back as a new directory with the kept entries only.
+	local old=$arc/upper/etc
+	[ -d "$old" ] && [ ! -L "$old" ] || return 0
+	mkdir "$up/etc" || return 1
+	for n in passwd passwd- shadow shadow- group group-; do
+		cc2_overlay_keep "$old/$n" "$up/etc/$n" || return 1
+	done
+	for e in "$old"/wpa_supplicant*; do
+		cc2_overlay_keep "$e" "$up/etc/${e##*/}" || return 1
+	done
+	if [ -d "$old/ssh" ] && [ ! -L "$old/ssh" ]; then
+		mkdir "$up/etc/ssh" || return 1
+		for e in "$old"/ssh/ssh_host_*; do
+			cc2_overlay_keep "$e" "$up/etc/ssh/${e##*/}" || return 1
+		done
+	fi
+	if [ -d "$old/config" ] && [ ! -L "$old/config" ]; then
+		mkdir "$up/etc/config" || return 1
+		for n in network wireless system smartlinkd; do
+			cc2_overlay_keep "$old/config/$n" "$up/etc/config/$n" || return 1
+		done
+	fi
+	if [ -d "$old/uci-defaults" ] && [ ! -L "$old/uci-defaults" ]; then
+		mkdir "$up/etc/uci-defaults" || return 1
+		for e in "$old"/uci-defaults/* "$old"/uci-defaults/.[!.]*; do
+			cc2_overlay_keep "$e" "$up/etc/uci-defaults/${e##*/}" || return 1
+		done
+	fi
+	return 0
+}
+
+boot_hook_add preinit_main cc2_overlay_clean

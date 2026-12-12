@@ -1,12 +1,14 @@
 """Render the qualified managed-panel seed without machine-local build state."""
 import hashlib
 import io
+import json
 from pathlib import Path, PurePosixPath
 import stat
 import tarfile
 
 GROUPS = ('cc2-managed-bell-v1', 'cc2-panel-releases', 'cc2-base-api1', 'cc2-rfid')
 RUNTIME = Path(__file__).resolve().parents[1] / 'components/cc2-control/runtime'
+OVERLAY_CLEAN = 'lib/preinit/79_zz_cc2_overlay_clean'
 
 
 def sha(data):
@@ -119,4 +121,17 @@ def compose(read, profile):
     put('opt/inst/cc2-printer-extensions13/prepare-exhaust.sh', exhaust, 0o700)
     early = (RUNTIME / 'exhaust-boot.init.in').read_text().replace('@SCRIPT_SHA@', sha(exhaust))
     put('etc/init.d/cc2-exhaust-prepare', early, 0o755)
+    put(OVERLAY_CLEAN, overlay_clean(profile), 0o644)
     return out
+
+
+def overlay_clean(profile):
+    """The preinit overlay clean (lib/preinit, between 79_format_partition and 80_mount_root). It runs once per
+    firmware: its id covers every other changed file of the image, so any different image cleans again."""
+    rest = {name: row for name, row in profile['expected_delta'].items() if name != OVERLAY_CLEAN}
+    firmware_id = sha(json.dumps([profile['firmware'], profile['vendor_version'], profile['panel_version'], rest],
+                                 sort_keys=True, separators=(',', ':')).encode())[:16]
+    clean = (RUNTIME / 'overlay-clean.preinit.in').read_text()
+    if clean.count('@FIRMWARE_ID@') != 1:
+        raise ValueError('Invalid overlay clean template')
+    return clean.replace('@FIRMWARE_ID@', firmware_id).encode()

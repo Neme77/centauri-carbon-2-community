@@ -93,6 +93,10 @@
       33188,
       "5118667293fe05753f38c31bafe654d110104c6d7239ba8c2cfa1d3151b83ebd"
     ],
+    "lib/preinit/79_zz_cc2_overlay_clean": [
+      33188,
+      "3db631d1e7a9e4e140ecdf0a9df98b214e3fcda6aa0b8c5b5c7f3b30885e0d91"
+    ],
     "opt/bin/ai_camera": [
       33261,
       "9df4b771d3796183634210599ef78a32aaa6705e63118376e3ab6d41f29ffb0e"
@@ -3243,6 +3247,10 @@
     "etc/init.d/cc2-fw45-bootstrap": {
       "mode": 493,
       "sha256": "d91ab0338063217fcf88a5fcf7d692d52b1f5366e906242d6da201a0f7973f17"
+    },
+    "lib/preinit/79_zz_cc2_overlay_clean": {
+      "mode": 420,
+      "sha256": "3db631d1e7a9e4e140ecdf0a9df98b214e3fcda6aa0b8c5b5c7f3b30885e0d91"
     },
     "opt/inst/cc2-control/defaults/material-presets.json": {
       "mode": 420,
@@ -8774,6 +8782,7 @@
     "components/cc2-control/runtime/managed-service.init": "984c3ff45cfb8bc3850f6ef38d0b3e9a19532253cda09a71d2919fc8ca2dc170",
     "components/cc2-control/runtime/managed-start.sh.in": "d868381fd0536b043e349a895d1228e36ab0226bdb6cbd09fb7d7884d95b8bfb",
     "components/cc2-control/runtime/managed-update-runner.sh.in": "6d7663a6338e26be839eb878f354efc7a311dcbf8388656a6a2e90b779ffb677",
+    "components/cc2-control/runtime/overlay-clean.preinit.in": "a9fd5748f8bda7ff248cc9d0861e02af4f582e2313e95b87c75f120e7d61ef95",
     "components/cc2-control/runtime/prepare-exhaust.sh": "b4ab384c993be7be87ddc18f918882224bf22158c66ed05e250c4953660eef85",
     "components/cc2-control/runtime/refresh-panel.sh": "e872164ddc8d77c1764a4cbaed44c57c1cbd81e9c9b956e0c94d3920937896c2",
     "components/cc2-control/runtime/software-refs.sh": "d7adc6f0d2de18729abd4a5a73cf1c62b6ad15629e7cb0aaad8f3f7add7f2e2a"
