@@ -321,6 +321,14 @@ static void staged_run(console_state *state, int fd, const char *command) {
     finish(state, 1, NULL);
 }
 
+/* A bed PID run can still be cooling between its last cycles after 15 minutes.
+ * Keep waiting for its real command result for up to 30 minutes; all other
+ * console jobs and staged-job deadlines retain their existing limits. */
+static int console_command_timeout_seconds(const char *command) {
+    static const char bed_pid[] = "PID_CALIBRATE HEATER=heater_bed TARGET=";
+    return !strncmp(command, bed_pid, sizeof(bed_pid) - 1) ? 1800 : 900;
+}
+
 static void *console_worker(void *opaque) {
     console_state *state = opaque;
     char command[CONSOLE_COMMAND_MAX], escaped[CONSOLE_COMMAND_MAX * 2];
@@ -372,7 +380,7 @@ static void *console_worker(void *opaque) {
     int output_saturated = 0;
     char protocol_window[512] = {0};
     size_t protocol_used = 0;
-    time_t deadline = time(NULL) + 900;
+    time_t deadline = time(NULL) + console_command_timeout_seconds(command);
     while (time(NULL) < deadline) {
         struct pollfd pfd = {fd, POLLIN, 0};
         int poll_timeout = saw_command_result ? 750 : (output_saturated ? 10000 : 2000);
