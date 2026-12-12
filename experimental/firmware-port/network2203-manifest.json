@@ -1,0 +1,137 @@
+{
+  "base_version": "02.02.00.03",
+  "input_sha256": "982fe98c6c727f34692e5be4ae04f258bfa0e0a46c20424819bd3018fca9e0f0",
+  "output_sha256": "03654677396460d298e380d42d7f2e4c2c152f71bd85581a32936cd8bc0db7bd",
+  "payload_offset": 29360128,
+  "payload_va": "0xcf0000",
+  "payload": "a8011be5403090e5010053e339dcec1a080090e5000050e336dcec0a5d30d0e5000053e333dcec1a0c3090e5000053e330dcec0acd0eedeb2edcecea0f502de951a2d5eb400090e5010050e30f50bde8650fed0a54304be20b0fedea70402de90240a0e10350a0e1086091e5000056e30800000a040056e10600000a5d30d6e5000053e30300000a0030a0e35d30c6e50600a0e1bf11edeb0400a0e135ff2fe17080bde870402de908401be50150a0e10060a0e133ff2fe1080094e5000050e30600000a060050e10400000a5d30d0e5000053e30100000a0510a0e1720fedeb7080bde8080090e5000050e31eff2f015d30d0e5000053e31eff2f016a0fedea100090e5000050e31eff2f014109edea1da2d5ebf9dbeceb000050e3c2caee1a5fcbeeea70402de90040a0e1c240cfeb000050e31300000a0060a0e1db7deeeb0050a0e1901dd5e5000051e30c00001a911dd5e5000051e30900000a981d95e5000051e30600000ad90e85e2040080e2773ecfeb0010a0e10400a0e1ae40cfeb000000ea0600a0e17080bde84343325f4c414e5f4d5154545f434845434b5f5449434b004343325f4c414e5f4d5154545f52455452595f434f4e4e454354494f4e00000068301be5ec3093e5010053e38c110003cf1040030d3dcfea68301be5ec3093e5010053e3a4110003cf104003073dcfea",
+  "segment": {
+    "offset": 244,
+    "before": "0400000070010000700101007001010020000000200000000400000004000000",
+    "after": "010000000000c0010000cf000000cf00f4010000f40100000500000000000100"
+  },
+  "patches": [
+    {
+      "va": "0x833c88",
+      "offset": 8535176,
+      "before": "54304be2",
+      "after": "ebf012ea"
+    },
+    {
+      "va": "0x826d84",
+      "offset": 8482180,
+      "before": "33ff2fe1",
+      "after": "b42413eb"
+    },
+    {
+      "va": "0x826db8",
+      "offset": 8482232,
+      "before": "ce0000ea",
+      "after": "902413ea"
+    },
+    {
+      "va": "0x8268d0",
+      "offset": 8480976,
+      "before": "33ff2fe1",
+      "after": "f32513eb"
+    },
+    {
+      "va": "0x826870",
+      "offset": 8480880,
+      "before": "33ff2fe1",
+      "after": "f92513eb"
+    },
+    {
+      "va": "0x8a2c0c",
+      "offset": 8989708,
+      "before": "1b0ffeeb",
+      "after": "343511eb"
+    },
+    {
+      "va": "0x8a2c28",
+      "offset": 8989736,
+      "before": "9d0000ea",
+      "after": "383511ea"
+    },
+    {
+      "va": "0x8a2e7c",
+      "offset": 8990332,
+      "before": "7f0efeeb",
+      "after": "9f3411eb"
+    },
+    {
+      "va": "0x82686c",
+      "offset": 8480876,
+      "before": "0200a0e1",
+      "after": "08101be5"
+    },
+    {
+      "va": "0x826d80",
+      "offset": 8482176,
+      "before": "0200a0e1",
+      "after": "a8111be5"
+    },
+    {
+      "va": "0x866524",
+      "offset": 8742180,
+      "before": "c467e1eb",
+      "after": "fe2612eb"
+    },
+    {
+      "va": "0x8666f4",
+      "offset": 8742644,
+      "before": "5067e1eb",
+      "after": "8a2612eb"
+    },
+    {
+      "va": "0x84bddc",
+      "offset": 8633820,
+      "before": "0ccee1eb",
+      "after": "f89012eb"
+    },
+    {
+      "va": "0x84be14",
+      "offset": 8633876,
+      "before": "fecde1eb",
+      "after": "f09012eb"
+    },
+    {
+      "va": "0x8a2a00",
+      "offset": 8989184,
+      "before": "000053e30130a0030030a013",
+      "after": "010053e30130a0930030a083"
+    }
+  ],
+  "bindings": {
+    "constructor": {
+      "function": "_ZN13communication18AsyncMQTTConnectorC1ERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEES8_NS_9EMQTTModeE",
+      "start": "0x84bbfc",
+      "size": 1340,
+      "owner_frame_offset": "-0x68",
+      "mode_parameter_frame_offset": "-0x74",
+      "mode_store": {
+        "va": "0x84bd84",
+        "member_offset": "0xec"
+      },
+      "timer_names": {
+        "MQTT_CHECK_TICK": {
+          "va": "0x84bddc",
+          "literal_va": "0xba88dc",
+          "string_ctor": "0xbf614",
+          "mode_initialized_before_name": true
+        },
+        "MQTT_RETRY_CONNECTION": {
+          "va": "0x84be14",
+          "literal_va": "0xba88ec",
+          "string_ctor": "0xbf614",
+          "mode_initialized_before_name": true
+        }
+      }
+    },
+    "payload_mode_loads": [
+      "0xcf01c8",
+      "0xcf01e0"
+    ]
+  },
+  "status": "Offline LAN/WAN candidate; new network bindings/ELF composition and guard emulation pending"
+}

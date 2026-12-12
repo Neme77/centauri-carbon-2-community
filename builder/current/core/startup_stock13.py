@@ -3,11 +3,15 @@
 import hashlib
 import json
 from pathlib import Path
+from typing import NamedTuple
 
 from camera_component import patched_init
 from boot_diagnostics import shell_note
 from connections_component import STOCK_13, check_native
-from reactor_component import FILES, LIBCO_SHA256, patched_printer_init, patched_vendor_launcher
+from reactor_component import (
+    FILES, LIBCO_SHA256, patched_printer_init, patched_vendor_launcher,
+    final_native_hash_entry,
+)
 
 
 REACTOR13_MANIFEST_SHA256 = 'cfc8641daa0d1ea3360f0809024ab46a0a1beb1a6f237ae6d13240d677c046e0'
@@ -24,6 +28,27 @@ STOCK_STARTUP = {
 }
 
 
+class StartupProfile(NamedTuple):
+    """Immutable identities supplied by a reviewed native binding build."""
+    camera_sha256: str = CAMERA13_SHA256
+    reactor_manifest_sha256: str = REACTOR13_MANIFEST_SHA256
+    reactor_source: Path = REACTOR_SOURCE
+    receipt_name: str = 'native13-check.json'
+    receipt_sha256: str | None = None
+    arm_qualification_sha256: str | None = None
+    deduplicate_native_hashes: bool = False
+
+
+DEFAULT_PROFILE = StartupProfile()
+
+
+def component_receipt(component, profile=DEFAULT_PROFILE):
+    component = Path(component)
+    if profile.receipt_sha256 is not None:
+        check_native(component, {profile.receipt_name: profile.receipt_sha256})
+    return json.loads((component / profile.receipt_name).read_bytes())
+
+
 def prepare(root):
     root = Path(root)
     check_native(root, STOCK_STARTUP)
@@ -36,21 +61,32 @@ def prepare(root):
     }
 
 
-def verify_qualified_component(component, camera, printer, printer_sha256):
+def verify_qualified_component(component, camera, printer, printer_sha256, *, profile=DEFAULT_PROFILE):
     """Verify the ARM qualification receipt against the intended executable pair."""
     component = Path(component)
-    receipt = json.loads((component / 'native13-check.json').read_bytes())
-    if (receipt['camera_sha256'] != CAMERA13_SHA256
+    receipt = component_receipt(component, profile)
+    if (receipt['camera_sha256'] != profile.camera_sha256
             or receipt['printer_sha256'] != printer_sha256
             or set(receipt['modules']) != QUALIFIED_MODULES):
         raise RuntimeError('Connections and Camera Recovery receipt does not match the .13 profile')
-    check_native(camera.parent, {camera.name: CAMERA13_SHA256})
+    check_native(camera.parent, {camera.name: profile.camera_sha256})
     check_native(printer.parent, {printer.name: printer_sha256})
-    check_native(component, {**receipt['modules'], 'camera-recovery-test': receipt['test_sha256']})
+    check_native(component, receipt['modules'])
+    if profile.arm_qualification_sha256 is None:
+        check_native(component, {'camera-recovery-test': receipt['test_sha256']})
+    else:
+        check_native(component, {'arm-qualification.json': profile.arm_qualification_sha256})
+        proof = json.loads((component / 'arm-qualification.json').read_bytes())
+        if (proof.get('status') != 'NEW_BASE_NATIVE_BINDINGS_SIX_NEW_ARM_CHECKS_PASSED_REUSING_FIVE_MODULES'
+                or not proof.get('new_cases') or len(proof['new_cases']) != 6
+                or any(not item.get('passed') for item in proof['new_cases'])
+                or any(proof.get('modules', {}).get(name) != digest
+                       for name, digest in receipt['modules'].items())):
+            raise RuntimeError('Native binding and loader qualification does not match the component')
     return receipt['modules']
 
 
-def stage_camera_recovery(root, component, modules):
+def stage_camera_recovery(root, component, modules, *, profile=DEFAULT_PROFILE):
     """Stage Camera Recovery at the vendor camera position in a scratch RootFS."""
     relative = 'opt/inst/cc2-camera-recovery13/' + CAMERA_RECOVERY13
     target = root / relative
@@ -70,7 +106,7 @@ if pidof ai_camera >/dev/null 2>&1; then
 fi
 if [ -z "${{LD_PRELOAD:-}}" ] &&
     [ -f "$recovery" ] && [ ! -L "$recovery" ] &&
-    printf '%s  %s\\n' '{CAMERA13_SHA256}' "$camera" '{modules[CAMERA_RECOVERY13]}' "$recovery" |
+    printf '%s  %s\\n' '{profile.camera_sha256}' "$camera" '{modules[CAMERA_RECOVERY13]}' "$recovery" |
         sha256sum -c >/dev/null 2>&1; then
     cc2_boot_note camera 'LAUNCH=verified_recovery'
     CC2_CAMERA_RECOVERY_TRIAL=1 LD_PRELOAD="$recovery" exec "$camera" "$@"
@@ -88,7 +124,7 @@ CC2_CAMERA_RECOVERY_TRIAL=0 exec "$camera" "$@"
     init.write_bytes(updated)
 
 
-def stage_reactor(root, component, printer_sha256):
+def stage_reactor(root, component, printer_sha256, *, profile=DEFAULT_PROFILE):
     """Stage the reviewed local .13 Reactor build and preserve the stock launch scripts."""
     root, component = Path(root), Path(component)
     check_native(root, {
@@ -96,13 +132,13 @@ def stage_reactor(root, component, printer_sha256):
         'opt/bin/elegoo_printer': printer_sha256,
         'opt/lib/libcolib.so': LIBCO_SHA256,
     })
-    check_native(component, {'prepared-manifest.json': REACTOR13_MANIFEST_SHA256})
+    check_native(component, {'prepared-manifest.json': profile.reactor_manifest_sha256})
     manifest = json.loads((component / 'prepared-manifest.json').read_bytes())
     if (manifest['vendor_sha256'] != printer_sha256
             or manifest['libco_sha256'] != LIBCO_SHA256
             or set(manifest['files']) != set(FILES)):
         raise RuntimeError('Reactor .13 manifest does not match the selected profile')
-    check_native(REACTOR_SOURCE, manifest['sources'])
+    check_native(profile.reactor_source, manifest['sources'])
     check_native(component / 'prepared', manifest['files'])
     check_native(component, {'firmware-launcher.sh': manifest['launcher_sha256']})
     destination = root / 'opt/inst/cc2-reactor'
@@ -134,14 +170,14 @@ def stage_reactor(root, component, printer_sha256):
     check_native(root, {'etc/init.d/cc2-reactor-launch': manifest['launcher_sha256']})
 
 
-def stage_printer_extensions(root, component, reactor, printer_sha256, recovery_worker=None):
+def stage_printer_extensions(root, component, reactor, printer_sha256, recovery_worker=None, *, profile=DEFAULT_PROFILE):
     """Add EXHAUST and the opt-in RFID guard to the qualified Reactor route."""
-    receipt = json.loads((component / 'native13-check.json').read_bytes())
+    receipt = component_receipt(component, profile)
     modules = receipt['modules']
     if receipt['printer_sha256'] != printer_sha256 or set(modules) != set(PRINTER13_EXTENSIONS):
         raise RuntimeError('Printer extensions receipt does not match the .13 profile')
     check_native(component, modules)
-    check_native(reactor, {'prepared-manifest.json': REACTOR13_MANIFEST_SHA256})
+    check_native(reactor, {'prepared-manifest.json': profile.reactor_manifest_sha256})
     manifest = json.loads((reactor / 'prepared-manifest.json').read_bytes())
     hook = root / 'etc/init.d/cc2-reactor-launch'
     check_native(hook.parent, {hook.name: manifest['launcher_sha256']})
@@ -171,6 +207,8 @@ def stage_printer_extensions(root, component, reactor, printer_sha256, recovery_
         b'    exit 125\nfi')
     outer = outer.replace(old, b'exec /opt/inst/cc2-printer-extensions13/launch.sh "$@"\n')
     outer = outer.replace(timeout, b'[ "$WAITED" -lt 120 ] || exit 125')
+    if profile.deduplicate_native_hashes:
+        outer = final_native_hash_entry(outer.decode()).encode()
     cavity, rfid = PRINTER13_EXTENSIONS
     canvas_gate = """for evidence in "$journal" "$pending" "$marker"; do
     [ ! -e "$evidence" ] && [ ! -L "$evidence" ] || stop
@@ -208,6 +246,20 @@ elif [ -e "$marker" ] || [ -L "$marker" ]; then
     stop
 fi
 """
+    native_check = f'matches "$native" {printer_sha256} || stop\n'
+    if profile.deduplicate_native_hashes:
+        native_check = f'''# The final runtime hash replaces the former duplicate outer hashes.
+# On corruption preserve the old, verified native-only fallback policy.
+native_fallback() {{
+    for evidence in "$marker" "$journal" "$pending"; do
+        [ ! -e "$evidence" ] && [ ! -L "$evidence" ] || stop
+    done
+    matches /opt/bin/elegoo_printer {printer_sha256} || stop
+    cc2_boot_note extensions 'FALLBACK=verified_native_source runtime_image_refused'
+    exec /opt/bin/elegoo_printer "$@"
+}}
+matches "$native" {printer_sha256} || native_fallback "$@"
+'''
     launcher = f"""#!/bin/sh
 set -eu
 {shell_note()}
@@ -223,8 +275,7 @@ matches() {{
         printf '%s  %s\\n' "$2" "$1" | sha256sum -c >/dev/null 2>&1
 }}
 [ -z "${{LD_PRELOAD:-}}" ] || stop
-matches "$native" {printer_sha256} || stop
-reactor=$base/libcc2-reactor-v2.so
+{native_check}reactor=$base/libcc2-reactor-v2.so
 matches "$reactor" {manifest['files']['libcc2-reactor-v2.so']} || stop
 cavity=$source/{cavity}
 matches "$cavity" {modules[cavity]} || stop
@@ -266,9 +317,9 @@ CC2_REACTOR_RUNTIME_V2=1 LD_LIBRARY_PATH="$library_path" LD_PRELOAD="$preloads" 
     hook.write_bytes(outer)
 
 
-def canvas_recovery_profile13(root, component, printer_sha256):
+def canvas_recovery_profile13(root, component, printer_sha256, *, profile=DEFAULT_PROFILE):
     """Bind a prospective .13 Canvas journal to the final immutable boot route."""
-    receipt = json.loads((component / 'native13-check.json').read_bytes())
+    receipt = component_receipt(component, profile)
     rfid = PRINTER13_EXTENSIONS[1]
     if receipt['printer_sha256'] != printer_sha256 or set(receipt['modules']) != set(PRINTER13_EXTENSIONS):
         raise RuntimeError('Canvas recovery requires the exact .13 extensions profile')

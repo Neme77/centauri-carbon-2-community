@@ -1,0 +1,19 @@
+#!/bin/sh /etc/rc.common
+# Create only the integrated exhaust marker before the S95 native constructor.
+START=24
+STOP=10
+start(){
+ unset LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT
+ local cc2_script cc2_waited
+ cc2_script=/rom/opt/inst/cc2-printer-extensions13/prepare-exhaust.sh
+ printf '%s  %s\n' '@SCRIPT_SHA@' "$cc2_script" | /bin/busybox sha256sum -c - >/dev/null || return 125
+ cc2_waited=0
+ while ! /bin/busybox awk '$2=="/opt/usr" {n++;if($3!="ext4" || $4!~/^rw(,|$)/)bad=1} END{exit !(n==1&&!bad)}' /proc/mounts;do
+  [ "$cc2_waited" -lt 30 ] || { echo CC2_EXHAUST_MARKER_HELD_DATA_MOUNT;return 125; }
+  /bin/busybox sleep 1
+  cc2_waited=$((cc2_waited+1))
+ done
+ /bin/busybox sh "$cc2_script" prepare-firmware-boot
+}
+boot(){ start; }
+stop(){ return 0; }

@@ -1,0 +1,186 @@
+#!/bin/sh
+# Publish firmware-owned software once the shared data mount is ready.
+# No personal-data comparison, native start/stop, UART access, flash or reboot.
+set -eu
+umask 077
+unset LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+export PATH LC_ALL
+ROOT=''
+B(){ /bin/busybox "$@"; }
+# The retained reference scanner uses these commands. Bind them explicitly to
+# Tina as well, including when the script is exercised in an offline fixture.
+readlink(){ B readlink "$@"; }
+head(){ B head "$@"; }
+wc(){ B wc "$@"; }
+grep(){ B grep "$@"; }
+SOURCE="$ROOT/rom/opt/inst/cc2-panel-bootstrap"
+DATA="$ROOT/opt/usr"
+STAGE="$DATA/.cc2-fw45-@SOURCE_ID@"
+READY="$DATA/.cc2-fw45-ready"
+GROUPS='cc2-managed-bell-v1 cc2-panel-releases cc2-base-api1 cc2-rfid'
+fail(){ echo "STOP_CC2_FIRMWARE_BOOTSTRAP: $*; retain software archive and journal" >&2;exit 125; }
+exists(){ [ -e "$1" ] || [ -L "$1" ]; }
+safe(){ p=$1;while [ "$p" != / ];do [ ! -L "$p" ] || return 1;p=${p%/*};[ -n "$p" ] || p=/;done; }
+hash(){ B sha256sum "$1" | B awk '{print $1}'; }
+private(){
+ safe "$1" && [ -f "$1" ] || return 1
+ set -- $(B ls -ldn "$1")
+ [ "$1" = -rw------- ] && [ "$2" = 1 ] && [ "$3" = 0 ] && [ "$4" = 0 ]
+}
+admit_rfid(){ "$SOURCE/rfid-base-admission" "$DATA/cc2-rfid"; }
+publication_point(){ :; }
+cold_boot(){
+ for name in elegoo_printer ec-eeb001-gui cc2-control;do
+  if B pidof "$name" >/dev/null 2>&1;then return 1;fi
+ done
+ return 0
+}
+fresh_destination(){
+ for group in $GROUPS;do
+  exists "$DATA/$group" && return 1
+ done
+ return 0
+}
+data_mount_state(){
+ safe "$DATA" && [ -d "$DATA" ] || return 2
+ B awk -v d="$DATA" '$2==d {n++;if($3!="ext4" || $4!~/^rw(,|$)/)bad=1} index($2,d"/")==1 {bad=1} END{if(n==0)exit 1;exit (n!=1||bad)?2:0}' "$ROOT/proc/mounts"
+}
+wait_tick(){ B sleep 1; }
+[ "$(B id -u)" = 0 ] || fail root
+waited=0
+while :;do
+ mount_state=0
+ data_mount_state || mount_state=$?
+ case "$mount_state" in
+  0) break;;
+  1) [ "$waited" -lt 60 ] || fail data_mount_timeout;;
+  *) fail data_mount_boundary;;
+ esac
+ wait_tick
+ waited=$((waited+1))
+done
+printf 'CC2_BOOTSTRAP_DATA_READY waited=%s\n' "$waited"
+if exists "$READY";then
+ private "$READY" && [ "$(B cat "$READY")" = CC2_FIRMWARE_45_INITIALIZED ] || fail ready_receipt
+ panel_source="$DATA/.cc2-fw45-panel-source"
+ if exists "$panel_source";then
+  private "$panel_source" || fail panel_source_receipt
+  if [ "$(B cat "$panel_source")" = '@SOURCE_SHA@' ];then
+   echo CC2_FIRMWARE_BOOTSTRAP_ALREADY_INITIALIZED
+   exit 0
+  fi
+ fi
+ [ "$(hash "$SOURCE/source.sha256")" = '@SOURCE_SHA@' ] || fail source_manifest
+ (cd "$SOURCE" && B sha256sum -c source.sha256 >/dev/null) || fail source_bytes
+ B sh "$SOURCE/refresh-panel.sh" "$ROOT" '@SOURCE_SHA@' '@SOURCE_ID@' || fail panel_refresh
+ echo CC2_FIRMWARE_BOOTSTRAP_ALREADY_INITIALIZED
+ exit 0
+fi
+safe "$SOURCE" && [ -d "$SOURCE" ] || fail immutable_source
+[ "$(hash "$SOURCE/source.sha256")" = '@SOURCE_SHA@' ] || fail source_manifest
+(cd "$SOURCE" && B sha256sum -c source.sha256 >/dev/null) || fail source_bytes
+LOCK="$ROOT/tmp/cc2-firmware-bootstrap.lock"
+B mkdir -m 700 "$LOCK" || fail bootstrap_already_running
+trap 'B rmdir "$LOCK"' EXIT
+trap 'exit 125' HUP INT TERM
+# A first publication into four absent destinations cannot replace software
+# loaded by a running native process. Existing groups retain the cold gate;
+# the process-reference scan below is required in both cases.
+if ! cold_boot;then
+ fresh_destination || fail native_running_existing_software
+ echo CC2_BOOTSTRAP_FRESH_DESTINATIONS_NATIVE_RUNNING
+fi
+ct_paths='/opt/usr/cc2-managed-bell-v1 /opt/usr/cc2-panel-releases /opt/usr/cc2-base-api1 /opt/usr/cc2-rfid'
+. "$SOURCE/refs.sh"
+ct_no_users || fail software_component_in_use
+if ! exists "$STAGE";then
+ B mkdir -m 700 "$STAGE"
+ printf '%s\n' '@SOURCE_SHA@' > "$STAGE/owner"
+ B sync
+else
+ safe "$STAGE" && [ -d "$STAGE" ] && private "$STAGE/owner" &&
+ [ "$(B cat "$STAGE/owner")" = '@SOURCE_SHA@' ] || fail foreign_stage
+fi
+verify_group(){
+ parent=$1;group=$2
+ safe "$parent/$group" && [ -d "$parent/$group" ] || return 1
+ (cd "$parent" && B sha256sum -c "$SOURCE/manifests/$group.sha256" >/dev/null) || return 1
+ [ ! -L "$STAGE/paths.current" ] || return 1
+ (cd "$parent" && B find "$group" -print | B sort) > "$STAGE/paths.current"
+ [ "$(hash "$STAGE/paths.current")" = "$(hash "$SOURCE/manifests/$group.paths")" ] || return 1
+ while read -r mode path;do
+  safe "$parent/$path" || return 1
+  set -- $(B ls -ldn "$parent/$path")
+  [ "$1" = "$mode" ] && [ "$3" = 0 ] && [ "$4" = 0 ] || return 1
+  case "$mode" in -*) [ "$2" = 1 ] || return 1;;esac
+ done < "$SOURCE/manifests/$group.modes"
+}
+if ! exists "$STAGE/extracted";then
+ ! exists "$STAGE/code" || fail partial_extraction_retained
+ B mkdir -m 700 "$STAGE/code" "$STAGE/previous"
+ B tar -xf "$SOURCE/seed.tar" -C "$STAGE/code" || fail extraction
+ for group in $GROUPS;do verify_group "$STAGE/code" "$group" || fail extracted_group;done
+ printf 'EXTRACTED\n' > "$STAGE/extracted"
+ B sync
+else
+ private "$STAGE/extracted" && [ "$(B cat "$STAGE/extracted")" = EXTRACTED ] || fail extraction_receipt
+fi
+# Admit the RFID state before moving any software group. Current-profile
+# components stay intact. Old inactive components are archived with their
+# original journal; active or interrupted Canvas operations require recovery.
+keep_rfid=0
+if exists "$DATA/cc2-rfid";then
+ if private "$DATA/cc2-rfid/recovery-profile" &&
+    [ "$(hash "$DATA/cc2-rfid/recovery-profile")" = '@RFID_PROFILE_SHA@' ];then
+  keep_rfid=1
+ elif exists "$STAGE/code/cc2-rfid";then
+  admit_rfid || fail rfid_base_update_requires_verified_stock
+ fi
+fi
+# Match the qualified service-directory boundary once during publication.
+# This changes only the mount-root mode, never any contained user file.
+B chmod 755 "$DATA"
+for group in $GROUPS;do
+ [ "$group" != cc2-rfid ] || [ "$keep_rfid" = 0 ] || continue
+ if exists "$STAGE/code/$group";then
+  if exists "$DATA/$group";then
+   ! exists "$STAGE/previous/$group" || fail ambiguous_previous_group
+   safe "$DATA/$group" && [ -d "$DATA/$group" ] || fail component_directory
+   ct_no_users || fail component_became_active
+   B mv "$DATA/$group" "$STAGE/previous/$group" || fail retain_previous_group
+   B sync
+  fi
+  verify_group "$STAGE/code" "$group" || fail staged_group
+  ! exists "$DATA/$group" || fail destination_present
+  B mv "$STAGE/code/$group" "$DATA/$group" || fail publish_group
+  B sync
+  publication_point "$group"
+ fi
+ verify_group "$DATA" "$group" || fail published_group
+done
+# Defaults are copied only if absent. Existing settings, spool data,
+# calibrations, credentials and backups are never compared or replaced.
+if ! exists "$DATA/cc2-control/material-presets.json";then
+ safe "$DATA/cc2-control" && { [ ! -e "$DATA/cc2-control" ] || [ -d "$DATA/cc2-control" ]; } || fail preferences_directory
+ B mkdir -p "$DATA/cc2-control"
+ B cp "$ROOT/opt/inst/cc2-control/defaults/material-presets.json" "$DATA/cc2-control/material-presets.json"
+ B chmod 644 "$DATA/cc2-control/material-presets.json"
+fi
+[ ! -L "$STAGE/ready.next" ] || fail ready_stage_link
+printf 'CC2_FIRMWARE_45_INITIALIZED\n' > "$STAGE/ready.next"
+B chmod 600 "$STAGE/ready.next"
+B sync
+! exists "$READY" || fail ready_destination_present
+B mv "$STAGE/ready.next" "$READY" || fail ready_publication
+B sync
+panel_source="$DATA/.cc2-fw45-panel-source"
+! exists "$panel_source" || private "$panel_source" || fail panel_source_receipt
+! exists "$STAGE/panel-source.next" || fail panel_source_stage
+printf '%s\n' '@SOURCE_SHA@' > "$STAGE/panel-source.next"
+B chmod 600 "$STAGE/panel-source.next"
+B sync
+B mv "$STAGE/panel-source.next" "$panel_source" || fail panel_source_publication
+B sync
+echo CC2_FIRMWARE_BOOTSTRAP_COMPLETE_NO_CANVAS_ACTION_NO_REBOOT
