@@ -79,7 +79,7 @@ def reqhash(p,h,label):
  if a!=h: raise RuntimeError(f"{label} SHA256 mismatch\n expected {h}\n actual   {a}")
  print(f"[OK] {label}: {a[:16]}...")
 
-CC2_CONTROL_SOURCE_COMMIT='db24c9331463f0f438abd8dda61d6a0845a02446'
+CC2_CONTROL_SOURCE_COMMIT='d160de344c7e945c911df2dc8c5468a121ab192a'
 CC2_CONTROL_SOURCE_SHA256='acd707417eb6b705b66417ebebf55a83a2e80dfa5749e700efeb022bf3d3ed47'
 CC2_CONTROL_FILES=('cc2-control','web/index.html','defaults/material-presets.json','start.sh','launch.sh','cc2-control.init','cc2-configure')
 CC2_UPDATE_FILES=('cc2-update-worker', 'cc2-https-download', 'update-runner.sh', 'ca-bundle.pem', 'updater-trusted-key.json', 'THIRD_PARTY_NOTICES.txt')
