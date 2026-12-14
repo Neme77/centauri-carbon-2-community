@@ -6075,7 +6075,7 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
     char action[160],script[700],reason[256];
     while(body_len&&isspace((unsigned char)*body)){body++;body_len--;}
     while(body_len&&isspace((unsigned char)body[body_len-1]))body_len--;
-    if(!body_len||body_len>=sizeof(action)){
+    if(!body_len||body_len>=sizeof(action)||memchr(body,'\0',body_len)){
         const char *error="{\"accepted\":false,\"error\":\"Invalid action\"}\n";
         respond(fd,400,"Bad Request","application/json; charset=utf-8",error,strlen(error));return;
     }
@@ -6233,7 +6233,7 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
         free(reply);
     }
     control_screws_after_mesh(screws_measure_action(action)?screws_after_mesh_bed(console):-1);
-    int built=control_build_script(action,mqtt,script,sizeof(script),reason,sizeof(reason));
+    int built=control_build_manual_script(action,mqtt,uds_query_json,script,sizeof(script),reason,sizeof(reason));
     int after_mesh=built&&control_screws_built_direct();
     control_screws_after_mesh(-1);
     mqtt->external_verified=0;
