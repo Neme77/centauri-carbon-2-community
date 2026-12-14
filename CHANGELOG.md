@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Select the original homing sequence or Y → X → Z for manual Home All in Controls. Changing the selection sends no movement. Print startup, calibration, individual axes and shortcuts retain their original behaviour. Requested by **Neme77**, implemented with Codex (#509).
+
 - Identify translucent and transparent spools in CC2 Control with a local optical property. Inventory, spool copies and backups preserve the label. Canvas and material matching keep using RGB. Requested by **Sceletor** in #503, implemented by **Neme77** with Codex (#508).
 
 - Public offline assembly of Community 4.5 / CC2 Control 1.2.32 / SSH on vendor base 02.02.00.03, using an explicit pinned component inventory, reproducible panel publication, a complete output audit and verified signed packaging. Legacy builder defaults remain unchanged. Ported and tested by **Neme77**, preserving the display contributions in #497, #499 and #501 (#505).

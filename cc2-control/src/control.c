@@ -860,6 +860,19 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     if(sscanf(action,"%31[^:]:%31s",kind,a)==2&&strcmp(kind,"home")==0){
         if(printing(m))return reject(reason,reason_cap,"Homing is blocked while printing");
         if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Homing requires the printer to be idle");
+        /* Only the manual Controls action can request this fixed sequence.
+         * A single G28 with three letters does not specify their order. Submit
+         * one console job, restoring the captured nozzle target after Z. */
+        if(!strcmp(action,"home:YXZ")){
+            time_t now=time(NULL);
+            if(!m->connected||!m->registered||m->last_message<=0||now<m->last_message||now-m->last_message>15||
+               !strcmp(m->print_state,"printing")||!strcmp(m->print_state,"paused"))
+                return reject(reason,reason_cap,"Ordered homing requires fresh idle telemetry");
+            int n=snprintf(script,cap,"G28 Y\nG28 X\nG28 Z\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=%.1f",
+                           homing_extruder_restore_target(m));
+            if(n<0||(size_t)n>=cap)return reject(reason,reason_cap,"Homing script exceeds capacity");
+            return 1;
+        }
         if(strcmp(a,"ALL")==0)snprintf(script,cap,"G28\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=%.1f",homing_extruder_restore_target(m));
         else if(strlen(a)==1&&strchr("XYZ",a[0]))snprintf(script,cap,"G28 %c\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=%.1f",a[0],homing_extruder_restore_target(m));
         else return reject(reason,reason_cap,"Unknown homing selection");

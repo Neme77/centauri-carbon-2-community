@@ -148,6 +148,29 @@ int main(void){
     expect(control_build_script("home:ALL",&mqtt,script,sizeof(script),reason,sizeof(reason))&&strcmp(script,"G28\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=0.0")==0,"home switches nozzle off when previous target is unavailable");
     mqtt.have_extruder_target=1; mqtt.extruder_target=205.0;
     expect(control_build_script("home:X",&mqtt,script,sizeof(script),reason,sizeof(reason))&&strcmp(script,"G28 X\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=205.0")==0,"home restores previous nozzle target");
+    {
+        const char *ordered="home:YXZ";
+        expect(control_build_script(ordered,&mqtt,script,sizeof(script),reason,sizeof(reason))&&
+               !strcmp(script,"G28 Y\nG28 X\nG28 Z\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=205.0"),
+               "manual ordered home submits Y then X then Z and restores the previous target");
+        mqtt_client idle=mqtt;
+        idle.have_extruder_target=0;
+        expect(control_check_script(ordered,&idle,script,sizeof(script),reason,sizeof(reason))&&
+               !strcmp(script,"G28 Y\nG28 X\nG28 Z\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=0.0"),
+               "ordered home clears an unknown target");
+        expect(!control_build_script(ordered,&idle,script,12,reason,sizeof(reason)),"reject incomplete axis sequence");
+        const char *invalid[]={"home:ZXY","home:YXZ extra","home:YXZ\nM112","home:YXZZ","home:yxz"};
+        for(size_t i=0;i<sizeof(invalid)/sizeof(invalid[0]);i++)
+            expect(!control_build_script(invalid[i],&idle,script,sizeof(script),reason,sizeof(reason)),invalid[i]);
+        idle.last_message=time(NULL)-30;
+        expect(!control_build_script(ordered,&idle,script,sizeof(script),reason,sizeof(reason)),"ordered home requires fresh state");
+        idle=mqtt; idle.connected=0;
+        expect(!control_build_script(ordered,&idle,script,sizeof(script),reason,sizeof(reason)),"ordered home refuses offline state");
+        idle=mqtt; idle.machine_status=2;
+        expect(!control_build_script(ordered,&idle,script,sizeof(script),reason,sizeof(reason)),"ordered home refuses printing");
+        idle=mqtt; strcpy(idle.print_state,"paused");
+        expect(!control_build_script(ordered,&idle,script,sizeof(script),reason,sizeof(reason)),"ordered home refuses paused print");
+    }
     expect(control_build_script("screws:measure",&mqtt,script,sizeof(script),reason,sizeof(reason)),"screw measurement accepted while idle");
     expect(strstr(script,"M140 S60\nG180 S3\nM190 S60")!=NULL,"screw measurement heats bed and runs stock nozzle cleaning before probing");
     expect(strstr(script,"M190 S60")<strstr(script,"PROBE SAMPLES=3"),"screw measurement waits for 60 C bed before probing");

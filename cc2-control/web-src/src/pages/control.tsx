@@ -33,20 +33,38 @@ const Movement = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
   const move = (axis: string, dir: number) => control(`move:${axis}:${dir * step}`)
   // The printer only reports "Manual homing" on its next poll: lock the buttons meanwhile and pull the state early.
   const [homing, setHoming] = useState(false)
+  const [homeOrder, setHomeOrder] = useState<'ALL' | 'YXZ'>('ALL')
+  const homeLock = useRef(false)
   const home = async (axis: string) => {
-    if (homing) return
+    if (!v.idle || homeLock.current) return
+    homeLock.current = true
     setHoming(true)
     if (await control(`home:${axis}`)) {
       setTimeout(refreshPrinter, 400)
       setTimeout(refreshPrinter, 1200)
     }
-    setTimeout(() => setHoming(false), 1500)
+    setTimeout(() => {
+      homeLock.current = false
+      setHoming(false)
+    }, 1500)
   }
   const pad = 'min-h-11 text-xl'
   return (
     <Card class="cc2-movement">
       <CardHead icon="control" title="control.movement" />
-      <Button wide class="min-h-12" disabled={!v.idle || homing} onClick={() => home('ALL')}>
+      <label class="mb-2 grid gap-1 text-xs">
+        <span class="text-muted">{t('control.home_order')}</span>
+        <Select
+          value={homeOrder}
+          disabled={!v.idle || homing}
+          onChange={e => setHomeOrder(e.currentTarget.value === 'YXZ' ? 'YXZ' : 'ALL')}
+        >
+          <option value="ALL">{t('control.home_default')}</option>
+          <option value="YXZ">Y → X → Z</option>
+        </Select>
+      </label>
+      <p class="mb-2 text-xs text-muted">{t('control.home_order_hint')}</p>
+      <Button wide class="min-h-12" disabled={!v.idle || homing} onClick={() => home(homeOrder)}>
         <Icon n="home" />
         {t('common.home_all')}
       </Button>
