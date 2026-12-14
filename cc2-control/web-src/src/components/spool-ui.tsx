@@ -41,6 +41,7 @@ import {
   spoolGrams,
   spoolHierarchy,
   spoolLabel,
+  stackLabel,
   spoolChoiceLabel,
   spools,
   suits,
@@ -85,6 +86,7 @@ export type SpoolDraft = Record<
   | 'brand'
   | 'material'
   | 'color'
+  | 'optical'
   | 'net'
   | 'remaining'
   | 'tare'
@@ -110,6 +112,7 @@ export const draftFrom = (
       brand: s.brand,
       material: s.material,
       color: s.color,
+      optical: s.optical || '',
       net: num(s.net),
       remaining: num(s.remaining),
       tare: s.tare ? num(s.tare) : '',
@@ -135,6 +138,7 @@ export const draftFrom = (
     brand,
     material,
     color,
+    optical: '',
     net: '1000',
     remaining: '1000',
     tare: '',
@@ -179,6 +183,7 @@ export const draftFields = (d: SpoolDraft, create: boolean): SpoolFields => ({
   brand: d.brand.trim(),
   material: d.material.trim(),
   color: d.color.toUpperCase(),
+  ...(d.optical ? { optical: d.optical } : {}),
   net: Number(d.net),
   ...(create ? { remaining: Number(d.remaining) } : {}),
   tare: Number(d.tare || 0),
@@ -268,7 +273,14 @@ export const SpoolEditor = ({
           <Input class="font-mono" maxLength={7} {...input('color')} />
         </span>
       </Field>
-      <Field label="spools.diameter" class="cc2-sm:col-span-3">
+      <Field label="spools.optical" class="cc2-sm:col-span-3">
+        <Select value={draft.optical || 'opaque'} onChange={e => change('optical', e.currentTarget.value)}>
+          <option value="opaque">{t('spools.opaque')}</option>
+          <option value="translucent">{t('spools.translucent')}</option>
+          <option value="transparent">{t('spools.transparent')}</option>
+        </Select>
+      </Field>
+      <Field label="spools.diameter" class="cc2-sm:col-span-2">
         <Select value={draft.diameter} onChange={e => change('diameter', e.currentTarget.value)}>
           {['1.75', '2.85'].map(d => (
             <option key={d} value={d}>
@@ -434,9 +446,7 @@ const SpoolTree = ({
                       onClick={() => setOpen(shown ? open.filter(k => k !== stack.key) : [...open, stack.key])}
                     >
                       <Swatch color={stack.color} />
-                      <b class="min-w-0 text-[13px] [overflow-wrap:anywhere]">
-                        {stack.label || t(colourWord(stack.color))}
-                      </b>
+                      <b class="min-w-0 text-[13px] [overflow-wrap:anywhere]">{stackLabel(stack)}</b>
                       {stack.spools.length > 1 && <span class="text-muted">×{stack.spools.length}</span>}
                       <span class="ml-auto whitespace-nowrap tabular-nums">{g(stack.grams)} g</span>
                       <ChevronDown

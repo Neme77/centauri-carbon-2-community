@@ -47,6 +47,7 @@ typedef struct {
     char name[SPOOL_TEXT_MAX + 1], brand[SPOOL_TEXT_MAX + 1], note[SPOOL_TEXT_MAX + 1];
     char material[SPOOL_MATERIAL_MAX + 1];
     char color[8];                                /* #RRGGBB */
+    char optical[12];                             /* local only, empty = ordinary opaque RGB */
     double diameter, density;                     /* mm, g/cm3 */
     double net, remaining, tare, low, price;      /* grams; price per spool */
     long long created, used;                      /* unix seconds */
@@ -292,6 +293,19 @@ static int spool_color(char out[8], const char *in, size_t length) {
     for (int i = 1; i < 7; ++i) out[i] = (char)toupper((unsigned char)in[i]);
     out[7] = 0;
     return 1;
+}
+
+/* Inventory only. Canvas, matching and runout use the RGB value above. */
+static int spool_optical(spool_entry *s, const char *text, size_t length) {
+    static const char *const labels[] = {"opaque", "translucent", "transparent"};
+    for (size_t i = 0; i < sizeof(labels) / sizeof(labels[0]); ++i) {
+        if (length != strlen(labels[i]) || memcmp(text, labels[i], length)) continue;
+        if (length >= sizeof(s->optical)) return 0;
+        if (i == 0) s->optical[0] = 0;
+        else memcpy(s->optical, labels[i], length + 1);
+        return 1;
+    }
+    return 0;
 }
 
 static int spool_number(const char *text, double min, double max, double *out) {
@@ -744,6 +758,10 @@ static void spools_entry_json(json_builder *b, const spool_entry *s, int backup)
     json_builder_string(b, s->brand);
     json_builder_printf(b, ",\"material\":");
     json_builder_string(b, s->material);
+    if (s->optical[0]) {
+        json_builder_printf(b, ",\"optical\":");
+        json_builder_string(b, s->optical);
+    }
     json_builder_printf(b, ",\"color\":\"%s\",\"diameter\":%.3f,\"density\":%.3f,\"net\":%.1f,\"remaining\":%.3f,"
         "\"tare\":%.1f,\"low\":%.1f,\"price\":%.2f,\"note\":", s->color, s->diameter, s->density, s->net,
         s->remaining, s->tare, s->low, s->price);
@@ -951,6 +969,9 @@ static int spools_parse_entry(const char *obj, const char *end, spool_entry *s) 
         spools_time_member(obj, end, "created", &s->created) && spools_time_member(obj, end, "used", &s->used) &&
         spools_bool_member(obj, end, "archived", &s->archived);
     if (!ok) return 0;
+    if (json_member(obj, end, "optical") &&
+        (!json_member_raw_string(obj, end, "optical", &text, &length) || length < 0 ||
+         !spool_optical(s, text, (size_t)length))) return 0;
     /* Optional, added after v1: a save file from before this field exists without
      * it entirely, which must still load every spool rather than fail the whole
      * entry -- so this is checked separately from the mandatory fields above. */
@@ -1458,6 +1479,9 @@ static void spools_save_response(int fd, const char *body, size_t length) {
     if ((value = spool_form_get(&f, "material"))) {
         if (!spool_text_ok(value, SPOOL_MATERIAL_MAX, 0)) { spools_fail(fd, 400, "Invalid material"); return; }
         snprintf(s.material, sizeof(s.material), "%s", value);
+    }
+    if ((value = spool_form_get(&f, "optical")) && !spool_optical(&s, value, strlen(value))) {
+        spools_fail(fd, 400, "Invalid optical property"); return;
     }
     if ((value = spool_form_get(&f, "color")) && !spool_color(s.color, value, strlen(value))) {
         spools_fail(fd, 400, "Invalid colour"); return;

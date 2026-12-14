@@ -120,6 +120,30 @@ static void enable(void) {
     tick();
 }
 
+static void test_optical_inventory(void) {
+    reset();
+    const char *old = create("material=PETG\ncolor=#ffffff");
+    const char *clear = create("material=PETG\ncolor=#ffffff\noptical=transparent");
+    assert(call("save", "material=PETG\ncolor=#ffffff\noptical=invalid") == 400);
+    assert(spools.count == 2);
+    assert(!spools_save());
+    spools_load();
+    assert(spool_find(old) && !spool_find(old)->optical[0]);
+    assert(spool_find(clear) && !strcmp(spool_find(clear)->optical, "transparent"));
+    spool_tray tray = {.have = 1, .status = 1, .type = "PETG", .color = "#FFFFFF"};
+    assert(spool_fits(spool_find(old), &tray) && spool_fits(spool_find(clear), &tray));
+    assert(!strcmp(spool_find(clear)->color, tray.color));
+    char body[96];
+    snprintf(body, sizeof(body), "id=%s\noptical=translucent", clear);
+    assert(call("save", body) == 200);
+    snprintf(body, sizeof(body), "id=%s\nname=Frost", clear);
+    assert(call("save", body) == 200);
+    assert(call("get", NULL) == 200 && strstr(body_of(), "\"optical\":\"translucent\""));
+    snprintf(body, sizeof(body), "id=%s\noptical=opaque", clear);
+    assert(call("save", body) == 200);
+    assert(call("get", NULL) == 200 && !strstr(body_of(), "\"optical\""));
+}
+
 static void test_values(void) {
     assert(spool_text_ok("Elegoo PLA Matte", 96, 0) && spool_text_ok("Синий PLA №2", 96, 0) && spool_text_ok("", 96, 1));
     assert(!spool_text_ok("", 96, 0) && !spool_text_ok(" lead", 96, 0) && !spool_text_ok("quo\"te", 96, 0) &&
@@ -477,6 +501,7 @@ int main(void) {
     spools_clock = clock_fake;
     spools_wall = wall_fake;
     test_values();
+    test_optical_inventory();
     test_library();
     test_print();
     test_first_tray();
