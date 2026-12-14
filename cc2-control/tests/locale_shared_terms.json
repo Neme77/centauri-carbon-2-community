@@ -377,6 +377,21 @@
     ],
     "reason": "Unit, symbol or slot/tool notation shared by these locales"
   },
+  "spools.opaque": {
+    "text": "Opaque",
+    "locales": [
+      "fr"
+    ],
+    "reason": "Same spelling in French for opaque filament"
+  },
+  "spools.transparent": {
+    "text": "Transparent",
+    "locales": [
+      "de",
+      "fr"
+    ],
+    "reason": "Same spelling in German and French for transparent filament"
+  },
   "spools.title": {
     "text": "Spools",
     "locales": [

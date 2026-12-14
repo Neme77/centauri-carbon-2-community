@@ -294,6 +294,12 @@ int main(void) {
     snprintf(bad,length+64,"{\"schema\":1,%s",backup+1);
     assert(!bk_parse(bad,strlen(bad),data));
     memcpy(bad,backup,length+1);
+    char *optical=strstr(bad,"\"optical\":\"transparent\"");
+    assert(optical);
+    memcpy(optical+strlen("\"optical\":\""),"unsupported",11);
+    checksum(bad);
+    assert(!bk_parse(bad,length,data));
+    memcpy(bad,backup,length+1);
     char *model=strstr(bad,"\"model\":\"CC2\"");
     assert(model);
     model[11]='3';
