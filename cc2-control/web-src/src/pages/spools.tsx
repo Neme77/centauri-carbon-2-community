@@ -19,7 +19,6 @@ import { printer, view } from '@/lib/state'
 import {
   adjustSpool,
   assignSpool,
-  colourWord,
   deleteSpool,
   EXTERNAL,
   findSpool,
@@ -46,6 +45,7 @@ import {
   slotOf,
   spoolHierarchy,
   spoolLabel,
+  stackLabel,
   spoolmanLine,
   spoolmanSlotLine,
   spoolmanCreateLine,
@@ -684,7 +684,7 @@ const StackRow = ({
         onClick={() => setOpen(!open)}
       >
         <Swatch color={stack.color} class="size-5" />
-        <b class="min-w-0 text-[13px] [overflow-wrap:anywhere]">{stack.label || t(colourWord(stack.color))}</b>
+        <b class="min-w-0 text-[13px] [overflow-wrap:anywhere]">{stackLabel(stack)}</b>
         {stack.spools.length > 1 && <span class="text-xs text-muted">×{stack.spools.length}</span>}
         <span class="flex h-4 items-end gap-0.5" aria-hidden="true">
           {bars.map(s => (
