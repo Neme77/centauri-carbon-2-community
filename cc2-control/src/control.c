@@ -1,6 +1,7 @@
 #include "control.h"
 #include "console.h"
 #include "thermal_limits.h"
+#include "connections/json.h"
 #include "canvas_state.h"
 #include "external_filament_catalog.h"
 
@@ -514,16 +515,50 @@ static double homing_extruder_restore_target(const mqtt_client *m){
     return 0.0;
 }
 
+/* A PONG keeps MQTT alive on quiet printers but says nothing about motion.
+ * Ask the native controller once per ordered Home click. Never cache approval
+ * or restore a heater target from an earlier message or connection. */
+static int ordered_home_readback(control_query_fn query,double *target){
+    static const char request[]=
+        "{\"id\":207,\"method\":\"objects/query\",\"params\":{\"objects\":{"
+        "\"print_stats\":[\"state\",\"machine_status\"],\"motion_report\":[\"live_velocity\"],"
+        "\"extruder\":[\"target\"]}}}\003";
+    if(!query)return 0;
+    char *body=NULL;
+    size_t length=0;
+    ng_json *reply=malloc(sizeof(*reply));
+    int ok=0;
+    if(reply&&query(request,&body,&length)==0&&body&&ng_json_parse(reply,body,length)&&
+       ng_member(reply,0,"error")<0){
+        int status=ng_member(reply,ng_member(reply,0,"result"),"status");
+        int print=ng_member(reply,status,"print_stats");
+        const char *state=ng_string(reply,print,"state");
+        double machine,velocity;
+        ok=state&&(!strcmp(state,"standby")||!strcmp(state,"complete")||!strcmp(state,"cancelled"))&&
+           ng_number(reply,print,"machine_status",&machine)&&machine==1&&
+           ng_number(reply,ng_member(reply,status,"motion_report"),"live_velocity",&velocity)&&fabs(velocity)<=1e-9&&
+           ng_number(reply,ng_member(reply,status,"extruder"),"target",target)&&
+           *target>=0&&*target<=CC2_NOZZLE_TARGET_MAX;
+    }
+    free(body);
+    free(reply);
+    return ok;
+}
+
 /* With `dry` the script is built and every check runs, but nothing changes: no session starts or ends and no job is
  * noted (control_check_script). */
-static int build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap,int dry);
+static int build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap,int dry,control_query_fn query);
 int control_build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap){
-    return build_script(action,m,script,cap,reason,reason_cap,0);
+    return build_script(action,m,script,cap,reason,reason_cap,0,NULL);
+}
+int control_build_manual_script(const char *action,const mqtt_client *m,control_query_fn query,
+                                char *script,size_t cap,char *reason,size_t reason_cap){
+    return build_script(action,m,script,cap,reason,reason_cap,0,query);
 }
 int control_check_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap){
-    return build_script(action,m,script,cap,reason,reason_cap,1);
+    return build_script(action,m,script,cap,reason,reason_cap,1,NULL);
 }
-static int build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap,int dry){
+static int build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap,int dry,control_query_fn query){
     char kind[32],a[32],b[32],colour[16]; double value,value2;
     int slot,min_temp,max_temp;
     screws_built_direct=0;
@@ -865,11 +900,15 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
          * one console job, restoring the captured nozzle target after Z. */
         if(!strcmp(action,"home:YXZ")){
             time_t now=time(NULL);
-            if(!m->connected||!m->registered||m->last_message<=0||now<m->last_message||now-m->last_message>15||
-               !strcmp(m->print_state,"printing")||!strcmp(m->print_state,"paused"))
-                return reject(reason,reason_cap,"Ordered homing requires fresh idle telemetry");
+            double target;
+            /* Both disconnect and re-registration clear the session snapshot. */
+            if(!m->connected||!m->registered||!m->snapshot_len||
+               m->last_message<=0||now<m->last_message||now-m->last_message>15||
+               !strcmp(m->print_state,"printing")||!strcmp(m->print_state,"paused")||
+               !ordered_home_readback(query,&target))
+                return reject(reason,reason_cap,"Ordered homing requires fresh idle telemetry and a valid nozzle target");
             int n=snprintf(script,cap,"G28 Y\nG28 X\nG28 Z\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=%.1f",
-                           homing_extruder_restore_target(m));
+                           target);
             if(n<0||(size_t)n>=cap)return reject(reason,reason_cap,"Homing script exceeds capacity");
             return 1;
         }
