@@ -31,7 +31,7 @@ try {
   await page.goto(`${origin}/#spools`)
   await page.selectOption('#preview-scene', 'idle')
   await page.getByRole('heading', { name: 'Spools', exact: true }).waitFor()
-  const dialog = page.getByRole('dialog')
+  const dialog = page.getByRole('dialog', { name: /^(New|Edit) spool$/ })
   const optical = dialog.getByLabel('Optical appearance')
   const save = async () => {
     await dialog.getByRole('button', { name: 'Save', exact: true }).click()

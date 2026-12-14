@@ -764,9 +764,10 @@ const SpoolForm = ({
       notify(t('spools.saved_toast'))
       close()
     })
+  const title = t(spool ? 'spools.edit_spool' : 'spools.new_spool')
   return (
-    <Dialog onClose={close} locked={busy} width={680}>
-      <DialogTitle class="mb-4">{t(spool ? 'spools.edit_spool' : 'spools.new_spool')}</DialogTitle>
+    <Dialog onClose={close} locked={busy} width={680} label={title}>
+      <DialogTitle class="mb-4">{title}</DialogTitle>
       <SpoolEditor draft={draft} set={setDraft} create={!spool} />
       {!spool && <p class="mt-3 text-xs text-muted">{t('spools.new_spool_storage')}</p>}
       <div class="mt-5 flex flex-wrap justify-end gap-2.5">
