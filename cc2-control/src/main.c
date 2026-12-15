@@ -6404,6 +6404,7 @@ static const char *printer_change_blocked(void) {
 #include "backup.h"
 #include "network_status_http.h"
 #include "connections_http.h"
+#include "static_wifi_events.h"
 
 #define HTTP_PENDING_MAX 8
 typedef struct {
@@ -7214,6 +7215,7 @@ int main(int argc, char **argv) {
             (void)layer_store_prewarm(gcode_internal_root, LAYER_STORE_PREWARM_MAX);
         }
         struct timespec now;clock_gettime(CLOCK_MONOTONIC,&now);
+        sw_tick((long long)now.tv_sec * 1000 + now.tv_nsec / 1000000);
         if (spools_available) spoolman_tick((long long)now.tv_sec * 1000 + now.tv_nsec / 1000000);
         for(int i=0;i<HTTP_PENDING_MAX;i++){
             http_pending *p=&pending[i];if(p->fd<0)continue;

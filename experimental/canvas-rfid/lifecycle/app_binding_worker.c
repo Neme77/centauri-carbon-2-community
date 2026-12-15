@@ -85,7 +85,7 @@ static int aw_live_app(struct au_store *store,const char *app_sha){
         sc_one_process("cc2-control",AU_APP,app_sha,&app)&&!sc_cancelled;
 #else
     struct cl_record record;struct sc_ready first={0},last={0};pid_t app=0,last_app=0;
-    return cl_store_read(&store->native,&record)&&record.phase==CL_ACTIVE&&vc_profile_bound(&record)&&
+    return cl_store_read(&store->native,&record)&&record.phase==CL_ACTIVE&&vc_profile_bound(&store->native,&record)&&
         cl_profile(&store->native,&record)&&vc_backup(&store->native)&&vc_targets(&store->native)&&
         sc_hash(SC_PREFIX "/opt/bin/run_printer.sh",SC_RUN_SHA)&&
         sc_one_process("cc2-control",AU_APP,app_sha,&app)&&

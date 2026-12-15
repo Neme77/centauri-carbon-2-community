@@ -67,10 +67,34 @@ static inline int ng_client_action(const char *action, int iface) {
   int ok = ng_operating_config(&c);
   if (ok && !strcmp(action, "stop"))
     ok = ng_dhcp_stop(iface);
-  else if (ok && (!strcmp(action, "start") || !strcmp(action, "restart")))
+  else if (ok && (!strcmp(action, "start") || !strcmp(action, "restart"))) {
     ok = !c.link[iface].enabled ||
          ng_prepare_link(iface, &c.link[iface], !strcmp(action, "restart"), 0);
-  else
+    /* A native Wi-Fi reconnect can flush the address and its source routes.
+     * Static /32 addresses have no DHCP bound/renew callback to restore them.
+     * Do not change the saved profile or run the boot sequence again. */
+    const ng_iface *wifi = &c.link[NG_WIFI];
+    if (ok && iface == NG_WIFI && wifi->enabled && wifi->method == NG_STATIC) {
+      int leases = ng_lock("lease.lock", 4);
+      if (leases < 0) {
+        ok = 0;
+      } else {
+        char ssid[33], live[16];
+        ng_lease lease;
+        ok = ng_wifi_connected(-1) &&
+             (!wifi->ssid[0] ||
+              (ng_wifi_ssid(ssid) && !strcmp(ssid, wifi->ssid))) &&
+             ng_lease_load(NG_WIFI, &lease) && lease.present &&
+             lease.method == NG_STATIC && !strcmp(lease.ip, wifi->ip) &&
+             ng_live_ip(NG_WIFI, live) && !strcmp(live, wifi->ip) &&
+             (sw_selected(&c) ? sw_reconcile(&c,0) >= 0
+                              : ng_configure_routes(&c));
+        close(leases);
+      }
+      ng_event(ok ? "static_wifi_routes_reapplied"
+                  : "static_wifi_routes_unconfirmed");
+    }
+  } else
     ok = 0;
   close(lock);
   return ok;

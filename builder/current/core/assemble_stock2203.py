@@ -15,6 +15,7 @@ import tarfile
 import firmware_builder as fw
 import package_firmware as package
 import panel_firmware
+from final_bindings import verify_runtime_bindings
 
 BASE = Path(__file__).resolve().parents[1]
 PROFILE = BASE / 'profiles/stock2203.json'
@@ -151,6 +152,7 @@ def verify_inputs(directory, profile):
             raise ValueError('Qualified runtime template changed: ' + name)
     validate_slot(inputs, profile)
     verify_recipe(profile, generated_files(inputs, profile))
+    verify_runtime_bindings(inputs, profile)
     return inputs
 
 

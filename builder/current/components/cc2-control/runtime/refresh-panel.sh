@@ -41,6 +41,31 @@ if exists "$RECEIPT";then
 fi
 [ "$(hash "$SOURCE/source.sha256")" = "$SOURCE_SHA" ] || fail source_manifest
 (cd "$SOURCE" && B sha256sum -c source.sha256 >/dev/null) || fail source_bytes
+# A -> B -> A: a completed A stage no longer contains software to publish.
+# Archive it intact. Never consume a link, a foreign stage or a partial group.
+rotate_spent(){
+ local entry archive
+ exists "$STAGE" || return 0
+ safe "$STAGE" && [ -d "$STAGE" ] && private "$STAGE/owner" &&
+  [ "$(B cat "$STAGE/owner")" = "$SOURCE_SHA" ] || fail foreign_stage
+ exists "$STAGE/started" || return 0
+ private "$STAGE/started" && [ "$(B cat "$STAGE/started")" = STARTED ] &&
+ private "$STAGE/extracted" && [ "$(B cat "$STAGE/extracted")" = EXTRACTED ] &&
+ private "$STAGE/bundled-verified" && [ "$(B cat "$STAGE/bundled-verified")" = "$SOURCE_SHA" ] &&
+ safe "$STAGE/code" && [ -d "$STAGE/code" ] &&
+ safe "$STAGE/previous" && [ -d "$STAGE/previous" ] || fail invalid_spent_stage
+ for entry in "$STAGE/code/"* "$STAGE/code/".[!.]* "$STAGE/code/"..?*;do
+  exists "$entry" && return 0
+ done
+ if exists "$STAGE/source.next";then
+  private "$STAGE/source.next" && [ "$(B cat "$STAGE/source.next")" = "$SOURCE_SHA" ] || fail pending_receipt
+ fi
+ archive=$(B mktemp -d "$DATA/.cc2-fw45-archive-$SOURCE_ID.XXXXXX") || fail archive_directory
+ B mv "$STAGE" "$archive/session" || fail archive_spent
+ B sync
+ echo CC2_CONSUMED_PANEL_STAGE_ARCHIVED
+}
+rotate_spent
 if ! exists "$STAGE";then
  B mkdir -m 700 "$STAGE"
  printf '%s\n' "$SOURCE_SHA" > "$STAGE/owner"

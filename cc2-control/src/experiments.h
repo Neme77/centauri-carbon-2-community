@@ -38,12 +38,16 @@ static void quiet_disable_tick(console_state *console) {
         experiments_save(next)?QUIET_DISABLE_IDLE:QUIET_DISABLE_FAILED;
 }
 
+#include "native_popups.h"
+
 static void experiments_response(int fd, const mqtt_client *mqtt, console_state *console) {
     static const char *const quiet_states[]={"idle","running","failed"};
-    char body[640];
+    int popup=popup_read(), popup_ok=popup_available();
+    char body[768];
     int n = snprintf(body, sizeof(body),
         "{\"schema\":1,\"editable\":%s,\"ready\":%s,\"canvas_uds\":%s,\"canvas_uds_available\":%s,"
         "\"external_feed\":%s,\"bed_drying\":%s,\"nozzle_expansion\":%s,\"mesh_align_settings\":%s,\"quiet_motors\":%s,\"normal_confirmed\":%s,\"cli_canvas\":%s,"
+        "\"native_popups\":%s,\"native_popups_supported\":%s,\"native_popups_editable\":%s,"
         "\"quiet_disable_ready\":%s,\"quiet_disable_state\":\"%s\"}\n",
         experiments_storage_valid ? "true" : "false",
         !app_update_active() && app_update_ready(mqtt, console) ? "true" : "false",
@@ -54,6 +58,7 @@ static void experiments_response(int fd, const mqtt_client *mqtt, console_state 
         experiments.mesh_align_settings ? "true" : "false",
         experiments.quiet_motors ? "true" : "false", experiments_normal_confirmed(console) ? "true" : "false",
         experiments_cli_canvas ? "true" : "false",
+        popup_ok && popup==1 ? "true" : "false", popup_ok ? "true" : "false", popup>=0 ? "true" : "false",
         quiet_disable_ready(mqtt,console)?"true":"false",quiet_states[quiet_disable_state]);
     respond(fd, 200, "OK", "application/json", body, (size_t)n);
 }
@@ -61,6 +66,15 @@ static void experiments_response(int fd, const mqtt_client *mqtt, console_state 
 static void experiments_put_response(int fd, const char *request, const char *body, size_t length,
                                      mqtt_client *mqtt, console_state *console) {
     if (!app_update_authorized(request, mqtt)) { app_update_fail(fd, 401, "LAN code confirmation required or temporarily locked"); return; }
+    if ((length==16 && !memcmp(body,"native-popups:on",16)) ||
+        (length==17 && !memcmp(body,"native-popups:off",17))) {
+        if (!popup_available()) { app_update_fail(fd,409,"Unsupported display pair"); return; }
+        if (app_update_active() || !app_update_ready(mqtt,console)) {
+            app_update_fail(fd,409,"Printer must be connected, idle and cold with heating targets zero"); return;
+        }
+        if (!popup_store(length==16)) { app_update_fail(fd,503,"Cannot save display preference"); return; }
+        experiments_response(fd,mqtt,console); return;
+    }
     if((length==16&&!memcmp(body,"external-feed:on",16))||(length==17&&!memcmp(body,"external-feed:off",17))){
         int enabled=length==16;
         if(app_update_active()||!app_update_ready(mqtt,console)){

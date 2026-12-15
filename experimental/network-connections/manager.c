@@ -556,6 +556,10 @@ int main(int argc, char **argv) {
   umask(077);
   if (geteuid() != 0)
     return 1;
+  if (argc == 2 && !strcmp(argv[1], "--static-event"))
+    return sw_boot_observed() ? sw_late_check() : 75;
+  if (argc == 2 && !strcmp(argv[1], "--native-wifi-lease"))
+    return sw_native_wifi_lease() ? 0 : 1;
   if (argc == 2 && !strcmp(argv[1], "--managed"))
     return ng_managed() ? 0 : 1;
   if (argc == 2 && !strcmp(argv[1], "--busy")) {

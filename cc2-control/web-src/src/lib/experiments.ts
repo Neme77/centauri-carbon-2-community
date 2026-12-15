@@ -7,6 +7,9 @@ export type ExperimentState = {
   ready: boolean
   canvas_uds: boolean
   canvas_uds_available: boolean
+  native_popups?: boolean
+  native_popups_supported?: boolean
+  native_popups_editable?: boolean
   external_feed?: boolean
   bed_drying?: boolean
   nozzle_expansion?: boolean

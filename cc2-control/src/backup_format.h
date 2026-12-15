@@ -444,9 +444,9 @@ static int bk_parse(const char *text,size_t length,backup_data *out) {
     if(strcmp(checksum,actual) || !bk_keys(data,de,",model,firmware,version,created,sections,") ||
        !bk_text(data,de,"model",model,sizeof(model)) || strcmp(model,"CC2") ||
        /* The firmware label is provenance; schema and typed sections determine
-     * application-data compatibility. No native firmware is restored. */
-    !bk_text(data,de,"firmware",firmware,sizeof(firmware)) || !*firmware ||
-    strspn(firmware,"0123456789.-abcdefghijklmnopqrstuvwxyz")!=strlen(firmware) ||
+        * application-data compatibility. No native firmware is restored. */
+       !bk_text(data,de,"firmware",firmware,sizeof(firmware)) || !*firmware ||
+       strspn(firmware,"0123456789.-abcdefghijklmnopqrstuvwxyz")!=strlen(firmware) ||
        !bk_text(data,de,"version",out->version,sizeof(out->version)) ||
        !*out->version || strspn(out->version,"0123456789.-abcdefghijklmnopqrstuvwxyz")!=strlen(out->version) ||
        !spools_time_member(data,de,"created",&out->created))return 0;

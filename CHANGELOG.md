@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Add an optional switch in Settings → Integrations for the native nozzle and plate menus on compatible Community 4.5 displays. Adapted from #465 by **Noahwhite2014**. Off by default. Unrecognized display files leave the switch disabled with an explanation.
+
 - Select the original homing sequence or Y → X → Z for manual Home All in Controls. Changing the selection sends no movement. Print startup, calibration, individual axes and shortcuts retain their original behaviour. Requested by **Neme77**, implemented with Codex (#509).
 
 - Identify translucent and transparent spools in CC2 Control with a local optical property. Inventory, spool copies and backups preserve the label. Canvas and material matching keep using RGB. Requested by **Sceletor** in #503, implemented by **Neme77** with Codex (#508).
@@ -35,6 +37,9 @@ This experimental development feature is excluded from the published 1.2.31 pack
 - Print dialog: each tool now starts on the one Canvas slot that holds the G-code's filament (same material and colour, slot not reported empty), so an exact match no longer has to be clicked. No match or two matching slots leave the tool unset as before; the operator still confirms the start and can choose another slot or, for a queued job, another filament. Requested and implemented by **AJIADb9** (#475).
 
 ### Fixed
+
+- On first boot, back up and refresh two known older Community display pairs so the optional Home menus work after an upgrade. Keep semi-original and unknown display files in place. Follow-up to #465 and #505 by **Neme77** with Codex.
+- Restore saved static Wi-Fi settings without applying a conflicting DHCP lease. Carry forward eligible active 4.4.4 RFID installations using the existing journal and original backup. The migration does not flash Canvas. Implemented by **Neme77** with Codex.
 
 - Bed PID tuning waits up to 30 minutes for the native result; other console operations retain their existing deadlines and saving PID values remains explicit. Reported and tested by **Neme77** (#504).
 

@@ -2,6 +2,7 @@
  * Firmware/serial/recovery ownership stays entirely in that coordinator. */
 #ifndef CC2_RFID_LIFECYCLE_HTTP_H
 #define CC2_RFID_LIFECYCLE_HTTP_H
+#include "native_boot_sync.h"
 static struct {pid_t child;double next;unsigned failures;int result;uint64_t generation;} rfid_native_job;
 
 static int rn_reboot(rfid_runtime mode){
@@ -86,6 +87,10 @@ static void rfid_native_tick(console_state *console){
     }
     if(now<rfid_native_job.next||rfid_native_job.failures>=3)return;
     rfid_native_job.next=now+5;
+    /* Defer automatic lifecycle work until native pre-exec gates are past.
+     * No lifecycle read/child/lock or failure is created while waiting. */
+    struct nb_identity native_boot;
+    if(nb_native_probe(&native_boot)!=1)return;
     rfid_runtime mode=rfid_runtime_get(0);
     if(mode.mode!=1||mode.phase < -1||rn_reboot(mode)||rn_resume_required(mode)||rfid.child||maintenance_barrier_active()||
        !rn_restore_available(console))return;

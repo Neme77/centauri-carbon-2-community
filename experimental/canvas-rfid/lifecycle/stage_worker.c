@@ -332,7 +332,7 @@ int main(int argc,char **argv){
         phase="journal_and_target_preflight";
         struct stat st;int exists=fstatat(store.directory,"lifecycle",&st,AT_SYMLINK_NOFOLLOW)==0;
         if(!exists&&errno!=ENOENT)okay=0;
-        if(exists){have_journal=cl_store_read(&store,&record);okay=have_journal&&(record.phase==CL_HOST_STAGED||record.phase==CL_DISABLED)&&!memcmp(record.plan,expected.plan,32);}
+        if(exists){have_journal=cl_store_read(&store,&record);okay=have_journal&&(record.phase==CL_HOST_STAGED||record.phase==CL_DISABLED)&&cl_record_profile_matches(&store,&record,SC_PROFILE_SHA);}
         for(unsigned i=0;!SC_IMMUTABLE_BOOT&&okay&&i<8;i++){int state=tx_current(files+i);if(state<0||((!have_journal||record.phase==CL_DISABLED)&&state!=0))okay=0;}
     }
     if(okay&&stage){

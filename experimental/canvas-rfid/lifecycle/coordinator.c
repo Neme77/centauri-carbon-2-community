@@ -42,11 +42,11 @@ static int vc_boot(char boot[37]){
     if(!okay||bytes[36]!='\n')return 0;
     bytes[36]=0;memcpy(boot,bytes,37);return cl_boot_id_valid(boot);
 }
-static int vc_profile_bound(const struct cl_record *record){
+static int vc_profile_bound(struct cl_store *store,const struct cl_record *record){
     if(strlen(SC_PROFILE_SHA)!=64||!tx_hex(SC_PROFILE_SHA))return 0;
     char expected[65];static const char hex[]="0123456789abcdef";
     for(unsigned i=0;i<32;i++){expected[i*2]=hex[record->plan[i]>>4];expected[i*2+1]=hex[record->plan[i]&15];}expected[64]=0;
-    return !strcmp(expected,SC_PROFILE_SHA);
+    return !strcmp(expected,SC_PROFILE_SHA)||cl_migrated_profile(store,record,SC_PROFILE_SHA);
 }
 static int vc_boot_observation(int scan_check){
 #ifdef SC_NATIVE_RESTORE_GUARD
@@ -75,7 +75,7 @@ static int vc_verify_mode(enum cl_event event,unsigned wanted,unsigned complete,
          * match that exact executable and digest, not merely an identical file.
          * Immutable boot has no startup transaction to revalidate here. */
         struct cl_record after={0};
-        okay=okay&&vc_profile_bound(&record)&&record.phase==CL_ACTIVE&&vc_boot(boot)&&
+        okay=okay&&vc_profile_bound(&store,&record)&&record.phase==CL_ACTIVE&&vc_boot(boot)&&
             vc_backup(&store)&&sc_hash(SC_PREFIX "/opt/bin/run_printer.sh",SC_RUN_SHA)&&
             sc_one_process("cc2-control",SC_APP_PATH,SC_APP_SHA,&app)&&
             sc_native_profile(&first,1)&&
@@ -86,7 +86,7 @@ static int vc_verify_mode(enum cl_event event,unsigned wanted,unsigned complete,
             cl_store_read(&store,&after)&&!memcmp(&record,&after,sizeof(record))&&
             app==last_app&&first.pid==last.pid&&first.nonce==last.nonce&&!sc_cancelled;
     }else{
-    okay=okay&&cl_profile(&store,&record)&&vc_profile_bound(&record)&&(record.phase==wanted||record.phase==complete)&&vc_boot(boot)&&
+    okay=okay&&cl_profile(&store,&record)&&vc_profile_bound(&store,&record)&&(record.phase==wanted||record.phase==complete)&&vc_boot(boot)&&
         vc_backup(&store)&&(disabled?vc_targets_state(&store,0):vc_targets(&store))&&sc_hash(SC_PREFIX "/opt/bin/run_printer.sh",SC_RUN_SHA)&&
         sc_one_process("cc2-control",SC_APP_PATH,SC_APP_SHA,&app)&&
         sc_native_profile(&first,!disabled)&&vc_boot_observation(scan_check)&&

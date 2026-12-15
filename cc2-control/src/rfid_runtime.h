@@ -20,6 +20,7 @@ static int rr_api_metadata(void){
 }
 #include "connections/json.h"
 #ifdef CC2_PANEL_ABI2
+#include "../../experimental/canvas-rfid/lifecycle/migration_profile.h"
 #ifndef CC2_RFID_PANEL_ABI_SELF
 #include "panel_api_self.h"
 #define CC2_RFID_PANEL_ABI_SELF panel_api_self
@@ -79,7 +80,27 @@ static int rr_journal(int root,rfid_runtime *out){
         if(dash?c!='-':!((c>='0'&&c<='9')||(c>='a'&&c<='f')))return 0;
     }
     static const char hex[]="0123456789abcdef";
-    for(unsigned i=0;i<32;i++)if(out->profile[2*i]!=hex[bytes[84+i]>>4]||out->profile[2*i+1]!=hex[bytes[84+i]&15])return 0;
+    char origin[65];
+    for(unsigned i=0;i<32;i++){
+        origin[2*i]=hex[bytes[84+i]>>4];
+        origin[2*i+1]=hex[bytes[84+i]&15];
+    }
+    origin[64]=0;
+    if(strcmp(origin,out->profile)){
+#ifdef CC2_PANEL_ABI2
+        /* The host migration keeps the original transaction and plan. Borrow
+         * the directory descriptor without opening or creating a lock. Only
+         * the same committed proof accepted by the coordinator qualifies. */
+        struct cl_store view={.directory=root,.lock=-1};
+        struct cl_record record;
+        struct stat pending;
+        if(!fstatat(root,"lifecycle.next",&pending,AT_SYMLINK_NOFOLLOW)||errno!=ENOENT||
+           out->metadata_protocol!=2||!cl_decode(bytes,&record)||record.phase<CL_ACTIVE||
+           !cl_migrated_profile(&view,&record,out->profile))return 0;
+#else
+        return 0;
+#endif
+    }
     out->phase=bytes[16];out->generation=rr_u64(bytes+24);out->active=out->phase==5;
     int boot=open("/proc/sys/kernel/random/boot_id",O_RDONLY|O_CLOEXEC);
     char current[38]={0};

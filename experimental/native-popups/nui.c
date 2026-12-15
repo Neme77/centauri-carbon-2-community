@@ -40,10 +40,14 @@
 #define ACCENT C(0x7eead8)
 #define WARN C(0xffc66d)
 
+#ifdef NUI_45
+#include "nui45.h"
+#else
 #define CARD_W 180
 #define CARD_H 52
 #define CARD_X 332
 static const lv_coord_t card_y[] = {79, 139}; /* Nozzle, Build plate */
+#endif
 enum { NOZZLE, PLATE };
 
 void ui_view_home_home_show(void *a, void *b, void *c, void *d);
@@ -57,8 +61,8 @@ static int http(const char *method, const char *path, const char *body, char *bu
     int s = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (s < 0) return -1;
     struct { long sec, usec; } tv = {2, 0};
-    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-    setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    if (setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) ||
+        setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv))) { close(s); return -1; }
     struct { uint16_t family, port; uint32_t addr; uint8_t zero[8]; } a = {AF_INET, 0x911f /* 8081 */, 0x0100007f, {0}};
     if (connect(s, &a, sizeof(a))) { close(s); return -1; }
     size_t blen = body ? strlen(body) : 0;
@@ -66,15 +70,26 @@ static int http(const char *method, const char *path, const char *body, char *bu
     int n = snprintf(req, sizeof(req),
                      "%s %s HTTP/1.0\r\nHost: 127.0.0.1:8081\r\nX-CC2-Request: 1\r\nContent-Type: text/plain\r\n"
                      "Content-Length: %u\r\nConnection: close\r\n\r\n", method, path, (unsigned)blen);
-    if (n < 0 || (size_t)n >= sizeof(req) || write(s, req, (size_t)n) != n ||
-        (blen && write(s, body, blen) != (long)blen)) { close(s); return -1; }
-    size_t got = 0; long r;
+#if defined(NUI_45) && !defined(NUI_TEST)
+#define NUI_WRITE(fd, data, len) send(fd,data,len,0x4000) /* MSG_NOSIGNAL */
+#else
+#define NUI_WRITE write
+#endif
+    if (n < 0 || (size_t)n >= sizeof(req) || NUI_WRITE(s, req, (size_t)n) != n ||
+        (blen && NUI_WRITE(s, body, blen) != (long)blen)) { close(s); return -1; }
+#undef NUI_WRITE
+    size_t got = 0; long r = -1;
     while (got + 1 < cap && (r = read(s, buf + got, cap - 1 - got)) > 0) got += (size_t)r;
     close(s);
     buf[got] = 0;
     if (strncmp(buf, "HTTP/1.", 7) || got < 12) { buf[0] = 0; return -1; }
     int code = (int)strtoul(buf + 9, NULL, 10);
     char *e = strstr(buf, "\r\n\r\n");
+#ifdef NUI_45
+    if (r != 0 || !e || strlen(buf) != got) { buf[0]=0; return -1; }
+    const char *header = strstr(buf, "\r\nContent-Length: ");
+    if (header && header < e && strtoul(header+18,NULL,10) != strlen(e+4)) { buf[0]=0; return -1; }
+#endif
     if (e) memmove(buf, e + 4, strlen(e + 4) + 1); else buf[0] = 0;
     return code;
 }
@@ -102,7 +117,8 @@ static char *jstr(void) {
         }
         o[k++] = c;
     }
-    if (*jp == '"') jp++;
+    if (*jp != '"') { free(o); return NULL; }
+    jp++;
     o[k] = 0; return o;
 }
 static void jfree(jv *v) { while (v) { jv *n = v->next; jfree(v->kid); free(v->key); free(v->str); free(v); v = n; } }
@@ -118,17 +134,31 @@ static jv *jparse(int depth) {
         for (;;) {
             jws();
             if (*jp == end) { jp++; break; }
+#ifdef NUI_45
+            if (!*jp) { jfree(v); return NULL; }
+#else
             if (!*jp) break;
+#endif
             char *key = NULL;
-            if (v->type == 'o') { key = jstr(); jws(); if (*jp == ':') jp++; }
+            if (v->type == 'o') {
+                key = jstr(); jws();
+                if (!key || *jp != ':') { free(key); jfree(v); return NULL; }
+                jp++;
+            }
             jv *k = jparse(depth + 1);
+#ifdef NUI_45
+            if (!k) { free(key); jfree(v); return NULL; }
+#else
             if (!k) { free(key); break; }
+#endif
             k->key = key; *tail = k; tail = &k->next;
-            jws(); if (*jp == ',') jp++;
+            jws();
+            if (*jp == ',') jp++;
+            else if (*jp != end) { jfree(v); return NULL; }
         }
         return v;
     }
-    if (*jp == '"') { if ((v = jnew('s'))) v->str = jstr(); return v; }
+    if (*jp == '"') { if ((v = jnew('s')) && !(v->str=jstr())) { free(v); return NULL; } return v; }
     if (!strncmp(jp, "true", 4)) { jp += 4; return jnew('t'); }
     if (!strncmp(jp, "false", 5)) { jp += 5; return jnew('f'); }
     if (!strncmp(jp, "null", 4)) { jp += 4; return jnew('z'); }
@@ -145,7 +175,11 @@ static jv *jget(jv *o, const char *key) {
 static const char *jgets(jv *o, const char *key) { jv *v = jget(o, key); return v && v->type == 's' && v->str ? v->str : ""; }
 static jv *jkids(jv *o, const char *key) { jv *v = jget(o, key); return v ? v->kid : NULL; }
 
+#ifdef NUI_45
+#define HTTP_CAP (132 * 1024)
+#else
 #define HTTP_CAP (64 * 1024)
+#endif
 /* GET path as parsed JSON, or NULL. */
 static jv *get_json(const char *path) {
     char *buf = malloc(HTTP_CAP);
@@ -158,6 +192,11 @@ static jv *get_json(const char *path) {
 static int printer_idle(void) {
     jv *root = get_json("/api/printer");
     int idle = root && !strcmp(jgets(jget(root, "machine"), "status_name"), "Idle");
+#ifdef NUI_45
+    jv *up=jget(root,"connected"), *age=jget(root,"last_message_age"), *state=jget(jget(root,"machine"),"status");
+    idle = idle && up && up->type=='t' && age && age->type=='n' && age->num>=0 && age->num<=15 &&
+           state && state->type=='n' && state->num==1 && popups_enabled();
+#endif
     jfree(root);
     return idle;
 }
@@ -372,12 +411,21 @@ static void render(void) {
 static void row_cb(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     if (i < 0 || i >= pop.nrows) return;
+#ifdef NUI_45
+    if (!popups_enabled()) { pop_close(); return; }
+    if (pop.close_timer || pop.confirm>=0 || !pop.panel) return;
+#endif
     row *r = &pop.rows[i];
     if (r->current) { status(pop.kind == NOZZLE ? "Already installed" : "Already active", DIM); close_later(); return; }
     if (!r->usable) {
         status("Calibrate this plate in CC2 Control first", WARN);
         return;
     }
+#ifdef NUI_45
+    if (!choice_id(r->id) || (pop.kind==PLATE && !choice_id(r->measure))) {
+        status("Invalid selection. Check CC2 Control", WARN); return;
+    }
+#endif
     if (!printer_idle()) { status("The printer is busy; nothing changed", WARN); return; }
     char body[128], err[160], msg[200];
     int code, reboot;
@@ -396,7 +444,10 @@ static void row_cb(lv_event_t *e) {
         render();
         close_later();
     } else {
-        snprintf(msg, sizeof(msg), "Not changed: %s", *err ? err : "CC2 Control refused");
+    #ifdef NUI_45
+    if (code < 0) { status("Check result in CC2 Control", WARN); close_later(); return; }
+#endif
+    snprintf(msg, sizeof(msg), "Not changed: %s", *err ? err : "CC2 Control refused");
         status(msg, WARN);
     }
 }
@@ -404,13 +455,25 @@ static void row_cb(lv_event_t *e) {
 static void confirm_cb(lv_event_t *e) {
     int yes = (int)(intptr_t)lv_event_get_user_data(e), i = pop.confirm;
     pop.confirm = -1;
+#ifdef NUI_45
+    if (!popups_enabled()) { pop_close(); return; }
+    if (i < 0 || i >= pop.nrows || pop.kind != PLATE || !choice_id(pop.rows[i].id) ||
+        !choice_id(pop.rows[i].measure) || pop.close_timer || !pop.panel) return;
+#endif
     if (!yes || i < 0) { status("Nothing changed", DIM); render(); return; }
     if (!printer_idle()) { status("The printer is busy; nothing changed", WARN); render(); return; }
     char body[128], err[160], msg[200];
     int reboot;
     snprintf(body, sizeof(body), "%s\n%s\nREBOOT\n", pop.rows[i].id, pop.rows[i].measure);
     int code = post("/api/plates/mount", body, err, sizeof(err), &reboot);
+#ifdef NUI_45
+    if (code == 200 || code == 202) { status(code==202 ? "Mesh accepted, restart pending" : "Mesh active", ACCENT); close_later(); return; }
+#else
     if (code == 200 || code == 202) { status("Loading the mesh; the printer restarts now", ACCENT); close_later(); return; }
+#endif
+#ifdef NUI_45
+    if (code < 0) { status("Check result in CC2 Control", WARN); close_later(); return; }
+#endif
     snprintf(msg, sizeof(msg), "Not changed: %s", *err ? err : "CC2 Control refused");
     status(msg, WARN);
     render();
@@ -452,6 +515,9 @@ static void pop_open(int kind) {
 
 /* ---------- finding the Home cards ---------- */
 
+#ifdef NUI_45
+#include "home45.h"
+#else
 static void card_cb(lv_event_t *e) {
     int kind = (int)(intptr_t)lv_event_get_user_data(e);
     lv_indev_wait_release(lv_indev_get_act()); /* the lift must not also tap the card */
@@ -488,3 +554,4 @@ void nui_home_show(void *a, void *b, void *c, void *d) {
     if (!ticker) ticker = lv_timer_create(tick, 1000, NULL);
     attach();
 }
+#endif

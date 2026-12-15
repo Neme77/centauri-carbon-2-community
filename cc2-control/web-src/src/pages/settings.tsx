@@ -45,7 +45,8 @@ import {
 } from '@/lib/pandabreath'
 import { health, nav, openAppearance, openSettings, type SettingsTab, refreshHealth, refreshSetup } from '@/lib/state'
 import { RememberLan } from '@/components/remember-lan'
-import { forgetLanCode } from '@/lib/lan-code'
+import { experimental, refreshExperiments, type ExperimentState } from '@/lib/experiments'
+import { forgetLanCode, rememberedLan, lanRequest, useLanCode } from '@/lib/lan-code'
 import { Updates } from './Updates'
 import { Backup } from './Backup'
 import { Experiments } from './Experiments'
@@ -198,6 +199,68 @@ const SpoolmanIntegration = () => {
       ) : (
         <span class="text-xs text-muted">{t('spools.loading')}</span>
       )}
+    </div>
+  )
+}
+
+const NativePopupsIntegration = () => {
+  const { data, ok } = experimental.use()
+  const [code, setCode, clearCode] = useLanCode()
+  const remembered = rememberedLan.use().code
+  const [busy, setBusy] = useState(false)
+  const changing = useRef(false)
+  if (typeof data?.native_popups_supported !== 'boolean') return null
+  const supported = data.native_popups_supported
+  const allowed = ok && supported && data.ready && data.native_popups_editable && !!code.trim()
+  const toggle = async () => {
+    if (!allowed || changing.current) return
+    changing.current = true
+    setBusy(true)
+    try {
+      const updated: ExperimentState = await lanRequest('/api/experiments', code, {
+        body: data.native_popups ? 'native-popups:off' : 'native-popups:on',
+      })
+      if (!updated.native_popups_supported || updated.native_popups !== !data.native_popups)
+        throw new Error(t('settings.display_popups_unavailable'))
+      experimental.set({ data: updated, ok: true })
+      clearCode()
+      notify(t('experiments.saved'))
+    } catch (error) {
+      notify(errText(error), 'error')
+      await refreshExperiments()
+    } finally {
+      changing.current = false
+      setBusy(false)
+    }
+  }
+  return (
+    <div class="my-3 grid items-center gap-2.5 cc2-md:grid-cols-[230px_1fr_auto]" aria-busy={busy}>
+      <b>{t('settings.display_popups')}</b>
+      <div class="min-w-0">
+        <p class="text-muted">{t('settings.display_popups_hint')}</p>
+        {ok && !supported ? (
+          <small class="block text-amber" role="status">
+            {t('settings.display_popups_unrecognized')}
+          </small>
+        ) : !ok || !data.native_popups_editable || !data.ready ? (
+          <small class="text-muted">{t('settings.display_popups_unavailable')}</small>
+        ) : !remembered ? (
+          <label class="mt-2 block max-w-xs" htmlFor="popup-lan">
+            {t('settings.lan_access_code')}
+            <PasswordInput
+              class="mt-1"
+              id="popup-lan"
+              value={code}
+              disabled={busy}
+              onInput={e => setCode(e.currentTarget.value)}
+              autoComplete="off"
+            />
+          </label>
+        ) : null}
+      </div>
+      <fieldset disabled={busy || !allowed} class="min-w-0 disabled:opacity-50">
+        <Switch on={data.native_popups === true} label={t('settings.display_popups')} onClick={toggle} />
+      </fieldset>
     </div>
   )
 }
@@ -355,6 +418,7 @@ const Integrations = () => {
       <CanvasFirmware />
       <CardHead icon="plug" title="settings.integrations" sub="settings.service_configuration_for_local" />
       <SpoolmanIntegration />
+      <NativePopupsIntegration />
       <div class={row}>
         <b>{t('settings.panda_breath_compatibility')}</b>
         <span class="text-muted">{t('settings.read_only_compatibility_endpoint')}</span>

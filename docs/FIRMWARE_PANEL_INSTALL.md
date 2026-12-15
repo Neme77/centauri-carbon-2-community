@@ -22,6 +22,24 @@ Firmware-owned system resources come from the new read-only image, including
 the display, SSH service and panel publication source. Old writable overlay
 copies must not select an earlier panel payload.
 
+## First boot and retained display files
+
+The boot entry `S95printer` uses `cc2-migrating-printer`. It waits for the
+firmware handoff, checks the writable display files and then delegates to
+the vendor service. Only two recognized older Community pairs are eligible
+for replacement. The script verifies the ROM pair and saves the originals
+first. An interrupted replacement can resume only with matching evidence.
+A current pair, a semi-original style or unrecognized custom files stay
+in place. CC2 Control keeps the optional Home menus off by default. When
+the display cannot be verified it shows a disabled switch and a reason.
+
+The active RFID path is limited to the supported Community 4.4.4 profile.
+The first boot checks the previous state and original backup after the
+firmware has been written. The migration keeps the original journal and
+records the mapping to the target profile separately. A version number
+alone cannot establish eligibility. Review an uncertain operation before
+upgrading. These host-side changes do not perform a Canvas transfer.
+
 ## Required publication sequence
 
 1. Authenticate the new firmware and its bundled panel archive, and verify the
