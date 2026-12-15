@@ -3,10 +3,13 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 import unittest
 
 BASE = Path(__file__).resolve().parents[1]
 ROOT = BASE.parents[1]
+sys.path.insert(0, str(BASE))
+import qualified_sources
 PROFILE = json.loads((BASE / 'profiles/stock2203.json').read_bytes())
 
 
@@ -88,12 +91,21 @@ class AssemblySources(unittest.TestCase):
                 self.assertNotIn(other_gui, launcher)
                 self.assertNotIn(other_library, launcher)
 
+    def test_frozen_sources_keep_exact_component_bytes(self):
+        self.assertEqual(len(qualified_sources.SHA256), 12)
+        for name in qualified_sources.SHA256:
+            with self.subTest(source=name):
+                self.assertEqual(qualified_sources.source_bytes(name).replace(b'\n', b'\r\n'),
+                                 (ROOT / name).read_bytes())
+
     def test_connections_sources_match_the_embedded_copy(self):
         prefix = 'opt/inst/cc2-connections/'
         for name in ('manager.c', 'boot.h', 'static_wifi.h', 'cli.h', 'native-lease.sh'):
             with self.subTest(name=name):
-                self.assertEqual(digest(ROOT / 'experimental/network-connections' / name),
-                                 installed(prefix + 'source/connections/' + name))
+                path = 'experimental/network-connections/' + name
+                data = (qualified_sources.source_bytes(path) if path in qualified_sources.SHA256
+                        else (ROOT / path).read_bytes())
+                self.assertEqual(hashlib.sha256(data).hexdigest(), installed(prefix + 'source/connections/' + name))
         # The installed hook delegates to the immutable vendor copy.
         template = (ROOT / 'experimental/network-connections/native-lease.sh').read_bytes()
         delegate = b'"$ROOT/native-set_lan.sh"'

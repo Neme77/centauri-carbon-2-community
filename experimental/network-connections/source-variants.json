@@ -1,11 +1,11 @@
 {
-  "schema": 1,
-  "base": "02.01.01.13",
+  "schema": 2,
+  "base": "02.02.00.03",
   "variants": {
     "boot.h": {
-      "helper_sha256": "0c7457a1100b4e8494af220828ab8d545890e8e59f400bd033acb1e90995b4b4",
+      "helper_sha256": "92e1649bb6ad61eabb620bdf3ac73fbd652ba26a94cdb501dd286c92a19fc42e",
       "app_sha256": "fc8704176a4a558e553c706379595b3735cf03060d1c3073e3f1f63a4a6bfb43",
-      "reason": "The helper supports the immutable .13 boot marker path; the bundled legacy app header is not the helper boot entry."
+      "reason": "The 4.5 manager handles static Wi-Fi startup and native lease events. The app header only supports the embedded client."
     },
     "bootstrap.h": {
       "helper_sha256": "b490e73a8e3796e2029ef24f3606555d75e2da0e0c05fbcf87ce9821a43a7bc1",
@@ -14,8 +14,8 @@
     },
     "http.h": {
       "helper_sha256": "eeadf596a99bb75893cceac29417db743fe0b221951deda4b37374f0e1432840",
-      "app_sha256": "7a6dc5ad486fca4911b7bb908bc8996d22c91e5fdf5bbea835a9b13e8d329a17",
-      "reason": "The application HTTP bridge accepts the separately qualified .13 manager and the exact manager shipped in Community 4.4.4 / Universal 07; all other helper sources and runtime pins remain unchanged."
+      "app_sha256": "2bb4a4a577dc7d640f13f0ad25f53db22e79fd93da0335e23c662f3b4bfacf28",
+      "reason": "The app also admits the exact 4.5 manager digest alongside the qualified legacy helpers."
     },
     "native.h": {
       "helper_sha256": "f8589ba831e2fc16b76251026dae1759e2130cba080985479336b1cefeb08b67",
@@ -36,6 +36,17 @@
       "helper_sha256": "266ef0aa81dc6f7af7afd0df21f644d51d971153d4d300229943ca62222e316d",
       "app_sha256": "3d109e7c0fd5319a3565db46ec41c21386e77c313825222d326b2c1a89e505b9",
       "reason": "Browser appearance uses json_body.h with separate bounded small/large wrappers; the qualified standalone helper retains its unchanged self-contained decoder."
+    },
+    "cli.h": {
+      "helper_sha256": "c591ec84e14713260b8d01fd88cf6419c191b2c687527d18748b8342c0473446",
+      "app_sha256": "f16a51e3aadd31029a545209bc61789ff376f57da7a88e26f55ed25f70f91f51",
+      "reason": "Only the manager can call sw_reconcile from the static Wi-Fi lease handler."
+    }
+  },
+  "helper_only": {
+    "static_wifi.h": {
+      "helper_sha256": "fb0f3b41c7d030038dce112cf694f68eb2b1b4122fdb0639a4affc67b52996cb",
+      "reason": "Static address and route reconciliation runs exclusively in the manager."
     }
   }
 }

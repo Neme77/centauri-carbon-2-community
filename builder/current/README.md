@@ -14,7 +14,9 @@ assembly.
 ## Legacy builder
 
 The legacy build path below retains its earlier base and patch profiles.
-Use the matching historical checkout to reproduce an older release.
+Use the matching historical checkout to reproduce an older release. The
+legacy launcher rejects the current 4.5 snapshot with its 4.4.3 release file.
+Keep that guard in place and use the explicit assembly entry point above.
 
 The legacy path was qualified for **Community Firmware 4.4.3**
 with **CC2 Control 1.2.25**, based on the exact official CC2 **02.01.01.07** OTA.

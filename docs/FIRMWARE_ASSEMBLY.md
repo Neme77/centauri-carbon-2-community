@@ -40,6 +40,23 @@ The already qualified panel slot is reused with its existing Ed25519 signature;
 no panel private key is needed to assemble this image. Both the original and
 Community outer signing modes require an explicit matching RSA key.
 
+## Exact source bytes for preparing components
+
+The repository retains CRLF in twelve existing C files and headers. The R4.7
+component build used LF copies of those files. In a separate staging area for
+component compilation, overlay the following export onto a copy of the
+checkout, preserving its relative paths.
+
+~~~sh
+python3 builder/current/qualified_sources.py /tmp/cc2-r47-lf
+~~~
+
+Choose a new directory outside the checkout. The exporter checks the twelve
+SHA-256 digests before writing. It leaves the canonical Control archive and
+the checkout unchanged. Use these bytes for the embedded Connections source
+copies too. Other files stay byte-exact. The assembly step still requires
+all prepared inputs to match the original signed profile.
+
 ## Mapping the repository to the signed profile
 
 - `cc2-control/VERSION` and `FIRMWARE_VERSION` identify the app and firmware

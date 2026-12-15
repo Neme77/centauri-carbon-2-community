@@ -332,7 +332,11 @@ int main(void) {
     snprintf(big, sizeof(big), "HTTP/1.0 409 X\r\n\r\n{\"reboot_required\":true,\"error\":\"%5000d", 1);
     raw_reply = big;                                                        /* longer than the buffer */
     assert(post("/api/plates/mount", "p1\nm1\n", err, sizeof(err), &reboot) == 409 && reboot);
-    assert(strlen(err) == sizeof(err) - 1);
+    assert(!*err); /* An unterminated JSON string is never exposed to the UI. */
+    snprintf(big, sizeof(big), "HTTP/1.0 409 X\r\n\r\n{\"error\":\"%0256d\"}", 1);
+    raw_reply = big; /* A complete string longer than err still gets a bounded copy. */
+    assert(post("/api/plates/mount", "p1\nm1\n", err, sizeof(err), &reboot) == 409 && !reboot);
+    assert(strlen(err) == sizeof(err) - 1 && strspn(err, "0") == sizeof(err) - 1);
     raw_reply = NULL;
     char small[16];
     assert(http("GET", "/api/printer", NULL, small, sizeof(small)) == 200 && !small[0]);

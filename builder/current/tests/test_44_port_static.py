@@ -8,7 +8,10 @@ builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
 assert builder.PORT_DIR.name == 'firmware-port'
 assert '02.01.01.07' in (BASE / 'README.md').read_text(encoding='utf-8')
-assert (BASE.parents[1] / 'cc2-control/FIRMWARE_VERSION').read_text().strip() == '4.4'
+# The legacy OTA remains 4.4.3. Never pair it with the current 4.5 panel.
+assert (BASE / 'RELEASE_VERSION').read_text().strip() == '4.4.3'
+assert (BASE.parents[1] / 'cc2-control/FIRMWARE_VERSION').read_text().strip() == '4.5'
+assert builder.firmware_version() == '4.5'
 port = BASE.parents[1] / 'experimental/firmware-port'
 for name, expected in builder.PORT_HASHES.items():
     if name.endswith('.bin'):
