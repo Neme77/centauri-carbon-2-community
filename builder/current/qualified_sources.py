@@ -1,4 +1,4 @@
-"""Export the twelve CRLF sources as pinned LF inputs for the 4.5 component builds."""
+"""Export the twelve CRLF sources as pinned LF inputs for the qualified component builds."""
 import argparse
 import hashlib
 from pathlib import Path

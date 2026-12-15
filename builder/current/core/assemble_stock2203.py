@@ -1,4 +1,4 @@
-"""Offline assembly of the qualified 4.5 image from explicit, pinned inputs."""
+"""Offline assembly of the qualified Community image from explicit, pinned inputs."""
 import argparse
 import hashlib
 import io
@@ -11,6 +11,7 @@ import stat
 import struct
 import subprocess
 import tarfile
+import zipfile
 
 import firmware_builder as fw
 import package_firmware as package
@@ -65,10 +66,22 @@ class Inputs:
         return data
 
 
+def snapshot_versions():
+    # Read both canonical versions from the same verified bytes. Keep stdout
+    # reserved for the JSON result of --verify-inputs.
+    data = (BASE / 'components/cc2-control/source/source.zip').read_bytes()
+    if hashlib.sha256(data).hexdigest() != fw.CC2_CONTROL_SOURCE_SHA256:
+        raise ValueError('CC2 Control source snapshot digest mismatch')
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return (archive.read('FIRMWARE_VERSION').decode('ascii').strip(),
+                archive.read('VERSION').decode('ascii').strip())
+
+
 def validate_profile(profile):
-    if (profile.get('schema') != 1 or profile.get('firmware') != '4.5'
+    firmware, panel = snapshot_versions()
+    if (profile.get('schema') != 1 or profile.get('firmware') != firmware
             or profile.get('vendor_version') != '02.02.00.03'
-            or profile.get('panel_version') != '1.2.32'):
+            or profile.get('panel_version') != panel):
         raise ValueError('Unsupported assembly profile')
     for name, row in profile['inputs'].items():
         relative(name)

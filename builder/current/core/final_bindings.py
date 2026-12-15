@@ -87,5 +87,5 @@ def verify_runtime_bindings(inputs, profile):
         need(rows == expected, 'RFID profile -> boot components')
         need(digest(panel('rfid','libcc2-rfid.so')) == installed(runtime['guard']), 'RFID guard -> boot guard')
     if errors:
-        raise ValueError('Inconsistent final 4.5 runtime bindings: ' + ', '.join(errors))
+        raise ValueError('Inconsistent final runtime bindings: ' + ', '.join(errors))
 
