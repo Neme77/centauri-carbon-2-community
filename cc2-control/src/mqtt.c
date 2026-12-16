@@ -718,7 +718,8 @@ static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json
         machine=wrapped;
     }else if(wrapped>=0||(!state_frame&&
              (machine>=0||ng_member(doc,0,"print_status")>=0||ng_member(doc,result,"print_status")>=0||
-              ng_member(doc,0,"extruder")>=0||ng_member(doc,result,"extruder")>=0))){
+              ng_member(doc,0,"extruder")>=0||ng_member(doc,result,"extruder")>=0||
+              ng_member(doc,0,"gcode_move")>=0||ng_member(doc,result,"gcode_move")>=0))){
         return 0;
     }
     /* Passive Canvas readbacks still feed discovery. Foreign replies and
@@ -791,7 +792,12 @@ static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json
         c->job_state_at=now;
     }
     const char *filename=ng_string(doc,print,"filename");
-    if(filename)snprintf(c->filename,sizeof(c->filename),"%s",filename);
+    if(filename){
+        size_t length=strnlen(filename,sizeof(c->filename)-1);
+        while(length&&((unsigned char)filename[length]&0xc0)==0x80)length--;
+        memcpy(c->filename,filename,length);
+        c->filename[length]='\0';
+    }
     size_t temperature_len=0;double temperature;
     const char *extruder=object_for(json,len,"extruder",&temperature_len);
     if(extruder){
@@ -975,7 +981,8 @@ static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned cha
     size_t suffix_len=sizeof(reply_suffix)-1;
     int reply=topic_len>=suffix_len&&!memcmp(topic+topic_len-suffix_len,reply_suffix,suffix_len);
     if(reply&&!own_reply)invalidate_motion(c);
-    capture_diagnostic(c,payload,payload_len);
+    const char *raw_payload=payload;
+    size_t raw_length=payload_len;
     ng_json doc;
     int parsed=ng_json_parse(&doc,payload,payload_len);
     char *normalized=NULL;
@@ -994,6 +1001,7 @@ static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned cha
         free(normalized);
         return;
     }
+    capture_diagnostic(c,raw_payload,raw_length);
     if(own_reply&&state_valid){
         char type[16];
         if(string_in(payload,payload_len,"type",type,sizeof(type))&&!strcmp(type,"PONG"))
