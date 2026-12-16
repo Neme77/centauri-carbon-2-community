@@ -1176,6 +1176,8 @@
   "settings.pandabreath_page": "Seite {name}",
   "settings.pandabreath_page_description": "Fügt eine Menüseite mit den Steuerelementen einer {name}-Kammerheizung hinzu. In diesem Browser gespeichert.",
   "settings.pandabreath_address": "Adresse {name}",
+  "settings.camera_url": "Kameraadresse",
+  "settings.camera_url_hint": "Einen Pfad wie /camera/ oder eine Kamera-URL eingeben. Auf HTTPS-Seiten muss auch die URL HTTPS verwenden. Leer lassen für die Standardadresse.",
   "settings.save_address": "Adresse speichern",
   "settings.pandabreath_address_saved": "Adresse {name} gespeichert",
   "settings.pandabreath_address_invalid": "Einen Hostnamen oder eine IP-Adresse ohne http:// eingeben (zum Beispiel {host}).",

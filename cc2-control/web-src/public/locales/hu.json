@@ -1176,6 +1176,8 @@
   "settings.pandabreath_page": "{name} oldal",
   "settings.pandabreath_page_description": "Egy menüoldalt ad hozzá a {name} kamrafűtés vezérlőivel. Ebben a böngészőben tárolódik.",
   "settings.pandabreath_address": "{name} címe",
+  "settings.camera_url": "Kamera URL-címe",
+  "settings.camera_url_hint": "Adjon meg egy útvonalat, például /camera/, vagy egy kamera-URL-t. HTTPS-oldalon az URL-nek is HTTPS-t kell használnia. Az alapértékhez hagyja üresen.",
   "settings.save_address": "Cím mentése",
   "settings.pandabreath_address_saved": "{name} cím mentve",
   "settings.pandabreath_address_invalid": "Adj meg egy gépnevet vagy IP-címet, http:// nélkül (például {host}).",

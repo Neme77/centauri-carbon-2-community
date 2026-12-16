@@ -1176,6 +1176,8 @@
   "settings.pandabreath_page": "Página de {name}",
   "settings.pandabreath_page_description": "Añade al menú una página con los controles del calentador de cámara {name}. Se guarda en este navegador.",
   "settings.pandabreath_address": "Dirección de {name}",
+  "settings.camera_url": "URL de la cámara",
+  "settings.camera_url_hint": "Introduce una ruta como /camera/ o una URL de la cámara. En una página HTTPS, la URL debe usar HTTPS. Deja el campo vacío para usar la dirección predeterminada.",
   "settings.save_address": "Guardar dirección",
   "settings.pandabreath_address_saved": "Dirección de {name} guardada",
   "settings.pandabreath_address_invalid": "Introduce un nombre de host o una dirección IP, sin http:// (por ejemplo, {host}).",

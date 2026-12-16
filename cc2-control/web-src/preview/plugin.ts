@@ -3,8 +3,7 @@ import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { demoExcludeObjects, demoLayerPath, demoObjectPreview } from './layer-path-demo.ts'
 
-// biome-ignore lint/suspicious/noTemplateCurlyInString: Match the source literally; never evaluate its template.
-const cameraSource = "export const camera = (q = '') => `http://${location.hostname}:8080/${q}`"
+const cameraSource = "export const camera = (q = '') => buildCameraUrl(cameraUrlSetting.get(), q)"
 // Serve every shipped catalog; simulation-toolbar translations are only a subset.
 const supportedLanguages = new Set(
   readdirSync(fileURLToPath(new URL('../public/locales/', import.meta.url)))

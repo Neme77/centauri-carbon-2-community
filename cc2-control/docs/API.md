@@ -329,6 +329,13 @@ The printer lists its last 50 jobs (`result.total` was 50 on the tested printer)
 `offset`/`limit` parameters.
 
 ## Live camera viewer
+An HTTP panel uses the printer's camera on port 8080 by default. An HTTPS panel uses
+the same origin at `/camera/`. A reverse proxy can forward that path to the root of the
+printer camera on port 8080 with response buffering disabled for the MJPEG stream.
+Settings > Appearance > Camera URL lets this browser use a different path or URL.
+On HTTPS, an absolute camera URL must also use HTTPS. Clear the setting to restore
+the default. Both the live stream and snapshot button use this setting.
+
 
 The web UI coordinates live camera viewing between CC2 Control pages. A new viewer takes over;
 the previous page stops on its next existing printer-state poll. Brief overlap during handover is possible.

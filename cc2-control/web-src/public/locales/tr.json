@@ -1176,6 +1176,8 @@
   "settings.pandabreath_page": "{name} sayfası",
   "settings.pandabreath_page_description": "{name} hazne ısıtıcısının kontrollerini içeren bir menü sayfası ekler. Bu tarayıcıda saklanır.",
   "settings.pandabreath_address": "{name} adresi",
+  "settings.camera_url": "Kamera adresi",
+  "settings.camera_url_hint": "/camera/ gibi bir yol veya kamera URL’si girin. HTTPS sayfalarında URL de HTTPS kullanmalıdır. Varsayılan adres için boş bırakın.",
   "settings.save_address": "Adresi kaydet",
   "settings.pandabreath_address_saved": "{name} adresi kaydedildi",
   "settings.pandabreath_address_invalid": "http:// olmadan bir ana bilgisayar adı veya IP adresi girin (ör. {host}).",

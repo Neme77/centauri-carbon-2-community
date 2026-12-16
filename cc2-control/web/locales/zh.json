@@ -1176,6 +1176,8 @@
   "settings.pandabreath_page": "{name} 页面",
   "settings.pandabreath_page_description": "在菜单中添加 {name} 腔体加热器控制页面。设置保存在此浏览器中。",
   "settings.pandabreath_address": "{name} 地址",
+  "settings.camera_url": "摄像头地址",
+  "settings.camera_url_hint": "输入 /camera/ 等路径或摄像头的 URL。在 HTTPS 页面上，URL 也必须使用 HTTPS。留空使用默认地址。",
   "settings.save_address": "保存地址",
   "settings.pandabreath_address_saved": "已保存 {name} 地址",
   "settings.pandabreath_address_invalid": "请输入主机名或 IP 地址，不含 http://（例如 {host}）。",

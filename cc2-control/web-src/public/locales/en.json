@@ -1176,6 +1176,8 @@
   "settings.pandabreath_page": "{name} page",
   "settings.pandabreath_page_description": "Adds a menu page with the controls of a {name} chamber heater. Saved in this browser.",
   "settings.pandabreath_address": "{name} address",
+  "settings.camera_url": "Camera URL",
+  "settings.camera_url_hint": "Enter a path such as /camera/ or a camera URL. On an HTTPS page, the URL must use HTTPS. Leave blank for the default.",
   "settings.save_address": "Save address",
   "settings.pandabreath_address_saved": "{name} address saved",
   "settings.pandabreath_address_invalid": "Enter a host name or IP address, without http:// (for example {host}).",

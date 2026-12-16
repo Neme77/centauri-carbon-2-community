@@ -41,7 +41,7 @@ import {
   setPandaBreathFirmware,
   setPandaBreathHost,
 } from '@/lib/pandabreath'
-import { health, nav, openSettings, type SettingsTab, refreshHealth, refreshSetup } from '@/lib/state'
+import { cameraUrlSetting, health, nav, openSettings, type SettingsTab, refreshHealth, refreshSetup } from '@/lib/state'
 import { RememberLan } from '@/components/remember-lan'
 import { forgetLanCode } from '@/lib/lan-code'
 import { Updates } from './Updates'
@@ -470,9 +470,49 @@ const PrinterName = () => {
   )
 }
 
+const CameraUrl = () => {
+  const [saved, setSaved] = useState(cameraUrlSetting.get)
+  const [value, setValue] = useState(saved)
+  const valid = cameraUrlSetting.valid(value)
+  const save = () => {
+    if (!valid) return
+    cameraUrlSetting.save(value)
+    setSaved(cameraUrlSetting.get())
+    setValue(cameraUrlSetting.get())
+  }
+  return (
+    <div class="mt-3 grid gap-1.5 border-t border-edge pt-3">
+      <label for="camera-url" class="text-xs font-semibold">
+        {t('settings.camera_url')}
+      </label>
+      <div class="flex flex-wrap items-center gap-2">
+        <Input
+          id="camera-url"
+          class="max-w-xs"
+          value={value}
+          placeholder="/camera/"
+          spellcheck={false}
+          autocapitalize="off"
+          aria-invalid={!valid}
+          aria-describedby="camera-url-hint"
+          onInput={e => setValue(e.currentTarget.value)}
+          onKeyDown={e => e.key === 'Enter' && save()}
+        />
+        <Button onClick={save} disabled={!valid || value.trim() === saved}>
+          {t('settings.save_address')}
+        </Button>
+      </div>
+      <small id="camera-url-hint" class={cn('text-xs', valid ? 'text-muted' : 'text-amber')}>
+        {t('settings.camera_url_hint')}
+      </small>
+    </div>
+  )
+}
+
 const Appearance = () => {
   const lang = i18n.get().lang,
     mode = theme.use().mode
+  const [cameraRevision, setCameraRevision] = useState(0)
   const restore = async () => {
     if (!(await ask(t('settings.restore_interface_preferences'), true))) return
     try {
@@ -482,6 +522,8 @@ const Appearance = () => {
       return
     }
     await setPersistentCamera(false)
+    cameraUrlSetting.save('')
+    setCameraRevision(value => value + 1)
     ;['cc2-language', 'cc2-theme'].forEach(ls.del)
     setTheme('dark', true)
     await setLanguage(detectLanguage(), true)
@@ -515,6 +557,7 @@ const Appearance = () => {
           </label>
         </div>
         <PrinterName />
+        <CameraUrl key={cameraRevision} />
       </Card>
       <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-edge pt-3">
         <div class="mr-auto">

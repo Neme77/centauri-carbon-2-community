@@ -324,7 +324,40 @@ export const savePresets = (list: any[]) =>
   })
 
 // Camera and Moonraker live on other ports of the same host.
-export const camera = (q = '') => `http://${location.hostname}:8080/${q}`
+const CAMERA_URL_KEY = 'cc2-camera-url'
+const defaultCameraUrl = () => (location.protocol === 'https:' ? '/camera/' : `http://${location.hostname}:8080/`)
+
+function parseCameraUrl(value: string): URL | null {
+  try {
+    const relative = value.startsWith('/')
+    if (!relative && !/^https?:\/\//i.test(value)) return null
+    const url = relative ? new URL(value, location.href) : new URL(value)
+    if (relative && url.origin !== location.origin) return null
+    if (url.username || url.password || url.hash) return null
+    if (url.protocol !== 'https:' && (url.protocol !== 'http:' || location.protocol === 'https:')) return null
+    return url
+  } catch {
+    return null
+  }
+}
+
+export const cameraUrlSetting = {
+  get: () => ls.get(CAMERA_URL_KEY) ?? '',
+  valid: (value: string) => !value.trim() || Boolean(parseCameraUrl(value.trim())),
+  save: (value: string) => {
+    const trimmed = value.trim()
+    if (!trimmed) ls.del(CAMERA_URL_KEY)
+    else if (parseCameraUrl(trimmed)) ls.set(CAMERA_URL_KEY, trimmed)
+  },
+}
+
+function buildCameraUrl(endpoint: string, q: string) {
+  const url = parseCameraUrl(endpoint) ?? new URL(defaultCameraUrl(), location.href)
+  for (const [key, value] of new URLSearchParams(q)) url.searchParams.set(key, value)
+  return url.href
+}
+
+export const camera = (q = '') => buildCameraUrl(cameraUrlSetting.get(), q)
 
 // Authoritative volatile printer offset; unavailable readback is never shown as zero.
 export const zoffset = store({

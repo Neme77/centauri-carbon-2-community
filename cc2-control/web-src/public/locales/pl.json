@@ -1176,6 +1176,8 @@
   "settings.pandabreath_page": "Strona {name}",
   "settings.pandabreath_page_description": "Dodaje do menu stronę ze sterowaniem grzałki komory {name}. Zapisywane w tej przeglądarce.",
   "settings.pandabreath_address": "Adres {name}",
+  "settings.camera_url": "Adres URL kamery",
+  "settings.camera_url_hint": "Wpisz ścieżkę, np. /camera/, lub adres URL kamery. Na stronie HTTPS adres URL też musi używać HTTPS. Puste pole oznacza adres domyślny.",
   "settings.save_address": "Zapisz adres",
   "settings.pandabreath_address_saved": "Zapisano adres {name}",
   "settings.pandabreath_address_invalid": "Wpisz nazwę hosta lub adres IP, bez http:// (na przykład {host}).",
