@@ -35,7 +35,8 @@ static int exchange(const char *query, char **reply, size_t *length) {
     return 0;
 }
 
-static void request_action(const char *path, const char *command, const char *expected) {
+static void request_control_http(const char *method, const char *path, const char *headers,
+                                 const char *command, const char *expected) {
     char request[512], response[512];
     int pair[2];
     struct sockaddr_in addr = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
@@ -50,7 +51,8 @@ static void request_action(const char *path, const char *command, const char *ex
     assert(pair[0] >= 0);
     close(listener);
     int len = snprintf(request, sizeof(request),
-                       "POST %s HTTP/1.1\r\nHost: localhost:%d\r\nX-CC2-Request: 1\r\n\r\n%s", path, service_http_port, command);
+                       "%s %s HTTP/1.1\r\nHost: localhost:%d\r\nX-CC2-Request: 1\r\n%s\r\n%s",
+                       method, path, service_http_port, headers, command);
     handle_client(pair[0], request, (size_t)len, ".", &machine, &console);
     close(pair[0]);
     int got = read(pair[1], response, sizeof(response) - 1);
@@ -63,6 +65,10 @@ static void request_action(const char *path, const char *command, const char *ex
         if (token) assert(sscanf(token, "\"owner\":\"%47[^\"]", owner) == 1);
     }
     close(pair[1]);
+}
+
+static void request_action(const char *path, const char *command, const char *expected) {
+    request_control_http("POST",path,"",command,expected);
 }
 
 static void action(const char *command, const char *expected) {
@@ -477,7 +483,7 @@ static void dump_previous_boot_marker(void) {
     dump_marker_path[0] = 0;
 }
 
-static void publish_test_status(int peer, const char *topic, const char *json) {
+static void send_test_status(int peer, const char *topic, const char *json) {
     size_t topic_len = strlen(topic), json_len = strlen(json);
     size_t remaining = 2 + topic_len + json_len;
     unsigned char header[5] = {0x30, remaining % 128};
@@ -491,6 +497,10 @@ static void publish_test_status(int peer, const char *topic, const char *json) {
     assert(write(peer, header, used) == (ssize_t)used);
     assert(write(peer, topic, topic_len) == (ssize_t)topic_len);
     assert(write(peer, json, json_len) == (ssize_t)json_len);
+}
+
+static void publish_test_status(int peer, const char *topic, const char *json) {
+    send_test_status(peer,topic,json);
     assert(!mqtt_process(&machine));
 }
 
@@ -656,6 +666,66 @@ static const char motion_idle_snapshot[] =
     "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1,\"sub_status\":0},"
     "\"print_status\":{\"state\":\"standby\"},\"extruder\":{\"temperature\":190,\"target\":200},"
     "\"gcode_move\":{\"x\":10,\"y\":10,\"z\":5}}}";
+
+static void expect_snapshot_request(int peer) {
+    char request[2048];
+    struct pollfd p={peer,POLLIN,0};
+    assert(poll(&p,1,2500)==1);
+    ssize_t n=recv(peer,request,sizeof(request),MSG_DONTWAIT);
+    const char method[]="\"method\":1002";
+    const char topic[]="elegoo/test/control/api_request";
+    assert(n>0&&memmem(request,(size_t)n,topic,sizeof(topic)-1)&&
+           memmem(request,(size_t)n,method,sizeof(method)-1));
+}
+
+static void *reply_to_motion_refresh(void *context) {
+    int peer=*(int *)context;
+    expect_snapshot_request(peer);
+    send_test_status(peer,"elegoo/test/control/api_response",motion_idle_snapshot);
+    return NULL;
+}
+
+static void wait_for_test_console(void) {
+    console_snapshot result;
+    for(int attempt=0;attempt<100;attempt++){
+        console_take_snapshot(&console,&result);
+        if(!result.busy)return;
+        usleep(10000);
+    }
+    assert(!"test console still running");
+}
+
+static void mqtt_motion_first_press(void) {
+    const char *own="elegoo/test/control/api_response";
+    int pair[2],native[2];
+    motion_status_fixture(pair);
+    begin_motion_readback(native);
+    publish_test_status(pair[1],own,motion_idle_snapshot);
+    machine.motion_snapshot_at-=11;
+    machine.last_snapshot_request=machine.motion_snapshot_at;
+    assert(mqtt_motion_fresh(&machine));
+    request_control_http("GET","/api/printer","X-CC2-Motion: 1\r\n","","200 OK");
+    expect_snapshot_request(pair[1]);
+    publish_test_status(pair[1],own,motion_idle_snapshot);
+    action("home:ALL","202 Accepted");
+    wait_for_test_console();
+
+    const char *actions[]={"home:ALL","extrude:5","move:X:1","zoffset:adjust:0.01"};
+    for(size_t i=0;i<sizeof(actions)/sizeof(actions[0]);i++){
+        machine.motion_status_at=machine.motion_snapshot_at=time(NULL)-16;
+        machine.last_snapshot_request=machine.motion_snapshot_at;
+        pthread_t responder;
+        assert(!pthread_create(&responder,NULL,reply_to_motion_refresh,&pair[1]));
+        action(actions[i],"202 Accepted");
+        assert(!pthread_join(responder,NULL));
+        wait_for_test_console();
+    }
+    z_offset_pending=z_offset_session=0;
+    close(native[1]);
+    uds_close(&telemetry);
+    close(pair[1]);
+    mqtt_close(&machine);
+}
 
 static void mqtt_motion_snapshot_refresh(void) {
     const char *own="elegoo/test/control/api_response", *status="elegoo/test/api_status";
@@ -908,6 +978,10 @@ int main(int argc, char **argv) {
         mqtt_foreign_reconnect();
         return 0;
     }
+    if (argc > 1 && !strcmp(argv[1], "mqtt-motion-first-press")) {
+        mqtt_motion_first_press();
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "mqtt-motion-snapshot-refresh")) {
         mqtt_motion_snapshot_refresh();
         return 0;
@@ -1017,6 +1091,7 @@ int main(int argc, char **argv) {
     rmdir(native_dir);
     mqtt_machine_status_envelopes();
     mqtt_token_budget();
+    mqtt_motion_first_press();
     mqtt_motion_snapshot_refresh();
     homing_restores_preheat_target();
     dump_recovery_job_delta();

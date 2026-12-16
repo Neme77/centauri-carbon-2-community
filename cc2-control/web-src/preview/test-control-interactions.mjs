@@ -22,8 +22,18 @@ try {
   })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
+  if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'first-press') {
+    await page.goto(demo.url + '#dashboard')
+    await page.waitForFunction(() => window.__CC2_PREVIEW.requestedMotionSnapshot)
+    await page.getByRole('button', { name: 'Home All', exact: true }).click()
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+    await page.waitForFunction(() => window.__CC2_PREVIEW.commands.includes('home:ALL'))
+    assert.deepEqual(await page.evaluate(() => window.__CC2_PREVIEW.commands), ['home:ALL'])
+    console.log('PASS: dashboard requests a motion snapshot and submits Home once')
+  }
   if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'fans') {
     await page.goto(demo.url + '#control')
+    await page.reload()
     await page.waitForFunction(() => window.__CC2_PREVIEW.requestedMotionSnapshot)
     const range = page.locator('.cc2-fans input[type=range]').first()
     await range.waitFor()

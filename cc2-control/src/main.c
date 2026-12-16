@@ -5944,6 +5944,24 @@ static void control_reject(int fd, int status, const char *reason) {
     respond(fd, status, status == 400 ? "Bad Request" : "Conflict", "application/json; charset=utf-8", response, (size_t)n);
 }
 
+/* Keep the HTTP request pending briefly while reading both telemetry sources.
+ * Run the usual motion gates after the read, including the backlog check. */
+static void wait_for_motion_snapshot(mqtt_client *mqtt) {
+    long long deadline=monotonic_ms()+1000;
+    while(mqtt->connected&&mqtt->registered&&
+          (!mqtt_motion_fresh(mqtt)||telemetry_backlogged(mqtt))){
+        long long remaining=deadline-monotonic_ms();
+        if(remaining<=0)return;
+        struct pollfd sources[]={{mqtt->fd,POLLIN,0},{telemetry.fd,POLLIN,0}};
+        int ready=poll(sources,2,(int)remaining);
+        if(ready<0&&errno==EINTR)continue;
+        if(ready<=0)return;
+        if(sources[0].revents){(void)mqtt_process(mqtt);active_scan_follow(mqtt);}
+        if(sources[1].revents)uds_process(&telemetry);
+        uds_motion_light(&telemetry,mqtt);
+    }
+}
+
 static void control_response(int fd,console_state *console,mqtt_client *mqtt,const char *body,size_t body_len){
     char action[160],script[700],reason[256];
     while(body_len&&isspace((unsigned char)*body)){body++;body_len--;}
@@ -6060,11 +6078,13 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
     int z_action=!strncmp(action,"zoffset:",8);
     int motion_action=z_action||!strncmp(action,"extrude:",8)||
         !strncmp(action,"home:",5)||!strncmp(action,"move:",5);
+    int refreshing=motion_action&&!mqtt_motion_fresh(mqtt)&&mqtt_refresh_motion_snapshot(mqtt);
+    if(refreshing)wait_for_motion_snapshot(mqtt);
     if(motion_action&&telemetry_backlogged(mqtt)){
         control_reject(fd,409,"Printer telemetry is still being read");
         return;
     }
-    if(motion_action&&!mqtt_motion_fresh(mqtt)&&mqtt_refresh_motion_snapshot(mqtt)){
+    if(refreshing&&!mqtt_motion_fresh(mqtt)){
         const char *error="{\"accepted\":false,\"code\":\"motion_refreshing\",\"error\":\"Refreshing printer state. Try again.\"}\n";
         respond(fd,409,"Conflict","application/json; charset=utf-8",error,strlen(error));
         return;
@@ -6617,8 +6637,9 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         uds_response(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/printer")==0) {
         char motion[8];
-        if(!mqtt_motion_fresh(mqtt)&&http_header(request,"X-CC2-Motion",motion,sizeof(motion))==1&&
-           !strcmp(motion,"1"))mqtt_refresh_motion_snapshot(mqtt);
+        if(http_header(request,"X-CC2-Motion",motion,sizeof(motion))==1&&!strcmp(motion,"1")&&
+           (!mqtt_motion_fresh(mqtt)||time(NULL)-mqtt->motion_snapshot_at>=10))
+            mqtt_refresh_motion_snapshot(mqtt);
         printer_response(fd, mqtt);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/camera/claim")==0) {
         camera_claim_response(fd, body, body_len);
