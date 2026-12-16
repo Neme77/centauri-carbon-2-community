@@ -1,4 +1,5 @@
 #include "mqtt.h"
+#include "connections/json.h"
 
 #include <arpa/inet.h>
 #include <ctype.h>
@@ -654,13 +655,17 @@ static void update_state(mqtt_client *c,const char *json,size_t len) {
     o=object_for(json,len,"machine_status",&n);
     if(o){if(number_in(o,n,"status",&v)){c->machine_status=(int)v;c->have_machine_status=1;}
         if(number_in(o,n,"progress",&v)){c->progress=(int)v;c->have_progress=1;}
-        if(number_in(o,n,"sub_status",&v)&&v>=0&&v<=INT_MAX&&v==(int)v){
-            c->sub_status=(int)v;c->have_sub_status=1;
-            struct timespec received;
-            clock_gettime(CLOCK_MONOTONIC,&received);
-            cc2_note_stop_report(&c->stop_report,v,received);
-        }
         if(number_in(o,n,"sub_status_reason_code",&v))c->sub_status_reason=(int)v;}
+    /* Only the direct member of a validated document can change the stop latch. */
+    ng_json status_json;
+    if(ng_json_parse(&status_json,json,len)&&
+       ng_number(&status_json,ng_member(&status_json,0,"machine_status"),"sub_status",&v)&&
+       v>=0&&v<=INT_MAX&&v==(int)v){
+        c->sub_status=(int)v;c->have_sub_status=1;
+        struct timespec received;
+        clock_gettime(CLOCK_MONOTONIC,&received);
+        cc2_note_stop_report(&c->stop_report,v,received);
+    }
     o=object_for(json,len,"print_status",&n);
     if(o){boolean_in(o,n,"enable",&c->print_enabled);string_in(o,n,"filename",c->filename,sizeof(c->filename));
         string_in(o,n,"state",c->print_state,sizeof(c->print_state));string_in(o,n,"uuid",c->uuid,sizeof(c->uuid));

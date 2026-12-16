@@ -53,6 +53,7 @@ typedef struct {
  int have_print_state;
  struct timespec print_state_at, motion_value_at[U_FIELDS];
  cc2_stop_report stop_report; /* Survives EOF after a valid frame. */
+ int stop_report_older;
  /* Counts the times the running print's values were dropped (uds_forget_job): a new print or another file. */
  unsigned long job_resets;
  /* bed_mesh.profile_name: the mesh the printer applies now ("" when cleared). */

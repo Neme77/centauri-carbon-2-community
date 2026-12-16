@@ -347,9 +347,6 @@ int uds_message(uds_client *c,const char *json,size_t length){
  struct timespec received=now_mono();
  /* Initial snapshots can follow an earlier notification with the same time. */
  const char *pe=NULL;const char *ps=json_member_object(status,se,"print_stats",'{',&pe);
- double sub_status;
- if(!older&&ps&&numeric(ps,pe,"machine_sub_status",&sub_status))
-  cc2_note_stop_report(&c->stop_report,sub_status,received);
  if(ps&&(!older||!c->have_filename)&&json_member(ps,pe,"filename")){
   char filename[sizeof(c->filename)];
   int valid=filename_read(ps,pe,filename,sizeof(filename));
@@ -406,7 +403,14 @@ int uds_message(uds_client *c,const char *json,size_t length){
  for(size_t i=0;i<sizeof(fields)/sizeof(fields[0]);i++){
   const char *oe;const char *o=json_member_object(status,se,fields[i].object,'{',&oe);double v;
   if((!older||!(c->present&(UINT32_C(1)<<fields[i].field)))&&o&&numeric(o,oe,fields[i].key,&v)&&v>=fields[i].min&&v<=fields[i].max){
-   if(fields[i].field==U_MACHINE_SUB_STATUS&&v!=floor(v))continue;
+   if(fields[i].field==U_MACHINE_SUB_STATUS){
+    if(v!=floor(v))continue;
+    if(v==CC2_STATUS_STOPPING ||
+       (cc2_stop_settled(v)&&(!older||c->stop_report.status!=CC2_STATUS_STOPPING))){
+     cc2_note_stop_report(&c->stop_report,v,received);
+     c->stop_report_older=older;
+    }
+   }
    c->values[fields[i].field]=v;c->present|=UINT32_C(1)<<fields[i].field;
    c->motion_value_at[fields[i].field]=received;
   }
@@ -534,7 +538,10 @@ int uds_job_matches(const uds_client *c,const char *filename){
 }
 void uds_motion_light(const uds_client *c,mqtt_client *v){
  /* Receive order across both transports takes precedence over cached MQTT state. */
- if(cc2_report_after(c->stop_report.received,v->stop_report.received))
+ /* An older subscription snapshot can establish a stop when it fills a
+  * missing field. A terminal value from that snapshot cannot clear a stop. */
+ if(cc2_report_after(c->stop_report.received,v->stop_report.received)&&
+    (!c->stop_report_older||!mqtt_stopping(v)||c->stop_report.status==CC2_STATUS_STOPPING))
   v->stop_report=c->stop_report;
  int canvas_length=uds_canvas_status(c,v->canvas_uds_snapshot,sizeof(v->canvas_uds_snapshot));
  v->canvas_uds_ready=canvas_length>0;
