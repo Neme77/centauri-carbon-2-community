@@ -528,7 +528,9 @@ int uds_job_matches(const uds_client *c,const char *filename){
 }
 void uds_motion_light(const uds_client *c,mqtt_client *v){
  double sub_status;
- v->native_stopping=uds_value(c,U_MACHINE_SUB_STATUS,&sub_status)&&sub_status==CC2_STATUS_STOPPING;
+ /* Missing telemetry cannot confirm that a stop already in progress has finished. */
+ if(uds_value(c,U_MACHINE_SUB_STATUS,&sub_status)&&sub_status==floor(sub_status))
+  v->native_stopping=sub_status==CC2_STATUS_STOPPING;
  int canvas_length=uds_canvas_status(c,v->canvas_uds_snapshot,sizeof(v->canvas_uds_snapshot));
  v->canvas_uds_ready=canvas_length>0;
  v->canvas_uds_snapshot_len=canvas_length>0?(size_t)canvas_length:0;

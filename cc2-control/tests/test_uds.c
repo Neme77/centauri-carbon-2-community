@@ -96,6 +96,8 @@ int main(void){
  message(&c,"{\"method\":\"cc2_status\",\"params\":{\"eventtime\":13,\"status\":{\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2503}}}}");
  uds_motion_light(&c,&view);
  assert(mqtt_effective_status(&view)==CC2_STATUS_STOPPING&&view.machine_status==1);
+ c.last_rx.tv_sec-=10;uds_motion_light(&c,&view);
+ assert(mqtt_effective_status(&view)==CC2_STATUS_STOPPING);
  message(&c,"{\"method\":\"cc2_status\",\"params\":{\"eventtime\":14,\"status\":{\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2504}}}}");
  uds_motion_light(&c,&view);
  assert(mqtt_effective_status(&view)==1);
