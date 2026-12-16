@@ -3922,7 +3922,7 @@ static void printer_response(int fd, const mqtt_client *mqtt) {
         "\"hardware\":{\"camera\":%s,\"usb\":%s,\"light\":%d,\"filament_detection\":%s,\"filament_detected\":%s},"
         "\"spools\":%s,\"printer_report\":%s,\"printer_alert\":%s,\"printer_error\":%s,\"print_watch\":%s,\"usb_stall\":%s,\"camera_viewer\":%s,\"motor_mode\":%s,\"experiments\":{\"quiet_motors\":%s,\"canvas_uds\":%s,\"bed_drying\":%s},\"bed_drying\":%s,\"screws_session\":{\"active\":%s,\"xy_homed\":%s,\"bed\":%s},\"screws_soak\":%s,\"screws_after_mesh\":%s}\n",
         mqtt->connected?"true":"false",mqtt->messages,age,et,eg,bt,bg,ct,cf,hf,pf,
-        mqtt->aux_fan,mqtt->box_fan,mqtt_effective_status(mqtt),machine_status_name(mqtt_effective_status(mqtt)),mqtt_stopping(mqtt)?CC2_STATUS_STOPPING:mqtt->sub_status,mqtt->sub_status_reason,progress,
+        mqtt->aux_fan,mqtt->box_fan,mqtt_effective_status(mqtt),machine_status_name(mqtt_effective_status(mqtt)),mqtt_effective_sub_status(mqtt),mqtt->sub_status_reason,progress,
         mqtt->print_enabled?"true":"false",filename,state,uuid,current_layer,total_layers,duration,remaining,remaining_source,mqtt->total_duration,native_job,
         mqtt->x,mqtt->y,mqtt->z,mqtt->move_speed,mqtt->speed_mode,axes,speed_percent,flow_percent,live_velocity,pressure_advance,zoffset,z_offset_pending?"true":"false",z_offset_timed_out?"true":"false",zreference,zadjustment,recovery_available()?"true":"false",reboot_pending?"true":"false",reboot_error,mqtt->camera?"true":"false",mqtt->u_disk?"true":"false",mqtt->led_status,
         mqtt->filament_detect_enabled?"true":"false",mqtt->filament_detected?"true":"false",spool_state,printer_report,printer_alert,

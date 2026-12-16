@@ -81,7 +81,7 @@ HARNESSES = {
     "test_calibration_tools.c": BACKEND,
     "test_history_api.c": BACKEND,
     "test_print_completion.c": BACKEND,
-    "test_uds.c": [ROOT / "src/uds.c"],
+    "test_uds.c": [ROOT / "src/uds.c", ROOT / "src/mqtt.c"],
     "test_canvas_uds.c": BACKEND,
     "test_experiments.c": BACKEND,
     "test_bed_drying.c": BACKEND,

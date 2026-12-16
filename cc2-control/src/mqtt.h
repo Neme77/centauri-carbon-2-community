@@ -9,6 +9,11 @@
 #define MQTT_REPLY_MAX (256U * 1024U)
 
 typedef struct {
+    struct timespec received;
+    int status;
+} cc2_stop_report;
+
+typedef struct {
     int fd;
     unsigned char input[16384];
     size_t input_len;
@@ -38,7 +43,7 @@ typedef struct {
     int have_machine_status, have_progress, have_sub_status;
     int have_position, have_speed, have_speed_mode;
     int machine_status, progress, sub_status, sub_status_reason;
-    int native_stopping;
+    cc2_stop_report stop_report;
     int print_enabled, current_layer, total_layers, have_total_layers;
     int filament_detect_enabled, filament_detected;
     int camera, u_disk, led_status;
@@ -142,9 +147,24 @@ int mqtt_start_print(mqtt_client *client, const char *storage_media, const char 
                      char print_layout, int bedlevel_force, int timelapse);
 
 /* CC2 print stop is a sub-status, independent of print_stats.state. */
-enum { CC2_STATUS_STOPPING = 2503 };
+enum { CC2_STATUS_STOPPING = 2503, CC2_STATUS_STOP_COMPLETE = 2504 };
+static inline int cc2_stop_settled(double status) {
+    return status == 0 || status == CC2_STATUS_STOP_COMPLETE;
+}
+static inline int cc2_report_after(struct timespec a, struct timespec b) {
+    return a.tv_sec > b.tv_sec || (a.tv_sec == b.tv_sec && a.tv_nsec > b.tv_nsec);
+}
+static inline void cc2_note_stop_report(cc2_stop_report *report, double status, struct timespec received) {
+    /* Only an explicit stop or terminal report changes the latch. */
+    if (status == CC2_STATUS_STOPPING || cc2_stop_settled(status))
+        *report = (cc2_stop_report){.received = received, .status = (int)status};
+}
 static inline int mqtt_stopping(const mqtt_client *m) {
-    return m->native_stopping || (m->have_sub_status && m->sub_status == CC2_STATUS_STOPPING);
+    return m->stop_report.status == CC2_STATUS_STOPPING;
+}
+static inline int mqtt_effective_sub_status(const mqtt_client *m) {
+    if (mqtt_stopping(m) || m->sub_status == CC2_STATUS_STOPPING) return m->stop_report.status;
+    return m->sub_status;
 }
 static inline int mqtt_effective_status(const mqtt_client *m) {
     return mqtt_stopping(m) ? CC2_STATUS_STOPPING : m->machine_status;

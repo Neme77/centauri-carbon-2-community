@@ -52,7 +52,7 @@ static void test_non_finite_numbers_refused(void){
     strcpy(m.print_state,"paused");
     expect(!control_build_script("extrude:5",&m,script,sizeof(script),reason,sizeof(reason))&&!strcmp(reason,"Printer is paused"),"paused extrusion");
     strcpy(m.print_state,"cancelled");
-    m.native_stopping=1;
+    m.stop_report.status=2503;
     expect(!control_build_script("extrude:5",&m,script,sizeof(script),reason,sizeof(reason))&&!strcmp(reason,"Printer is stopping"),"stopping extrusion");
     expect(!control_build_script("move:X:5",&m,script,sizeof(script),reason,sizeof(reason)),"stopping jog");
     expect(!control_build_script("home:ALL",&m,script,sizeof(script),reason,sizeof(reason)),"stopping home");
@@ -62,10 +62,9 @@ static void test_non_finite_numbers_refused(void){
     expect(!control_build_script("zoffset:adjust:0.01",&m,script,sizeof(script),reason,sizeof(reason)),"Stopping blocks Z offset adjustment");
     expect(!control_build_script("zoffset:undo:-0.01",&m,script,sizeof(script),reason,sizeof(reason)),"Stopping blocks Z offset undo");
     m.machine_status=1;
-    m.native_stopping=0;
     m.have_sub_status=1;m.sub_status=2503;
     expect(!control_build_script("extrude:5",&m,script,sizeof(script),reason,sizeof(reason)),"MQTT stopping extrusion");
-    m.sub_status=2504;
+    m.sub_status=2504;m.stop_report.status=2504;
     expect(control_build_script("extrude:5",&m,script,sizeof(script),reason,sizeof(reason)),"extrusion after stop");
     /* the finite zoffset values stay valid (idle, Z homed) */
     expect(control_build_script("zoffset:adjust:0.01",&m,script,sizeof(script),reason,sizeof(reason)),"zoffset:adjust:0.01 stays accepted");

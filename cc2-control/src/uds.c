@@ -346,6 +346,9 @@ int uds_message(uds_client *c,const char *json,size_t length){
  if(older&&!initial){c->parse_error="out_of_order_event";return 0;}
  /* Initial snapshots can follow an earlier notification with the same time. */
  const char *pe=NULL;const char *ps=json_member_object(status,se,"print_stats",'{',&pe);
+ double sub_status;
+ if(!older&&ps&&numeric(ps,pe,"machine_sub_status",&sub_status))
+  cc2_note_stop_report(&c->stop_report,sub_status,now_mono());
  if(ps&&(!older||!c->have_filename)&&json_member(ps,pe,"filename")){
   char filename[sizeof(c->filename)];
   int valid=filename_read(ps,pe,filename,sizeof(filename));
@@ -527,10 +530,9 @@ int uds_job_matches(const uds_client *c,const char *filename){
  return c->have_filename&&*file&&filename&&!strcmp(file,filename);
 }
 void uds_motion_light(const uds_client *c,mqtt_client *v){
- double sub_status;
- /* Missing telemetry cannot confirm that a stop already in progress has finished. */
- if(uds_value(c,U_MACHINE_SUB_STATUS,&sub_status)&&sub_status==floor(sub_status))
-  v->native_stopping=sub_status==CC2_STATUS_STOPPING;
+ /* Receive order across both transports takes precedence over cached MQTT state. */
+ if(cc2_report_after(c->stop_report.received,v->stop_report.received))
+  v->stop_report=c->stop_report;
  int canvas_length=uds_canvas_status(c,v->canvas_uds_snapshot,sizeof(v->canvas_uds_snapshot));
  v->canvas_uds_ready=canvas_length>0;
  v->canvas_uds_snapshot_len=canvas_length>0?(size_t)canvas_length:0;
