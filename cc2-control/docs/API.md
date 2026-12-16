@@ -1814,3 +1814,10 @@ Screw pitch and alignment settings: `POST /api/experiments` accepts `mesh-align-
 `POST /api/spoolman/sync` starts the regular sync immediately, bypassing only its two-minute timer. Uses saved settings and existing usage/import safeguards. Returns `202 {"ok":true}` when started or when an existing worker/results are already pending; repeated requests do not queue extra cycles. Disabled integration returns `409` (`spoolman_off`), missing/invalid URL `400` (`spoolman_no_url` / `spoolman_bad_url`), unavailable library `503`, and allocation/thread start failure `500` (`spoolman_start_failed`). Normal browser mutation guards apply.
 
 `GET /api/spoolman` additionally returns `busy`: true while a sync/send worker or its main-thread results are pending, false after those results have been applied. Reading status never starts a sync. Existing `result` and `last_sync` keep their meaning; clients should not report completion while `busy` is true.
+
+### Dump snapped filament
+
+- POST /api/control with body dump_filament to start one run. The backend checks live Idle and nozzle temperature (170 C minimum) and reads the native head sensor before each step.
+- GET /api/dump-filament returns running, pushed_mm and reason. Completed moves count toward pushed_mm. The backend waits for a 10 mm move at 300 mm/min to finish before reading the head sensor again. After it clears, up to 3 mm more can be pushed within the total 300 mm limit. An initially empty sensor needs no push.
+- POST /api/control with body dump_filament:cancel prevents further moves and lets an accepted step finish. Emergency stop remains available.
+- Reason codes are none, clear, limit, not_idle, cold, busy, sensor, rejected, cancelled and emergency. A rejected or unanswered movement is excluded from the reported total.

@@ -142,6 +142,8 @@
         layers, step, z_max: 12, bounds: [108, 104, 148, 136], rings, truncated: false, objects: [object],
       })
     }
+    if (path === '/api/dump-filament')
+      return reply(state.dump || { running: false, pushed_mm: 0, reason: 'none' })
     if (path === '/api/printer') return reply(printer())
     if (path === '/api/health') return reply({ service: 'cc2-control', version: '1.2.3', mqtt_connected: state.connected })
     if (path === '/api/setup') return reply({ required: false, configured: true, mqtt_connected: state.connected })
@@ -162,6 +164,14 @@
     if (path === '/api/control' && options.method === 'POST') {
       const action = String(options.body)
       state.commands.push(action)
+      if (action === 'dump_filament') {
+        state.dump = { running: true, pushed_mm: 0, reason: 'none' }
+        return reply(state.dump)
+      }
+      if (action === 'dump_filament:cancel') {
+        state.dump = { ...state.dump, running: false, reason: 'cancelled' }
+        return reply(state.dump)
+      }
       if (state.reject || !state.connected) return reply({ error: 'Comando rifiutato nella simulazione' }, 409)
       const recovery=action.match(/^canvas:recover-load:([0-3])$/)
       if(recovery&&state.status===1&&state.canvasFresh&&state.headLoaded&&state.activeTray===-1&&state.trays[Number(recovery[1])]?.status===1&&state.trays.length===4&&state.trays.every(t=>t.status===0||t.status===1))return reply({accepted:true,simulated:true})

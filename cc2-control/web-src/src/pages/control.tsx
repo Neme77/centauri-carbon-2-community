@@ -475,8 +475,43 @@ const PidCalibration = ({ d }: { d: any }) => {
   )
 }
 
+const dumpReasons = {
+  clear: 'control.dump_clear',
+  limit: 'control.dump_limit',
+  not_idle: 'control.dump_not_idle',
+  cold: 'control.dump_cold',
+  busy: 'control.dump_busy',
+  sensor: 'control.dump_sensor',
+  rejected: 'control.dump_rejected',
+  cancelled: 'control.dump_cancelled',
+  emergency: 'control.dump_emergency',
+} as const
+
+type DumpStatus = { running: boolean; pushed_mm: number; reason: keyof typeof dumpReasons | 'none' }
+
 const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
   const [len, setLen] = useState('10')
+  const [dump, setDump] = useState<DumpStatus>()
+  const [changing, setChanging] = useState(false)
+  const update = useRef(0)
+  usePoll(async () => {
+    const version = update.current
+    const status = await request('/api/dump-filament')
+    if (version === update.current) setDump(status)
+  }, 1500)
+  const changeDump = async (cancel: boolean) => {
+    if (!cancel && !(await ask(t('control.dump_confirm')))) return
+    setChanging(true)
+    update.current++
+    try {
+      setDump(await post('/api/control', cancel ? 'dump_filament:cancel' : 'dump_filament'))
+    } catch (err) {
+      notify(tpl('common.rejected_error', { error: errText(err) }), 'error')
+    } finally {
+      update.current++
+      setChanging(false)
+    }
+  }
   const temperature = d?.extruder?.temperature
   const hasTemperature = typeof temperature === 'number' && Number.isFinite(temperature)
   const disabledReason =
@@ -491,11 +526,11 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
             : temperature < 170
               ? tpl('control.extrusion_temperature_low', { temperature: num(temperature) })
               : ''
-  const ok = !disabledReason
+  const ok = !disabledReason && !dump?.running && !changing
   return (
     <Card class="cc2-extruder">
       <CardHead icon="control" title="control.extruder" />
-      {!ok && (
+      {disabledReason && (
         <Notice>
           <span>
             {t('control.extrusion_disabled')}
@@ -527,6 +562,22 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
           <ArrowBigDown {...I} />
           {t('control.retract')}
         </Button>
+      </div>
+      <div class="mt-2 flex flex-wrap items-center gap-2">
+        <Button disabled={!ok || !dump} onClick={() => changeDump(false)}>
+          {t('control.dump_start')}
+        </Button>
+        {dump?.running && (
+          <Button disabled={changing} onClick={() => changeDump(true)}>
+            {t('common.cancel')}
+          </Button>
+        )}
+        {dump && (dump.running || dump.reason !== 'none') && (
+          <span role="status">
+            {tpl('control.dump_progress', { mm: dump.pushed_mm })}
+            {!dump.running && dump.reason !== 'none' && ` ${t(dumpReasons[dump.reason])}`}
+          </span>
+        )}
       </div>
     </Card>
   )

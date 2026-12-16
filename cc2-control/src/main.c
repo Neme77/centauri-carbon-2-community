@@ -6263,6 +6263,7 @@ static const char *printer_change_blocked(void) {
 }
 #include "experiments.h"
 #include "backup.h"
+#include "dump_filament.h"
 #include "network_status_http.h"
 #include "connections_http.h"
 
@@ -6464,6 +6465,21 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     size_t body_len=header_end&&used>=(size_t)(body-request)?used-(size_t)(body-request):0;
     /* Every printer change is refused while another session owns the printer; the measurement after a screw hold time
      * asks the same function (screws_measure_check). */
+    int control_post = !strcmp(method, "POST") && !strcmp(path, "/api/control");
+    if (control_post && body_len == sizeof("dump_filament:cancel") - 1 &&
+        !memcmp(body, "dump_filament:cancel", body_len)) {
+        if (filament_dump.running) filament_dump.cancelled = 1;
+        dump_response(fd);
+        return 0;
+    }
+    if (filament_dump.running && strcmp(method, "GET") && strcmp(method, "HEAD") &&
+        !(control_post && body_len == sizeof("system:emergency_stop") - 1 &&
+          !memcmp(body, "system:emergency_stop", body_len)) &&
+        !(!strcmp(method, "POST") && !strcmp(path, "/api/console/command") &&
+          body_len == 4 && !memcmp(body, "M112", 4))) {
+        control_reject(fd, 409, "A filament dump is running");
+        return 0;
+    }
     int plates_form;
     const char *change_refused=printer_change_refusal(method,path,body,body_len,&plates_form);
     if(change_refused){
@@ -6787,7 +6803,11 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         rfid_status_response(fd,mqtt,console);
     } else if (!strcmp(method,"POST")&&!strcmp(path,"/api/rfid/action")) {
         rfid_action_response(fd,mqtt,console,body,body_len);
-    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/control")==0) {
+    } else if (!strcmp(method, "GET") && !strcmp(path, "/api/dump-filament")) {
+        dump_response(fd);
+    } else if (control_post && body_len == sizeof("dump_filament") - 1 && !memcmp(body, "dump_filament", body_len)) {
+        dump_start_response(fd, mqtt, console);
+    } else if (control_post) {
         control_response(fd,console,mqtt,body,body_len);
     } else if (strcmp(method,"GET")!=0 && strcmp(method,"POST")!=0 && strcmp(method,"PUT")!=0) {
         const char *error="Method not allowed\n";
@@ -6995,7 +7015,7 @@ int main(int argc, char **argv) {
         for(int i=0;i<HTTP_PENDING_MAX;i++)if(pending[i].fd>=0){
             FD_SET(pending[i].fd,&read_set);if(pending[i].fd>max_fd)max_fd=pending[i].fd;receiving=1;
         }
-        int short_wait=receiving||plates_background_active()||plates_late_active()||drying.exchange.fd>=0||tools.busy||runout.x.fd>=0||
+        int short_wait=receiving||filament_dump.running||plates_background_active()||plates_late_active()||drying.exchange.fd>=0||tools.busy||runout.x.fd>=0||
             (nx.exchange.fd>=0&&nx.stage!=NX_RUNNING)||usb_start_active(); /* the calibration's own reply takes up to hours */
         struct timeval wait={short_wait?0:1,short_wait?100000:0};
         int ready=select(max_fd+1,&read_set,NULL,NULL,&wait);
@@ -7004,8 +7024,8 @@ int main(int argc, char **argv) {
         if(telemetry.fd>=0&&FD_ISSET(telemetry.fd,&read_set))uds_process(&telemetry);
         uds_motion_light(&telemetry,&mqtt);
         quiet_disable_tick(&console);
-        idle_motors_tick(&mqtt,&console);
-        motor_mode_tick(&mqtt,&console);
+        if (!filament_dump.running) idle_motors_tick(&mqtt,&console);
+        if (!filament_dump.running) motor_mode_tick(&mqtt,&console);
         {
             console_snapshot snap;
             console_take_snapshot(&console,&snap);
@@ -7043,7 +7063,8 @@ int main(int argc, char **argv) {
             screws_soak_tick(&mqtt,&console,emergency);
         }
         spools_tick(&mqtt);
-        queue_tick(&mqtt);
+        if (!filament_dump.running) queue_tick(&mqtt);
+        dump_tick(&mqtt, &console);
         usb_start_tick(&mqtt);
         print_watch_tick(&mqtt);
         object_preview_follow(&mqtt,&telemetry);

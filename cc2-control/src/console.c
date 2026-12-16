@@ -65,7 +65,7 @@ static int send_all_fd(int fd, const char *data, size_t length) {
     return 0;
 }
 
-static int json_escape_string(char *out, size_t cap, const char *in) {
+int console_escape_json(char *out, size_t cap, const char *in) {
     size_t used = 0;
     while (*in) {
         unsigned char c = (unsigned char)*in++;
@@ -169,7 +169,7 @@ static void staged_complete_frame(console_state *state, int fd, time_t deadline,
 static int staged_line(console_state *state, int fd, const char *line, time_t deadline, staged_frame *frame,
                        staged_seen *seen) {
     char escaped[CONSOLE_COMMAND_MAX * 2], request[CONSOLE_COMMAND_MAX * 2 + 128];
-    if (json_escape_string(escaped, sizeof(escaped), line) != 0) return -1;
+    if (console_escape_json(escaped, sizeof(escaped), line) != 0) return -1;
     int length = snprintf(request, sizeof(request),
         "{\"id\":101,\"method\":\"gcode/script\",\"params\":{\"script\":\"%s\"}}\003", escaped);
     if (length <= 0 || (size_t)length >= sizeof(request) || send_all_fd(fd, request, (size_t)length) != 0) return -1;
@@ -333,7 +333,7 @@ static void *console_worker(void *opaque) {
     snprintf(socket_path, sizeof(socket_path), "%s", state->socket_path);
     pthread_mutex_unlock(&state->lock);
 
-    if (json_escape_string(escaped, sizeof(escaped), command) != 0) {
+    if (console_escape_json(escaped, sizeof(escaped), command) != 0) {
         finish(state, 0, "Command is too long after JSON encoding\n");
         return NULL;
     }
@@ -827,7 +827,7 @@ void console_json_query(console_state *state, const char *query, char *out, size
     char since_instance[17];
     int since = console_query_since(query, &since_generation, &since_length, since_instance);
     pthread_mutex_lock(&state->lock);
-    if (json_escape_string(escaped_command, sizeof(escaped_command), state->command) != 0) escaped_command[0]='\0';
+    if (console_escape_json(escaped_command, sizeof(escaped_command), state->command) != 0) escaped_command[0]='\0';
     if (since && !state->busy && state->generation == since_generation && state->output_len == since_length &&
         !strcmp(since_instance, state->instance)) {
         /* Within one instance of the service and one generation the stored output only grows, so the same instance,
@@ -840,7 +840,7 @@ void console_json_query(console_state *state, const char *query, char *out, size
         pthread_mutex_unlock(&state->lock);
         return;
     }
-    if (json_escape_string(escaped, sizeof(escaped), state->output) != 0) snprintf(escaped,sizeof(escaped),"Output too large");
+    if (console_escape_json(escaped, sizeof(escaped), state->output) != 0) snprintf(escaped,sizeof(escaped),"Output too large");
     if (since) snprintf(out, capacity, "{\"busy\":%s,\"completed\":%s,\"success\":%s,\"generation\":%lu,\"cancellable\":%s,\"cancelling\":%s,\"cancelled\":%s,\"command\":\"%s\",\"output\":\"%s\",\"output_len\":%zu,\"instance\":\"%s\"}\n",
         state->busy?"true":"false",state->completed?"true":"false",state->success?"true":"false",state->generation,
         state->busy&&state->staged?"true":"false",state->busy&&atomic_load(&state->cancel_requested)?"true":"false",state->cancelled?"true":"false",
