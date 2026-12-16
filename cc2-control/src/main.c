@@ -5946,20 +5946,26 @@ static void control_reject(int fd, int status, const char *reason) {
 
 /* Keep the HTTP request pending briefly while reading both telemetry sources.
  * Run the usual motion gates after the read, including the backlog check. */
-static void wait_for_motion_snapshot(mqtt_client *mqtt) {
+static int wait_for_motion_snapshot(mqtt_client *mqtt) {
     long long deadline=monotonic_ms()+1000;
-    while(mqtt->connected&&mqtt->registered&&
-          (!mqtt_motion_fresh(mqtt)||telemetry_backlogged(mqtt))){
+    int refreshing=0;
+    while(mqtt->connected&&mqtt->registered){
+        int fresh=mqtt_motion_fresh(mqtt);
+        int backlogged=telemetry_backlogged(mqtt);
+        if(fresh&&!backlogged)break;
         long long remaining=deadline-monotonic_ms();
-        if(remaining<=0)return;
+        if(remaining<=0)break;
+        if(!fresh&&!refreshing)refreshing=mqtt_refresh_motion_snapshot(mqtt);
+        if(!refreshing&&!backlogged)break;
         struct pollfd sources[]={{mqtt->fd,POLLIN,0},{telemetry.fd,POLLIN,0}};
         int ready=poll(sources,2,(int)remaining);
         if(ready<0&&errno==EINTR)continue;
-        if(ready<=0)return;
+        if(ready<=0)break;
         if(sources[0].revents){(void)mqtt_process(mqtt);active_scan_follow(mqtt);}
         if(sources[1].revents)uds_process(&telemetry);
         uds_motion_light(&telemetry,mqtt);
     }
+    return refreshing;
 }
 
 static void control_response(int fd,console_state *console,mqtt_client *mqtt,const char *body,size_t body_len){
@@ -6078,8 +6084,7 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
     int z_action=!strncmp(action,"zoffset:",8);
     int motion_action=z_action||!strncmp(action,"extrude:",8)||
         !strncmp(action,"home:",5)||!strncmp(action,"move:",5);
-    int refreshing=motion_action&&!mqtt_motion_fresh(mqtt)&&mqtt_refresh_motion_snapshot(mqtt);
-    if(refreshing)wait_for_motion_snapshot(mqtt);
+    int refreshing=motion_action&&wait_for_motion_snapshot(mqtt);
     if(motion_action&&telemetry_backlogged(mqtt)){
         control_reject(fd,409,"Printer telemetry is still being read");
         return;

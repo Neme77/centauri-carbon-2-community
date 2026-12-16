@@ -715,6 +715,8 @@ static void mqtt_motion_first_press(void) {
     request_control_http("GET","/api/printer","X-CC2-Motion: 1\r\n","","200 OK");
     expect_snapshot_request(pair[1]);
     publish_test_status(pair[1],own,motion_idle_snapshot);
+    send_test_status(pair[1],"elegoo/test/api_status",
+        "{\"method\":6000,\"result\":{\"extruder\":{\"temperature\":190}}}");
     action("home:ALL","202 Accepted");
     wait_for_test_console();
 
