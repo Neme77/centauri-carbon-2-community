@@ -97,6 +97,15 @@ with tempfile.TemporaryDirectory(prefix="cc2-uds-api-") as temporary:
         value = wait_for("/api/uds", lambda x: x["values"]["canvas_channel"] == 3)
         assert value["print_state"] == "printing"
         assert value["values"]["part_rpm"] == 8700
+        send({"method": "cc2_status", "params": {"eventtime": 2.6, "status": {
+            "print_stats": {"state": "cancelled", "machine_sub_status": 2503}
+        }}})
+        machine = wait_for("/api/printer", lambda x: x["machine"]["status_name"] == "Stopping")["machine"]
+        assert machine["status"] == 2503 and machine["sub_status"] == 2503
+        send({"method": "cc2_status", "params": {"eventtime": 2.7, "status": {
+            "print_stats": {"machine_sub_status": 2504}
+        }}})
+        wait_for("/api/printer", lambda x: x["machine"]["status_name"] != "Stopping")
         # elegoo_printer keeps every request it receives in memory, so a stream
         # that keeps notifying is never probed; a silent one gets one info request.
         peer.settimeout(0.1)
