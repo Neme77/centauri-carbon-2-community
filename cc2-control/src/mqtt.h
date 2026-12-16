@@ -181,7 +181,7 @@ static inline int mqtt_motion_fresh(const mqtt_client *m) {
     time_t now=time(NULL);
     return m->connected && m->registered && m->snapshot_len && !m->input_len &&
            !m->large && !m->discard_remaining && mqtt_recent(m->motion_status_at,now) &&
-           (!m->motion_snapshot_at || mqtt_recent(m->motion_snapshot_at,now));
+           mqtt_recent(m->motion_snapshot_at,now);
 }
 static inline int mqtt_job_session_live(const mqtt_client *m,time_t now) {
     return m->connected&&m->registered&&m->snapshot_len&&mqtt_recent(m->job_telemetry_at,now);

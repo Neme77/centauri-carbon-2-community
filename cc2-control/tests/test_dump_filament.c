@@ -513,7 +513,7 @@ static void motion_status_fixture(int pair[2]) {
     machine.connected = machine.registered = machine.have_machine_status = 1;
     machine.machine_status = 2;
     machine.last_message = time(NULL);
-    machine.motion_status_at = machine.motion_temperature_at = machine.last_message;
+    machine.motion_snapshot_at = machine.motion_status_at = machine.motion_temperature_at = machine.last_message;
     machine.snapshot_len = 1;
     machine.have_extruder_temp = machine.have_position = 1;
     machine.extruder_temp = 190;
@@ -618,6 +618,11 @@ static void mqtt_token_budget(void) {
     action("zoffset:adjust:0.01", "409 Conflict");
     publish_test_status(pair[1], "elegoo/test/api_status",
                         "{\"machine_status\":{\"status\":1,\"sub_status\":0}}");
+    assert(!control_build_script("home:ALL", &machine, script, sizeof(script), reason, sizeof(reason)));
+    assert(!control_build_script("extrude:5", &machine, script, sizeof(script), reason, sizeof(reason)));
+    publish_test_status(pair[1], "elegoo/test/control/api_response",
+                        "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1,\"sub_status\":0}}}");
+    assert(control_build_script("home:ALL", &machine, script, sizeof(script), reason, sizeof(reason)));
     assert(control_build_script("extrude:5", &machine, script, sizeof(script), reason, sizeof(reason)));
     close(native[1]);
     uds_close(&telemetry);

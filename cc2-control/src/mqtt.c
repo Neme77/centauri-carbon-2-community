@@ -114,6 +114,7 @@ int mqtt_load_config(mqtt_client *c, const char *path) {
 }
 
 static void invalidate_motion(mqtt_client *c) {
+    c->motion_snapshot_at = 0;
     c->motion_status_at = c->motion_temperature_at = c->motion_target_at = 0;
     memset(c->motion_position_at,0,sizeof(c->motion_position_at));
     c->job_telemetry_at=0;
@@ -122,7 +123,6 @@ static void invalidate_motion(mqtt_client *c) {
 
 void mqtt_close(mqtt_client *c) {
     invalidate_motion(c);
-    c->motion_snapshot_at=0;
     if(c->fd>=0)close(c->fd);
     c->fd=-1; c->connected=0; c->registered=0; c->register_sent=0;
     c->snapshot_sent=0; c->input_len=0;c->discard_remaining=0;
@@ -220,7 +220,6 @@ static int discovery_due(unsigned int attempts,time_t last,time_t now) {
 static void recover_registration(mqtt_client *c) {
     if(!c->connected || !c->registered)return;
     invalidate_motion(c);
-    c->motion_snapshot_at=0;
     c->registered=0;c->register_sent=0;c->snapshot_sent=0;
     c->last_registration_request=0;
     /* Snapshot budget survives automatic registration recovery. */

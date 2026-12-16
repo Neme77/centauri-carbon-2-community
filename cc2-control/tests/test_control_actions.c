@@ -19,7 +19,7 @@ static void test_non_finite_numbers_refused(void){
     m.have_machine_status=1; m.machine_status=1;
     m.connected=m.registered=1; m.last_message=time(NULL);
     m.snapshot_len=1;
-    m.motion_status_at=m.motion_temperature_at=m.last_message;
+    m.motion_snapshot_at=m.motion_status_at=m.motion_temperature_at=m.last_message;
     for(int i=0;i<3;i++)m.motion_position_at[i]=m.last_message;
     m.have_position=1; m.x=m.y=m.z=10.0; strcpy(m.homed_axes,"xyz");
     m.have_extruder_temp=1; m.extruder_temp=200.0;
@@ -109,7 +109,7 @@ int main(void){
     mqtt.have_machine_status=1; mqtt.machine_status=1;
     mqtt.connected=mqtt.registered=1; mqtt.last_message=time(NULL);
     mqtt.snapshot_len=1;
-    mqtt.motion_status_at=mqtt.motion_temperature_at=mqtt.last_message;
+    mqtt.motion_snapshot_at=mqtt.motion_status_at=mqtt.motion_temperature_at=mqtt.last_message;
     expect(control_build_script("canvas:reset-all",&mqtt,script,sizeof(script),reason,sizeof(reason)),"Canvas reset accepted idle");
     expect(strlen(script)<CONSOLE_COMMAND_MAX,"Canvas reset fits console transport without truncation");
     for(int i=0;i<4;i++){
