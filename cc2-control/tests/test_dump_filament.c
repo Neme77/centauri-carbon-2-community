@@ -398,10 +398,115 @@ static void dump_marker_survives_service_restart(int listener) {
     dump_marker_path[0] = 0;
 }
 
+static void publish_test_status(int peer, const char *topic, const char *json) {
+    size_t topic_len = strlen(topic), json_len = strlen(json);
+    size_t remaining = 2 + topic_len + json_len;
+    unsigned char header[5] = {0x30, remaining % 128};
+    size_t used = 2;
+    if (remaining >= 128) {
+        header[1] |= 128;
+        header[used++] = remaining / 128;
+    }
+    header[used++] = 0;
+    header[used++] = topic_len;
+    assert(write(peer, header, used) == (ssize_t)used);
+    assert(write(peer, topic, topic_len) == (ssize_t)topic_len);
+    assert(write(peer, json, json_len) == (ssize_t)json_len);
+    assert(!mqtt_process(&machine));
+}
+
+static void motion_status_fixture(int pair[2]) {
+    mqtt_init(&machine);
+    assert(!socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0, pair));
+    machine.fd = pair[0];
+    machine.connected = machine.registered = machine.have_machine_status = 1;
+    machine.machine_status = 2;
+    machine.last_message = time(NULL);
+    machine.have_extruder_temp = machine.have_position = 1;
+    machine.extruder_temp = 190;
+    strcpy(machine.homed_axes, "xyz");
+    strcpy(machine.serial, "test");
+    strcpy(machine.client_id, "control");
+}
+
+static void mqtt_machine_status_envelopes(void) {
+    const char *status = "elegoo/test/api_status", *reply = "elegoo/test/control/api_response";
+    const char *topics[] = {status, reply, status, reply};
+    const char *formats[] = {
+        "{\"machine_status\":{\"status\":1,\"sub_status\":%d}}",
+        "{\"machine_status\":{\"status\":1,\"sub_status\":%d}}",
+        "{\"method\":6000,\"result\":{\"machine_status\":{\"status\":1,\"sub_status\":%d}}}",
+        "{\"id\":1002,\"method\":1002,\"result\":{\"error_code\":0,\"machine_status\":{\"status\":1,\"sub_status\":%d}}}",
+    };
+    for (size_t i = 0; i < sizeof(topics) / sizeof(topics[0]); i++) {
+        int pair[2];
+        motion_status_fixture(pair);
+        char frame[256];
+        snprintf(frame, sizeof(frame), formats[i], 2503);
+        publish_test_status(pair[1], topics[i], frame);
+        assert(machine.machine_status == 1);
+        action("extrude:5", "409 Conflict");
+        action("zoffset:adjust:0.01", "409 Conflict");
+        assert(mqtt_stopping(&machine));
+        snprintf(frame, sizeof(frame), formats[i], 2504);
+        publish_test_status(pair[1], topics[i], frame);
+        assert(mqtt_effective_status(&machine) == 1);
+        char script[700], reason[256];
+        assert(control_build_script("extrude:5", &machine, script, sizeof(script), reason, sizeof(reason)));
+        assert(control_build_script("zoffset:adjust:0.01", &machine, script, sizeof(script), reason, sizeof(reason)));
+        close(pair[1]);
+        mqtt_close(&machine);
+    }
+    int pair[2];
+    motion_status_fixture(pair);
+    publish_test_status(pair[1], status, "{\"method\":6000,\"machine_status\":{\"status\":1,\"sub_status\":0},"
+                        "\"result\":{\"machine_status\":{\"status\":2,\"sub_status\":2503}}}");
+    publish_test_status(pair[1], status, "{\"machine_status\":{\"status\":1,\"status\":2,\"sub_status\":0}}");
+    publish_test_status(pair[1], status, "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1,\"sub_status\":0}}}");
+    publish_test_status(pair[1], reply, "{\"method\":6000,\"result\":{\"machine_status\":{\"status\":1,\"sub_status\":0}}}");
+    publish_test_status(pair[1], reply, "{\"method\":1002,\"result\":{\"error_code\":1,\"machine_status\":{\"status\":1,\"sub_status\":0}}}");
+    assert(machine.machine_status == 2 && !machine.have_sub_status);
+    close(pair[1]);
+    mqtt_close(&machine);
+}
+
+static void mqtt_token_budget(void) {
+    int pair[2];
+    motion_status_fixture(pair);
+    machine.last_message -= 5;
+    time_t before = machine.last_message;
+    char frame[1500] = "{\"machine_status\":{\"status\":1,\"sub_status\":2503},\"values\":[";
+    size_t used = strlen(frame);
+    for (int i = 0; i < 640; i++) {
+        if (i) frame[used++] = ',';
+        frame[used++] = '0';
+    }
+    strcpy(frame + used, "]}");
+    publish_test_status(pair[1], "elegoo/test/api_status", frame);
+    action("extrude:5", "409 Conflict");
+    assert(machine.machine_status == 2 && machine.last_message == before && !machine.have_sub_status);
+    machine.stop_report.status = 2503;
+    memcpy(strstr(frame, "2503"), "2504", 4);
+    publish_test_status(pair[1], "elegoo/test/api_status", frame);
+    action("extrude:5", "409 Conflict");
+    action("zoffset:adjust:0.01", "409 Conflict");
+    assert(mqtt_stopping(&machine) && machine.last_message == before);
+    close(pair[1]);
+    mqtt_close(&machine);
+}
+
 int main(int argc, char **argv) {
     uds_init(&telemetry);
     machine.connected = machine.registered = machine.have_machine_status = 1;
     assert(!pthread_mutex_init(&console.lock, NULL));
+    if (argc > 1 && !strcmp(argv[1], "mqtt-machine-status-envelopes")) {
+        mqtt_machine_status_envelopes();
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "mqtt-token-budget")) {
+        mqtt_token_budget();
+        return 0;
+    }
     if (argc > 1) {
         int listener = native_listener();
         if (!strcmp(argv[1], "newer-native-pause")) newer_native_pause(listener);
@@ -415,7 +520,9 @@ int main(int argc, char **argv) {
         close(listener);
         unlink(native_socket);
         rmdir(native_dir);
-        pthread_mutex_destroy(&console.lock);
+        mqtt_machine_status_envelopes();
+    mqtt_token_budget();
+    pthread_mutex_destroy(&console.lock);
         return 0;
     }
     plates_uds = exchange;
@@ -473,6 +580,8 @@ int main(int argc, char **argv) {
     close(listener);
     unlink(native_socket);
     rmdir(native_dir);
+    mqtt_machine_status_envelopes();
+    mqtt_token_budget();
     pthread_mutex_destroy(&console.lock);
     puts("PASS: filament dump readback, cap, gates, rejection and cancel");
 }

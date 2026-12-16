@@ -606,7 +606,29 @@ static void update_pair(const char *object,size_t len,
     double v; if(object&&number_in(object,len,field,&v)){*value=v;*have=1;}
 }
 
-static void update_state(mqtt_client *c,const char *json,size_t len) {
+static int state_int(const ng_json *doc,int object,const char *key,int *out) {
+    double value;
+    if(!ng_number(doc,object,key,&value)||value<0||value>INT_MAX||value!=(int)value)return 0;
+    *out=(int)value;
+    return 1;
+}
+
+static void update_state(mqtt_client *c,const char *json,size_t len,int envelope_method) {
+    ng_json doc;
+    /* Failed validation, including exhaustion of the bounded parser, contributes
+     * neither safety fields nor a fresh timestamp for cached telemetry. */
+    if(!ng_json_parse(&doc,json,len)||doc.v[0].type!='{')return;
+    int machine=ng_member(&doc,0,"machine_status");
+    int result=ng_member(&doc,0,"result");
+    int wrapped=ng_member(&doc,result,"machine_status");
+    if(wrapped>=0){
+        double method,error;
+        if(machine>=0||!envelope_method||!ng_number(&doc,0,"method",&method)||method!=envelope_method||
+           (ng_member(&doc,result,"error_code")>=0&&
+            (!ng_number(&doc,result,"error_code",&error)||error!=0)))return;
+        machine=wrapped;
+    }
+    if(machine>=0&&doc.v[machine].type!='{')return;
     size_t temperature_len=0;double temperature;
     const char *extruder=object_for(json,len,"extruder",&temperature_len);
     if(extruder){
@@ -652,19 +674,14 @@ static void update_state(mqtt_client *c,const char *json,size_t len) {
             strcpy(c->last_job_uuid,uuid);
         }
     }
-    o=object_for(json,len,"machine_status",&n);
-    if(o){if(number_in(o,n,"status",&v)){c->machine_status=(int)v;c->have_machine_status=1;}
-        if(number_in(o,n,"progress",&v)){c->progress=(int)v;c->have_progress=1;}
-        if(number_in(o,n,"sub_status_reason_code",&v))c->sub_status_reason=(int)v;}
-    /* Only the direct member of a validated document can change the stop latch. */
-    ng_json status_json;
-    if(ng_json_parse(&status_json,json,len)&&
-       ng_number(&status_json,ng_member(&status_json,0,"machine_status"),"sub_status",&v)&&
-       v>=0&&v<=INT_MAX&&v==(int)v){
-        c->sub_status=(int)v;c->have_sub_status=1;
+    if(state_int(&doc,machine,"status",&c->machine_status))c->have_machine_status=1;
+    if(state_int(&doc,machine,"progress",&c->progress))c->have_progress=1;
+    (void)state_int(&doc,machine,"sub_status_reason_code",&c->sub_status_reason);
+    if(state_int(&doc,machine,"sub_status",&c->sub_status)){
+        c->have_sub_status=1;
         struct timespec received;
         clock_gettime(CLOCK_MONOTONIC,&received);
-        cc2_note_stop_report(&c->stop_report,v,received);
+        cc2_note_stop_report(&c->stop_report,c->sub_status,received);
     }
     o=object_for(json,len,"print_status",&n);
     if(o){boolean_in(o,n,"enable",&c->print_enabled);string_in(o,n,"filename",c->filename,sizeof(c->filename));
@@ -793,10 +810,15 @@ static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned cha
          * heartbeats. Preserve the pre-watchdog freshness update;
          * a PONG contains no state fields to overwrite telemetry. */
         capture_diagnostic(c,payload,payload_len);
-        update_state(c,payload,payload_len);
+        update_state(c,payload,payload_len,0);
         return;
     }
-    if(own_reply_topic(c,topic,topic_len)&&handle_own_reply(c,payload,payload_len))return;
+    int own_reply=own_reply_topic(c,topic,topic_len);
+    if(own_reply&&handle_own_reply(c,payload,payload_len))return;
+    char status_topic[256];
+    int status_len=snprintf(status_topic,sizeof(status_topic),"elegoo/%s/api_status",c->serial);
+    int api_status=status_len>0&&(size_t)status_len<sizeof(status_topic)&&
+        topic_len==(size_t)status_len&&!memcmp(topic,status_topic,topic_len);
     capture_diagnostic(c,payload,payload_len);
     if(contains_text(payload,payload_len,"\"canvas_info\"")&&
        contains_text(payload,payload_len,"\"canvas_list\"")) {
@@ -806,7 +828,7 @@ static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned cha
             c->canvas_discovery_complete=1;c->canvas_revision++;
         }else c->oversized_snapshots++;
     }
-    update_state(c,payload,payload_len);
+    update_state(c,payload,payload_len,own_reply?1002:api_status?6000:0);
     if(contains_text(topic,topic_len,"/register_response")) {
         char expected[256],client[64];
         int n=snprintf(expected,sizeof(expected),"elegoo/%s/%s/register_response",c->serial,c->client_id);
