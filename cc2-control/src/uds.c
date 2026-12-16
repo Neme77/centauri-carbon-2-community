@@ -512,24 +512,28 @@ void uds_tick(uds_client *c,const char *path){
   c->last_ping=now;
  }
 }
-void uds_process(uds_client *c){
+int uds_process(uds_client *c){
  /* Bound each turn so telemetry cannot starve HTTP/MQTT processing. */
  char buffer[4096];
  for(int turn=0;turn<4&&c->fd>=0;turn++){
   ssize_t n=recv(c->fd,buffer,sizeof(buffer),MSG_DONTWAIT);
-  if(n<0){if(errno==EINTR)continue;if(errno==EAGAIN||errno==EWOULDBLOCK)return;uds_disconnect(c,"receive_error",errno);return;}
-  if(!n){uds_disconnect(c,"peer_closed",0);return;}
+  if(n<0){if(errno==EINTR)continue;if(errno==EAGAIN||errno==EWOULDBLOCK)return c->used==0;uds_disconnect(c,"receive_error",errno);return -1;}
+  if(!n){uds_disconnect(c,"peer_closed",0);return -1;}
   for(ssize_t i=0;i<n;i++){
    if((unsigned char)buffer[i]==3){
     c->input[c->used]=0;
-    if(!uds_message(c,c->input,c->used)){uds_disconnect(c,c->parse_error,0);return;}
+    if(!uds_message(c,c->input,c->used)){uds_disconnect(c,c->parse_error,0);return -1;}
     c->used=0;
    }else{
-    if(c->used+1>=sizeof(c->input)){uds_disconnect(c,"frame_too_large",0);return;}
+    if(c->used+1>=sizeof(c->input)){uds_disconnect(c,"frame_too_large",0);return -1;}
     c->input[c->used++]=buffer[i];
    }
   }
  }
+ if(c->fd<0)return 1;
+ /* Peek without consuming any more of this turn's budget. */
+ ssize_t pending=recv(c->fd,buffer,1,MSG_DONTWAIT|MSG_PEEK);
+ return !c->used&&pending<0&&(errno==EAGAIN||errno==EWOULDBLOCK);
 }
 int uds_job_matches(const uds_client *c,const char *filename){
  const char *file=c->filename;

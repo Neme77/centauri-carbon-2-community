@@ -1,7 +1,7 @@
 /* Main-loop owned. Wait for native motion completion before sampling the sensor again. */
 #include "connections/json.h"
 
-enum { DUMP_STEP_MM = 10, DUMP_EXTRA_MM = 3, DUMP_MAX_MM = 300, DUMP_OWNER_MS = 4500 };
+enum { DUMP_STEP_MM = 10, DUMP_EXTRA_MM = 3, DUMP_MAX_MM = 300, DUMP_OWNER_MS = 4500, DUMP_READ_MS = 2000 };
 static const char dump_barrier[] =
     "{\"id\":204,\"method\":\"gcode/script\",\"params\":{\"script\":\"M400\"}}\003";
 static const char dump_sensor_query[] =
@@ -13,7 +13,8 @@ static const char dump_sensor_query[] =
 static struct {
     plates_exchange exchange;
     int running, cancelled, pushed, pending, final_push, awaiting_completion, owner_ready;
-    long long owner_until, retry_barrier_at;
+    long long owner_until, retry_barrier_at, read_deadline;
+    unsigned long query_disconnects;
     struct timespec query_started;
     unsigned long generation;
     const char *reason;
@@ -111,15 +112,26 @@ static void dump_tick(mqtt_client *mqtt, console_state *console) {
     /* Only a complete ETX-terminated frame can start motion. Revalidate a
      * queued or partially written step before sending any more bytes. */
     int moving = filament_dump.pending && filament_dump.exchange.sent == strlen(filament_dump.move);
+    int drained = 1;
     if (filament_dump.pending) {
-        uds_process(&telemetry);
+        drained = uds_process(&telemetry);
         uds_motion_light(&telemetry, mqtt);
+        now = monotonic_ms();
+        if (now >= filament_dump.owner_until) filament_dump.cancelled = 1;
     }
     const char *gate = dump_gate(mqtt, console);
     if (!gate && filament_dump.pending) gate = dump_native_gate();
     if (!moving && (filament_dump.cancelled || gate)) {
         dump_finish(filament_dump.cancelled ? "cancelled" : gate);
         return;
+    }
+    if (filament_dump.pending && !moving) {
+        if (drained < 0 || telemetry.disconnects != filament_dump.query_disconnects ||
+            now >= filament_dump.read_deadline) {
+            dump_finish("sensor");
+            return;
+        }
+        if (!drained) return;
     }
     if (moving && gate) {
         /* Latch a transient unsafe state during motion. */
@@ -152,7 +164,10 @@ static void dump_tick(mqtt_client *mqtt, console_state *console) {
         return;
     }
 
-    if (filament_dump.exchange.fd < 0) clock_gettime(CLOCK_MONOTONIC, &filament_dump.query_started);
+    if (filament_dump.exchange.fd < 0) {
+        clock_gettime(CLOCK_MONOTONIC, &filament_dump.query_started);
+        filament_dump.query_disconnects = telemetry.disconnects;
+    }
     int result = plates_exchange_step(&filament_dump.exchange, dump_sensor_query, &reply, &length);
     if (!result) return;
     int detected = 0;
@@ -182,6 +197,7 @@ static void dump_tick(mqtt_client *mqtt, console_state *console) {
     }
     snprintf(filament_dump.move, sizeof(filament_dump.move),
              "{\"id\":204,\"method\":\"gcode/script\",\"params\":{\"script\":\"%s\\nM400\"}}\003", escaped);
+    filament_dump.read_deadline = now + DUMP_READ_MS;
     filament_dump.pending = step;
     filament_dump.final_push = !detected;
 }

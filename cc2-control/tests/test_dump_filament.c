@@ -151,6 +151,53 @@ static void newer_native_pause(int listener) {
     uds_close(&telemetry);
 }
 
+
+static void native_backlog_pause(int listener) {
+    start(999);
+    queue_step(listener, hot_occupied);
+    int pair[2];
+    assert(!socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0, pair));
+    telemetry.fd = pair[0];
+    char padding[7800], frame[8000];
+    memset(padding, 'x', sizeof(padding) - 1);
+    padding[sizeof(padding) - 1] = 0;
+    snprintf(frame, sizeof(frame),
+             "{\"method\":\"cc2_status\",\"params\":{\"eventtime\":1,\"status\":{\"padding\":\"%s\"}}}\003",
+             padding);
+    for (int i = 0; i < 5; i++) native_reply(pair[1], frame);
+    native_reply(pair[1], "{\"method\":\"cc2_status\",\"params\":{\"eventtime\":2,\"status\":{"
+                         "\"print_stats\":{\"state\":\"paused\"},\"extruder\":{\"temperature\":165}}}}\003");
+    uds_process(&telemetry); /* Regular main-loop read before the pre-send read. */
+    dump_tick(&machine, &console);
+    assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
+    assert(filament_dump.running && telemetry.messages == 4);
+    uds_process(&telemetry);
+    dump_tick(&machine, &console);
+    assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
+    assert(!filament_dump.running && !strcmp(filament_dump.reason, "not_idle"));
+    close(pair[1]);
+    uds_close(&telemetry);
+}
+
+static void incomplete_native_frame_deadline(int listener) {
+    start(999);
+    queue_step(listener, hot_occupied);
+    int pair[2];
+    assert(!socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0, pair));
+    telemetry.fd = pair[0];
+    native_reply(pair[1], "{\"method\":\"cc2_status\",");
+    dump_tick(&machine, &console);
+    assert(filament_dump.running && telemetry.used);
+    assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
+    struct timespec wait = {.tv_sec = 2, .tv_nsec = 100000000};
+    assert(!nanosleep(&wait, NULL));
+    dump_tick(&machine, &console);
+    assert(!filament_dump.running && !strcmp(filament_dump.reason, "sensor"));
+    assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
+    close(pair[1]);
+    uds_close(&telemetry);
+}
+
 static void reject_nonunit_overrides(int listener) {
     const char *factors[] = {
         "\"speed_factor\":1,\"extrude_factor\":1.5",
@@ -239,6 +286,7 @@ int main(int argc, char **argv) {
     if (argc > 1) {
         int listener = native_listener();
         if (!strcmp(argv[1], "newer-native-pause")) newer_native_pause(listener);
+        else if (!strcmp(argv[1], "native-backlog-pause")) native_backlog_pause(listener);
         else if (!strcmp(argv[1], "reject-nonunit-overrides")) reject_nonunit_overrides(listener);
         else if (!strcmp(argv[1], "owner-heartbeat-expiry")) owner_heartbeat_expiry(listener);
         else if (!strcmp(argv[1], "reject-unsettled-sub-status")) reject_unsettled_sub_status(listener);
@@ -294,6 +342,8 @@ int main(int argc, char **argv) {
 
     int listener = native_listener();
     newer_native_pause(listener);
+    native_backlog_pause(listener);
+    incomplete_native_frame_deadline(listener);
     reject_nonunit_overrides(listener);
     owner_heartbeat_expiry(listener);
     reject_unsettled_sub_status(listener);

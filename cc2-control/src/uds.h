@@ -82,7 +82,9 @@ void uds_console_lease(uds_client *c);
 void uds_init(uds_client *c);
 void uds_close(uds_client *c);
 void uds_tick(uds_client *c,const char *path);
-void uds_process(uds_client *c);
+/* Returns 1 at a frame boundary with no unread bytes, 0 while input is
+ * pending or incomplete, and -1 when the read disconnects the stream. */
+int uds_process(uds_client *c);
 int uds_fresh(const uds_client *c);
 int uds_value(const uds_client *c,enum uds_field field,double *out);
 const char *uds_print_state(const uds_client *c);
