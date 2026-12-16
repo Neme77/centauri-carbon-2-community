@@ -5354,7 +5354,7 @@ static int theme_valid(const char *code, size_t length) {
 static const char *preferences_theme(void) {
     static char theme[25] = "dark";
     FILE *file = fopen(ui_preferences_path, "rb");
-    if (!file) return theme;
+    if (!file) return "dark";
     char body[160];
     size_t length = fread(body, 1, sizeof(body) - 1, file);
     fclose(file);
@@ -5425,13 +5425,15 @@ static int preferences_camera_persistent(void) {
 #include "custom_buttons.h"
 
 static void preferences_get_response(int fd) {
+    free(custom_buttons_load());
     char body[448];
     int length = snprintf(body, sizeof(body),
         "{\"language\":\"%s\",\"theme\":\"%s\",\"quick_actions\":[\"%s\",\"%s\",\"%s\",\"%s\"],\"camera_persistent\":%s,"
-        "\"printer_name\":\"%s\"}\n",
+        "\"printer_name\":\"%s\"%s}\n",
         preferences_language(), preferences_theme(), preferences_quick_action(0),
         preferences_quick_action(1), preferences_quick_action(2), preferences_quick_action(3),
-        preferences_camera_persistent() ? "true" : "false", printer_name_get());
+        preferences_camera_persistent() ? "true" : "false", printer_name_get(),
+        preferences_recovered()?",\"preferences_recovered\":true":"");
     respond(fd, 200, "OK", "application/json; charset=utf-8", body, (size_t)length);
 }
 
@@ -5441,6 +5443,7 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
         respond(fd, 400, "Bad Request", "application/json; charset=utf-8", error, strlen(error));
         return;
     }
+    char *custom = custom_buttons_load();
     char input[513];
     size_t compact_len = 0;
     /* Spaces are dropped outside strings only: the printer name may hold one. */
@@ -5480,6 +5483,7 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
     if ((!has_language && !has_theme && !has_quick && !has_camera && !has_name) || (has_language && !valid_language) ||
         !valid_quick || camera_enabled < 0 || (has_name && !valid_name) ||
         (has_theme && !valid_theme)) {
+        free(custom);
         const char *error = "{\"saved\":false,\"error\":\"Unsupported UI preference\"}\n";
         respond(fd, 400, "Bad Request", "application/json; charset=utf-8", error, strlen(error));
         return;
@@ -5494,7 +5498,6 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
     int canonical_len = snprintf(canonical, sizeof(canonical),
         "{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s%s}\n",
         language, theme, quick[0], quick[1], quick[2], quick[3], camera_enabled ? "true" : "false", name_member);
-    char *custom = custom_buttons_load();
     int saved = custom && canonical_len > 0 && (size_t)canonical_len < sizeof(canonical) &&
         preferences_write_custom(canonical, custom);
     free(custom);

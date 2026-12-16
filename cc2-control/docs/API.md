@@ -1829,7 +1829,12 @@ GET /api/console/custom-buttons returns a revision and an ordered buttons array.
 Each button has a label (up to 48 UTF-8 bytes) and gcode (up to 511 UTF-8 bytes).
 PUT the revision and a custom_buttons array (up to eight entries) to replace the
 list atomically. A stale revision returns 409. The list is stored in the
-printer's UI preferences and kept when other preferences are edited or restored.
+printer's UI preferences and included in application backups. A backup with an
+explicit list replaces the target list. Older backups without the member preserve
+the target list. If stored preferences are unreadable, Control keeps the original
+as `ui-preferences.json.corrupt` (with a unique suffix for subsequent copies)
+and starts with defaults. The Preferences and Custom Buttons responses expose
+`preferences_recovered`.
 
 In the Console, Unlock console and confirmation apply to custom buttons. Each
 nonblank command is sent using POST /api/console/command?strict=1 and the same

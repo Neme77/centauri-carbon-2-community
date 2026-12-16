@@ -30,28 +30,75 @@ static const char *custom_buttons_member(const char *object, const char *end, co
     return *array_end ? array : NULL;
 }
 
-static char *custom_buttons_load(void) {
-    size_t length = 0;
-    char *file = plates_read_file(ui_preferences_path, UI_PREFERENCES_MAX, &length);
-    if (!file) return errno == ENOENT ? strdup("[]") : NULL;
+/* An absent member is valid for files and backups from older versions. */
+static int custom_buttons_extract(const char *text, size_t length, const char **list, size_t *size) {
     ng_json json;
-    char *list = NULL;
-    if (ng_json_parse(&json, file, length) && json.v[0].type == '{') {
-        int index = ng_member(&json, 0, "custom_buttons");
-        if (index < 0) list = strdup("[]");
-        else if (custom_buttons_valid(&json, index)) {
-            const char *array_end;
-            const char *array = custom_buttons_member(json_skip_space(file, file + length), file + length, &array_end);
-            if (array && array_end - array <= CUSTOM_JSON_MAX) list = strndup(array, (size_t)(array_end - array));
-        }
+    *list = NULL;
+    *size = 0;
+    if (!ng_json_parse(&json,text,length) || json.v[0].type != '{') return 0;
+    int index = ng_member(&json,0,"custom_buttons");
+    if (index < 0) return 1;
+    if (!custom_buttons_valid(&json,index)) return 0;
+    const char *end;
+    *list = custom_buttons_member(json_skip_space(text,text+length),text+length,&end);
+    if (!*list || end-*list > CUSTOM_JSON_MAX) return 0;
+    *size = (size_t)(end-*list);
+    return 1;
+}
+
+static int preferences_corrupt_path(char *out, size_t cap) {
+    int length = snprintf(out,cap,"%s.corrupt",ui_preferences_path);
+    return length > 0 && (size_t)length < cap;
+}
+
+static int preferences_recovered(void) {
+    char path[PATH_MAX_LOCAL];
+    struct stat st;
+    return preferences_corrupt_path(path,sizeof(path)) && !lstat(path,&st) && S_ISREG(st.st_mode);
+}
+
+static int preferences_quarantine(void) {
+    char path[PATH_MAX_LOCAL];
+    struct stat st;
+    if (lstat(ui_preferences_path,&st) || !S_ISREG(st.st_mode) ||
+        st.st_uid != geteuid() || st.st_nlink != 1 ||
+        !preferences_corrupt_path(path,sizeof(path))) return 0;
+    int fd = open(path,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+    if (fd < 0 && errno == EEXIST) {
+        int length = snprintf(path,sizeof(path),"%s.corrupt.XXXXXX",ui_preferences_path);
+        if (length < 0 || (size_t)length >= sizeof(path)) return 0;
+        fd = mkstemp(path);
     }
-    free(file);
-    return list;
+    if (fd < 0) return 0;
+    if (close(fd) || rename(ui_preferences_path,path)) {
+        unlink(path);
+        return 0;
+    }
+    printer_name_load();
+    return 1;
+}
+
+static char *custom_buttons_load(void) {
+    struct stat st;
+    if (lstat(ui_preferences_path,&st)) return errno == ENOENT ? strdup("[]") : NULL;
+    if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() || st.st_nlink != 1) return NULL;
+    if (st.st_size <= UI_PREFERENCES_MAX) {
+        size_t length = 0;
+        char *file = plates_read_file(ui_preferences_path,UI_PREFERENCES_MAX,&length);
+        if (!file) return NULL;
+        const char *list;
+        size_t size;
+        int valid = custom_buttons_extract(file,length,&list,&size);
+        char *copy = valid ? (list ? strndup(list,size) : strdup("[]")) : NULL;
+        free(file);
+        if (valid) return copy;
+    }
+    return preferences_quarantine() ? strdup("[]") : NULL;
 }
 
 /* Insert the custom list into a canonical preferences document, or replace just
- * its existing member. Keep an empty list implicit for older installations. */
-static char *preferences_with_custom(const char *prefs, const char *list) {
+ * its existing member. */
+static char *preferences_with_custom(const char *prefs, const char *list, int explicit_empty) {
     size_t length = strlen(prefs);
     const char *root = json_skip_space(prefs, prefs + length);
     const char *end = root < prefs + length && *root == '{' ? json_container_end(root, prefs + length) : NULL;
@@ -62,8 +109,8 @@ static char *preferences_with_custom(const char *prefs, const char *list) {
     if (!merged) return NULL;
     if (array) {
         snprintf(merged, length + strlen(list) + 24, "%.*s%s%s", (int)(array - prefs), prefs, list, array_end);
-    } else if (!strcmp(list, "[]")) {
-        strcpy(merged, prefs);
+    } else if (!explicit_empty && !strcmp(list,"[]")) {
+        strcpy(merged,prefs);
     } else {
         const char *separator = json_skip_space(root + 1, end) == end - 1 ? "" : ",";
         snprintf(merged, length + strlen(list) + 24, "%.*s%s\"custom_buttons\":%s}\n",
@@ -73,7 +120,7 @@ static char *preferences_with_custom(const char *prefs, const char *list) {
 }
 
 static int preferences_write_custom(const char *prefs, const char *list) {
-    char *merged = preferences_with_custom(prefs, list);
+    char *merged = preferences_with_custom(prefs,list,0);
     if (!merged) return 0;
     int ok = plates_replace_file(ui_preferences_path, NULL, merged, strlen(merged), 0600) == 0;
     free(merged);
@@ -83,7 +130,8 @@ static int preferences_write_custom(const char *prefs, const char *list) {
 static void custom_buttons_reply(int fd, const char *list) {
     uint32_t revision = cc2_crc32_update(0, list, strlen(list));
     char body[CUSTOM_JSON_MAX + 80];
-    int length = snprintf(body, sizeof(body), "{\"revision\":%u,\"buttons\":%s}\n", (unsigned)revision, list);
+    int length = snprintf(body, sizeof(body), "{\"revision\":%u,\"buttons\":%s,\"preferences_recovered\":%s}\n",
+                          (unsigned)revision,list,preferences_recovered()?"true":"false");
     respond(fd, 200, "OK", "application/json; charset=utf-8", body, (size_t)length);
 }
 

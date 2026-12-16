@@ -30,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- CC2 Control preserves unreadable UI preferences in a recovery copy, starts with defaults and shows the recovery in Settings and Console. Application backups include custom Console buttons. By **AJIADb9**.
+
 - Control requires validated current-session telemetry for jogging, homing, extrusion and live Z adjustment. Dump recovery checks for active jobs during transport startup and waits for queued telemetry to drain before restarting. Pause and Cancel remain available for a fresh active job after a missed stop update. By **AJIADb9**.
 
 - HTTPS pages use /camera/ by default, and Settings accepts a custom camera URL. Direct HTTP pages still default to port 8080. By **AJIADb9**.
