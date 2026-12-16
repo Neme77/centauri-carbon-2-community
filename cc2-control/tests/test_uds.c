@@ -126,9 +126,45 @@ static void strict_mqtt_stop_report(void){
  close(pair[1]);uds_close(&c);close(mqtt[1]);mqtt_close(&view);
 }
 
+static void reconnect_terminal_snapshot(void) {
+ const char *stop="{\"id\":11,\"result\":{\"eventtime\":1,\"status\":{\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2503}}}}\003";
+ const char *temperature="{\"method\":\"cc2_status\",\"params\":{\"eventtime\":2,\"status\":{\"extruder\":{\"temperature\":190}}}}\003";
+ const char *idle="{\"id\":11,\"result\":{\"eventtime\":1,\"status\":{\"print_stats\":{\"state\":\"standby\",\"machine_sub_status\":0}}}}\003";
+ for(int competing=0;competing<2;competing++){
+  uds_client c;uds_init(&c);
+  mqtt_client view;mqtt_init(&view);view.machine_status=1;
+  strcpy(view.serial,"test");
+  int native[2],mqtt[2];
+  assert(!socketpair(AF_UNIX,SOCK_STREAM,0,native));c.fd=native[0];c.connections++;
+  assert(write(native[1],stop,strlen(stop))==(ssize_t)strlen(stop));close(native[1]);
+  uds_process(&c);assert(c.fd==-1);
+  uds_motion_light(&c,&view);assert(mqtt_stopping(&view));
+
+  assert(!socketpair(AF_UNIX,SOCK_STREAM,0,native));c.fd=native[0];
+  c.connections++;c.messages=0;c.eventtime=0; /* Same connection counters as uds_tick. */
+  native_report(&c,native[1],temperature);
+  if(competing){
+   assert(!socketpair(AF_UNIX,SOCK_STREAM|SOCK_NONBLOCK,0,mqtt));view.fd=mqtt[0];
+   mqtt_report(&view,mqtt[1],"{\"machine_status\":{\"status\":1,\"sub_status\":2503}}");
+  }
+  native_report(&c,native[1],idle);
+  double sub_status;
+  assert(uds_value(&c,U_MACHINE_SUB_STATUS,&sub_status)&&sub_status==0);
+  uds_motion_light(&c,&view);
+  assert(mqtt_effective_status(&view)==(competing?2503:1));
+  native_report(&c,native[1],temperature);
+  uds_motion_light(&c,&view);
+  assert(mqtt_effective_status(&view)==(competing?2503:1));
+  close(native[1]);uds_close(&c);
+  if(competing){close(mqtt[1]);mqtt_close(&view);}
+ }
+}
+
 int main(int argc,char **argv){
  if(argc>1&&!strcmp(argv[1],"initial-stop-snapshot")){initial_stop_snapshot();return 0;}
  if(argc>1&&!strcmp(argv[1],"strict-mqtt-stop-report")){strict_mqtt_stop_report();return 0;}
+ if(argc>1&&!strcmp(argv[1],"reconnect-terminal-snapshot")){reconnect_terminal_snapshot();return 0;}
+ reconnect_terminal_snapshot();
  initial_stop_snapshot();
  strict_mqtt_stop_report();
  if(argc>1&&!strcmp(argv[1],"stop-report-order")){stop_report_order();return 0;}

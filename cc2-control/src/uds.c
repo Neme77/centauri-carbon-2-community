@@ -405,9 +405,12 @@ int uds_message(uds_client *c,const char *json,size_t length){
   if((!older||!(c->present&(UINT32_C(1)<<fields[i].field)))&&o&&numeric(o,oe,fields[i].key,&v)&&v>=fields[i].min&&v<=fields[i].max){
    if(fields[i].field==U_MACHINE_SUB_STATUS){
     if(v!=floor(v))continue;
+    unsigned long connection=c->connections+1;
     if(v==CC2_STATUS_STOPPING ||
-       (cc2_stop_settled(v)&&(!older||c->stop_report.status!=CC2_STATUS_STOPPING))){
+       (cc2_stop_settled(v)&&(!older||c->stop_report.status!=CC2_STATUS_STOPPING||
+                             c->stop_report.native_connection!=connection))){
      cc2_note_stop_report(&c->stop_report,v,received);
+     c->stop_report.native_connection=connection;
      c->stop_report_older=older;
     }
    }
@@ -543,9 +546,11 @@ int uds_job_matches(const uds_client *c,const char *filename){
 void uds_motion_light(const uds_client *c,mqtt_client *v){
  /* Receive order across both transports takes precedence over cached MQTT state. */
  /* An older subscription snapshot can establish a stop when it fills a
-  * missing field. A terminal value from that snapshot cannot clear a stop. */
+  * missing field. It can clear a stop from an earlier native connection,
+  * while an MQTT stop or a stop from this connection needs a newer event. */
  if(cc2_report_after(c->stop_report.received,v->stop_report.received)&&
-    (!c->stop_report_older||!mqtt_stopping(v)||c->stop_report.status==CC2_STATUS_STOPPING))
+    (!c->stop_report_older||!mqtt_stopping(v)||c->stop_report.status==CC2_STATUS_STOPPING||
+     (v->stop_report.native_connection&&v->stop_report.native_connection<c->stop_report.native_connection)))
   v->stop_report=c->stop_report;
  int canvas_length=uds_canvas_status(c,v->canvas_uds_snapshot,sizeof(v->canvas_uds_snapshot));
  v->canvas_uds_ready=canvas_length>0;

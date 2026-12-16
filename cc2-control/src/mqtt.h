@@ -10,6 +10,7 @@
 
 typedef struct {
     struct timespec received;
+    unsigned long native_connection; /* Zero for MQTT reports. */
     int status;
 } cc2_stop_report;
 
