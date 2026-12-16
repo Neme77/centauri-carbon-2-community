@@ -479,15 +479,18 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
   const [len, setLen] = useState('10')
   const temperature = d?.extruder?.temperature
   const hasTemperature = typeof temperature === 'number' && Number.isFinite(temperature)
-  const disabledReason = v.paused
-    ? t('substate.paused')
-    : !v.idle
-      ? t('common.available_when_idle')
-      : !hasTemperature
-        ? t('control.extrusion_temperature_unavailable')
-        : temperature < 170
-          ? tpl('control.extrusion_temperature_low', { temperature: num(temperature) })
-          : ''
+  const disabledReason =
+    v.state === 'Stopping'
+      ? t('substate.stopping')
+      : v.paused
+        ? t('substate.paused')
+        : !v.idle
+          ? t('common.available_when_idle')
+          : !hasTemperature
+            ? t('control.extrusion_temperature_unavailable')
+            : temperature < 170
+              ? tpl('control.extrusion_temperature_low', { temperature: num(temperature) })
+              : ''
   const ok = !disabledReason
   return (
     <Card class="cc2-extruder">

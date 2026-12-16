@@ -251,9 +251,10 @@ export async function refreshConsole() {
 
 // Derived, display-ready view of the /api/printer payload.
 export function view(d: any) {
-  const state: string = d?.machine?.status_name || 'Unknown'
+  const stopping = d?.machine?.sub_status === 2503 || d?.machine?.status_name === 'Stopping'
+  const state: string = stopping ? 'Stopping' : d?.machine?.status_name || 'Unknown'
   const jobState = String(d?.print?.state || '')
-  const paused = /pause/i.test(jobState) || /pause/i.test(state)
+  const paused = !stopping && (/pause/i.test(jobState) || /pause/i.test(state))
   const rawFilename: string = d?.print?.filename || ''
   const layer = d?.print?.current_layer || 0
   const totalRaw = d?.print && (d.print.total_layer || d.print.total_layers || d.print.total_layer_count)
@@ -265,7 +266,7 @@ export function view(d: any) {
   const homed = String(d?.motion?.homed_axes || '')
   return {
     state,
-    detail: subState(d?.machine),
+    detail: stopping ? '' : subState(d?.machine),
     rawFilename,
     layer,
     total,
@@ -278,7 +279,7 @@ export function view(d: any) {
         ? 0
         : Math.max(0, Math.min(100, Number(d?.machine?.progress || 0))),
     idle: /idle|ready/i.test(state),
-    printing: !paused && (/print/i.test(state) || /print/i.test(jobState)),
+    printing: !stopping && !paused && (/print/i.test(state) || /print/i.test(jobState)),
     paused,
     elapsedText: active ? duration(elapsed) : '—',
     remainingText: active ? duration(remaining) : '—',

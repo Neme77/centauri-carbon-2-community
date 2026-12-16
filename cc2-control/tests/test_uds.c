@@ -91,6 +91,14 @@ int main(void){
  assert(!strcmp(uds_mesh_profile(&c),"cc2_0123456789abcdef"));
  message(&c,"{\"method\":\"cc2_status\",\"params\":{\"eventtime\":12,\"status\":{\"bed_mesh\":{\"profile_name\":\"\"}}}}");
  assert(!strcmp(uds_mesh_profile(&c),""));
+ /* Cancelled print state arrives before the stop macros finish. */
+ view.machine_status=1;
+ message(&c,"{\"method\":\"cc2_status\",\"params\":{\"eventtime\":13,\"status\":{\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2503}}}}");
+ uds_motion_light(&c,&view);
+ assert(mqtt_effective_status(&view)==CC2_STATUS_STOPPING&&view.machine_status==1);
+ message(&c,"{\"method\":\"cc2_status\",\"params\":{\"eventtime\":14,\"status\":{\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2504}}}}");
+ uds_motion_light(&c,&view);
+ assert(mqtt_effective_status(&view)==1);
  close(pair[1]);uds_process(&c);assert(c.fd==-1&&!c.ready&&!c.present&&!uds_print_state(&c)&&!uds_mesh_profile(&c));
  assert(c.disconnects==1&&!strcmp(c.last_disconnect,"peer_closed"));
  assert(c.report_sequence==4&&!strcmp(c.report_message,"\"Resume\""));

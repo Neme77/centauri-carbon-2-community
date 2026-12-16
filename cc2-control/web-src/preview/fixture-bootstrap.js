@@ -12,12 +12,12 @@
   }
   const printer = () => ({
     connected: state.connected, messages: 42, last_message_age: state.connected ? 0 : 60,
-    extruder: { temperature: 27.4, target: 0 }, heater_bed: { temperature: 24.1, target: 0 },
+    extruder: { temperature: state.temperature ?? 27.4, target: 0 }, heater_bed: { temperature: 24.1, target: 0 },
     chamber: { temperature: 25 },
     fans: Object.fromEntries(Object.entries(state.fans).map(([key, value]) => [key, value * 2.55])),
-    machine: { status: state.status, status_name: state.status === 2 ? 'Printing' : 'Idle', sub_status: 0, reason: 0, progress: 0 },
-    print: { enabled: false, filename: '', state: '', current_layer: 0, total_layers: 0, duration: 0, remaining: 0 },
-    motion: { x: 52.5, y: 264, z: 4.97, speed: 1500, speed_mode: 1, homed_axes: '' },
+    machine: { status: state.status, status_name: state.status === 2 ? 'Printing' : 'Idle', sub_status: state.subStatus ?? 0, reason: 0, progress: 0 },
+    print: { enabled: false, filename: '', state: state.printState ?? '', current_layer: 0, total_layers: 0, duration: 0, remaining: 0 },
+    motion: { x: 52.5, y: 264, z: 4.97, speed: 1500, speed_mode: 1, homed_axes: state.homedAxes ?? '' },
     tuning: { speed_percent: 100, flow_percent: 100, live_velocity: 0 },
     z_offset: { value: 0, reference: 0, adjustment: 0, pending: false, timed_out: false },
     recovery: { available: false, reboot_pending: false, error: 'none' },

@@ -126,7 +126,8 @@ export const t = (key: Key) => i18n.get().dict[key] ?? source[key]
 const STATE_KEYS: Record<string, Key> = Object.fromEntries(
   (Object.keys(en) as Key[]).filter(k => k.startsWith('state.')).map(k => [source[k], k])
 )
-export const tState = (name: string) => (STATE_KEYS[name] ? t(STATE_KEYS[name]) : name)
+export const tState = (name: string) =>
+  name === 'Stopping' ? t('substate.stopping') : STATE_KEYS[name] ? t(STATE_KEYS[name]) : name
 export const tpl = (key: Key, vars: Record<string, string | number>) => {
   let s = t(key)
   for (const k in vars) s = s.split(`{${k}}`).join(String(vars[k]))

@@ -723,14 +723,14 @@ static int gcode_storage_writable(const char *storage, const char *root) {
 
 static int gcode_idle_for_mutation(const mqtt_client *mqtt){
     return mqtt->connected && mqtt->registered && mqtt->have_machine_status &&
-        mqtt->machine_status==1 && mqtt->last_message>0 &&
+        mqtt_effective_status(mqtt)==1 && mqtt->last_message>0 &&
         time(NULL)-mqtt->last_message<=15;
 }
 
 /* Uploads publish new files without changing the active job. */
 static int gcode_ready_for_upload(const mqtt_client *mqtt){
     return mqtt->connected && mqtt->registered && mqtt->have_machine_status &&
-        (mqtt->machine_status==1 || mqtt->machine_status==2) &&
+        (mqtt_effective_status(mqtt)==1 || mqtt->machine_status==2) &&
         mqtt->last_message>0 && time(NULL)-mqtt->last_message<=15;
 }
 
@@ -817,7 +817,7 @@ static const char *gcode_delete_guard(const mqtt_client *mqtt, const char *file)
             return "file_delete_active_print";
         return NULL;
     }
-    if (mqtt->machine_status == 1 && !native) return NULL; /* retain idle operation without native telemetry */
+    if (mqtt_effective_status(mqtt) == 1 && !native) return NULL; /* retain idle operation without native telemetry */
     if (!native || (strcmp(native, "standby") && strcmp(native, "complete") && strcmp(native, "cancelled")))
         return "file_delete_state_unknown";
     return NULL;
@@ -2740,7 +2740,7 @@ static int gcode_start_run(int fd, mqtt_client *mqtt, const char *body, size_t b
             return 503;
         }
         if ((!usb->internal || (mqtt->connected && mqtt->registered)) &&
-            (!mqtt->have_machine_status || mqtt->machine_status != 1)) {
+            (!mqtt->have_machine_status || mqtt_effective_status(mqtt) != 1)) {
             const char *error = "{\"accepted\":false,\"error\":\"Starting a file requires an idle printer\"}\n";
             respond(fd, 409, "Conflict", "application/json; charset=utf-8", error, strlen(error));
             return 409;
@@ -2781,7 +2781,7 @@ static int gcode_start_run(int fd, mqtt_client *mqtt, const char *body, size_t b
         respond(fd, 503, "Service Unavailable", "application/json; charset=utf-8", error, strlen(error));
         return 503;
     }
-    if (!mqtt->have_machine_status || mqtt->machine_status != 1) {
+    if (!mqtt->have_machine_status || mqtt_effective_status(mqtt) != 1) {
         const char *error = "{\"accepted\":false,\"error\":\"Starting a file requires an idle printer\"}\n";
         respond(fd, 409, "Conflict", "application/json; charset=utf-8", error, strlen(error));
         return 409;
@@ -3316,7 +3316,7 @@ static void print_watch_tick(mqtt_client *mqtt) {
     int begun = (mqtt->have_machine_status && mqtt->machine_status == 2 && !strcmp(mqtt->print_state, "printing")) ||
                 (mqtt->uuid[0] && strcmp(mqtt->uuid, print_watch.uuid));
     if (!refused && begun) { print_watch.state = PRINT_WATCH_STARTED; return; }
-    int idle = mqtt->have_machine_status && mqtt->machine_status == 1;
+    int idle = mqtt->have_machine_status && mqtt_effective_status(mqtt) == 1;
     if (!refused && (waited < print_watch_ms || (!idle && waited < print_watch_cap_ms))) return;
     print_watch.state = PRINT_WATCH_FAILED;
     print_watch.code = refused ? mqtt->reply_error_code : 0;
@@ -3328,6 +3328,7 @@ static void print_watch_tick(mqtt_client *mqtt) {
 
 static const char *machine_status_name(int status) {
     static const char *names[]={"Initializing","Idle","Printing","Loading","Unloading","Auto leveling","PID calibration","Resonance test","Self check","Upgrade","Manual homing","File sending","Timelapse generation","Extruding","Emergency stop","Power-loss recovery","Component upgrade","Foreign-object detection"};
+    if(status==CC2_STATUS_STOPPING)return "Stopping";
     if(status<0)return "Offline";
     return status<(int)(sizeof(names)/sizeof(names[0]))?names[status]:"Unknown";
 }
@@ -3921,7 +3922,7 @@ static void printer_response(int fd, const mqtt_client *mqtt) {
         "\"hardware\":{\"camera\":%s,\"usb\":%s,\"light\":%d,\"filament_detection\":%s,\"filament_detected\":%s},"
         "\"spools\":%s,\"printer_report\":%s,\"printer_alert\":%s,\"printer_error\":%s,\"print_watch\":%s,\"usb_stall\":%s,\"camera_viewer\":%s,\"motor_mode\":%s,\"experiments\":{\"quiet_motors\":%s,\"canvas_uds\":%s,\"bed_drying\":%s},\"bed_drying\":%s,\"screws_session\":{\"active\":%s,\"xy_homed\":%s,\"bed\":%s},\"screws_soak\":%s,\"screws_after_mesh\":%s}\n",
         mqtt->connected?"true":"false",mqtt->messages,age,et,eg,bt,bg,ct,cf,hf,pf,
-        mqtt->aux_fan,mqtt->box_fan,mqtt->machine_status,machine_status_name(mqtt->machine_status),mqtt->sub_status,mqtt->sub_status_reason,progress,
+        mqtt->aux_fan,mqtt->box_fan,mqtt_effective_status(mqtt),machine_status_name(mqtt_effective_status(mqtt)),mqtt_stopping(mqtt)?CC2_STATUS_STOPPING:mqtt->sub_status,mqtt->sub_status_reason,progress,
         mqtt->print_enabled?"true":"false",filename,state,uuid,current_layer,total_layers,duration,remaining,remaining_source,mqtt->total_duration,native_job,
         mqtt->x,mqtt->y,mqtt->z,mqtt->move_speed,mqtt->speed_mode,axes,speed_percent,flow_percent,live_velocity,pressure_advance,zoffset,z_offset_pending?"true":"false",z_offset_timed_out?"true":"false",zreference,zadjustment,recovery_available()?"true":"false",reboot_pending?"true":"false",reboot_error,mqtt->camera?"true":"false",mqtt->u_disk?"true":"false",mqtt->led_status,
         mqtt->filament_detect_enabled?"true":"false",mqtt->filament_detected?"true":"false",spool_state,printer_report,printer_alert,
@@ -4007,7 +4008,7 @@ static void canvas_response(int fd, const mqtt_client *mqtt) {
     json_builder b={body,0,cap,0};
     json_builder_printf(&b,"{\"available\":%s,\"active_tray_id\":%d,\"machine_status\":%d,\"auto_refill\":%s,\"source\":\"%s\",\"slots\":[",
       snapshot_length?"true":"false",mqtt->canvas_uds_ready?telemetry.canvas.active_cid:(mqtt->have_canvas_active_tray?mqtt->canvas_active_tray_id:-1),
-      mqtt->machine_status,mqtt->canvas_uds_ready?(telemetry.canvas.auto_refill?"true":"false"):(mqtt->have_auto_refill?(mqtt->auto_refill?"true":"false"):"null"),mqtt->canvas_uds_ready?"uds":"mqtt");
+      mqtt_effective_status(mqtt),mqtt->canvas_uds_ready?(telemetry.canvas.auto_refill?"true":"false"):(mqtt->have_auto_refill?(mqtt->auto_refill?"true":"false"):"null"),mqtt->canvas_uds_ready?"uds":"mqtt");
     for(int i=0;i<4;i++){
       canvas_slot_view v=canvas_slot_policy(mqtt,i);
       json_builder_printf(&b,"%s{\"slot\":%d,\"state\":\"%s\",\"load\":%s,\"unload\":%s,\"recovery_load\":%s,\"reason_load\":\"%s\",\"reason_unload\":\"%s\"}",
@@ -5691,7 +5692,7 @@ static void screws_marker_restore(int port){
 static void screws_heaters_off_tick(const mqtt_client *mqtt,int busy,int (*send)(const char *script),
                                     int have_bed_target,double bed_target){
     if(!control_screws_heaters_off_pending()){screws_resumed=0;return;}
-    if(busy||!mqtt->connected||!mqtt->registered||!mqtt->have_machine_status||mqtt->machine_status!=1)return;
+    if(busy||!mqtt->connected||!mqtt->registered||!mqtt->have_machine_status||mqtt_effective_status(mqtt)!=1)return;
     if(screws_resumed){
         if(!have_bed_target)return;
         if(fabs(bed_target-screws_resumed_bed)>0.5){control_screws_heaters_off_sent();screws_resumed=0;return;}
@@ -5703,7 +5704,7 @@ static void screws_heaters_off_tick(const mqtt_client *mqtt,int busy,int (*send)
  * a target someone else set is left alone. */
 static void screws_bed_renew_tick(const mqtt_client *mqtt,int busy,time_t now,int (*send)(const char *script),
                                   int have_bed_target,double bed_target){
-    if(!control_screws_bed_renew_due(now)||busy||!mqtt->have_machine_status||mqtt->machine_status!=1)return;
+    if(!control_screws_bed_renew_due(now)||busy||!mqtt->have_machine_status||mqtt_effective_status(mqtt)!=1)return;
     if(!have_bed_target||fabs(bed_target-control_screws_bed())>0.5)return;
     char renew[24];snprintf(renew,sizeof(renew),"M140 S%d",control_screws_bed());
     control_screws_bed_renewed(now,send(renew)==0);
@@ -5764,7 +5765,7 @@ static int screws_soak_active(void) { return screws_soak.stage != SOAK_IDLE; }
 /* The bed heater is the job's while fresh MQTT reports Idle and fresh telemetry shows its target (as plates_cal_owns_bed). */
 static int screws_soak_owns_bed(const mqtt_client *mqtt, int bed) {
     time_t now = time(NULL); double target;
-    return mqtt->connected && mqtt->registered && mqtt->have_machine_status && mqtt->machine_status == 1 &&
+    return mqtt->connected && mqtt->registered && mqtt->have_machine_status && mqtt_effective_status(mqtt) == 1 &&
            mqtt->last_message > 0 && now >= mqtt->last_message && now - mqtt->last_message <= 15 &&
            uds_value(&telemetry, U_BG, &target) && fabs(target - bed) <= 0.5;
 }
@@ -5798,7 +5799,7 @@ static const char *screws_soak_hold(const mqtt_client *mqtt, int have_bed, doubl
     time_t now = time(NULL);
     if (!mqtt->connected || !mqtt->registered || !mqtt->have_machine_status || mqtt->last_message <= 0 ||
         now < mqtt->last_message || now - mqtt->last_message > 15) return "Printer status is stale";
-    if (mqtt->machine_status != 1) return "The printer is not idle";
+    if (mqtt_effective_status(mqtt) != 1) return "The printer is not idle";
     if (!have_bed) return "Bed telemetry is unavailable";
     if (fabs(target - screws_soak.bed) > 0.5 || !screws_soak_at_bed(bed, screws_soak.bed)) return "The bed is not at the temperature";
     return NULL;
@@ -5873,7 +5874,7 @@ static void screws_soak_tick(const mqtt_client *mqtt, console_state *console, in
             return;
         }
     }
-    if (mqtt->have_machine_status && mqtt->machine_status != 1) { screws_soak_end(mqtt, "ended", "The printer is not idle", 0); return; }
+    if (mqtt->have_machine_status && mqtt_effective_status(mqtt) != 1) { screws_soak_end(mqtt, "ended", "The printer is not idle", 0); return; }
     double bed = 0, target = 0;
     int have_bed = uds_value(&telemetry, U_BT, &bed) && uds_value(&telemetry, U_BG, &target);
     if (screws_soak.stage == SOAK_HEATING) {
@@ -6073,7 +6074,7 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
         const char *native_state=uds_print_state(&telemetry);
         int idle=native_state&&(!strcmp(native_state,"standby")||!strcmp(native_state,"complete"));
         int printing_state=native_state&&(!strcmp(native_state,"printing")||!strcmp(native_state,"paused"));
-        if(!((mqtt->machine_status==1&&idle)||(mqtt->machine_status==2&&printing_state))){
+        if(!((mqtt_effective_status(mqtt)==1&&idle)||(mqtt->machine_status==2&&printing_state))){
             const char *error="{\"accepted\":false,\"error\":\"Pressure Advance requires matching fresh native Idle or print state\"}\n";
             respond(fd,409,"Conflict","application/json; charset=utf-8",error,strlen(error));return;
         }
@@ -6144,7 +6145,7 @@ static control_idle_sample idle_motors_observe(const mqtt_client *mqtt,console_s
     s.valid=gcode_idle_for_mutation(mqtt)&&mqtt->have_position&&
         uds_value(&telemetry,U_CF,&s.board_fan)&&uds_value(&telemetry,U_EG,&s.nozzle_target)&&
         uds_value(&telemetry,U_BG,&s.bed_target)&&uds_value(&telemetry,U_LIVE_SPEED,&s.velocity);
-    s.machine_status=mqtt->machine_status;s.print_state=mqtt->print_state;
+    s.machine_status=mqtt_effective_status(mqtt);s.print_state=mqtt->print_state;
     s.x=mqtt->x;s.y=mqtt->y;s.z=mqtt->z;
     s.session=control_screws_session_active();
     pthread_mutex_lock(&console->lock);s.console_busy=console->busy;pthread_mutex_unlock(&console->lock);
@@ -6176,7 +6177,7 @@ static void motor_mode_tick(const mqtt_client *mqtt,console_state *console){
     int quiet=motor_mode_requested&&!strcmp(motor_mode_requested,"quiet")&&
         telemetry.fd>=0&&telemetry.connections==motor_mode_connection;
     if(!quiet||!mqtt->have_machine_status){if(!quiet)motor_mode_seen_print=0;return;}
-    if(!control_motor_mode_restore_due(&motor_mode_seen_print,quiet,mqtt->machine_status,mqtt->print_state))return;
+    if(!control_motor_mode_restore_due(&motor_mode_seen_print,quiet,mqtt_effective_status(mqtt),mqtt->print_state))return;
     pthread_mutex_lock(&console->lock);int busy=console->busy;pthread_mutex_unlock(&console->lock);
     char script[CONSOLE_COMMAND_MAX],reason[160];
     if(busy||!control_build_script("motors:normal",mqtt,script,sizeof(script),reason,sizeof(reason))||
@@ -6348,7 +6349,7 @@ static int gcode_read_blocked(const mqtt_client *mqtt,console_state *console){
     time_t now=time(NULL);
     if(!mqtt||!mqtt->connected||!mqtt->registered||!mqtt->have_machine_status||mqtt->last_message<=0||
        now<mqtt->last_message||now-mqtt->last_message>15)return 0;
-    int status=mqtt->machine_status;
+    int status=mqtt_effective_status(mqtt);
     if(status==5||status==7||status==8||status==10)return 1;
     if(status!=2||(strcmp(mqtt->print_state,"printing")&&strcmp(mqtt->print_state,"paused")))return 0;
     double live;int layer=mqtt->current_layer;

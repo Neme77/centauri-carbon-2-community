@@ -1113,7 +1113,7 @@ static int plates_console_busy(void) {
 static const char *plates_printer_ready(const mqtt_client *mqtt) {
     time_t now = time(NULL);
     if (!mqtt->connected || !mqtt->registered) return "Printer MQTT is not ready";
-    if (!mqtt->have_machine_status || mqtt->machine_status != 1) return "The printer must be idle";
+    if (!mqtt->have_machine_status || mqtt_effective_status(mqtt) != 1) return "The printer must be idle";
     if (mqtt->last_message <= 0 || now < mqtt->last_message || now - mqtt->last_message > 15)
         return "Printer telemetry is stale";
     if (!uds_fresh(&telemetry)) return "Printer service telemetry is unavailable";
@@ -1713,7 +1713,7 @@ static int plates_pending_intact(void) {
 /* A print started on the screen or a slicer while the reboot waited must not be cut off. */
 static int plates_reboot_guard(void) {
     time_t now=time(NULL);const mqtt_client *m=plates_mqtt;
-    return m && m->connected && m->registered && m->have_machine_status && m->machine_status==1 &&
+    return m && m->connected && m->registered && m->have_machine_status && mqtt_effective_status(m)==1 &&
         m->last_message>0 && now>=m->last_message && now-m->last_message<=15 && uds_fresh(&telemetry) &&
         plates_pending_intact() && canvas_unload_pending_intact() && rotation_pending_intact() &&
         !plates_console_busy() && !atomic_load(&upload_busy) && !atomic_load(&active_downloads) && !z_offset_pending;
@@ -2538,7 +2538,7 @@ static int (*plates_bed_target)(int temp) = plates_send_bed_target;
  * target changed elsewhere or a printer that cannot be seen keeps its heater as it is. */
 static int plates_cal_owns_bed(const mqtt_client *mqtt) {
     time_t now = time(NULL); double target;
-    return mqtt->connected && mqtt->registered && mqtt->have_machine_status && mqtt->machine_status == 1 &&
+    return mqtt->connected && mqtt->registered && mqtt->have_machine_status && mqtt_effective_status(mqtt) == 1 &&
            mqtt->last_message > 0 && now >= mqtt->last_message && now - mqtt->last_message <= 15 &&
            uds_value(&telemetry, U_BG, &target) && fabs(target - plates_cal.temp) <= 0.5;
 }
@@ -2568,7 +2568,7 @@ static const char *plates_cal_hold(const mqtt_client *mqtt, int have_bed, double
     time_t now = time(NULL);
     if (!mqtt->connected || !mqtt->registered || !mqtt->have_machine_status || mqtt->last_message <= 0 ||
         now < mqtt->last_message || now - mqtt->last_message > 15) return "Printer status is stale";
-    if (mqtt->machine_status != 1) return "The printer is not idle";
+    if (mqtt_effective_status(mqtt) != 1) return "The printer is not idle";
     if (!have_bed) return "Bed telemetry is unavailable";
     if (fabs(target - plates_cal.temp) > 0.5 || bed < plates_cal.temp - 1.0) return "The bed is not at the temperature";
     return NULL;
@@ -2687,7 +2687,7 @@ static void plates_calibration_tick(const mqtt_client *mqtt, console_state *cons
     int probe_complete = plates_cal.stage == CAL_PROBING && finished && success && plates_probe_completed(console);
     pthread_mutex_unlock(&console->lock);
     if (finished && !plates_cal.done_at) plates_cal.done_at = now;
-    int idle = mqtt->have_machine_status && mqtt->machine_status == 1;
+    int idle = mqtt->have_machine_status && mqtt_effective_status(mqtt) == 1;
     double bed = 0, target = 0;
     int have_bed = uds_value(&telemetry, U_BT, &bed) && uds_value(&telemetry, U_BG, &target);
     switch (plates_cal.stage) {

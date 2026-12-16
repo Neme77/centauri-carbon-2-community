@@ -111,7 +111,7 @@ static int history_terminal_task(const mqtt_client *mqtt,const char *id) {
 }
 static void history_delete_response(int fd,mqtt_client *mqtt,const char *body,size_t len) {
     const char *error=NULL;int code=400;time_t now=time(NULL);
-    if(!mqtt->connected||!mqtt->registered||!mqtt->have_machine_status||mqtt->machine_status!=1||
+    if(!mqtt->connected||!mqtt->registered||!mqtt->have_machine_status||mqtt_effective_status(mqtt)!=1||
        !mqtt->last_message||now-mqtt->last_message>15||now<mqtt->last_message) {
         error="History deletion requires fresh Idle printer state";code=409;
     }else if((mqtt->timelapse_requested&&now-mqtt->timelapse_requested<600)||
@@ -165,7 +165,7 @@ static void timelapse_generate_response(int fd,mqtt_client *mqtt,const char *bod
     if(!history_task_id(body,body_len,id)){error="{\"accepted\":false,\"error\":\"Invalid print task\"}\n";status=400;}
     else if(!history_task(mqtt,id,&video,url,sizeof(url))||!url[0]){error="{\"accepted\":false,\"error\":\"Unknown print task; refresh the history\"}\n";status=404;}
     else if(video!=1&&video!=3)error="{\"accepted\":false,\"error\":\"This print has no time-lapse frames to render\"}\n";
-    else if(!mqtt->have_machine_status||mqtt->machine_status!=1||!mqtt->last_message||now-mqtt->last_message>15)
+    else if(!mqtt->have_machine_status||mqtt_effective_status(mqtt)!=1||!mqtt->last_message||now-mqtt->last_message>15)
         error="{\"accepted\":false,\"error\":\"Rendering a time-lapse video requires an idle printer\"}\n";
     else if(mqtt->history_delete_requested&&now-mqtt->history_delete_requested<10)
         error="{\"accepted\":false,\"error\":\"History deletion is pending\"}\n";

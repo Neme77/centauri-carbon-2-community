@@ -38,6 +38,7 @@ typedef struct {
     int have_machine_status, have_progress, have_sub_status;
     int have_position, have_speed, have_speed_mode;
     int machine_status, progress, sub_status, sub_status_reason;
+    int native_stopping;
     int print_enabled, current_layer, total_layers, have_total_layers;
     int filament_detect_enabled, filament_detected;
     int camera, u_disk, led_status;
@@ -140,4 +141,12 @@ int mqtt_start_print(mqtt_client *client, const char *storage_media, const char 
                      const int *tools, const int *trays, size_t slot_count,
                      char print_layout, int bedlevel_force, int timelapse);
 
+/* CC2 print stop is a sub-status, independent of print_stats.state. */
+enum { CC2_STATUS_STOPPING = 2503 };
+static inline int mqtt_stopping(const mqtt_client *m) {
+    return m->native_stopping || (m->have_sub_status && m->sub_status == CC2_STATUS_STOPPING);
+}
+static inline int mqtt_effective_status(const mqtt_client *m) {
+    return mqtt_stopping(m) ? CC2_STATUS_STOPPING : m->machine_status;
+}
 #endif

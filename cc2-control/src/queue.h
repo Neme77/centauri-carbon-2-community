@@ -570,12 +570,12 @@ static void queue_get_response(int fd, mqtt_client *mqtt) {
     spool_tray trays[4];
     int trays_known = queue_trays(mqtt, trays);
     /* A start is on offer and its slots come from the Canvas: whoever shows the queue is shown current trays. */
-    if (next && next->tools && !queue.active_id && queue_mqtt_fresh(mqtt) && mqtt->machine_status == 1)
+    if (next && next->tools && !queue.active_id && queue_mqtt_fresh(mqtt) && mqtt_effective_status(mqtt) == 1)
         mqtt->canvas_watch_until = time(NULL) + 15;
     json_builder_printf(&b, "{\"available\":%s,\"error\":", queue_available ? "true" : "false");
     json_builder_string(&b, queue_error);
     json_builder_printf(&b, ",\"revision\":%lu,\"printer_idle\":%s,\"policy\":{\"after\":\"%s\",\"delay\":%d,\"remove_done\":%s},\"active\":",
-                        queue.revision, queue_mqtt_fresh(mqtt) && mqtt->machine_status == 1 ? "true" : "false",
+                        queue.revision, queue_mqtt_fresh(mqtt) && mqtt_effective_status(mqtt) == 1 ? "true" : "false",
                         queue.after, queue.delay, queue.remove_done ? "true" : "false");
     if (queue.active_id) json_builder_printf(&b, "%d", queue.active_id);
     else json_builder_printf(&b, "null");
@@ -921,7 +921,7 @@ static void queue_abandon_response(int fd, const mqtt_client *mqtt, const char *
         int id = 0;
         if (!queue_parse_int(line[0], 1, 1000000000, &id) || id != item->id) { queue_fail(fd, 404, "No such queued job"); return; }
     }
-    if (!queue_mqtt_fresh(mqtt) || mqtt->machine_status != 1) { queue_fail(fd, 409, "The printer is not idle"); return; }
+    if (!queue_mqtt_fresh(mqtt) || mqtt_effective_status(mqtt) != 1) { queue_fail(fd, 409, "The printer is not idle"); return; }
     queue_start_lost(item);
     queue_reply(fd, 200, "{\"ok\":true}\n");
 }
@@ -1096,7 +1096,7 @@ static int queue_job_file_matches(const queue_item *item, const mqtt_client *mqt
  * the start was requested (a bed kept warm before the request is not the start script). */
 static int queue_printer_active(const queue_item *item, const mqtt_client *mqtt) {
     double target;
-    if (mqtt->machine_status != 1) return 1;
+    if (mqtt_effective_status(mqtt) != 1) return 1;
     if (uds_value(&telemetry, U_BG, &target) && target > item->bed_baseline + 0.5) return 1;
     if (uds_value(&telemetry, U_EG, &target) && target > item->nozzle_baseline + 0.5) return 1;
     return 0;
@@ -1250,7 +1250,7 @@ static void queue_tick(mqtt_client *mqtt) {
                        !strcmp(mqtt->print_state, "printing") || !strcmp(mqtt->print_state, "paused");
     int busy = mqtt->machine_status == 2 && running_word;
     /* Loading, pausing, a power-loss recovery or a foreign-object check interrupt a print without ending it. */
-    int held = mqtt->machine_status != 1 || running_word;
+    int held = mqtt_effective_status(mqtt) != 1 || running_word;
     queue_item *item = queue_find(queue.active_id);
     if (queue.active_id && !item) queue.active_id = 0;
     if (busy && !queue.active_id) queue.complete_ms = 0; /* another print ran: no automatic start after it */
@@ -1303,7 +1303,7 @@ static void queue_tick(mqtt_client *mqtt) {
             return;
         }
         int status = 503;
-        if (mqtt->machine_status == 1 && !printer_change_blocked() && !plates_background_active()) {
+        if (mqtt_effective_status(mqtt) == 1 && !printer_change_blocked() && !plates_background_active()) {
             /* Checked on the worker; nobody waits for the reply, so the worker gets one end of a pair
              * and the other end stays open until it is done (usb_start_tick). */
             int pair[2];

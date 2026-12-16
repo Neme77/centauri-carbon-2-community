@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { fixture, launchOptions } from './fixture.mjs'
 
-const demo = await fixture()
+const demo = await fixture(`Object.assign(window.__CC2_PREVIEW, JSON.parse(sessionStorage.getItem('cc2-control-test-state') || '{}'))`)
 const browser = await chromium.launch(launchOptions)
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
@@ -14,7 +14,7 @@ try {
   })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  if (process.env.CC2_TEST_CASE !== 'camera') {
+  if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'fans') {
     await page.goto(demo.url + '#control')
     const range = page.locator('.cc2-fans input[type=range]').first()
     await range.waitFor()
@@ -34,7 +34,7 @@ try {
     assert.deepEqual(await page.evaluate(() => window.__CC2_PREVIEW.commands), [`fan:part:${draft}`])
     console.log('PASS: held mouse drag survives telemetry and commits exactly once on release')
   }
-  if (process.env.CC2_TEST_CASE !== 'fans') {
+  if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'camera') {
     for (const width of [1440, 1920, 768, 390]) {
       await page.setViewportSize({ width, height: 1000 })
       const dimensions = async route => {
@@ -60,6 +60,32 @@ try {
       }
     }
     console.log('PASS: persistent camera preserves normal card/frame dimensions on dashboard/job at four viewport widths')
+  }
+  if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'extrusion') {
+    const status = async (values) => {
+      await page.evaluate(values => sessionStorage.setItem('cc2-control-test-state', JSON.stringify(values)), values)
+      await page.reload()
+      await page.locator('.cc2-extruder').waitFor()
+    }
+    await page.goto(demo.url + '#control')
+    const card = page.locator('.cc2-extruder')
+    const extrude = card.getByRole('button', { name: 'Extrude', exact: true })
+    await status({ status: 2, printState: 'paused', temperature: 210 })
+    await card.getByText('Paused', { exact: true }).waitFor()
+    assert(await extrude.isDisabled())
+    await status({ status: 1, subStatus: 2503, printState: 'cancelled', temperature: 210, homedAxes: 'xyz' })
+    await card.getByText('Stopping', { exact: true }).waitFor()
+    assert(await extrude.isDisabled())
+    assert(await page.getByRole('button', { name: 'Home All', exact: true }).isDisabled())
+    await status({ status: 1, subStatus: 2504, printState: 'cancelled', temperature: 120 })
+    await card.getByText('Nozzle is 120.0 °C, needs 170 °C', { exact: true }).waitFor()
+    assert(await extrude.isDisabled())
+    await status({ status: 1, subStatus: 2504, printState: 'cancelled', temperature: 170 })
+    await page.waitForFunction(() => !document.querySelector('.cc2-extruder button[disabled]'))
+    assert(await extrude.isEnabled())
+    await extrude.click()
+    await page.waitForFunction(() => window.__CC2_PREVIEW.commands.includes('extrude:10'))
+    console.log('PASS: hot pause, native stopping, cold idle and extrusion at 170 C')
   }
   assert.deepEqual(errors, [])
 } finally {

@@ -144,6 +144,9 @@ code returned to CC2 Control's own requests, or `null`:
 `sequence` grows with every refusal and `age` is in seconds. Code meanings follow ELEGOO's elegoo-link SDK
 (see `NOTICE.md`), for example 1009 printer busy, 1021 print file not found, 1026 bed levelling data missing.
 `machine.sub_status` in the same response is the vendor sub-state; its meaning depends on `machine.status`.
+During the native print stop routine, the response reports `machine.status` and `machine.sub_status` as
+`2503` with `status_name: "Stopping"`. Idle-only actions stay blocked through that routine even when
+`print.state` already says `cancelled`. The native stopped or idle report restores the ordinary machine state.
 
 ## Files of 2 GiB or more
 

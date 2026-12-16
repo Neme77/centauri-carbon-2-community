@@ -578,7 +578,7 @@ static int console_idle_safe(const mqtt_client *mqtt, char *reason, size_t reaso
         snprintf(reason, reason_cap, "Manual console is blocked while printing");
         return 0;
     }
-    if (mqtt->machine_status != 1) {
+    if (mqtt_effective_status(mqtt) != 1) {
         snprintf(reason, reason_cap, "Manual console requires the printer to be idle (machine_status=%d)", mqtt->machine_status);
         return 0;
     }
