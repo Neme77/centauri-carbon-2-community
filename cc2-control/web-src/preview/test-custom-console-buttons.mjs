@@ -39,6 +39,12 @@ try {
   await confirm.click()
   await page.waitForFunction(() => window.__CC2_PREVIEW.consoleCommands?.length === 1)
   assert.deepEqual(await commands(), ['M105'])
+  const consoleIdentity = await page.evaluate(async () => {
+    const plain = await (await fetch('/api/console')).json()
+    const since = await (await fetch('/api/console?since=1:0')).json()
+    return [plain.instance, since.instance]
+  })
+  assert.deepEqual(consoleIdentity, [undefined, '00000000000000a1'])
   await complete(true)
   await page.waitForFunction(() => window.__CC2_PREVIEW.consoleCommands?.length === 2)
   await complete(true)

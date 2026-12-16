@@ -89,7 +89,7 @@ function waitForCustomLine(job: ConsoleJob, signal: AbortSignal) {
     const cancel = () => finish(false)
     const stop = poll(async () => {
       try {
-        const status = await request('/api/console', { signal })
+        const status = await request(`/api/console?since=${job.generation}:0`, { signal })
         if (status.instance !== job.instance || status.generation > job.generation) finish(false)
         else if (status.generation === job.generation && status.completed) finish(Boolean(status.success))
       } catch {

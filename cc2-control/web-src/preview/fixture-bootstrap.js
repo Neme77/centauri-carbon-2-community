@@ -30,7 +30,8 @@
   }))
   window.fetch = (input, options = {}) => {
     const raw = typeof input === 'string' ? input : input.url
-    let path = new URL(raw, location.href).pathname
+    const url = new URL(raw, location.href)
+    let path = url.pathname
     const api = path.indexOf('/api/')
     if (api >= 0) path = path.slice(api)
     const locale = path.match(/\/(?:locales|i18n)\/(\w+)\.json$/)
@@ -165,7 +166,11 @@
       }
       return reply({ accepted: true, generation: state.consoleJob.generation, instance: state.consoleJob.instance })
     }
-    if (path === '/api/console') return reply(state.consoleJob || { busy: false, command: '', output: '', completed: false, success: false })
+    if (path === '/api/console') {
+      const { instance = '00000000000000a1', ...job } = state.consoleJob || { busy: false, command: '', output: '', completed: false, success: false, generation: 0 }
+      const since = url.searchParams.get('since')
+      return reply(/^\d+:\d+(?::[0-9a-f]{16})?$/.test(since ?? '') ? { ...job, instance, output_len: job.output.length } : job)
+    }
     if (path === '/api/pid') return reply({ busy: false, ready: false, failed: false, heater: '', kp: null, ki: null, kd: null })
     if (path === '/api/material-presets') {
       if (options.method === 'PUT') {
