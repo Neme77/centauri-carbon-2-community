@@ -675,8 +675,10 @@ static void update_state(mqtt_client *c,const char *json,size_t len,int envelope
         }
     }
     if(state_int(&doc,machine,"status",&c->machine_status))c->have_machine_status=1;
-    if(state_int(&doc,machine,"progress",&c->progress))c->have_progress=1;
-    (void)state_int(&doc,machine,"sub_status_reason_code",&c->sub_status_reason);
+    if(ng_number(&doc,machine,"progress",&v)&&v>=INT_MIN&&v<=INT_MAX){
+        c->progress=(int)v;c->have_progress=1;
+    }
+    if(ng_number(&doc,machine,"sub_status_reason_code",&v)&&v>=INT_MIN&&v<=INT_MAX)c->sub_status_reason=(int)v;
     if(state_int(&doc,machine,"sub_status",&c->sub_status)){
         c->have_sub_status=1;
         struct timespec received;

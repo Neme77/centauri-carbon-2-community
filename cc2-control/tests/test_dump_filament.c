@@ -500,6 +500,18 @@ static void motion_status_fixture(int pair[2]) {
     strcpy(machine.client_id, "control");
 }
 
+static void begin_motion_readback(int native[2]) {
+    assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, native));
+    uds_init(&telemetry);
+    telemetry.fd = native[0];
+    const char frame[] = "{\"id\":11,\"result\":{\"eventtime\":1,\"status\":{"
+        "\"toolhead\":{\"homed_axes\":\"xyz\"},\"gcode_move\":{\"homing_origin\":[0,0,0,0]}}}}";
+    assert(uds_message(&telemetry, frame, sizeof(frame) - 1));
+    uds_motion_light(&telemetry, &machine);
+    double offset;
+    assert(z_offset_readback(&offset) && offset == 0);
+}
+
 static void mqtt_machine_status_envelopes(void) {
     const char *status = "elegoo/test/api_status", *reply = "elegoo/test/control/api_response";
     const char *topics[] = {status, reply, status, reply};
@@ -510,8 +522,9 @@ static void mqtt_machine_status_envelopes(void) {
         "{\"id\":1002,\"method\":1002,\"result\":{\"error_code\":0,\"machine_status\":{\"status\":1,\"sub_status\":%d}}}",
     };
     for (size_t i = 0; i < sizeof(topics) / sizeof(topics[0]); i++) {
-        int pair[2];
+        int pair[2], native[2];
         motion_status_fixture(pair);
+        begin_motion_readback(native);
         char frame[256];
         snprintf(frame, sizeof(frame), formats[i], 2503);
         publish_test_status(pair[1], topics[i], frame);
@@ -519,12 +532,20 @@ static void mqtt_machine_status_envelopes(void) {
         action("extrude:5", "409 Conflict");
         action("zoffset:adjust:0.01", "409 Conflict");
         assert(mqtt_stopping(&machine));
+        const char native_stop[] = "{\"method\":\"cc2_status\",\"params\":{\"eventtime\":2,\"status\":{"
+            "\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2503}}}}";
+        assert(uds_message(&telemetry, native_stop, sizeof(native_stop) - 1));
+        uds_motion_light(&telemetry, &machine);
         snprintf(frame, sizeof(frame), formats[i], 2504);
         publish_test_status(pair[1], topics[i], frame);
         assert(mqtt_effective_status(&machine) == 1);
         char script[700], reason[256];
         assert(control_build_script("extrude:5", &machine, script, sizeof(script), reason, sizeof(reason)));
+        assert(strstr(script, "G1 E5.00"));
         assert(control_build_script("zoffset:adjust:0.01", &machine, script, sizeof(script), reason, sizeof(reason)));
+        assert(strstr(script, "SET_GCODE_OFFSET") && strstr(script, "MOVE=1"));
+        close(native[1]);
+        uds_close(&telemetry);
         close(pair[1]);
         mqtt_close(&machine);
     }
@@ -542,8 +563,9 @@ static void mqtt_machine_status_envelopes(void) {
 }
 
 static void mqtt_token_budget(void) {
-    int pair[2];
+    int pair[2], native[2];
     motion_status_fixture(pair);
+    begin_motion_readback(native);
     machine.last_message -= 5;
     time_t before = machine.last_message;
     char frame[1500] = "{\"machine_status\":{\"status\":1,\"sub_status\":2503},\"values\":[";
@@ -562,6 +584,8 @@ static void mqtt_token_budget(void) {
     action("extrude:5", "409 Conflict");
     action("zoffset:adjust:0.01", "409 Conflict");
     assert(mqtt_stopping(&machine) && machine.last_message == before);
+    close(native[1]);
+    uds_close(&telemetry);
     close(pair[1]);
     mqtt_close(&machine);
 }
