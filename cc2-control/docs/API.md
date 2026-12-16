@@ -1819,8 +1819,9 @@ Screw pitch and alignment settings: `POST /api/experiments` accepts `mesh-align-
 
 - POST /api/control with body dump_filament to start one run and receive its owner token. POST dump_filament:heartbeat:<owner> to the same endpoint before the first step, then at least every 4.5 seconds while the browser owns the run. The backend checks live Idle, a settled native sub-status, at least 170 C and 100 percent speed and flow before each step.
 - GET /api/dump-filament returns running, pushed_mm, reason and awaiting_completion. Confirmed moves count toward pushed_mm. The backend waits for a 10 mm move at 300 mm/min to finish before reading the head sensor again. After it clears, up to 3 mm more can be pushed within the total 300 mm limit. An initially empty sensor needs no push.
-- POST /api/control with body dump_filament:cancel prevents further moves and lets an accepted step finish. Page exit attempts dump_filament:cancel:<owner>, with heartbeat expiry as the fallback. If motion completion is uncertain, the run stays active and blocks conflicting actions until a fresh M400 succeeds. Emergency stop remains available.
-- Reason codes are none, clear, limit, not_idle, cold, busy, sensor, rejected, cancelled and emergency. A rejected or unanswered movement is excluded from the reported total.
+- The owner stops heartbeats on Cancel or page exit and posts dump_filament:cancel:<owner> to /api/control. An observer can still post dump_filament:cancel to stop the current run. A submitted step can finish. Heartbeat expiry covers a lost cancellation request.
+- If a step may have started and completion is uncertain, the backend tries a fresh M400 up to three times. Exhaustion returns running=false and reason=recovery, and keeps motion gated across CC2 Control restarts on the same printer boot. In recovery, system:heaters_off and the confirmed /api/recovery/reboot request remain available. POST dump_filament:retry_completion to /api/control to try one fresh M400. Only confirmed completion or reboot releases the gate. Emergency stop stays available.
+- Reason codes are none, clear, limit, not_idle, cold, busy, sensor, rejected, cancelled, emergency and recovery. A rejected or unanswered movement is excluded from the reported total.
 
 ### Custom console buttons
 

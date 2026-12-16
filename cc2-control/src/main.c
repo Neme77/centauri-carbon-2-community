@@ -3918,13 +3918,13 @@ static void printer_response(int fd, const mqtt_client *mqtt) {
         "\"motion\":{\"x\":%.3f,\"y\":%.3f,\"z\":%.3f,\"speed\":%.1f,\"speed_mode\":%d,\"homed_axes\":\"%s\"},"
         "\"tuning\":{\"speed_percent\":%s,\"flow_percent\":%s,\"live_velocity\":%s,\"pressure_advance\":%s},"
         "\"z_offset\":{\"value\":%s,\"pending\":%s,\"timed_out\":%s,\"reference\":%s,\"adjustment\":%s},"
-        "\"recovery\":{\"available\":%s,\"reboot_pending\":%s,\"error\":\"%s\"},"
+        "\"recovery\":{\"available\":%s,\"dump\":%s,\"reboot_pending\":%s,\"error\":\"%s\"},"
         "\"hardware\":{\"camera\":%s,\"usb\":%s,\"light\":%d,\"filament_detection\":%s,\"filament_detected\":%s},"
         "\"spools\":%s,\"printer_report\":%s,\"printer_alert\":%s,\"printer_error\":%s,\"print_watch\":%s,\"usb_stall\":%s,\"camera_viewer\":%s,\"motor_mode\":%s,\"experiments\":{\"quiet_motors\":%s,\"canvas_uds\":%s,\"bed_drying\":%s},\"bed_drying\":%s,\"screws_session\":{\"active\":%s,\"xy_homed\":%s,\"bed\":%s},\"screws_soak\":%s,\"screws_after_mesh\":%s}\n",
         mqtt->connected?"true":"false",mqtt->messages,age,et,eg,bt,bg,ct,cf,hf,pf,
         mqtt->aux_fan,mqtt->box_fan,mqtt_effective_status(mqtt),machine_status_name(mqtt_effective_status(mqtt)),mqtt_effective_sub_status(mqtt),mqtt->sub_status_reason,progress,
         mqtt->print_enabled?"true":"false",filename,state,uuid,current_layer,total_layers,duration,remaining,remaining_source,mqtt->total_duration,native_job,
-        mqtt->x,mqtt->y,mqtt->z,mqtt->move_speed,mqtt->speed_mode,axes,speed_percent,flow_percent,live_velocity,pressure_advance,zoffset,z_offset_pending?"true":"false",z_offset_timed_out?"true":"false",zreference,zadjustment,recovery_available()?"true":"false",reboot_pending?"true":"false",reboot_error,mqtt->camera?"true":"false",mqtt->u_disk?"true":"false",mqtt->led_status,
+        mqtt->x,mqtt->y,mqtt->z,mqtt->move_speed,mqtt->speed_mode,axes,speed_percent,flow_percent,live_velocity,pressure_advance,zoffset,z_offset_pending?"true":"false",z_offset_timed_out?"true":"false",zreference,zadjustment,recovery_available()?"true":"false",dump_recovery_required?"true":"false",reboot_pending?"true":"false",reboot_error,mqtt->camera?"true":"false",mqtt->u_disk?"true":"false",mqtt->led_status,
         mqtt->filament_detect_enabled?"true":"false",mqtt->filament_detected?"true":"false",spool_state,printer_report,printer_alert,
         printer_error,watch_state,stall_state,viewer,motor_mode,experiments.quiet_motors?"true":"false",telemetry.canvas_enabled?"true":"false",experiments.bed_drying?"true":"false",drying_status,
         control_screws_session_active()?"true":"false",
@@ -6478,12 +6478,24 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         dump_response(fd, 0);
         return 0;
     }
-    if (filament_dump.running && strcmp(method, "GET") && strcmp(method, "HEAD") &&
+    if (control_post && body_len == sizeof("dump_filament:retry_completion") - 1 &&
+        !memcmp(body, "dump_filament:retry_completion", body_len)) {
+        dump_retry_response(fd);
+        return 0;
+    }
+    if (dump_recovery_required && control_post && body_len == sizeof("system:heaters_off") - 1 &&
+        !memcmp(body, "system:heaters_off", body_len)) {
+        dump_recovery_heaters_off(fd, console);
+        return 0;
+    }
+    if (dump_blocks_motion() && strcmp(method, "GET") && strcmp(method, "HEAD") &&
+        !(dump_recovery_required && !strcmp(method, "POST") && !strcmp(path, "/api/recovery/reboot")) &&
         !(control_post && body_len == sizeof("system:emergency_stop") - 1 &&
           !memcmp(body, "system:emergency_stop", body_len)) &&
         !(!strcmp(method, "POST") && !strcmp(path, "/api/console/command") &&
           body_len == 4 && !memcmp(body, "M112", 4))) {
-        control_reject(fd, 409, "A filament dump is running");
+        control_reject(fd, 409, dump_recovery_required ? "Filament dump motion completion is unconfirmed" :
+                       "A filament dump is running");
         return 0;
     }
     int plates_form;
@@ -6949,6 +6961,8 @@ int main(int argc, char **argv) {
     plates_load();
     screws_history_init();
     screws_marker_restore(port);
+    snprintf(dump_marker_path,sizeof(dump_marker_path),"/tmp/cc2-control-dump-motion");
+    dump_restore();
     if (!plates_available) fprintf(stderr, "Plate library disabled: %s (%s)\n", plates_error, plates_path);
     printer_name_load();
     spools_load();
@@ -7014,7 +7028,7 @@ int main(int argc, char **argv) {
         tools_tick(&mqtt);
         rfid_tick(&mqtt,&console);
         rfid_native_tick(&console);
-        runout_tick(&mqtt);
+        if (!dump_blocks_motion()) runout_tick(&mqtt);
         fd_set read_set;
         FD_ZERO(&read_set); FD_SET(server,&read_set);
         int max_fd=server;
@@ -7024,7 +7038,7 @@ int main(int argc, char **argv) {
         for(int i=0;i<HTTP_PENDING_MAX;i++)if(pending[i].fd>=0){
             FD_SET(pending[i].fd,&read_set);if(pending[i].fd>max_fd)max_fd=pending[i].fd;receiving=1;
         }
-        int short_wait=receiving||filament_dump.running||plates_background_active()||plates_late_active()||drying.exchange.fd>=0||tools.busy||runout.x.fd>=0||
+        int short_wait=receiving||filament_dump.running||filament_dump.awaiting_completion||plates_background_active()||plates_late_active()||drying.exchange.fd>=0||tools.busy||runout.x.fd>=0||
             (nx.exchange.fd>=0&&nx.stage!=NX_RUNNING)||usb_start_active(); /* the calibration's own reply takes up to hours */
         struct timeval wait={short_wait?0:1,short_wait?100000:0};
         int ready=select(max_fd+1,&read_set,NULL,NULL,&wait);
@@ -7033,8 +7047,8 @@ int main(int argc, char **argv) {
         if(telemetry.fd>=0&&FD_ISSET(telemetry.fd,&read_set))uds_process(&telemetry);
         uds_motion_light(&telemetry,&mqtt);
         quiet_disable_tick(&console);
-        if (!filament_dump.running) idle_motors_tick(&mqtt,&console);
-        if (!filament_dump.running) motor_mode_tick(&mqtt,&console);
+        if (!dump_blocks_motion()) idle_motors_tick(&mqtt,&console);
+        if (!dump_blocks_motion()) motor_mode_tick(&mqtt,&console);
         {
             console_snapshot snap;
             console_take_snapshot(&console,&snap);
@@ -7072,7 +7086,7 @@ int main(int argc, char **argv) {
             screws_soak_tick(&mqtt,&console,emergency);
         }
         spools_tick(&mqtt);
-        if (!filament_dump.running) queue_tick(&mqtt);
+        if (!dump_blocks_motion()) queue_tick(&mqtt);
         dump_tick(&mqtt, &console);
         usb_start_tick(&mqtt);
         print_watch_tick(&mqtt);

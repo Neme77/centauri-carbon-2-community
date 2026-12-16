@@ -35,7 +35,7 @@ static int exchange(const char *query, char **reply, size_t *length) {
     return 0;
 }
 
-static void action(const char *command, const char *expected) {
+static void request_action(const char *path, const char *command, const char *expected) {
     char request[512], response[512];
     int pair[2];
     struct sockaddr_in addr = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
@@ -50,7 +50,7 @@ static void action(const char *command, const char *expected) {
     assert(pair[0] >= 0);
     close(listener);
     int len = snprintf(request, sizeof(request),
-                       "POST /api/control HTTP/1.1\r\nHost: localhost:%d\r\nX-CC2-Request: 1\r\n\r\n%s", service_http_port, command);
+                       "POST %s HTTP/1.1\r\nHost: localhost:%d\r\nX-CC2-Request: 1\r\n\r\n%s", path, service_http_port, command);
     handle_client(pair[0], request, (size_t)len, ".", &machine, &console);
     close(pair[0]);
     int got = read(pair[1], response, sizeof(response) - 1);
@@ -63,6 +63,10 @@ static void action(const char *command, const char *expected) {
         if (token) assert(sscanf(token, "\"owner\":\"%47[^\"]", owner) == 1);
     }
     close(pair[1]);
+}
+
+static void action(const char *command, const char *expected) {
+    request_action("/api/control", command, expected);
 }
 
 static void owner_action(const char *verb, const char *token, const char *expected) {
@@ -153,6 +157,7 @@ static void newer_native_pause(int listener) {
 
 
 static void native_backlog_pause(int listener) {
+    uds_init(&telemetry);
     start(999);
     queue_step(listener, hot_occupied);
     int pair[2];
@@ -279,6 +284,120 @@ static void delayed_move_cancel(int listener) {
     assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
 }
 
+
+static pid_t failed_reboot(void) { return -1; }
+
+static void persistent_barrier_failure(int listener) {
+    snprintf(console.socket_path, sizeof(console.socket_path), "%s", native_socket);
+    start(999);
+    queue_step(listener, hot_occupied);
+    dump_tick(&machine, &console);
+    char request[512];
+    close(native_request(listener, "G1 E10.00 F300", request, sizeof(request)));
+    owner_action("cancel", owner, "200 OK");
+    filament_dump.owner_until = monotonic_ms() - 1;
+    dump_tick(&machine, &console);
+
+    int attempts = 0;
+    for (int i = 0; i < 5; i++) {
+        filament_dump.retry_barrier_at = 0;
+        dump_tick(&machine, &console);
+        int barrier = accept(listener, NULL, NULL);
+        if (barrier < 0) {
+            assert(errno == EAGAIN);
+            continue;
+        }
+        ssize_t n = recv(barrier, request, sizeof(request) - 1, 0);
+        assert(n > 0);
+        request[n] = 0;
+        assert(strstr(request, "\"script\":\"M400\""));
+        attempts++;
+        native_reply(barrier, "{\"id\":204,\"error\":{}}\003");
+        close(barrier);
+        dump_tick(&machine, &console);
+    }
+    assert(attempts == 3);
+    assert(!filament_dump.running && !filament_dump.awaiting_completion);
+    action("dump_filament:cancel", "\"reason\":\"recovery\"");
+    action("extrude:10", "409 Conflict");
+    action("dump_filament", "409 Conflict");
+
+    /* Heaters may be turned off even if MQTT is stale. The console only
+     * connects to this test listener, and no reboot command is launched. */
+    machine.last_message = 0;
+    action("system:heaters_off", "202 Accepted");
+    struct pollfd signal = {.fd = listener, .events = POLLIN};
+    assert(poll(&signal, 1, 2000) == 1);
+    int heater = accept(listener, NULL, NULL);
+    assert(heater >= 0);
+    struct timeval timeout = {2, 0};
+    assert(!setsockopt(heater, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)));
+    size_t used = 0;
+    do {
+        ssize_t n = recv(heater, request + used, sizeof(request) - 1 - used, 0);
+        assert(n > 0);
+        used += (size_t)n;
+        request[used] = 0;
+    } while (!strstr(request, "\"script\":\"TURN_OFF_HEATERS\""));
+    close(heater);
+    request_action("/api/recovery/reboot", "REBOOT_AFTER_EMERGENCY", "202 Accepted");
+    reboot_launcher = failed_reboot;
+    reboot_due = 0;
+    recovery_tick();
+    assert(!reboot_pending);
+    action("extrude:10", "409 Conflict");
+
+    action("dump_filament:retry_completion", "\"awaiting_completion\":true");
+    dump_tick(&machine, &console);
+    int barrier = native_request(listener, "\"script\":\"M400\"", request, sizeof(request));
+    native_reply(barrier, "{\"id\":204,\"result\":{}}\003");
+    close(barrier);
+    dump_tick(&machine, &console);
+    action("dump_filament:cancel", "\"reason\":\"cancelled\"");
+
+    long long deadline = monotonic_ms() + 2000;
+    console_snapshot snapshot;
+    do {
+        assert(monotonic_ms() < deadline);
+        struct timespec pause = {.tv_nsec = 1000000};
+        nanosleep(&pause, NULL);
+        console_take_snapshot(&console, &snapshot);
+    } while (snapshot.busy);
+    machine.last_message = time(NULL);
+    start(999);
+    action("dump_filament:cancel", "200 OK");
+    finish("cancelled", 0);
+}
+
+
+static void dump_marker_survives_service_restart(int listener) {
+    snprintf(dump_marker_path, sizeof(dump_marker_path), "%s/motion", native_dir);
+    start(999);
+    queue_step(listener, hot_occupied);
+    dump_tick(&machine, &console);
+    char request[512];
+    int move = native_request(listener, "G1 E10.00 F300", request, sizeof(request));
+    assert(access(dump_marker_path, F_OK) == 0);
+    plates_exchange_close(&filament_dump.exchange);
+    close(move);
+
+    memset(&filament_dump, 0, sizeof(filament_dump));
+    filament_dump.exchange.fd = -1;
+    dump_restore();
+    action("extrude:10", "409 Conflict");
+    action("dump_filament:cancel", "\"reason\":\"recovery\"");
+    action("dump_filament:retry_completion", "\"awaiting_completion\":true");
+    dump_tick(&machine, &console);
+    int barrier = native_request(listener, "\"script\":\"M400\"", request, sizeof(request));
+    native_reply(barrier, "{\"id\":204,\"result\":{}}\003");
+    close(barrier);
+    dump_tick(&machine, &console);
+    finish("cancelled", 0);
+    assert(access(dump_marker_path, F_OK) < 0 && errno == ENOENT);
+    assert(!dump_blocks_motion());
+    dump_marker_path[0] = 0;
+}
+
 int main(int argc, char **argv) {
     uds_init(&telemetry);
     machine.connected = machine.registered = machine.have_machine_status = 1;
@@ -291,6 +410,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[1], "owner-heartbeat-expiry")) owner_heartbeat_expiry(listener);
         else if (!strcmp(argv[1], "reject-unsettled-sub-status")) reject_unsettled_sub_status(listener);
         else if (!strcmp(argv[1], "delayed-move-cancel")) delayed_move_cancel(listener);
+        else if (!strcmp(argv[1], "persistent-barrier-failure")) persistent_barrier_failure(listener);
         else assert(0);
         close(listener);
         unlink(native_socket);
@@ -348,6 +468,8 @@ int main(int argc, char **argv) {
     owner_heartbeat_expiry(listener);
     reject_unsettled_sub_status(listener);
     delayed_move_cancel(listener);
+    persistent_barrier_failure(listener);
+    dump_marker_survives_service_restart(listener);
     close(listener);
     unlink(native_socket);
     rmdir(native_dir);

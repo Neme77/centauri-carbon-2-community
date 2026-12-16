@@ -2,6 +2,7 @@
  * atomic M112 latch written by the console worker. No shell or SSH is used. */
 static console_state *recovery_console;
 static int reboot_pending;
+static int dump_recovery_required;
 static pid_t reboot_pid;
 static int reboot_launched;
 static time_t reboot_due;
@@ -22,7 +23,7 @@ static pid_t (*reboot_launcher)(void) = launch_printer_reboot;
 static int (*reboot_guard)(void);
 
 static int recovery_available(void) {
-    return recovery_console && atomic_load(&recovery_console->emergency_sent);
+    return dump_recovery_required || (recovery_console && atomic_load(&recovery_console->emergency_sent));
 }
 
 static time_t recovery_clock(void) {
@@ -64,7 +65,7 @@ static void recovery_reboot_response(int fd, const char *body, size_t length) {
     if (length != sizeof(confirmation)-1 || memcmp(body,confirmation,length)) {
         status=400; reply="{\"error\":\"Explicit reboot confirmation required\"}\n";
     } else if (!recovery_available() || reboot_pending) {
-        status=409; reply="{\"error\":\"Reboot requires an emergency stop sent by CC2 Control and no pending reboot\"}\n";
+        status=409; reply="{\"error\":\"Reboot requires an emergency stop or unconfirmed filament motion, and no pending reboot\"}\n";
     } else {
         reboot_pending=1; reboot_launched=0; reboot_due=recovery_clock()+2; reboot_error="none";
         status=202; reply="{\"accepted\":true,\"reboot_pending\":true}\n";

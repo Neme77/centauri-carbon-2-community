@@ -154,6 +154,32 @@ try {
     assert(traffic.reads >= 2, 'the page must continue read-only polling after Cancel')
     console.log('PASS: dropped Cancel ends owner renewal while read-only polling continues')
   }
+
+  if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'dump-recovery') {
+    await page.goto(demo.url + '#control')
+    await page.evaluate(() => {
+      sessionStorage.setItem('cc2-control-test-state', JSON.stringify({
+        status: 1, subStatus: 2503, temperature: 190,
+        dump: { running: false, pushed_mm: 10, reason: 'recovery', awaiting_completion: false },
+      }))
+    })
+    await page.reload()
+    const card = page.locator('.cc2-extruder')
+    await card.getByRole('status').getByText(/Filament motion could not be confirmed/).waitFor()
+    assert(await card.getByRole('button', { name: 'Dump snapped filament' }).isDisabled())
+    assert(await card.getByRole('button', { name: 'Extrude', exact: true }).isDisabled())
+    assert(await page.getByRole('button', { name: 'Restart printer' }).first().isEnabled())
+    const heaters = page.getByRole('button', { name: 'Heaters Off', exact: true })
+    await heaters.click()
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+    await page.waitForFunction(() => window.__CC2_PREVIEW.commands.includes('system:heaters_off'))
+    const retry = card.getByRole('button', { name: 'Check motion again' })
+    await retry.click()
+    await page.waitForFunction(() => window.__CC2_PREVIEW.commands.includes('dump_filament:retry_completion'))
+    await card.getByRole('status').getByText(/A command is running/).waitFor()
+    assert(await retry.isDisabled())
+    console.log('PASS: dump recovery instructions and controls are available while motion stays disabled')
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

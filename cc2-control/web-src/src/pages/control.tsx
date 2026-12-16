@@ -485,6 +485,7 @@ const dumpReasons = {
   rejected: 'control.dump_rejected',
   cancelled: 'control.dump_cancelled',
   emergency: 'control.dump_emergency',
+  recovery: 'control.dump_recovery',
 } as const
 
 type DumpStatus = {
@@ -544,14 +545,19 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
       setDump(status)
     }
   }, 1500)
-  const changeDump = async (cancel: boolean) => {
-    if (!cancel && !(await ask(t('control.dump_confirm')))) return
+  const changeDump = async (intent: 'start' | 'cancel' | 'retry') => {
+    if (intent === 'start' && !(await ask(t('control.dump_confirm')))) return
     if (!mounted.current) return
     setChanging(true)
     const version = ++update.current
     const token = owner.current
-    if (cancel) owner.current = undefined
-    const action = cancel ? (token ? `dump_filament:cancel:${token}` : 'dump_filament:cancel') : 'dump_filament'
+    let action = 'dump_filament'
+    if (intent === 'cancel') {
+      owner.current = undefined
+      action = token ? `dump_filament:cancel:${token}` : 'dump_filament:cancel'
+    } else if (intent === 'retry') {
+      action = 'dump_filament:retry_completion'
+    }
     try {
       const status: DumpStatus = await post('/api/control', action)
       if (!mounted.current || version !== update.current) {
@@ -581,7 +587,8 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
             : temperature < 170
               ? tpl('control.extrusion_temperature_low', { temperature: num(temperature) })
               : ''
-  const ok = !disabledReason && !dump?.running && !changing
+  const recovery = !!d?.recovery?.dump || dump?.reason === 'recovery'
+  const ok = !disabledReason && !dump?.running && !recovery && !changing
   return (
     <Card class="cc2-extruder">
       <CardHead icon="control" title="control.extruder" />
@@ -619,12 +626,20 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
         </Button>
       </div>
       <div class="mt-2 flex flex-wrap items-center gap-2">
-        <Button disabled={!ok || !dump} onClick={() => changeDump(false)}>
+        <Button disabled={!ok || !dump} onClick={() => changeDump('start')}>
           {t('control.dump_start')}
         </Button>
         {dump?.running && (
-          <Button disabled={changing} onClick={() => changeDump(true)}>
+          <Button disabled={changing} onClick={() => changeDump('cancel')}>
             {t('common.cancel')}
+          </Button>
+        )}
+        {dump?.reason === 'recovery' && (
+          <Button
+            disabled={changing || dump.awaiting_completion || d?.recovery?.reboot_pending}
+            onClick={() => changeDump('retry')}
+          >
+            {t('control.dump_retry_completion')}
           </Button>
         )}
         {dump && (dump.running || dump.reason !== 'none') && (
@@ -928,7 +943,7 @@ export const Control = () => {
             </Button>
             <Button
               class="min-h-11 gap-2"
-              disabled={!v.idle}
+              disabled={!v.idle && !d?.recovery?.dump}
               onClick={() => control('system:heaters_off', t('common.turn_all_heaters_off'))}
             >
               <Icon n="temp" class="text-cyan" />

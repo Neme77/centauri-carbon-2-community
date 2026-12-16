@@ -20,7 +20,7 @@
     motion: { x: 52.5, y: 264, z: 4.97, speed: 1500, speed_mode: 1, homed_axes: state.homedAxes ?? '' },
     tuning: { speed_percent: 100, flow_percent: 100, live_velocity: 0 },
     z_offset: { value: 0, reference: 0, adjustment: 0, pending: false, timed_out: false },
-    recovery: { available: false, reboot_pending: false, error: 'none' },
+    recovery: { available: state.dump?.reason === 'recovery', dump: state.dump?.reason === 'recovery', reboot_pending: false, error: 'none' },
     hardware: { camera: true, usb: true, light: 1, filament_detection: true, filament_detected: false },
     spools: { enabled: Boolean(state.spoolLibrary?.enabled), revision: state.spoolLibrary?.revision || 1, questions: [] },
     printer_report: null, printer_error: null, camera_viewer: null,
@@ -192,6 +192,10 @@
         state.dumpGeneration = (state.dumpGeneration ?? 0) + 1
         state.dumpOwner = 'preview-' + state.dumpGeneration
         return reply({ ...state.dump, owner: state.dumpOwner })
+      }
+      if (action === 'dump_filament:retry_completion' && state.dump?.reason === 'recovery') {
+        state.dump.awaiting_completion = true
+        return reply(state.dump)
       }
       if (action.startsWith('dump_filament:heartbeat:')) {
         if (state.dump?.running && action === 'dump_filament:heartbeat:' + state.dumpOwner) return reply(state.dump)

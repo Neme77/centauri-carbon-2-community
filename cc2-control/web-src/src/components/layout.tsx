@@ -127,7 +127,7 @@ const RestartPrinter = () => {
   const [busy, setBusy] = useState(false)
   const available = ok && data?.recovery?.available && !data?.recovery?.reboot_pending && !busy
   const restart = async () => {
-    if (!available || !(await ask(t('recovery.confirm'), true))) return
+    if (!available || !(await ask(t(data?.recovery?.dump ? 'recovery.dump_confirm' : 'recovery.confirm'), true))) return
     setBusy(true)
     try {
       await post('/api/recovery/reboot', 'REBOOT_AFTER_EMERGENCY')
