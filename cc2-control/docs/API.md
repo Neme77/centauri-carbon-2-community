@@ -176,6 +176,19 @@ internal `CC2_USB_` copy it was given, where the file list's delete guard allows
 names it; a queued copy goes back to `pending` with `last_result` `not_opened`. The print dialog stays
 open until the watch is decided.
 
+## Canvas load and unload readback
+
+`GET /api/canvas` reports the allowed actions and their reasons for each slot. When idle,
+an empty head and a present tray allow `load`. Once the firmware identifies the active
+channel and reports that tray as loaded, that tray allows `unload`.
+
+`unassigned_head` means the direct filament sensor detects filament while the native
+`canvas_dev.active_cid` is `-1`. This can follow a restart with filament still in the head or
+indicate filament from the external holder. The sensor alone cannot identify a Canvas slot.
+The separate recovery Load button uses a deliberate tray selection and is offered only when
+all tray statuses are known and none reports loaded. If the head contains external filament,
+clear it via the appropriate printer unload procedure before attempting ordinary Canvas Load.
+
 ## Canvas auto refill
 
 - `GET /api/canvas` adds `"auto_refill": true|false`, or `null` until the printer has reported the setting
