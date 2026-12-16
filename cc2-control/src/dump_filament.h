@@ -140,7 +140,7 @@ static const char *dump_native_gate(void) {
     return NULL;
 }
 
-static const char *dump_readback(const char *reply, size_t length, int *detected, double *temperature) {
+static const char *dump_readback(const char *reply, size_t length, int *detected) {
     ng_json json;
     if (!ng_json_parse(&json, reply, length) || ng_member(&json, 0, "error") >= 0) return "sensor";
     int status = ng_member(&json, ng_member(&json, 0, "result"), "status");
@@ -150,8 +150,9 @@ static const char *dump_readback(const char *reply, size_t length, int *detected
     if (!state || !dump_native_idle(state) ||
         !ng_number(&json, print, "machine_sub_status", &sub_status) || !cc2_stop_settled(sub_status))
         return "not_idle";
-    if (!ng_number(&json, ng_member(&json, status, "extruder"), "temperature", temperature) ||
-        *temperature < 170) return "cold";
+    double temperature;
+    if (!ng_number(&json, ng_member(&json, status, "extruder"), "temperature", &temperature) ||
+        temperature < 170) return "cold";
     int sensor = ng_member(&json, status, "filament_switch_sensor filament_sensor");
     if (!ng_bool(&json, sensor, "filament_detected", detected)) return "sensor";
     int motion = ng_member(&json, status, "gcode_move");
@@ -273,8 +274,7 @@ static void dump_tick(mqtt_client *mqtt, console_state *console) {
     int result = plates_exchange_step(&filament_dump.exchange, dump_sensor_query, &reply, &length);
     if (!result) return;
     int detected = 0;
-    double temperature = 0;
-    const char *reason = result > 0 ? dump_readback(reply, length, &detected, &temperature) : "sensor";
+    const char *reason = result > 0 ? dump_readback(reply, length, &detected) : "sensor";
     free(reply);
     if (reason) { dump_finish(reason); return; }
 
@@ -284,13 +284,10 @@ static void dump_tick(mqtt_client *mqtt, console_state *console) {
 
     int step = detected ? DUMP_STEP_MM : DUMP_EXTRA_MM;
     if (step > remaining) step = remaining;
-    mqtt_client checked = *mqtt;
-    checked.have_extruder_temp = 1;
-    checked.extruder_temp = temperature;
-    char action[24], script[160], rejection[128], escaped[240];
-    snprintf(action, sizeof(action), "extrude:%d", step);
-    if (!control_check_script(action, &checked, script, sizeof(script), rejection, sizeof(rejection))) {
-        dump_finish("not_idle");
+    char script[160], rejection[128], escaped[240];
+    /* The native query above supplies this step's idle and temperature readback. */
+    if (!control_extrusion_script(step, script, sizeof(script), rejection, sizeof(rejection))) {
+        dump_finish("rejected");
         return;
     }
     if (console_escape_json(escaped, sizeof(escaped), script) != 0) {

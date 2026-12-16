@@ -387,7 +387,8 @@ int uds_message(uds_client *c,const char *json,size_t length){
  if(lamp&&(!older||!c->have_light)&&numeric(lamp,le,"value",&lamp_value)&&
     lamp_value>=0&&lamp_value<=1){c->light=lamp_value>0;c->have_light=1;}
  char state[sizeof(c->print_state)];
- if(ps&&(!older||!c->have_print_state)&&word_read(ps,pe,"state",state,sizeof(state))){
+ int explicit_state=ps&&word_read(ps,pe,"state",state,sizeof(state));
+ if(explicit_state&&(!older||!c->have_print_state)){
   /* A print starts when an idle state turns into "printing", also with the same file name: the layer,
    * times, progress and filament use of the print before must not be shown for it. The first state seen
    * after a (re)connection only tells where the print is; resuming from "paused" starts nothing. The
@@ -406,9 +407,11 @@ int uds_message(uds_client *c,const char *json,size_t length){
    if(fields[i].field==U_MACHINE_SUB_STATUS){
     if(v!=floor(v))continue;
     unsigned long connection=c->connections+1;
+    int state_resolves_stop=explicit_state&&(!strcmp(state,"printing")||
+        !strcmp(state,"paused")||!strcmp(state,"standby"));
     if(v==CC2_STATUS_STOPPING ||
-       (cc2_stop_settled(v)&&(!older||c->stop_report.status!=CC2_STATUS_STOPPING||
-                             c->stop_report.native_connection!=connection))){
+       ((cc2_stop_settled(v)||state_resolves_stop)&&
+        (!older||c->stop_report.status!=CC2_STATUS_STOPPING||c->stop_report.native_connection!=connection))){
      cc2_note_stop_report(&c->stop_report,v,received);
      c->stop_report.native_connection=connection;
      c->stop_report_older=older;
@@ -472,6 +475,9 @@ int uds_fresh(const uds_client *c){return c->fd>=0&&c->ready&&elapsed(now_mono()
 int uds_value(const uds_client *c,enum uds_field field,double *out){
  if(!uds_fresh(c)||field<0||field>=U_FIELDS||!(c->present&(UINT32_C(1)<<field)))return 0;
  *out=c->values[field];return 1;
+}
+const char *uds_recent_print_state(const uds_client *c){
+ return c->fd>=0&&c->have_print_state&&elapsed(now_mono(),c->print_state_at)<=5?c->print_state:NULL;
 }
 const char *uds_print_state(const uds_client *c){return uds_fresh(c)&&c->have_print_state?c->print_state:NULL;}
 const char *uds_mesh_profile(const uds_client *c){return uds_fresh(c)&&c->have_mesh_profile?c->mesh_profile:NULL;}

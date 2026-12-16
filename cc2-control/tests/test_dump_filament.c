@@ -93,6 +93,9 @@ static void start(int sensor_clear_after) {
 static void finish(const char *reason, int pushed) {
     for (int i = 0; i < 100 && filament_dump.running; i++) dump_tick(&machine, &console);
     assert(!filament_dump.running);
+    if(strcmp(filament_dump.reason,reason))
+        fprintf(stderr,"Dump stopped with %s after %d mm, expected %s after %d mm\n",
+                filament_dump.reason,filament_dump.pushed,reason,pushed);
     assert(strcmp(filament_dump.reason, reason) == 0);
     assert(filament_dump.pushed == pushed);
 }
@@ -417,18 +420,21 @@ static void dump_recovery_active_job(int listener) {
     const char *path = "/api/recovery/reboot", *confirmation = "REBOOT_AFTER_EMERGENCY";
     machine.machine_status = 2;
     machine.print_enabled = 1;
-    machine.last_message = time(NULL);
+    machine.job_status_active = machine.job_state_active = 1;
+    machine.job_status_at = machine.job_state_at = machine.last_message = time(NULL);
     strcpy(machine.print_state, "printing");
     request_action(path, confirmation, "409 Conflict");
     action("system:heaters_off", "409 Conflict");
     assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
 
     machine.machine_status = 1;
+    machine.job_status_active = 0;
     strcpy(machine.print_state, "paused");
     action("system:heaters_off", "409 Conflict");
     request_action(path, confirmation, "409 Conflict");
 
     machine.last_message -= 16;
+    machine.job_state_at -= 16;
     request_action(path, confirmation, "202 Accepted");
     reboot_launcher = failed_reboot;
     unsigned before = reboot_calls;
@@ -440,6 +446,8 @@ static void dump_recovery_active_job(int listener) {
     machine.last_message = time(NULL);
     request_action(path, confirmation, "202 Accepted");
     machine.machine_status = 2;
+    machine.job_status_active = machine.job_state_active = 1;
+    machine.job_status_at = machine.job_state_at = time(NULL);
     strcpy(machine.print_state, "printing");
     reboot_due = 0;
     recovery_tick();
@@ -493,6 +501,8 @@ static void motion_status_fixture(int pair[2]) {
     machine.connected = machine.registered = machine.have_machine_status = 1;
     machine.machine_status = 2;
     machine.last_message = time(NULL);
+    machine.motion_status_at = machine.motion_temperature_at = machine.last_message;
+    machine.snapshot_len = 1;
     machine.have_extruder_temp = machine.have_position = 1;
     machine.extruder_temp = 190;
     strcpy(machine.homed_axes, "xyz");
@@ -566,6 +576,10 @@ static void mqtt_token_budget(void) {
     int pair[2], native[2];
     motion_status_fixture(pair);
     begin_motion_readback(native);
+    machine.machine_status = 1;
+    char script[700], reason[256];
+    assert(control_build_script("extrude:5", &machine, script, sizeof(script), reason, sizeof(reason)));
+    assert(control_build_script("zoffset:adjust:0.01", &machine, script, sizeof(script), reason, sizeof(reason)));
     machine.last_message -= 5;
     time_t before = machine.last_message;
     char frame[1500] = "{\"machine_status\":{\"status\":1,\"sub_status\":2503},\"values\":[";
@@ -577,7 +591,7 @@ static void mqtt_token_budget(void) {
     strcpy(frame + used, "]}");
     publish_test_status(pair[1], "elegoo/test/api_status", frame);
     action("extrude:5", "409 Conflict");
-    assert(machine.machine_status == 2 && machine.last_message == before && !machine.have_sub_status);
+    assert(machine.machine_status == 1 && machine.last_message == before && !machine.have_sub_status);
     machine.stop_report.status = 2503;
     memcpy(strstr(frame, "2503"), "2504", 4);
     strcpy(frame + used, "],\"canvas_info\":{\"canvas_list\":[]}}");
@@ -586,6 +600,209 @@ static void mqtt_token_budget(void) {
     action("extrude:5", "409 Conflict");
     action("zoffset:adjust:0.01", "409 Conflict");
     assert(mqtt_stopping(&machine) && machine.last_message == before);
+    publish_test_status(pair[1], "elegoo/test/api_status", "{\"extruder\":{\"temperature\":190}}");
+    publish_test_status(pair[1], "elegoo/test/control/api_response", "{\"type\":\"PONG\"}");
+    action("extrude:5", "409 Conflict");
+    action("zoffset:adjust:0.01", "409 Conflict");
+    publish_test_status(pair[1], "elegoo/test/api_status",
+                        "{\"machine_status\":{\"status\":1,\"sub_status\":0}}");
+    assert(control_build_script("extrude:5", &machine, script, sizeof(script), reason, sizeof(reason)));
+    close(native[1]);
+    uds_close(&telemetry);
+    close(pair[1]);
+    mqtt_close(&machine);
+}
+
+static void mqtt_foreign_reconnect(void) {
+    const char *own = "elegoo/test/control/api_response";
+    const char idle[] = "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1,\"sub_status\":0},"
+        "\"print_status\":{\"state\":\"standby\"},\"extruder\":{\"temperature\":190}}}";
+    int pair[2], native[2];
+    motion_status_fixture(pair);
+    publish_test_status(pair[1], own, idle);
+    begin_motion_readback(native);
+    char script[700], reason[256];
+    assert(control_build_script("extrude:5", &machine, script, sizeof(script), reason, sizeof(reason)));
+    close(pair[1]);
+    mqtt_close(&machine);
+    assert(!socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0, pair));
+    machine.fd = pair[0];
+    machine.connected = 1;
+    publish_test_status(pair[1], "elegoo/test/another-client/api_response",
+        "{\"method\":1002,\"id\":1002,\"result\":{\"error_code\":0,\"machine_status\":{\"status\":2},"
+        "\"print_status\":{\"state\":\"printing\"},\"extruder\":{\"temperature\":205}}}");
+    publish_test_status(pair[1], "elegoo/test/control/register_response",
+        "{\"client_id\":\"control\",\"error\":\"ok\"}");
+    assert(machine.registered && !machine.snapshot_len);
+    mqtt_tick(&machine);
+    char request[2048];
+    int n = recv(pair[1], request, sizeof(request), MSG_DONTWAIT);
+    assert(n > 0 && memmem(request, (size_t)n, "\"method\":1002", strlen("\"method\":1002")));
+    action("extrude:5", "409 Conflict");
+    publish_test_status(pair[1], own, idle);
+    const char printing[] = "{\"method\":\"cc2_status\",\"params\":{\"eventtime\":2,\"status\":{"
+        "\"print_stats\":{\"state\":\"printing\"}}}}";
+    assert(uds_message(&telemetry, printing, sizeof(printing) - 1));
+    action("extrude:5", "409 Conflict");
+    action("move:X:1", "409 Conflict");
+    action("home:ALL", "409 Conflict");
+    close(native[1]);
+    uds_close(&telemetry);
+    close(pair[1]);
+    mqtt_close(&machine);
+}
+
+static void mqtt_legacy_filename(void) {
+    const char *topic = "elegoo/test/api_status";
+    const char *frames[] = {
+        "{\"method\":6000,\"result\":{\"machine_status\":{\"status\":2,\"sub_status\":0},"
+        "\"print_status\":{\"state\":\"printing\",\"filename\":\"caf\xe9.gcode\"}}}",
+        "{\"method\":6000,\"result\":{\"machine_status\":{\"status\":2,\"sub_status\":0},"
+        "\"print_status\":{\"state\":\"printing\",\"filename\":\"foo\tbar.gcode\"}}}",
+        "{\"machine_status\":{\"status\":2,\"sub_status\":0},"
+        "\"print_status\":{\"state\":\"printing\",\"filename\":\"caf\xe9.gcode\"}}",
+        "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":2,\"sub_status\":0},"
+        "\"print_status\":{\"state\":\"printing\",\"filename\":\"caf\xe9.gcode\"}}}",
+    };
+    for (size_t i=0;i<sizeof(frames)/sizeof(*frames);i++) {
+        int pair[2], native[2];
+        motion_status_fixture(pair);
+        begin_motion_readback(native);
+        machine.machine_status = 1;
+        char script[700], reason[256];
+        assert(control_build_script("extrude:5", &machine, script, sizeof(script), reason, sizeof(reason)));
+        publish_test_status(pair[1],i==3?"elegoo/test/control/api_response":topic,frames[i]);
+        action("extrude:5", "409 Conflict");
+        action("move:X:1", "409 Conflict");
+        action("home:ALL", "409 Conflict");
+        assert(machine.machine_status == 2 && !strcmp(machine.print_state, "printing"));
+        assert(!strcmp(machine.filename, i==1?"foo\tbar.gcode":"caf\xc3\xa9.gcode"));
+        if(i==3){
+            ng_json json;
+            assert(ng_json_parse(&json,machine.snapshot,machine.snapshot_len));
+        }
+        close(native[1]);
+        uds_close(&telemetry);
+        close(pair[1]);
+        mqtt_close(&machine);
+    }
+}
+
+static void dump_recovery_startup_job(void) {
+    char marker_dir[]="/tmp/cc2-recovery-startup.XXXXXX";
+    assert(mkdtemp(marker_dir));
+    snprintf(dump_marker_path,sizeof(dump_marker_path),"%s/motion",marker_dir);
+    assert(dump_arm_motion());
+    filament_dump.motion_armed=0;
+    dump_restore();
+    assert(dump_recovery_required&&!atomic_load(&console.emergency_sent));
+    const char *path = "/api/recovery/reboot", *confirmation = "REBOOT_AFTER_EMERGENCY";
+    const char native_print[] = "{\"method\":\"cc2_status\",\"params\":{\"eventtime\":2,"
+        "\"status\":{\"print_stats\":{\"state\":\"printing\"}}}}\003";
+    unsigned calls = reboot_calls;
+    reboot_launcher = failed_reboot;
+    for (int direct=0;direct<2;direct++) {
+        int pair[2], native[2];
+        motion_status_fixture(pair);
+        machine.machine_status = 1;
+        machine.registered = 0;
+        request_action(path, confirmation, "202 Accepted");
+        if (direct) {
+            assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, native));
+            uds_init(&telemetry);
+            telemetry.fd = native[0];
+            native_reply(native[1],native_print);
+            assert(uds_process(&telemetry)==1);
+            assert(!telemetry.ready);
+        } else {
+            publish_test_status(pair[1], "elegoo/test/api_status",
+                "{\"method\":6000,\"result\":{\"machine_status\":{\"status\":2},\"print_status\":{\"state\":\"printing\"}}}");
+            assert(!machine.registered);
+        }
+        reboot_due = recovery_clock();
+        recovery_tick();
+        assert(reboot_calls == calls && !reboot_pending && !strcmp(reboot_error, "printer_busy"));
+        action("system:heaters_off", "409 Conflict");
+        request_action(path, confirmation, "409 Conflict");
+        if (direct) {
+            close(native[1]);
+            uds_close(&telemetry);
+        }
+        close(pair[1]);
+        mqtt_close(&machine);
+    }
+    dump_disarm_motion();
+    dump_marker_path[0]=0;
+    assert(!rmdir(marker_dir));
+}
+
+static void dump_recovery_telemetry_backlog(void) {
+    const char *path = "/api/recovery/reboot", *confirmation = "REBOOT_AFTER_EMERGENCY";
+    int pair[2], native[2];
+    motion_status_fixture(pair);
+    begin_motion_readback(native);
+    dump_recovery_required = 1;
+    machine.machine_status = 1;
+    reboot_launcher = failed_reboot;
+    unsigned calls = reboot_calls;
+    request_action(path, confirmation, "202 Accepted");
+
+    char frame[8000];
+    for (int i=0;i<3;i++) {
+        int len=snprintf(frame,sizeof(frame),"{\"method\":\"cc2_status\",\"params\":{\"eventtime\":%d,\"status\":{%*s}}}\003",
+                         i+2,7800,"");
+        assert(len>0&&len<(int)sizeof(frame));
+        assert(write(native[1],frame,(size_t)len)==len);
+    }
+    const char print[] = "{\"method\":\"cc2_status\",\"params\":{\"eventtime\":5,"
+        "\"status\":{\"print_stats\":{\"state\":\"printing\"}}}}\003";
+    assert(write(native[1],print,sizeof(print)-1)==sizeof(print)-1);
+    assert(!uds_process(&telemetry));
+    reboot_due = recovery_clock();
+    recovery_tick();
+    assert(reboot_calls == calls && reboot_pending);
+    action("system:heaters_off", "409 Conflict");
+    assert(uds_process(&telemetry)==1);
+    recovery_tick();
+    assert(reboot_calls == calls && !reboot_pending && !strcmp(reboot_error,"printer_busy"));
+
+    close(native[1]);
+    uds_close(&telemetry);
+    begin_motion_readback(native);
+    request_action(path, confirmation, "202 Accepted");
+    assert(write(native[1],"{",1)==1 && !uds_process(&telemetry));
+    reboot_due = recovery_clock()-10;
+    recovery_tick();
+    assert(reboot_calls == calls && !reboot_pending && !strcmp(reboot_error,"printer_busy"));
+    action("system:heaters_off", "409 Conflict");
+    close(native[1]);
+    uds_close(&telemetry);
+    close(pair[1]);
+    mqtt_close(&machine);
+    dump_recovery_required = 0;
+}
+
+static void stop_latch_new_job(void) {
+    int pair[2], native[2];
+    const char *topic="elegoo/test/api_status";
+    motion_status_fixture(pair);
+    begin_motion_readback(native);
+    publish_test_status(pair[1],topic,"{\"machine_status\":{\"status\":1,\"sub_status\":2503}}");
+    assert(mqtt_stopping(&machine));
+    publish_test_status(pair[1],topic,"{\"machine_status\":{\"status\":2,\"sub_status\":1220}}");
+    char script[700], reason[256];
+    assert(control_build_script("print:pause",&machine,script,sizeof(script),reason,sizeof(reason)));
+    assert(!strcmp(script,"PAUSE"));
+    assert(control_build_script("print:cancel",&machine,script,sizeof(script),reason,sizeof(reason)));
+    assert(!strcmp(script,"CANCEL_PRINT")&&!mqtt_stopping(&machine));
+
+    publish_test_status(pair[1],topic,"{\"machine_status\":{\"status\":1,\"sub_status\":2503}}");
+    const char printing[]="{\"method\":\"cc2_status\",\"params\":{\"eventtime\":2,\"status\":{"
+        "\"print_stats\":{\"state\":\"printing\",\"machine_sub_status\":1220}}}}";
+    assert(uds_message(&telemetry,printing,sizeof(printing)-1));
+    uds_motion_light(&telemetry,&machine);
+    assert(!mqtt_stopping(&machine));
+    action("extrude:5","409 Conflict");
     close(native[1]);
     uds_close(&telemetry);
     close(pair[1]);
@@ -598,6 +815,26 @@ int main(int argc, char **argv) {
     assert(!pthread_mutex_init(&console.lock, NULL));
     if (argc > 1 && !strcmp(argv[1], "mqtt-machine-status-envelopes")) {
         mqtt_machine_status_envelopes();
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "mqtt-foreign-reconnect")) {
+        mqtt_foreign_reconnect();
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "mqtt-legacy-filename")) {
+        mqtt_legacy_filename();
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "dump-recovery-startup-job")) {
+        dump_recovery_startup_job();
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "dump-recovery-telemetry-backlog")) {
+        dump_recovery_telemetry_backlog();
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "stop-latch-new-job")) {
+        stop_latch_new_job();
         return 0;
     }
     if (argc > 1 && !strcmp(argv[1], "mqtt-token-budget")) {
@@ -619,9 +856,7 @@ int main(int argc, char **argv) {
         close(listener);
         unlink(native_socket);
         rmdir(native_dir);
-        mqtt_machine_status_envelopes();
-    mqtt_token_budget();
-    pthread_mutex_destroy(&console.lock);
+        pthread_mutex_destroy(&console.lock);
         return 0;
     }
     plates_uds = exchange;
@@ -683,6 +918,11 @@ int main(int argc, char **argv) {
     rmdir(native_dir);
     mqtt_machine_status_envelopes();
     mqtt_token_budget();
+    mqtt_foreign_reconnect();
+    mqtt_legacy_filename();
+    dump_recovery_startup_job();
+    dump_recovery_telemetry_backlog();
+    stop_latch_new_job();
     pthread_mutex_destroy(&console.lock);
     puts("PASS: filament dump readback, cap, gates, rejection and cancel");
 }

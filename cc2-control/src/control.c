@@ -509,7 +509,7 @@ int control_screws_tick(const mqtt_client *m,int console_completed,int console_s
  * target afterwards. Always append an explicit restore so manual homing
  * cannot leave the hotend heating indefinitely. */
 static double homing_extruder_restore_target(const mqtt_client *m){
-    if(m->have_extruder_target&&m->extruder_target>=0.0&&m->extruder_target<=CC2_NOZZLE_TARGET_MAX)
+    if(mqtt_recent(m->motion_target_at,time(NULL))&&m->have_extruder_target&&m->extruder_target>=0.0&&m->extruder_target<=CC2_NOZZLE_TARGET_MAX)
         return m->extruder_target;
     return 0.0;
 }
@@ -517,6 +517,15 @@ static double homing_extruder_restore_target(const mqtt_client *m){
 /* With `dry` the script is built and every check runs, but nothing changes: no session starts or ends and no job is
  * noted (control_check_script). */
 static int build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap,int dry);
+int control_extrusion_script(double distance,char *script,size_t cap,char *reason,size_t reason_cap){
+    if(!isfinite(distance)||fabs(distance)<0.1||fabs(distance)>25.0)
+        return reject(reason,reason_cap,"Extrusion must be between -25 and 25 mm");
+    int length=snprintf(script,cap,"SAVE_GCODE_STATE NAME=CC2_CONTROL_EXTRUDE\nM83\nG1 E%.2f F%d\n"
+        "RESTORE_GCODE_STATE NAME=CC2_CONTROL_EXTRUDE",distance,distance<0?600:300);
+    if(length<0||(size_t)length>=cap)return reject(reason,reason_cap,"Extrusion script exceeds capacity");
+    return 1;
+}
+
 int control_build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap){
     return build_script(action,m,script,cap,reason,reason_cap,0);
 }
@@ -527,6 +536,13 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     char kind[32],a[32],b[32],colour[16]; double value,value2;
     int slot,min_temp,max_temp;
     screws_built_direct=0;
+    int manual_idle=!strncmp(action,"extrude:",8)||!strncmp(action,"home:",5)||!strncmp(action,"move:",5);
+    int live_z=!strncmp(action,"zoffset:",8);
+    if(manual_idle&&(m->native_job_active||
+                     (m->job_state_active&&mqtt_recent(m->job_state_at,time(NULL)))))
+        return reject(reason,reason_cap,"Printer is printing or paused");
+    if((manual_idle||live_z)&&!mqtt_motion_fresh(m))
+        return reject(reason,reason_cap,"Fresh printer motion telemetry is unavailable");
     if(!strncmp(action,"grille:",7)){
         time_t now=time(NULL);
         if(strcmp(action,"grille:open")&&strcmp(action,"grille:close"))
@@ -848,6 +864,8 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         if(strlen(a)!=1||!strchr("XYZxyz",a[0]))return reject(reason,reason_cap,"Unknown axis");
         char axis=(a[0]>='a'&&a[0]<='z')?(char)(a[0]-32):a[0];
         if(!strchr(m->homed_axes,(char)(axis+32)))return reject(reason,reason_cap,"Axis must be homed first");
+        if(!mqtt_recent(m->motion_position_at[axis-'X'],time(NULL)))
+            return reject(reason,reason_cap,"Current position is not available");
         double current=axis=='X'?m->x:(axis=='Y'?m->y:m->z),target=current+value;
         double max=axis=='Y'?266.0:256.0,min=axis=='Z'?-2.0:0.0;
         if(!isfinite(value)||fabs(value)<0.001||fabs(value)>(axis=='Z'?10.0:50.0)||target<min||target>max)
@@ -982,10 +1000,8 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         if(!strcmp(m->print_state,"paused"))return reject(reason,reason_cap,"Printer is paused");
         if(printing(m))return reject(reason,reason_cap,"Manual extrusion is blocked while printing");
         if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Manual extrusion requires the printer to be idle");
-        if(!m->have_extruder_temp||m->extruder_temp<170.0)return reject(reason,reason_cap,"Nozzle must be at least 170 C");
-        if(!isfinite(value)||fabs(value)<0.1||fabs(value)>25.0)return reject(reason,reason_cap,"Extrusion must be between -25 and 25 mm");
-        snprintf(script,cap,"SAVE_GCODE_STATE NAME=CC2_CONTROL_EXTRUDE\nM83\nG1 E%.2f F%d\nRESTORE_GCODE_STATE NAME=CC2_CONTROL_EXTRUDE",value,value<0?600:300);
-        return 1;
+        if(!mqtt_recent(m->motion_temperature_at,time(NULL))||!m->have_extruder_temp||m->extruder_temp<170.0)return reject(reason,reason_cap,"Nozzle must be at least 170 C");
+        return control_extrusion_script(value,script,cap,reason,reason_cap);
     }
     /* X/Y TMC2209 chopper mode, both steppers together (CoreXY). The native
      * SET_TMC_FIELD treats VALUE=0 as "not given" (error 803), so the zero
@@ -1091,9 +1107,10 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         return 1;
     }
     if(sscanf(action,"print:%31s",b)==1){
-        if(strcmp(b,"pause")==0){if(!printing(m))return reject(reason,reason_cap,"No print is active");snprintf(script,cap,"PAUSE");return 1;}
+        int active=printing(m)||m->native_job_active;
+        if(strcmp(b,"pause")==0){if(!active)return reject(reason,reason_cap,"No print is active");snprintf(script,cap,"PAUSE");return 1;}
         if(strcmp(b,"resume")==0){snprintf(script,cap,"RESUME");return 1;}
-        if(strcmp(b,"cancel")==0){if(!printing(m))return reject(reason,reason_cap,"No print is active");snprintf(script,cap,"CANCEL_PRINT");return 1;}
+        if(strcmp(b,"cancel")==0){if(!active)return reject(reason,reason_cap,"No print is active");snprintf(script,cap,"CANCEL_PRINT");return 1;}
     }
     return reject(reason,reason_cap,"Unknown or unsupported control action");
 }

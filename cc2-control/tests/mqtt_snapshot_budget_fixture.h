@@ -37,7 +37,7 @@ static void canvas(void){
 }
 static void snapshot(void){
     incoming("elegoo/TEST/test-client/api_response",
-             "{\"method\":1002,\"result\":{\"machine_status\":1}}");
+             "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1}}}");
     assert(c.snapshot_len&&c.info_responses);
 }
 /* Decode actual outgoing MQTT frames, not just internal attempt counters. */

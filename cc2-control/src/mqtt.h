@@ -16,12 +16,16 @@ typedef struct {
 
 typedef struct {
     int fd;
-    unsigned char input[16384];
+    unsigned char input[16384+1]; /* One terminator for bounded text readers. */
     size_t input_len;
     size_t discard_remaining;
     unsigned long oversized_packets, oversized_snapshots;
     time_t last_connect_attempt;
     time_t last_message;
+    time_t motion_status_at, motion_temperature_at, motion_target_at;
+    time_t motion_position_at[3];
+    time_t job_status_at, job_state_at;
+    int job_status_active, job_state_active, native_job_active;
     time_t last_ping;
     time_t last_app_ping; /* CC2 application-level heartbeat, separate from MQTT PINGREQ */
     time_t app_ping_pending_since;
@@ -156,9 +160,7 @@ static inline int cc2_report_after(struct timespec a, struct timespec b) {
     return a.tv_sec > b.tv_sec || (a.tv_sec == b.tv_sec && a.tv_nsec > b.tv_nsec);
 }
 static inline void cc2_note_stop_report(cc2_stop_report *report, double status, struct timespec received) {
-    /* Only an explicit stop or terminal report changes the latch. */
-    if (status == CC2_STATUS_STOPPING || cc2_stop_settled(status))
-        *report = (cc2_stop_report){.received = received, .status = (int)status};
+    *report = (cc2_stop_report){.received = received, .status = (int)status};
 }
 static inline int mqtt_stopping(const mqtt_client *m) {
     return m->stop_report.status == CC2_STATUS_STOPPING;
@@ -169,5 +171,12 @@ static inline int mqtt_effective_sub_status(const mqtt_client *m) {
 }
 static inline int mqtt_effective_status(const mqtt_client *m) {
     return mqtt_stopping(m) ? CC2_STATUS_STOPPING : m->machine_status;
+}
+static inline int mqtt_recent(time_t received, time_t now) {
+    return received > 0 && now >= received && now - received <= 15;
+}
+static inline int mqtt_motion_fresh(const mqtt_client *m) {
+    return m->connected && m->registered && m->snapshot_len && !m->input_len &&
+           !m->large && !m->discard_remaining && mqtt_recent(m->motion_status_at,time(NULL));
 }
 #endif

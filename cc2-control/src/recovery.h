@@ -31,15 +31,37 @@ static int recovery_print_state_active(const char *state) {
     return state && (!strcmp(state,"printing") || !strcmp(state,"paused"));
 }
 
+static int native_job_active(void) {
+    return recovery_print_state_active(uds_recent_print_state(&telemetry)) ||
+           recovery_print_state_active(uds_print_state(&telemetry));
+}
+
 static int dump_recovery_job_active(const mqtt_client *mqtt, const console_state *console) {
     if (console && atomic_load(&console->emergency_sent)) return 0;
-    if (recovery_print_state_active(uds_print_state(&telemetry))) return 1;
+    if (native_job_active()) return 1;
     time_t now=time(NULL);
-    return mqtt && mqtt->connected && mqtt->registered && mqtt->last_message>0 &&
-        now>=mqtt->last_message && now-mqtt->last_message<=15 &&
-        ((mqtt->have_machine_status && mqtt->machine_status==2) ||
-         recovery_print_state_active(mqtt->print_state));
+    return mqtt && ((mqtt->job_status_active && mqtt_recent(mqtt->job_status_at,now)) ||
+                    (mqtt->job_state_active && mqtt_recent(mqtt->job_state_at,now)));
 }
+
+static int telemetry_socket_pending(int fd) {
+    if(fd<0)return 0;
+    char byte;
+    ssize_t count=recv(fd,&byte,1,MSG_DONTWAIT|MSG_PEEK);
+    return count>0||(count<0&&errno==EINTR);
+}
+
+static int telemetry_backlogged(const mqtt_client *mqtt) {
+    return telemetry.used||telemetry_socket_pending(telemetry.fd)||
+        (mqtt&&(mqtt->input_len||mqtt->large||mqtt->discard_remaining||
+                (mqtt->connected&&telemetry_socket_pending(mqtt->fd))));
+}
+
+static int dump_recovery_backlogged(const mqtt_client *mqtt, const console_state *console) {
+    return !(console&&atomic_load(&console->emergency_sent))&&telemetry_backlogged(mqtt);
+}
+
+enum { DUMP_REBOOT_BACKLOG_SECONDS=5 };
 
 static time_t recovery_clock(void) {
     struct timespec now;
@@ -51,8 +73,10 @@ static void recovery_tick(void) {
     if (!reboot_pending) return;
     if (!reboot_launched && recovery_clock() >= reboot_due) {
         int active_job = dump_reboot_mqtt && dump_recovery_job_active(dump_reboot_mqtt,recovery_console);
+        int backlogged = dump_reboot_mqtt && dump_recovery_backlogged(dump_reboot_mqtt,recovery_console);
+        if (!active_job && backlogged && recovery_clock() < reboot_due+DUMP_REBOOT_BACKLOG_SECONDS) return;
         dump_reboot_mqtt = NULL;
-        if (active_job || (reboot_guard && !reboot_guard())) {
+        if (active_job || backlogged || (reboot_guard && !reboot_guard())) {
             reboot_guard = NULL; reboot_pending = 0; reboot_error = "printer_busy";
             return;
         }

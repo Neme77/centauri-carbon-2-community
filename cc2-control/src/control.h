@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include "mqtt.h"
 
+int control_extrusion_script(double distance, char *script, size_t cap, char *reason, size_t reason_cap);
 int control_build_script(const char *action, const mqtt_client *mqtt,
                          char *script, size_t script_cap,
                          char *reason, size_t reason_cap);

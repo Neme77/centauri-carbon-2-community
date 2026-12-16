@@ -6102,7 +6102,13 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
         }
         free(reply);
     }
+    if ((!strncmp(action,"extrude:",8)||!strncmp(action,"home:",5)||
+         !strncmp(action,"move:",5)||z_action)&&telemetry_backlogged(mqtt)) {
+        control_reject(fd,409,"Printer telemetry is still being read");
+        return;
+    }
     control_screws_after_mesh(screws_measure_action(action)?screws_after_mesh_bed(console):-1);
+    mqtt->native_job_active=native_job_active();
     int built=control_build_script(action,mqtt,script,sizeof(script),reason,sizeof(reason));
     int after_mesh=built&&control_screws_built_direct();
     control_screws_after_mesh(-1);
@@ -6487,6 +6493,8 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         !memcmp(body, "system:heaters_off", body_len)) {
         if (dump_recovery_job_active(mqtt, console))
             control_reject(fd, 409, "Printer is printing or paused");
+        else if (dump_recovery_backlogged(mqtt, console))
+            control_reject(fd, 409, "Printer telemetry is still being read");
         else
             dump_recovery_heaters_off(fd, console);
         return 0;

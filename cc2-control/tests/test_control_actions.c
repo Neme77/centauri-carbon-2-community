@@ -18,6 +18,9 @@ static void test_non_finite_numbers_refused(void){
     memset(&m,0,sizeof(m));
     m.have_machine_status=1; m.machine_status=1;
     m.connected=m.registered=1; m.last_message=time(NULL);
+    m.snapshot_len=1;
+    m.motion_status_at=m.motion_temperature_at=m.last_message;
+    for(int i=0;i<3;i++)m.motion_position_at[i]=m.last_message;
     m.have_position=1; m.x=m.y=m.z=10.0; strcpy(m.homed_axes,"xyz");
     m.have_extruder_temp=1; m.extruder_temp=200.0;
     const char *refused[]={
@@ -105,6 +108,8 @@ int main(void){
     memset(&mqtt,0,sizeof(mqtt));
     mqtt.have_machine_status=1; mqtt.machine_status=1;
     mqtt.connected=mqtt.registered=1; mqtt.last_message=time(NULL);
+    mqtt.snapshot_len=1;
+    mqtt.motion_status_at=mqtt.motion_temperature_at=mqtt.last_message;
     expect(control_build_script("canvas:reset-all",&mqtt,script,sizeof(script),reason,sizeof(reason)),"Canvas reset accepted idle");
     expect(strlen(script)<CONSOLE_COMMAND_MAX,"Canvas reset fits console transport without truncation");
     for(int i=0;i<4;i++){
@@ -164,6 +169,7 @@ int main(void){
     mqtt.machine_status=1; mqtt.print_state[0]=0;
     expect(control_build_script("home:ALL",&mqtt,script,sizeof(script),reason,sizeof(reason))&&strcmp(script,"G28\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=0.0")==0,"home switches nozzle off when previous target is unavailable");
     mqtt.have_extruder_target=1; mqtt.extruder_target=205.0;
+    mqtt.motion_target_at=time(NULL);
     expect(control_build_script("home:X",&mqtt,script,sizeof(script),reason,sizeof(reason))&&strcmp(script,"G28 X\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=205.0")==0,"home restores previous nozzle target");
     expect(control_build_script("screws:measure",&mqtt,script,sizeof(script),reason,sizeof(reason)),"screw measurement accepted while idle");
     expect(strstr(script,"M140 S60\nG180 S3\nM190 S60")!=NULL,"screw measurement heats bed and runs stock nozzle cleaning before probing");
