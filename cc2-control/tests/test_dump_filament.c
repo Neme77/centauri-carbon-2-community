@@ -488,12 +488,13 @@ static void dump_previous_boot_marker(void) {
 static void send_test_status(int peer, const char *topic, const char *json) {
     size_t topic_len = strlen(topic), json_len = strlen(json);
     size_t remaining = 2 + topic_len + json_len;
-    unsigned char header[5] = {0x30, remaining % 128};
-    size_t used = 2;
-    if (remaining >= 128) {
-        header[1] |= 128;
-        header[used++] = remaining / 128;
-    }
+    unsigned char header[7] = {0x30};
+    size_t used = 1;
+    do {
+        unsigned char digit = remaining % 128;
+        remaining /= 128;
+        header[used++] = digit | (remaining ? 128 : 0);
+    } while (remaining);
     header[used++] = 0;
     header[used++] = topic_len;
     assert(write(peer, header, used) == (ssize_t)used);
@@ -742,10 +743,9 @@ static void mqtt_motion_snapshot_refresh(void) {
     motion_status_fixture(pair);
     begin_motion_readback(native);
     publish_test_status(pair[1],own,motion_idle_snapshot);
-    machine.motion_status_at-=16;
-    machine.motion_temperature_at-=16;
-    machine.motion_target_at-=16;
-    for(int i=0;i<3;i++)machine.motion_position_at[i]-=16;
+    machine.motion_snapshot_at-=16;
+    assert(mqtt_recent(machine.motion_status_at,time(NULL)));
+    assert(!mqtt_motion_fresh(&machine));
     publish_test_status(pair[1],status,"{\"method\":6000,\"result\":{\"extruder\":{\"temperature\":190.5}}}");
     publish_test_status(pair[1],foreign,pong);
     action("extrude:5","Refreshing printer state. Try again.");
@@ -759,6 +759,13 @@ static void mqtt_motion_snapshot_refresh(void) {
     publish_test_status(pair[1],foreign,pong);
     publish_test_status(pair[1],foreign,
         "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":2}}}");
+    char oversized_foreign[20001];
+    memset(oversized_foreign,' ',sizeof(oversized_foreign)-1);
+    oversized_foreign[sizeof(oversized_foreign)-1]=0;
+    send_test_status(pair[1],foreign,oversized_foreign);
+    assert(!mqtt_process(&machine) && machine.discard_remaining);
+    assert(!mqtt_motion_fresh(&machine));
+    while(machine.discard_remaining)assert(!mqtt_process(&machine));
     char script[700], reason[256];
     for(size_t i=0;i<sizeof(actions)/sizeof(actions[0]);i++)
         assert(control_build_script(actions[i],&machine,script,sizeof(script),reason,sizeof(reason)));
@@ -836,12 +843,20 @@ static void dump_recovery_job_delta(void) {
     dump_recovery_required=1;
     machine.job_status_at-=16;
     machine.job_state_at-=16;
+    machine.job_telemetry_at-=16;
+    assert(!mqtt_job_session_live(&machine,time(NULL)));
     publish_test_status(pair[1],"elegoo/test/api_status",
         "{\"method\":6000,\"result\":{\"machine_status\":{\"progress\":46}}}");
+    assert(mqtt_job_session_live(&machine,time(NULL)));
     assert(dump_recovery_job_active(&machine,&console));
     action("system:heaters_off","409 Conflict");
     request_action("/api/recovery/reboot","REBOOT_AFTER_EMERGENCY","409 Conflict");
+    machine.job_telemetry_at-=16;
+    assert(!mqtt_job_session_live(&machine,time(NULL)));
+    assert(dump_recovery_job_active(&machine,&console));
+    expect_snapshot_request(pair[1]);
     publish_test_status(pair[1],"elegoo/test/api_status","{\"machine_status\":");
+    assert(!machine.job_telemetry_at);
     publish_test_status(pair[1],"elegoo/test/control/api_response",
         "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1}}}");
     assert(!dump_recovery_job_active(&machine,&console));
