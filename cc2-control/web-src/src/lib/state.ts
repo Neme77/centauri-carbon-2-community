@@ -325,7 +325,7 @@ export const savePresets = (list: any[]) =>
 
 // Camera and Moonraker live on other ports of the same host.
 const CAMERA_URL_KEY = 'cc2-camera-url'
-const defaultCameraUrl = () => (location.protocol === 'https:' ? '/camera/' : `http://${location.hostname}:8080/`)
+const defaultCameraUrl = () => (location.protocol === 'http:' ? `http://${location.hostname}:8080/` : '/camera/')
 
 function parseCameraUrl(value: string): URL | null {
   try {
