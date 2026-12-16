@@ -18,13 +18,14 @@ try {
   const complete = success =>
     page.evaluate(ok => Object.assign(window.__CC2_PREVIEW.consoleJob, { busy: false, completed: true, success: ok }), success)
 
-  await card.getByRole('status').getByText('Unreadable preferences were reset. The original file was kept on the printer.').waitFor()
+  await card.getByRole('status').getByText('Some preferences could not be loaded. The original file was kept on the printer.').waitFor()
   await card.getByRole('button', { name: 'Add button' }).click()
   await input.fill('Temperatures')
   await gcode.fill('M105')
   await card.getByRole('button', { name: 'Save button' }).click()
   const saved = card.getByRole('button', { name: 'Temperatures', exact: true })
   await saved.waitFor()
+  assert.equal(await card.getByText('Some preferences could not be loaded. The original file was kept on the printer.').count(), 0)
   assert(await saved.isDisabled())
 
   await card.getByRole('button', { name: 'Edit button' }).click()

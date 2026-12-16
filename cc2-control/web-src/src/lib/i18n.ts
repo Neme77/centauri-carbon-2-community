@@ -70,6 +70,7 @@ export async function savePrinterName(name: string) {
     headers: { 'Content-Type': 'application/json', 'X-CC2-Request': '1' },
     body: JSON.stringify({ printer_name: name }),
   })
+  preferencesRecovery.set({ recovered: false })
   printerName.set({ name })
 }
 export async function setPersistentCamera(persistent: boolean) {
@@ -78,6 +79,7 @@ export async function setPersistentCamera(persistent: boolean) {
     headers: { 'Content-Type': 'application/json', 'X-CC2-Request': '1' },
     body: JSON.stringify({ camera_persistent: persistent }),
   })
+  preferencesRecovery.set({ recovered: false })
   cameraPreferences.set({ persistent })
 }
 
@@ -144,10 +146,12 @@ function persist(prefs: { language?: string; theme?: string }) {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(prefs),
-  }).catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error)
-    notify(tpl('dashboard.save_failed_error', { error: message }), 'error')
   })
+    .then(() => preferencesRecovery.set({ recovered: false }))
+    .catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error)
+      notify(tpl('dashboard.save_failed_error', { error: message }), 'error')
+    })
 }
 
 export async function setLanguage(code: string, save = false) {

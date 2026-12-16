@@ -546,7 +546,7 @@
   "settings.service_configuration_for_local": "Configuration du service pour les intégrations locales",
   "settings.test_endpoint": "Tester le point d’accès",
   "settings.test_orca": "Tester Orca",
-  "settings.preferences_recovered": "Les préférences illisibles ont été réinitialisées. Le fichier original a été conservé sur l’imprimante.",
+  "settings.preferences_recovered": "Certaines préférences n’ont pas pu être chargées. Le fichier d’origine a été conservé sur l’imprimante.",
   "settings.theme": "Thème",
   "settings.verification_failed_error": "Échec de la vérification : {error}",
   "settings.verify": "Vérifier",

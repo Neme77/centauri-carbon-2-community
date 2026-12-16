@@ -57,25 +57,67 @@ static int preferences_recovered(void) {
     return preferences_corrupt_path(path,sizeof(path)) && !lstat(path,&st) && S_ISREG(st.st_mode);
 }
 
-static int preferences_quarantine(void) {
+static int preferences_archive_name(char *path, size_t cap) {
+    int length = snprintf(path,cap,"%s.corrupt.XXXXXX",ui_preferences_path);
+    if (length < 0 || (size_t)length >= cap) return -1;
+    return mkstemp(path);
+}
+
+static void preferences_recovery_saved(void) {
+    if (!preferences_recovered()) return;
+    char current[PATH_MAX_LOCAL], archive[PATH_MAX_LOCAL];
+    if (!preferences_corrupt_path(current,sizeof(current))) return;
+    int fd = preferences_archive_name(archive,sizeof(archive));
+    if (fd < 0) return;
+    if (close(fd) || rename(current,archive)) unlink(archive);
+    else plates_sync_directory(archive);
+}
+
+static int preferences_quarantine(const char *repaired) {
     char path[PATH_MAX_LOCAL];
     struct stat st;
     if (lstat(ui_preferences_path,&st) || !S_ISREG(st.st_mode) ||
         st.st_uid != geteuid() || st.st_nlink != 1 ||
         !preferences_corrupt_path(path,sizeof(path))) return 0;
     int fd = open(path,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
-    if (fd < 0 && errno == EEXIST) {
-        int length = snprintf(path,sizeof(path),"%s.corrupt.XXXXXX",ui_preferences_path);
-        if (length < 0 || (size_t)length >= sizeof(path)) return 0;
-        fd = mkstemp(path);
-    }
+    if (fd < 0 && errno == EEXIST) fd = preferences_archive_name(path,sizeof(path));
     if (fd < 0) return 0;
-    if (close(fd) || rename(ui_preferences_path,path)) {
+    if (close(fd) || (repaired ?
+        plates_replace_file(ui_preferences_path,path,repaired,strlen(repaired),0600) :
+        rename(ui_preferences_path,path))) {
         unlink(path);
         return 0;
     }
+    if (!repaired) plates_sync_directory(path);
     printer_name_load();
     return 1;
+}
+
+/* Walk the validated source in token order to preserve the other members,
+ * including when the bad member uses an escaped key. */
+static int preferences_drop_custom(char *file, size_t length) {
+    ng_json json;
+    if (!ng_json_parse(&json,file,length)) return 0;
+    int custom = ng_member(&json,0,"custom_buttons");
+    if (custom < 0) return 0;
+    const char *end = file+length, *p = json_skip_space(file,end)+1, *previous = NULL;
+    for (int i=1;i<json.v[0].next;i=json.v[i+1].next) {
+        const char *key = json_skip_space(p,end);
+        const char *value = json_skip_space(json_string_end(key,end),end)+1;
+        p = json_skip_space(value,end);
+        if (*p=='{' || *p=='[') p=json_container_end(p,end);
+        else if (*p=='"') p=json_string_end(p,end);
+        else while (*p!=',' && *p!='}') p++;
+        p=json_skip_space(p,end);
+        if (i+1==custom) {
+            const char *from = previous ? previous : key;
+            if (!previous && *p==',') p++;
+            memmove(file+(from-file),p,(size_t)(end-p)+1);
+            return 1;
+        }
+        previous=p++;
+    }
+    return 0;
 }
 
 static char *custom_buttons_load(void) {
@@ -90,10 +132,14 @@ static char *custom_buttons_load(void) {
         size_t size;
         int valid = custom_buttons_extract(file,length,&list,&size);
         char *copy = valid ? (list ? strndup(list,size) : strdup("[]")) : NULL;
+        if (!valid) {
+            const char *repaired = preferences_drop_custom(file,length) ? file : NULL;
+            if (preferences_quarantine(repaired)) copy = strdup("[]");
+        }
         free(file);
-        if (valid) return copy;
+        return copy;
     }
-    return preferences_quarantine() ? strdup("[]") : NULL;
+    return preferences_quarantine(NULL) ? strdup("[]") : NULL;
 }
 
 /* Insert the custom list into a canonical preferences document, or replace just
@@ -124,6 +170,7 @@ static int preferences_write_custom(const char *prefs, const char *list) {
     if (!merged) return 0;
     int ok = plates_replace_file(ui_preferences_path, NULL, merged, strlen(merged), 0600) == 0;
     free(merged);
+    if (ok) preferences_recovery_saved();
     return ok;
 }
 

@@ -546,7 +546,7 @@
   "settings.service_configuration_for_local": "Szolgáltatásbeállítások helyi integrációkhoz",
   "settings.test_endpoint": "Végpont tesztelése",
   "settings.test_orca": "Orca tesztelése",
-  "settings.preferences_recovered": "Az olvashatatlan beállítások visszaálltak az alapértékekre. Az eredeti fájl megmaradt a nyomtatón.",
+  "settings.preferences_recovered": "Egyes beállításokat nem sikerült betölteni. Az eredeti fájl megmaradt a nyomtatón.",
   "settings.theme": "Téma",
   "settings.verification_failed_error": "Ellenőrzési hiba: {error}",
   "settings.verify": "Ellenőrzés",

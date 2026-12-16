@@ -111,7 +111,9 @@ static int bk_capture(char *data[4],size_t lengths[4]) {
     int n=snprintf(prefs,sizeof(prefs),"{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s}\n",
         preferences_language(),preferences_theme(),preferences_quick_action(0),preferences_quick_action(1),
         preferences_quick_action(2),preferences_quick_action(3),preferences_camera_persistent()?"true":"false");
-    if(n>0&&(size_t)n<sizeof(prefs))data[0]=preferences_with_custom(prefs,custom,1);
+    const char *array_end=custom+strlen(custom);
+    int empty=*json_skip_space(custom+1,array_end)==']';
+    if(n>0&&(size_t)n<sizeof(prefs))data[0]=preferences_with_custom(prefs,empty?"[]":custom,0);
     free(custom);
     if(!data[0])return 0;
     lengths[0]=strlen(data[0]);
@@ -491,6 +493,7 @@ static void bk_response(int fd,const char *path,const char *request,const char *
             spools_canvas_seen=0;
         }
         if(mask&BK_PREFS){
+            preferences_recovery_saved();
             /* The restored name is the printer's from now on; what the old name wrote in Spoolman goes. */
             char old_name[PRINTER_NAME_MAX+1];snprintf(old_name,sizeof(old_name),"%s",printer_name_get());
             printer_name_load();

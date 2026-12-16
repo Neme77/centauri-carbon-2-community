@@ -5,6 +5,7 @@
 #include "../src/main.c"
 #undef main
 #include <assert.h>
+#include <glob.h>
 
 static const char saved_buttons[]="[{\"label\":\"Read temperatures\",\"gcode\":\"M105\"}]";
 
@@ -228,12 +229,16 @@ static void api_guards_and_preview(const char *backup,size_t length) {
     char *restored=custom_buttons_load();
     assert(restored&&!strcmp(restored,saved_buttons));
     free(restored);
+    assert(!preferences_recovered());
     char corrupt_path[512];
-    snprintf(corrupt_path,sizeof(corrupt_path),"%s.corrupt",ui_preferences_path);
+    snprintf(corrupt_path,sizeof(corrupt_path),"%s.corrupt.??????",ui_preferences_path);
+    glob_t copies;
+    assert(!glob(corrupt_path,0,NULL,&copies)&&copies.gl_pathc==1);
     size_t old_size;
-    char *quarantined=plates_read_file(corrupt_path,512,&old_size);
+    char *quarantined=plates_read_file(copies.gl_pathv[0],512,&old_size);
     assert(quarantined&&!strcmp(quarantined,corrupt));
     free(quarantined);
+    globfree(&copies);
     char *after_material=read_target(1);
     assert(!strcmp(before_material,after_material));
     free(before_material);
@@ -249,6 +254,16 @@ static void api_guards_and_preview(const char *backup,size_t length) {
     recovery_console=NULL;
     puts("PASS backup API: LAN, hot/printing/stale/busy guards, ordered chunks, server preview, edit conflict, selective restore and expiry");
 }
+static void backup_omits_default_custom_buttons(void) {
+    size_t length;
+    char *empty = bk_export(&length);
+    assert(empty && !strstr(empty, "\"custom_buttons\""));
+    backup_data *parsed=calloc(1,sizeof(*parsed));
+    assert(parsed&&bk_parse(empty,length,parsed)&&!parsed->custom_buttons[0]);
+    free(parsed);
+    free(empty);
+}
+
 int main(void) {
     {
         bk_material_context context={{{0}},0};
@@ -269,6 +284,12 @@ int main(void) {
     char *backup=bk_export(&length);
     assert(backup&&length< BK_MAX);
     assert(strstr(backup,saved_buttons));
+    const char empty_list[]="[  ]";
+    char *prefs=read_target(0);
+    assert(prefs&&preferences_write_custom(prefs,empty_list));
+    backup_omits_default_custom_buttons();
+    assert(!plates_replace_file(ui_preferences_path,NULL,prefs,strlen(prefs),0600));
+    free(prefs);
     assert(!strstr(backup,"PRIVATE-LAN")&&!strstr(backup,"password")&&!strstr(backup,"autosave.cfg"));
     backup_data *data=calloc(1,sizeof(*data));
     assert(data&&bk_parse(backup,length,data));
