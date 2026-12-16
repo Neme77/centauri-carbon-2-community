@@ -52,3 +52,19 @@ Stage 1 for Orca item 608 is on `fix/cc2-control-state-gates`, based on `origin/
 - GCC native distribution built with -Werror. TypeScript, Biome, Vite production build, locale coverage, parity and shared-term checks passed. Ten relevant headless Playwright scripts passed, including the new or expanded interaction tests. Axe found no violations within the Control and Console app content at desktop and phone widths in light and dark themes. The standalone test fixture's preview badge is outside the app and triggers a landmark finding.
 - Host checks passed 61 of 65 scripts, with three environment-dependent skips and the existing RFID entry point failure. Independent GCC harness checks passed 112 of 114 after rerunning the timing-sensitive USB copy throttle test on its own. The existing RFID lifecycle failure and GCC mesh-test warning remain.
 - All validation used host builds, simulated browser state or a loopback backend. Printer installation and physical qualification are pending. The branch has no Stage 2 push.
+
+## Review fix round 1
+
+All nine regressions failed against b4a29627 and passed with the fixes. Native transport cases used local Unix sockets or socketpairs. Browser cases used headless Chromium.
+
+- B1. Drain native telemetry and recheck newer print state, sub-status, temperature and overrides before submitting a queued or partially sent step. Test: newer_native_pause, with native Paused at 165 C and MQTT Idle.
+- B2. Record the native stop transition when parsing the frame and retain it across EOF. Test: stop_frame_eof.
+- B3. Use effective Idle or Printing for both live Z offset adjustments. Base d8d4a7aa used raw status for both comparisons and had no native Stopping overlay. The branch made Stopping observable but left the raw Printing arm able to authorize movement in that state. Tests: Stopping blocks Z offset adjustment and Stopping blocks Z offset undo in test_control_actions.c.
+- B4. Require 100 percent native speed and flow for every dump step. Refuse missing or nonunit readback and discard a queued step if a newer native report changes either factor. Test: reject_nonunit_overrides.
+- B5. Require the initiating browser's run token before the first step and renew the lease for 4.5 seconds per heartbeat. Page exit attempts token-scoped cancellation. Tests: owner_heartbeat_expiry and the page-exit scenario in test-control-interactions.mjs.
+- B6. Require explicit native sub-status 0 or 2504. Test: reject_unsettled_sub_status, with missing, string, fractional and transitional readbacks.
+- B7. Distinguish an incomplete request frame from a sent frame with unknown completion. Keep the mutation gate held after Cancel or timeout until a fresh M400 succeeds. Count only acknowledged moves in pushed_mm. Test: delayed_move_cancel.
+- B8. Order explicit stopping and terminal reports across both sources by local receive time. Silence leaves the latch unchanged. Test: stop_report_order, with MQTT stop, silent MQTT updates, and a newer native terminal report.
+- B9. Poll each saved Console line with its generation so the production API returns the Console instance. The browser fixture omits the instance on plain GET. Test: test-custom-console-buttons.mjs, with M105 followed by M114.
+
+Validation: GCC native distribution with -Werror, TypeScript, Biome, Vite, locale parity and ten headless browser scripts passed. Host checks finished with 61 passes, three environment-gated skips and the documented RFID entry-point failure. The C harnesses finished with 112 passes and the documented RFID lifecycle and GCC mesh-test failures. The queue test passed when rerun without a competing service on its fixed Panda port. The USB copy timing case passed on rerun. The plate transport retained its previous error return for callers outside the dump loop. Hardware validation is pending. No printer requests were made in this round.

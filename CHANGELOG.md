@@ -8,9 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Console has a Custom card for shared G-code buttons saved on the printer. By **AJIADb9**.
+- Console has a Custom card for shared G-code buttons saved on the printer. Saved multiline buttons wait for each command to finish. By **AJIADb9**.
 
-- Control can dump snapped filament in bounded steps with live progress and cancellation. By **AJIADb9**.
+- Control can dump snapped filament in bounded steps with live progress and cancellation. The run requires current idle telemetry, 100 percent speed and flow, and a connected Control page. By **AJIADb9**.
 
 - Printer name (Settings, Appearance; default `CC2`): shown in the browser tab title and the page header so the printers of a farm can be told apart, reported in `GET /api/preferences` and `GET /api/v1/system/info`, saved on the printer and carried in backups when set. Implemented by **AJIADb9** with Claude Code (#460).
 - Spoolman: optionally write each linked spool's slot to a Spoolman spool extra field (default key `cc2_slot`, a single choice field with `Canvas 1` to `Canvas 4` and `External`), so Spoolman shows where every spool is. The labels carry the printer name (`CC2 Canvas 1` .. `CC2 External`), so several printers can share one field; a rename or a new key moves the values and removes the old ones. **Create field in Spoolman** in the card creates the field or adds the missing labels. Off by default; switched on in the Spoolman card, with the key configurable. Set while a spool is in a Canvas slot or on the external holder, removed when it leaves; only values that differ are written, in the normal sync cycle, so missed writes heal by themselves. A missing field or choice, a refused write and a Spoolman too old to remove a value are shown in the card. Implemented by **AJIADb9** with Claude Code (#460).
@@ -31,7 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - HTTPS pages use /camera/ by default, and Settings accepts a custom camera URL. Direct HTTP pages still default to port 8080. By **AJIADb9**.
-- Control shows Stopping and closes idle motion gates during the native print stop routine. By **AJIADb9**.
+- Control shows Stopping and closes idle and live Z offset motion gates during the native print stop routine, including across dropped telemetry. By **AJIADb9**.
 - Control gives the reason extrusion is disabled, including a paused print or the current nozzle temperature when it is below 170 C. By **AJIADb9**.
 - Spools page, Spoolman card: the second line of a warning (what to do next) was drawn at reduced opacity and failed the 4.5:1 contrast check on the amber background in light themes; it is now drawn at full opacity. Found and fixed by **AJIADb9** with Claude Code (#460).
 
