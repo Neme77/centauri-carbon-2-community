@@ -1821,3 +1821,17 @@ Screw pitch and alignment settings: `POST /api/experiments` accepts `mesh-align-
 - GET /api/dump-filament returns running, pushed_mm and reason. Completed moves count toward pushed_mm. The backend waits for a 10 mm move at 300 mm/min to finish before reading the head sensor again. After it clears, up to 3 mm more can be pushed within the total 300 mm limit. An initially empty sensor needs no push.
 - POST /api/control with body dump_filament:cancel prevents further moves and lets an accepted step finish. Emergency stop remains available.
 - Reason codes are none, clear, limit, not_idle, cold, busy, sensor, rejected, cancelled and emergency. A rejected or unanswered movement is excluded from the reported total.
+
+### Custom console buttons
+
+GET /api/console/custom-buttons returns a revision and an ordered buttons array.
+Each button has a label (up to 48 UTF-8 bytes) and gcode (up to 511 UTF-8 bytes).
+PUT the revision and a custom_buttons array (up to eight entries) to replace the
+list atomically. A stale revision returns 409. The list is stored in the
+printer's UI preferences and kept when other preferences are edited or restored.
+
+In the Console, Unlock console and confirmation apply to custom buttons. Each
+nonblank command is sent using POST /api/console/command?strict=1 and the same
+command safety rules as typed commands. The browser waits for a successful
+completion of the returned console generation and instance before sending the
+next line. Closing the Console page stops submission of further lines.

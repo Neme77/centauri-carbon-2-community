@@ -147,7 +147,25 @@
     if (path === '/api/printer') return reply(printer())
     if (path === '/api/health') return reply({ service: 'cc2-control', version: '1.2.3', mqtt_connected: state.connected })
     if (path === '/api/setup') return reply({ required: false, configured: true, mqtt_connected: state.connected })
-    if (path === '/api/console') return reply({ busy: false, command: '', output: '', completed: false, success: false })
+    if (path === '/api/console/custom-buttons') {
+      state.customButtons ??= { revision: 0, buttons: [] }
+      if (options.method === 'PUT') {
+        const update = JSON.parse(options.body)
+        if (update.revision !== state.customButtons.revision) return reply({ error: 'Custom buttons changed' }, 409)
+        state.customButtons = { revision: update.revision + 1, buttons: update.custom_buttons }
+      }
+      return reply(state.customButtons)
+    }
+    if (path === '/api/console/command' && options.method === 'POST') {
+      state.consoleCommands ??= []
+      state.consoleCommands.push(String(options.body))
+      state.consoleJob = {
+        busy: true, completed: false, success: false, generation: state.consoleCommands.length,
+        instance: '00000000000000a1', command: String(options.body), output: '',
+      }
+      return reply({ accepted: true, generation: state.consoleJob.generation, instance: state.consoleJob.instance })
+    }
+    if (path === '/api/console') return reply(state.consoleJob || { busy: false, command: '', output: '', completed: false, success: false })
     if (path === '/api/pid') return reply({ busy: false, ready: false, failed: false, heater: '', kp: null, ki: null, kd: null })
     if (path === '/api/material-presets') {
       if (options.method === 'PUT') {

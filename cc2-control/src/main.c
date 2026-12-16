@@ -5422,6 +5422,8 @@ static int preferences_camera_persistent(void) {
     return preferences_camera_value(body) == 1;
 }
 
+#include "custom_buttons.h"
+
 static void preferences_get_response(int fd) {
     char body[448];
     int length = snprintf(body, sizeof(body),
@@ -5484,12 +5486,6 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
     }
     const char *language = valid_language ? language_code : preferences_language();
     const char *theme = valid_theme ? theme_code : preferences_theme();
-    char temporary[512];
-    if (snprintf(temporary, sizeof(temporary), "%s.new", ui_preferences_path) >= (int)sizeof(temporary)) {
-        const char *error = "{\"saved\":false,\"error\":\"Preferences path is too long\"}\n";
-        respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
-        return;
-    }
     /* The name last, and only when it is not the default: a file (and a backup) without one is what older versions know. */
     const char *name = valid_name ? name_value : printer_name_get();
     char name_member[PRINTER_NAME_MAX + 24] = "";
@@ -5498,16 +5494,11 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
     int canonical_len = snprintf(canonical, sizeof(canonical),
         "{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s%s}\n",
         language, theme, quick[0], quick[1], quick[2], quick[3], camera_enabled ? "true" : "false", name_member);
-    FILE *file = fopen(temporary, "wb");
-    int failed = !file;
-    if (file) {
-        if (fwrite(canonical, 1, (size_t)canonical_len, file) != (size_t)canonical_len ||
-            fflush(file) != 0 || fclose(file) != 0) failed = 1;
-    }
-    if (!failed && chmod(temporary, S_IRUSR | S_IWUSR) != 0) failed = 1;
-    if (!failed && rename(temporary, ui_preferences_path) != 0) failed = 1;
-    if (failed) {
-        unlink(temporary);
+    char *custom = custom_buttons_load();
+    int saved = custom && canonical_len > 0 && (size_t)canonical_len < sizeof(canonical) &&
+        preferences_write_custom(canonical, custom);
+    free(custom);
+    if (!saved) {
         const char *error = "{\"saved\":false,\"error\":\"Cannot save preferences\"}\n";
         respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
         return;
@@ -5559,8 +5550,8 @@ static void console_clear_response(int fd, console_state *console) {
     respond(fd,200,"OK","application/json; charset=utf-8",ok,strlen(ok));
 }
 
-static void console_command_response(int fd, console_state *console, const mqtt_client *mqtt,
-                                     const char *body, size_t body_len) {
+static void console_submit_response(int fd, console_state *console, const mqtt_client *mqtt,
+                                    const char *body, size_t body_len, int strict) {
     char command[CONSOLE_COMMAND_MAX], reason[256];
     while (body_len && isspace((unsigned char)*body)) { body++; body_len--; }
     while (body_len && isspace((unsigned char)body[body_len-1])) body_len--;
@@ -5581,14 +5572,28 @@ static void console_command_response(int fd, console_state *console, const mqtt_
         plates_fail(fd, 409, pending); return;
     }
     if(plates_background_active() && strcmp(command,"M112")){plates_fail(fd,409,"Plate verification is still running");return;}
-    if (!console_command_allowed(console,command,mqtt,reason,sizeof(reason)) ||
-        console_start(console,command,reason,sizeof(reason)) != 0) {
+    int allowed = console_command_allowed(console, command, mqtt, reason, sizeof(reason));
+    if (allowed && strict && strcasecmp(command, "M112")) console_arm_staged(console, NULL, control_axes_homed(mqtt));
+    if (!allowed || console_start(console, command, reason, sizeof(reason)) != 0) {
         char escaped[300],response[420]; json_escape(escaped,sizeof(escaped),reason);
         int n=snprintf(response,sizeof(response),"{\"accepted\":false,\"error\":\"%s\"}\n",escaped);
         respond(fd,409,"Conflict","application/json; charset=utf-8",response,(size_t)n); return;
     }
-    const char *ok="{\"accepted\":true}\n";
-    respond(fd,202,"Accepted","application/json; charset=utf-8",ok,strlen(ok));
+    char accepted[104];
+    if (strict) {
+        console_snapshot snapshot;
+        console_take_snapshot(console, &snapshot);
+        snprintf(accepted, sizeof(accepted), "{\"accepted\":true,\"generation\":%lu,\"instance\":\"%s\"}\n",
+                 snapshot.generation, console->instance);
+    } else {
+        strcpy(accepted, "{\"accepted\":true}\n");
+    }
+    respond(fd,202,"Accepted","application/json; charset=utf-8",accepted,strlen(accepted));
+}
+
+static void console_command_response(int fd, console_state *console, const mqtt_client *mqtt,
+                                     const char *body, size_t body_len) {
+    console_submit_response(fd, console, mqtt, body, body_len, 0);
 }
 
 /* Compact PID readback: reuse console reports without polling the firmware. */
@@ -6638,6 +6643,8 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         presets_get_response(fd);
     } else if (strcmp(method,"PUT")==0 && strcmp(path,"/api/material-presets")==0) {
         presets_put_response(fd,body,body_len);
+    } else if (!strcmp(path, "/api/console/custom-buttons") && (!strcmp(method, "GET") || !strcmp(method, "PUT"))) {
+        custom_buttons_response(fd, !strcmp(method, "PUT"), body, body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/preferences")==0) {
         preferences_get_response(fd);
     } else if (strcmp(method,"PUT")==0 && strcmp(path,"/api/preferences")==0) {
@@ -6792,7 +6799,8 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/console/clear")==0) {
         console_clear_response(fd,console);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/console/command")==0) {
-        console_command_response(fd,console,mqtt,body,body_len);
+        if (query && !strcmp(query, "strict=1")) console_submit_response(fd, console, mqtt, body, body_len, 1);
+        else console_command_response(fd,console,mqtt,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/recovery/reboot")==0) {
         recovery_reboot_response(fd,body,body_len);
     } else if (!strcmp(method,"POST")&&!strcmp(path,"/api/filament-source")) {

@@ -3,7 +3,7 @@
 #include "backup_format.h"
 
 static const char *bk_names[4]={"preferences","materials","plates","spools"};
-static size_t bk_limits[4]={512,8192,PLATES_FILE_MAX,SPOOLS_FILE_MAX};
+static size_t bk_limits[4]={UI_PREFERENCES_MAX,8192,PLATES_FILE_MAX,SPOOLS_FILE_MAX};
 static struct {
     char token[33];
     char *upload;
@@ -452,8 +452,10 @@ static void bk_response(int fd,const char *path,const char *request,const char *
         bk_inert(p);
         char *next[4]={NULL,NULL,NULL,NULL};
         size_t lengths[4]={0,0,0,0};
-        if(mask&BK_PREFS){next[0]=strdup(p->preferences);
-            lengths[0]=strlen(p->preferences);
+        if(mask&BK_PREFS){char *custom=custom_buttons_load();
+            next[0]=custom?preferences_with_custom(p->preferences,custom):NULL;
+            free(custom);
+            if(next[0])lengths[0]=strlen(next[0]);
         }
         if(mask&BK_MATERIALS){next[1]=strdup(p->materials);
             lengths[1]=strlen(p->materials);

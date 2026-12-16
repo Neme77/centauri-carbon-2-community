@@ -178,6 +178,8 @@ export function previewPlugin(): Plugin {
       return true
     })
   }
+  let customButtons = { revision: 0, buttons: [] as { label: string; gcode: string }[] }
+  const consoleInstance = '00000000000000a1'
   let consoleJob = {
     busy: false,
     completed: false,
@@ -1062,6 +1064,10 @@ export function previewPlugin(): Plugin {
               return reply([])
             case '/api/orca/pending-print':
               return reply({ pending: false })
+            case '/api/console/custom-buttons':
+              return reply(customButtons)
+            case '/api/dump-filament':
+              return reply({ running: false, pushed_mm: 0, reason: 'none' })
             case '/api/console':
               // A running mesh calibration sends its steps through the console, as on the printer: busy meanwhile.
               if (calibration.stage !== 'off' && !consoleJob.busy)
@@ -1076,7 +1082,7 @@ export function previewPlugin(): Plugin {
                         ? `BED_MESH_CALIBRATE PROFILE=${calibration.side === 'B' ? 'default1' : 'default'} BED_TEMP=${calibration.temp}`
                         : `M140 S${calibration.temp}`,
                 })
-              return reply({ ...consoleJob })
+              return reply({ ...consoleJob, instance: consoleInstance })
             case '/api/screws/history':
               return reply({ sessions: screwSessions })
             case '/api/gcode-files':
@@ -1259,6 +1265,8 @@ export function previewPlugin(): Plugin {
         const simulated = [
           '/__preview/scenario',
           '/api/control',
+          '/api/console/custom-buttons',
+          '/api/console/command',
           '/api/screws/history/clear',
           '/api/preferences',
           '/api/canvas/auto-refill',
@@ -1948,6 +1956,24 @@ export function previewPlugin(): Plugin {
             if (path === '/api/screws/history/clear' && req.method === 'POST') {
               screwSessions = []
               return reply({ ok: true })
+            }
+            if (path === '/api/console/custom-buttons' && req.method === 'PUT') {
+              const update = JSON.parse(body)
+              if (update.revision !== customButtons.revision) return reply({ error: 'Custom buttons changed' }, 409)
+              customButtons = { revision: customButtons.revision + 1, buttons: update.custom_buttons }
+              return reply(customButtons)
+            }
+            if (path === '/api/console/command' && req.method === 'POST' && reqUrl.searchParams.get('strict') === '1') {
+              if (scene !== 'idle' || consoleJob.busy) return reply({ error: 'Printer is busy' }, 409)
+              consoleJob = {
+                busy: false,
+                completed: true,
+                success: true,
+                generation: consoleJob.generation + 1,
+                command: body,
+                output: '// Simulated console command completed.',
+              }
+              return reply({ accepted: true, generation: consoleJob.generation, instance: consoleInstance })
             }
             if (path === '/api/control' && req.method === 'POST') {
               const action = body.trim()

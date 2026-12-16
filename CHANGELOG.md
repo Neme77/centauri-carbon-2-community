@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Console has a Custom card for shared G-code buttons saved on the printer. By **AJIADb9**.
+
 - Control can dump snapped filament in bounded steps with live progress and cancellation. By **AJIADb9**.
 
 - Printer name (Settings, Appearance; default `CC2`): shown in the browser tab title and the page header so the printers of a farm can be told apart, reported in `GET /api/preferences` and `GET /api/v1/system/info`, saved on the printer and carried in backups when set. Implemented by **AJIADb9** with Claude Code (#460).

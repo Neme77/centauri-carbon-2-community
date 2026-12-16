@@ -86,6 +86,7 @@ HARNESSES = {
     "test_experiments.c": BACKEND,
     "test_bed_drying.c": BACKEND,
     "test_dump_filament.c": BACKEND,
+    "test_custom_buttons.c": BACKEND,
     "test_nozzle_expansion.c": BACKEND,
     "test_chamber_preheat.c": BACKEND,
     "test_runout.c": BACKEND,
