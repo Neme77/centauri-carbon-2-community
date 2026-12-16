@@ -822,7 +822,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         return 1;
     }
     if(sscanf(action,"zoffset:undo:%lf",&value)==1){
-        if(!m->have_machine_status||(mqtt_effective_status(m)!=1&&m->machine_status!=2))
+        if(!m->have_machine_status||(mqtt_effective_status(m)!=1&&mqtt_effective_status(m)!=2))
             return reject(reason,reason_cap,"Z offset requires an idle or printing printer");
         if(!m->have_position||strchr(m->homed_axes,'z')==NULL)
             return reject(reason,reason_cap,"Z axis must be homed before live offset adjustment");
@@ -832,7 +832,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         return 1;
     }
     if(sscanf(action,"zoffset:adjust:%lf",&value)==1){
-        if(!m->have_machine_status||(mqtt_effective_status(m)!=1&&m->machine_status!=2))
+        if(!m->have_machine_status||(mqtt_effective_status(m)!=1&&mqtt_effective_status(m)!=2))
             return reject(reason,reason_cap,"Z offset requires an idle or printing printer");
         if(!m->have_position||strchr(m->homed_axes,'z')==NULL)
             return reject(reason,reason_cap,"Z axis must be homed before live offset adjustment");

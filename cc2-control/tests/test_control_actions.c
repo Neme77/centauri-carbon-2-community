@@ -56,6 +56,12 @@ static void test_non_finite_numbers_refused(void){
     expect(!control_build_script("extrude:5",&m,script,sizeof(script),reason,sizeof(reason))&&!strcmp(reason,"Printer is stopping"),"stopping extrusion");
     expect(!control_build_script("move:X:5",&m,script,sizeof(script),reason,sizeof(reason)),"stopping jog");
     expect(!control_build_script("home:ALL",&m,script,sizeof(script),reason,sizeof(reason)),"stopping home");
+    /* A stale MQTT Printing report cannot authorize live Z motion during native stop. */
+    m.machine_status=2;
+    strcpy(m.homed_axes,"z");
+    expect(!control_build_script("zoffset:adjust:0.01",&m,script,sizeof(script),reason,sizeof(reason)),"Stopping blocks Z offset adjustment");
+    expect(!control_build_script("zoffset:undo:-0.01",&m,script,sizeof(script),reason,sizeof(reason)),"Stopping blocks Z offset undo");
+    m.machine_status=1;
     m.native_stopping=0;
     m.have_sub_status=1;m.sub_status=2503;
     expect(!control_build_script("extrude:5",&m,script,sizeof(script),reason,sizeof(reason)),"MQTT stopping extrusion");
