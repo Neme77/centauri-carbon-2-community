@@ -3,7 +3,7 @@
 static console_state *recovery_console;
 static int reboot_pending;
 static int dump_recovery_required;
-static const mqtt_client *dump_reboot_mqtt;
+static mqtt_client *dump_reboot_mqtt;
 static pid_t reboot_pid;
 static int reboot_launched;
 static time_t reboot_due;
@@ -36,13 +36,18 @@ static int native_job_active(void) {
            recovery_print_state_active(uds_print_state(&telemetry));
 }
 
-static int dump_recovery_job_active(const mqtt_client *mqtt, const console_state *console) {
+static int dump_recovery_job_active(mqtt_client *mqtt, const console_state *console) {
     if (console && atomic_load(&console->emergency_sent)) return 0;
     if (native_job_active()) return 1;
     time_t now=time(NULL);
     if(!mqtt)return 0;
-    return (mqtt->job_status_active&&(mqtt_job_session_live(mqtt,now)||mqtt_recent(mqtt->job_status_at,now)))||
-           mqtt_job_state_active(mqtt,now);
+    int live=mqtt_job_session_live(mqtt,now);
+    /* Missing or rejected telemetry cannot establish that a cached job ended. */
+    if(!live&&(mqtt->job_status_active||mqtt->job_state_active)){
+        mqtt_refresh_motion_snapshot(mqtt);
+        return 1;
+    }
+    return mqtt->job_status_active||mqtt_job_state_active(mqtt,now);
 }
 
 static int telemetry_socket_pending(int fd) {
@@ -100,7 +105,7 @@ static void recovery_tick(void) {
     }
 }
 
-static void recovery_reboot_response(int fd, const char *body, size_t length, const mqtt_client *mqtt) {
+static void recovery_reboot_response(int fd, const char *body, size_t length, mqtt_client *mqtt) {
     static const char confirmation[] = "REBOOT_AFTER_EMERGENCY";
     const char *reply;
     int status;

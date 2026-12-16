@@ -806,6 +806,10 @@ static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json
         c->job_state_active=!strcmp(state,"printing")||!strcmp(state,"paused");
         c->job_state_at=now;
         c->job_state_current=1;
+    }else if(snapshot&&status==1&&!mqtt_job_session_live(c,now)&&!mqtt_recent(c->job_state_at,now)){
+        /* An idle snapshot replaces expired print-state evidence after a gap. */
+        c->job_state_active=0;
+        c->job_state_current=0;
     }
     const char *filename=ng_string(doc,print,"filename");
     if(filename){

@@ -441,6 +441,8 @@ static void dump_recovery_active_job(int listener) {
 
     machine.last_message -= 16;
     machine.job_state_at -= 16;
+    request_action(path, confirmation, "409 Conflict");
+    machine.job_state_active = 0; /* A new explicit idle report clears the cache. */
     request_action(path, confirmation, "202 Accepted");
     reboot_launcher = failed_reboot;
     unsigned before = reboot_calls;
@@ -787,6 +789,40 @@ static void homing_restores_preheat_target(void) {
     mqtt_close(&machine);
 }
 
+static void dump_recovery_job_snapshot_gap(int rejected) {
+    const char *own="elegoo/test/control/api_response", *status="elegoo/test/api_status";
+    const char *job=rejected
+        ? "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":2}}}"
+        : "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1},\"print_status\":{\"state\":\"paused\"}}}";
+    const char *reboot="/api/recovery/reboot", *confirm="REBOOT_AFTER_EMERGENCY";
+    int pair[2];
+    motion_status_fixture(pair);
+    publish_test_status(pair[1],own,job);
+    dump_recovery_required=1;
+    machine.job_telemetry_at-=16;
+    machine.job_status_at-=16;
+    machine.job_state_at-=16;
+    if(rejected){
+        publish_test_status(pair[1],status,"{\"machine_status\":");
+        publish_test_status(pair[1],status,"{\"method\":6000,\"result\":{\"machine_status\":{\"progress\":46}}}");
+    }else{
+        publish_test_status(pair[1],own,"{\"type\":\"PONG\"}");
+    }
+
+    action("system:heaters_off","409 Conflict");
+    expect_snapshot_request(pair[1]);
+    request_action(reboot,confirm,"409 Conflict");
+    char duplicate[32];
+    assert(recv(pair[1],duplicate,sizeof(duplicate),MSG_DONTWAIT)<0&&errno==EAGAIN);
+    publish_test_status(pair[1],own,"{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1}}}");
+    assert(!dump_recovery_job_active(&machine,&console));
+    machine.job_telemetry_at-=16;
+    assert(!dump_recovery_job_active(&machine,&console));
+    dump_recovery_required=0;
+    close(pair[1]);
+    mqtt_close(&machine);
+}
+
 static void dump_recovery_job_delta(void) {
     int pair[2];
     motion_status_fixture(pair);
@@ -990,6 +1026,14 @@ int main(int argc, char **argv) {
         homing_restores_preheat_target();
         return 0;
     }
+    if (argc > 1 && !strcmp(argv[1], "dump-recovery-job-rejected-frame")) {
+        dump_recovery_job_snapshot_gap(1);
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "dump-recovery-job-quiet-gap")) {
+        dump_recovery_job_snapshot_gap(0);
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "dump-recovery-job-delta")) {
         dump_recovery_job_delta();
         return 0;
@@ -1095,6 +1139,8 @@ int main(int argc, char **argv) {
     mqtt_motion_snapshot_refresh();
     homing_restores_preheat_target();
     dump_recovery_job_delta();
+    dump_recovery_job_snapshot_gap(1);
+    dump_recovery_job_snapshot_gap(0);
     mqtt_foreign_reconnect();
     mqtt_legacy_filename();
     dump_recovery_startup_job();
