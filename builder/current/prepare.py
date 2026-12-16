@@ -13,8 +13,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 COMPONENT = ROOT / 'components/cc2-control'
 SOURCE = COMPONENT / 'source/source.zip'
-SOURCE_COMMIT='25e698c574a7d85e52981a66ee06127df9621f04'
-SOURCE_SHA256='68dc59690d99266289e6bf82110bdad3bad51aa0713c733dbab1f47a6fa00e1d'
+SOURCE_COMMIT='9746ec56227bf63b5ad1ea37cd3bb000173c7f61'
+SOURCE_SHA256='cb14ec9e344a16c70b10b79dcd99fb7edca864fd5398edcc2082e687a4fb524b'
 RUNTIME = COMPONENT / 'runtime'
 OUTPUT = COMPONENT / 'prepared'
 MANIFEST = COMPONENT / 'prepared-manifest.json'
