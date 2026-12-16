@@ -115,6 +115,45 @@ try {
     console.log('PASS: dump confirmation, progress, owner heartbeat, page exit, cancel and success')
     console.log('PASS: hot pause, native stopping, cold idle and extrusion at 170 C')
   }
+
+  if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'dropped-cancel') {
+    await page.goto(demo.url + '#control')
+    await page.evaluate(() => {
+      sessionStorage.setItem('cc2-control-test-state', JSON.stringify({
+        status: 1, subStatus: 0, printState: 'standby', temperature: 190,
+      }))
+    })
+    await page.reload()
+    const card = page.locator('.cc2-extruder')
+    await card.getByRole('button', { name: 'Dump snapped filament' }).click()
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+    await page.waitForFunction(() => window.__CC2_PREVIEW.commands.includes('dump_filament:heartbeat:preview-1'))
+    await page.evaluate(() => {
+      const fetch = window.fetch
+      window.dumpCancelTraffic = { attempts: [], heartbeats: 0, reads: 0 }
+      window.fetch = (url, options) => {
+        const body = options?.body
+        const traffic = window.dumpCancelTraffic
+        if (url === '/api/control' && typeof body === 'string') {
+          if (body.startsWith('dump_filament:cancel')) {
+            traffic.attempts.push(body)
+            return Promise.reject(new TypeError('Failed to fetch'))
+          }
+          if (body.startsWith('dump_filament:heartbeat:')) traffic.heartbeats++
+        }
+        if (url === '/api/dump-filament') traffic.reads++
+        return fetch(url, options)
+      }
+    })
+    await card.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.waitForFunction(() => window.dumpCancelTraffic.attempts.length === 1)
+    await page.waitForTimeout(5800)
+    const traffic = await page.evaluate(() => window.dumpCancelTraffic)
+    assert.equal(traffic.heartbeats, 0, 'a lost Cancel must end owner renewal')
+    assert.deepEqual(traffic.attempts, ['dump_filament:cancel:preview-1'])
+    assert(traffic.reads >= 2, 'the page must continue read-only polling after Cancel')
+    console.log('PASS: dropped Cancel ends owner renewal while read-only polling continues')
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

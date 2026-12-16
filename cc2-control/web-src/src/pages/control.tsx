@@ -549,8 +549,11 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
     if (!mounted.current) return
     setChanging(true)
     const version = ++update.current
+    const token = owner.current
+    if (cancel) owner.current = undefined
+    const action = cancel ? (token ? `dump_filament:cancel:${token}` : 'dump_filament:cancel') : 'dump_filament'
     try {
-      const status: DumpStatus = await post('/api/control', cancel ? 'dump_filament:cancel' : 'dump_filament')
+      const status: DumpStatus = await post('/api/control', action)
       if (!mounted.current || version !== update.current) {
         if (status.owner) cancelOnExit(status.owner)
         return
