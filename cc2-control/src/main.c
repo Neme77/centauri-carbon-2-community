@@ -3935,10 +3935,11 @@ static void printer_response(int fd, const mqtt_client *mqtt) {
 }
 
 static void uds_response(int fd){
-    static const char *names[U_FIELDS]={"nozzle_temperature","nozzle_target","bed_temperature","bed_target",
+    static const char *names[]={"nozzle_temperature","nozzle_target","bed_temperature","bed_target",
         "controller_fan","heater_fan","part_fan","fan1","controller_rpm","heater_rpm","part_rpm","fan1_rpm",
         "speed_factor","extrude_factor","live_velocity","progress","current_layer","print_duration","total_elapsed","z_offset",
-        "filament_used","canvas_channel","cavity_temperature_mode","pressure_advance"};
+        "filament_used","canvas_channel","cavity_temperature_mode","pressure_advance","machine_sub_status"};
+    _Static_assert(sizeof(names)/sizeof(names[0])==U_FIELDS,"UDS diagnostics must name each field");
     char body[2048];json_builder b={body,0,sizeof(body),0};
     json_builder_printf(&b,"{\"connected\":%s,\"fresh\":%s,\"messages\":%lu,\"connections\":%lu,\"disconnects\":%lu,\"last_disconnect\":\"%s\",\"last_errno\":%d,\"ignored_messages\":%lu,\"values\":{",
         telemetry.fd>=0?"true":"false",uds_fresh(&telemetry)?"true":"false",telemetry.messages,

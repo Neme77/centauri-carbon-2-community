@@ -102,6 +102,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-uds-api-") as temporary:
         }}})
         machine = wait_for("/api/printer", lambda x: x["machine"]["status_name"] == "Stopping")["machine"]
         assert machine["status"] == 2503 and machine["sub_status"] == 2503
+        assert get("/api/uds")["values"]["machine_sub_status"] == 2503
         send({"method": "cc2_status", "params": {"eventtime": 2.7, "status": {
             "print_stats": {"machine_sub_status": 2504}
         }}})
