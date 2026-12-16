@@ -545,6 +545,7 @@
   "settings.service_configuration_for_local": "Dienstkonfiguration für lokale Integrationen",
   "settings.test_endpoint": "Endpunkt testen",
   "settings.test_orca": "Orca testen",
+  "settings.preferences_recovered": "Nicht lesbare Einstellungen wurden zurückgesetzt. Die ursprüngliche Datei bleibt auf dem Drucker erhalten.",
   "settings.theme": "Design",
   "settings.verification_failed_error": "Überprüfung fehlgeschlagen: {error}",
   "settings.verify": "Überprüfen",

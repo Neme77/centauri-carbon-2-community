@@ -545,6 +545,7 @@
   "settings.service_configuration_for_local": "Настройка служб для локальных интеграций",
   "settings.test_endpoint": "Проверить эндпоинт",
   "settings.test_orca": "Проверить Orca",
+  "settings.preferences_recovered": "Нечитаемые настройки сброшены. Исходный файл сохранён на принтере.",
   "settings.theme": "Тема",
   "settings.verification_failed_error": "Проверка не удалась: {error}",
   "settings.verify": "Проверить",

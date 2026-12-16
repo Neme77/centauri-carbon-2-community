@@ -14,6 +14,7 @@ import {
   setPersistentCamera,
   PRINTER_NAME_DEFAULT,
   printerName,
+  preferencesRecovery,
   printerNameValid,
   savePrinterName,
   detectLanguage,
@@ -510,6 +511,7 @@ const CameraUrl = () => {
 }
 
 const Appearance = () => {
+  const recovered = preferencesRecovery.use().recovered
   const lang = i18n.get().lang,
     mode = theme.use().mode
   const [cameraRevision, setCameraRevision] = useState(0)
@@ -556,6 +558,11 @@ const Appearance = () => {
             </Select>
           </label>
         </div>
+        {recovered && (
+          <p role="status" class="mt-2 text-sm text-amber">
+            {t('settings.preferences_recovered')}
+          </p>
+        )}
         <PrinterName />
         <CameraUrl key={cameraRevision} />
       </Card>

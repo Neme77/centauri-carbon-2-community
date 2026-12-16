@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { fixture, launchOptions } from './fixture.mjs'
 
-const demo = await fixture()
+const demo = await fixture('window.__CC2_PREVIEW.customButtons = { revision: 0, buttons: [], preferences_recovered: true }')
 const browser = await chromium.launch(launchOptions)
 try {
   const page = await browser.newPage()
@@ -18,6 +18,7 @@ try {
   const complete = success =>
     page.evaluate(ok => Object.assign(window.__CC2_PREVIEW.consoleJob, { busy: false, completed: true, success: ok }), success)
 
+  await card.getByRole('status').getByText('Unreadable preferences were reset. The original file was kept on the printer.').waitFor()
   await card.getByRole('button', { name: 'Add button' }).click()
   await input.fill('Temperatures')
   await gcode.fill('M105')

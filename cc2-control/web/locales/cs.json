@@ -545,6 +545,7 @@
   "settings.service_configuration_for_local": "Konfigurace služby pro místní integrace",
   "settings.test_endpoint": "Otestovat endpoint",
   "settings.test_orca": "Otestovat Orca",
+  "settings.preferences_recovered": "Nečitelné předvolby byly obnoveny na výchozí hodnoty. Původní soubor zůstal v tiskárně.",
   "settings.theme": "Motiv",
   "settings.verification_failed_error": "Ověření selhalo: {error}",
   "settings.verify": "Ověřit",

@@ -545,6 +545,7 @@
   "settings.service_configuration_for_local": "Konfiguracja usługi dla integracji lokalnych",
   "settings.test_endpoint": "Testuj punkt",
   "settings.test_orca": "Testuj Orca",
+  "settings.preferences_recovered": "Nieczytelne ustawienia przywrócono do wartości domyślnych. Oryginalny plik zachowano na drukarce.",
   "settings.theme": "Motyw",
   "settings.verification_failed_error": "Weryfikacja nie powiodła się: {error}",
   "settings.verify": "Zweryfikuj",

@@ -545,6 +545,7 @@
   "settings.service_configuration_for_local": "Yerel entegrasyonlar için servis yapılandırması",
   "settings.test_endpoint": "Uç Noktayı Test Et",
   "settings.test_orca": "Orca'yı Test Et",
+  "settings.preferences_recovered": "Okunamayan tercihler sıfırlandı. Özgün dosya yazıcıda saklandı.",
   "settings.theme": "Tema",
   "settings.verification_failed_error": "Doğrulama başarısız: {error}",
   "settings.verify": "Doğrula",

@@ -31,6 +31,8 @@ export type Key = keyof typeof en
 const source: Record<string, string> = en
 const sourceKeys = new Set(Object.keys(source))
 
+export const preferencesRecovery = store({ recovered: false })
+
 export const i18n = store({ lang: ls.get('cc2-language') || detectLanguage(), dict: {} as Record<string, string> })
 // Palettes are defined in index.css; the backend only stores the identifier (see preferences_theme in main.c).
 export const THEMES: { id: string; key?: Key; label?: string }[] = [
@@ -172,6 +174,7 @@ export function setTheme(mode: string, save = false) {
 export async function loadUiPreferences() {
   try {
     const p = await boundedJson('/api/preferences')
+    preferencesRecovery.set({ recovered: p.preferences_recovered === true })
     cameraPreferences.set({ persistent: p.camera_persistent === true })
     printerName.set({
       name: typeof p.printer_name === 'string' && p.printer_name ? p.printer_name : PRINTER_NAME_DEFAULT,

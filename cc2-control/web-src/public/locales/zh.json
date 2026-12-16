@@ -545,6 +545,7 @@
   "settings.service_configuration_for_local": "本地集成的服务配置",
   "settings.test_endpoint": "测试端点",
   "settings.test_orca": "测试 Orca",
+  "settings.preferences_recovered": "无法读取的偏好设置已重置。原始文件已保存在打印机上。",
   "settings.theme": "主题",
   "settings.verification_failed_error": "验证失败：{error}",
   "settings.verify": "验证",

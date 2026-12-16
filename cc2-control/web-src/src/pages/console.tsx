@@ -64,7 +64,7 @@ export async function sendConsole(command: string) {
 }
 
 type CustomButton = { label: string; gcode: string }
-type CustomButtons = { revision: number; buttons: CustomButton[] }
+type CustomButtons = { revision: number; buttons: CustomButton[]; preferences_recovered?: boolean }
 type ConsoleJob = { generation: number; instance: string }
 
 const customPath = '/api/console/custom-buttons'
@@ -182,6 +182,11 @@ const CustomConsoleButtons = ({ unlocked, idle }: { unlocked: boolean; idle: boo
       {failed && <Button onClick={load}>{t('console.custom_retry')}</Button>}
       {data && (
         <div class="grid gap-2">
+          {data.preferences_recovered && (
+            <p role="status" class="text-sm text-amber">
+              {t('settings.preferences_recovered')}
+            </p>
+          )}
           {!unlocked && <small class="text-muted">{t('console.unlock_console_to_send_g_code')}</small>}
           {data.buttons.map((button, index) => (
             <div class="grid gap-1.5 rounded-md border border-edge p-2" key={index}>

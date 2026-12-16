@@ -545,6 +545,7 @@
   "settings.service_configuration_for_local": "Configuracion del servicio para integraciones locales",
   "settings.test_endpoint": "Punto Final de Prueba",
   "settings.test_orca": "Probar Orca",
+  "settings.preferences_recovered": "Se restablecieron las preferencias ilegibles. El archivo original se conservó en la impresora.",
   "settings.theme": "Tema",
   "settings.verification_failed_error": "Verificacion fallida: {error}",
   "settings.verify": "Verificar",

@@ -525,26 +525,30 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
       leave()
     }
   }, [])
-  usePoll(async () => {
-    const version = update.current
-    const token = owner.current
-    let status: DumpStatus
-    if (token) {
-      try {
-        status = await post('/api/control', `dump_filament:heartbeat:${token}`)
-      } catch (err) {
-        if ((err as { status?: number }).status !== 409) throw err
+  usePoll(
+    async () => {
+      const version = update.current
+      const token = owner.current
+      let status: DumpStatus
+      if (token) {
+        try {
+          status = await post('/api/control', `dump_filament:heartbeat:${token}`)
+        } catch (err) {
+          if ((err as { status?: number }).status !== 409) throw err
+          status = await request('/api/dump-filament')
+          if (version === update.current) owner.current = undefined
+        }
+      } else {
         status = await request('/api/dump-filament')
-        if (version === update.current) owner.current = undefined
       }
-    } else {
-      status = await request('/api/dump-filament')
-    }
-    if (version === update.current) {
-      if (!status.running) owner.current = undefined
-      setDump(status)
-    }
-  }, 1500)
+      if (version === update.current) {
+        if (!status.running) owner.current = undefined
+        setDump(status)
+      }
+    },
+    1500,
+    { hidden: Boolean(dump?.running && owner.current) }
+  )
   const changeDump = async (intent: 'start' | 'cancel' | 'retry') => {
     if (intent === 'start' && !(await ask(t('control.dump_confirm')))) return
     if (!mounted.current) return

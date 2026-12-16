@@ -545,6 +545,7 @@
   "settings.service_configuration_for_local": "Service configuration for local integrations",
   "settings.test_endpoint": "Test Endpoint",
   "settings.test_orca": "Test Orca",
+  "settings.preferences_recovered": "Unreadable preferences were reset. The original file was kept on the printer.",
   "settings.theme": "Theme",
   "settings.verification_failed_error": "Verification failed: {error}",
   "settings.verify": "Verify",

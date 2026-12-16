@@ -106,9 +106,20 @@ try {
       window.__CC2_PREVIEW.dump = { running: false, pushed_mm: 23, reason: 'clear' }
     })
     await progress.getByText('23 mm pushed. Head sensor is clear.', { exact: true }).waitFor()
+    // OrcaSlicer's device WebView can report hidden even during interaction.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
     await dump.click()
     await page.getByRole('button', { name: 'Confirm', exact: true }).click()
-    await page.waitForFunction(() => window.__CC2_PREVIEW.commands.includes('dump_filament:heartbeat:preview-3'))
+    await page.waitForFunction(() =>
+      window.__CC2_PREVIEW.commands.filter(command => command === 'dump_filament:heartbeat:preview-3').length >= 2,
+    undefined, { timeout: 4400 })
+    await page.evaluate(() => {
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
     await page.evaluate(() => { location.hash = '#console' })
     await page.waitForFunction(() => window.__CC2_PREVIEW.commands.includes('dump_filament:cancel:preview-3'))
     assert.equal(await page.evaluate(() => window.__CC2_PREVIEW.dump.running), false)
