@@ -1815,6 +1815,16 @@ Screw pitch and alignment settings: `POST /api/experiments` accepts `mesh-align-
 
 `GET /api/spoolman` additionally returns `busy`: true while a sync/send worker or its main-thread results are pending, false after those results have been applied. Reading status never starts a sync. Existing `result` and `last_sync` keep their meaning; clients should not report completion while `busy` is true.
 
+### Manual motion telemetry
+
+Homing, jogging, extrusion and live Z offset require validated telemetry from
+the current MQTT session. If that snapshot is stale, POST /api/control requests
+a fresh snapshot and returns HTTP 409 with code `motion_refreshing` while the
+reply is pending. Control also asks for refresh on its normal GET /api/printer
+poll by sending `X-CC2-Motion: 1`. Snapshot requests for motion are limited to
+one per 10 seconds. Homing restores the nozzle target observed in the same
+validated session.
+
 ### Dump snapped filament
 
 - POST /api/control with body dump_filament to start one run and receive its owner token. POST dump_filament:heartbeat:<owner> to the same endpoint before the first step, then at least every 4.5 seconds while the browser owns the run. The backend checks live Idle, a settled native sub-status, at least 170 C and 100 percent speed and flow before each step.
