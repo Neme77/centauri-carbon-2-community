@@ -122,3 +122,16 @@ All five C regressions failed on `a636f32d` and passed with the fixes. The GCC n
 The full headless browser sweep finished with 134 of 135 passing after isolated reruns for transient failures. `test-browser.mjs` receives HTTP 405 where it expects 403 on both this round and `a636f32d`. B22. `test-screw-status.mjs` hung while waiting for a button its fixture can omit. Querying that optional button once preserves the color assertion when it is present. The script passed with the fix.
 
 Verification used host fixtures, mock launchers and local sockets. Physical printer qualification is pending.
+
+## Review fix round 6
+
+- R3-1. Every UI page requests its own MQTT motion snapshot through the existing printer poll. The backend starts the refresh at 10 seconds, ahead of the 15-second expiry. A motion POST reads both telemetry sources for up to one second before checking freshness, job state and queued telemetry. Tests `mqtt-motion-first-press` and the dashboard Home case in `test-control-interactions.mjs` cover proactive polling and single-request Home, Extrude, Move and live Z.
+- R3-2. Dump recovery keeps the job veto while cached MQTT status or print state shows a job with an expired session. Heater shutdown and reboot trigger the existing rate-limited own snapshot request. The delayed reboot rechecks the veto. Tests `dump-recovery-job-rejected-frame` and `dump-recovery-job-quiet-gap` cover rejection, a 16-second pause in status traffic, request rate limiting and clearance on an idle snapshot.
+- R3-3. Rejected telemetry clears the motion snapshot timestamp. A status or temperature delta cannot restore motion without a validated own 1002. Test `mqtt-token-budget` verifies Home and Extrude stay blocked after the deltas and recover on the snapshot.
+- R3-4. `mqtt-motion-snapshot-refresh` ages only the snapshot and drains a 20 KB foreign reply before checking Extrude and other motion. `dump-recovery-job-delta` ages the job-session timestamp before the progress delta and again afterward. Removing the snapshot age check, removing delta renewal or reintroducing foreign drain invalidation each fails the relevant assertion. Disabling the POST wait also fails the first-press test.
+
+The round 6 behavior regressions failed on `c87f4b50`. The GCC native distribution built with `-Werror`. The C sweep passed 112 of 114 after an isolated USB copy rerun. The documented RFID lifecycle assertion and GCC mesh-test compile warning remain. The Make test target stopped at the RFID lifecycle assertion. The standalone host sweep passed 61 cases, skipped three environment-gated cases and retained the documented RFID entry-point failure after an isolated queue rerun. ASan/UBSan passed 15 harnesses and all 22 named dump modes. TypeScript, Biome, Vite and locale checks passed.
+
+The full headless browser sweep finished with 134 of 135 passing after isolated reruns. The shared Vite watcher caused page reloads during the parallel sweep. The documented test-browser.mjs baseline returns HTTP 405 at the 403 assertion on both revisions.
+
+Verification used headless Chromium, host fixtures and local sockets. Printer qualification is pending.

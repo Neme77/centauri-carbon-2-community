@@ -1817,20 +1817,22 @@ Screw pitch and alignment settings: `POST /api/experiments` accepts `mesh-align-
 
 ### Manual motion telemetry
 
-Homing, jogging, extrusion and live Z offset require validated telemetry from
-the current MQTT session. If that snapshot is stale, POST /api/control requests
-a fresh snapshot and returns HTTP 409 with code `motion_refreshing` while the
-reply is pending. Control also asks for refresh on its normal GET /api/printer
-poll by sending `X-CC2-Motion: 1`. Snapshot requests for motion are limited to
-one per 10 seconds. Homing restores the nozzle target observed in the same
-validated session.
+Homing, jogging, extrusion and live Z offset require a validated snapshot from
+Control's own MQTT session. Rejected telemetry invalidates that snapshot for
+motion. If the snapshot is stale, `POST /api/control` requests a fresh one and
+waits up to one second before checking the motion gates. If the refresh is
+still pending, it returns HTTP 409 with code `motion_refreshing`. Every UI page
+sends `X-CC2-Motion: 1` on its normal `GET /api/printer` poll. That poll requests
+a refresh once the snapshot reaches 10 seconds old or motion freshness is lost.
+These requests are limited to one per 10 seconds. Homing restores the nozzle
+target observed in the same validated session.
 
 ### Dump snapped filament
 
 - POST /api/control with body dump_filament to start one run and receive its owner token. POST dump_filament:heartbeat:<owner> to the same endpoint before the first step, then at least every 4.5 seconds while the browser owns the run. The backend checks live Idle, a settled native sub-status, at least 170 C and 100 percent speed and flow before each step.
 - GET /api/dump-filament returns running, pushed_mm, reason and awaiting_completion. Confirmed moves count toward pushed_mm. The backend waits for a 10 mm move at 300 mm/min to finish before reading the head sensor again. After it clears, up to 3 mm more can be pushed within the total 300 mm limit. An initially empty sensor needs no push.
 - The owner stops heartbeats on Cancel or page exit and posts dump_filament:cancel:<owner> to /api/control. An observer can still post dump_filament:cancel to stop the current run. A submitted step can finish. Heartbeat expiry covers a lost cancellation request.
-- If a step may have started and completion is uncertain, the backend tries a fresh M400 up to three times. Exhaustion returns running=false and reason=recovery, and keeps motion gated across CC2 Control restarts on the same printer boot. In dump-only recovery, fresh printing or paused telemetry blocks system:heaters_off and the confirmed /api/recovery/reboot request. The backend checks again before launching a delayed reboot. The recovery marker records the kernel boot ID. POST dump_filament:retry_completion to /api/control to try one fresh M400. Only confirmed completion or reboot releases the gate. Emergency stop stays available.
+- If a step may have started and completion is uncertain, the backend tries a fresh M400 up to three times. Exhaustion returns running=false and reason=recovery, and keeps motion gated across CC2 Control restarts on the same printer boot. In dump-only recovery, a printing or paused job blocks `system:heaters_off` and the confirmed `/api/recovery/reboot` request. If MQTT job telemetry has expired and the cache still shows a job, recovery requests a fresh snapshot and keeps the veto in place. The backend checks again before launching a delayed reboot. The recovery marker records the kernel boot ID. POST dump_filament:retry_completion to /api/control to try one fresh M400. Only confirmed completion or reboot releases the gate. Emergency stop stays available.
 - Reason codes are none, clear, limit, not_idle, cold, busy, sensor, rejected, cancelled, emergency and recovery. A rejected or unanswered movement is excluded from the reported total.
 
 ### Custom console buttons
