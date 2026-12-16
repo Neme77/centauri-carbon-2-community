@@ -285,7 +285,8 @@ static void delayed_move_cancel(int listener) {
 }
 
 
-static pid_t failed_reboot(void) { return -1; }
+static unsigned reboot_calls;
+static pid_t failed_reboot(void) { reboot_calls++; return -1; }
 
 static void persistent_barrier_failure(int listener) {
     snprintf(console.socket_path, sizeof(console.socket_path), "%s", native_socket);
@@ -395,6 +396,76 @@ static void dump_marker_survives_service_restart(int listener) {
     finish("cancelled", 0);
     assert(access(dump_marker_path, F_OK) < 0 && errno == ENOENT);
     assert(!dump_blocks_motion());
+    dump_marker_path[0] = 0;
+}
+
+static void dump_recovery_active_job(int listener) {
+    snprintf(dump_marker_path, sizeof(dump_marker_path), "%s/motion", native_dir);
+    assert(dump_arm_motion());
+    filament_dump.motion_armed = 0;
+    dump_restore();
+    assert(dump_recovery_required && !atomic_load(&console.emergency_sent));
+    action("dump_filament:retry_completion", "\"awaiting_completion\":true");
+    dump_tick(&machine, &console);
+    char request[512];
+    int barrier = native_request(listener, "\"script\":\"M400\"", request, sizeof(request));
+    native_reply(barrier, "{\"id\":204,\"error\":{}}\003");
+    close(barrier);
+    dump_tick(&machine, &console);
+    assert(dump_recovery_required && !filament_dump.awaiting_completion);
+
+    const char *path = "/api/recovery/reboot", *confirmation = "REBOOT_AFTER_EMERGENCY";
+    machine.machine_status = 2;
+    machine.print_enabled = 1;
+    machine.last_message = time(NULL);
+    strcpy(machine.print_state, "printing");
+    request_action(path, confirmation, "409 Conflict");
+    action("system:heaters_off", "409 Conflict");
+    assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
+
+    machine.machine_status = 1;
+    strcpy(machine.print_state, "paused");
+    action("system:heaters_off", "409 Conflict");
+    request_action(path, confirmation, "409 Conflict");
+
+    machine.last_message -= 16;
+    request_action(path, confirmation, "202 Accepted");
+    reboot_launcher = failed_reboot;
+    unsigned before = reboot_calls;
+    reboot_due = 0;
+    recovery_tick();
+    assert(!reboot_pending && reboot_calls == before + 1);
+
+    strcpy(machine.print_state, "standby");
+    machine.last_message = time(NULL);
+    request_action(path, confirmation, "202 Accepted");
+    machine.machine_status = 2;
+    strcpy(machine.print_state, "printing");
+    reboot_due = 0;
+    recovery_tick();
+    assert(!reboot_pending && reboot_calls == before + 1 && !strcmp(reboot_error, "printer_busy"));
+
+    action("dump_filament:retry_completion", "\"awaiting_completion\":true");
+    dump_tick(&machine, &console);
+    barrier = native_request(listener, "\"script\":\"M400\"", request, sizeof(request));
+    native_reply(barrier, "{\"id\":204,\"result\":{}}\003");
+    close(barrier);
+    dump_tick(&machine, &console);
+    assert(!dump_blocks_motion());
+    dump_marker_path[0] = 0;
+}
+
+static void dump_previous_boot_marker(void) {
+    snprintf(dump_marker_path, sizeof(dump_marker_path), "%s/motion", native_dir);
+    FILE *marker = fopen(dump_marker_path, "w");
+    assert(marker && fputs("00000000-0000-0000-0000-000000000000\n", marker) >= 0 && !fclose(marker));
+    dump_restore();
+    assert(!dump_blocks_motion() && !filament_dump.motion_armed);
+    assert(dump_arm_motion()); /* An old marker must allow arming a new move. */
+    filament_dump.motion_armed = 0;
+    dump_restore();
+    assert(dump_blocks_motion() && filament_dump.motion_armed);
+    dump_disarm_motion();
     dump_marker_path[0] = 0;
 }
 
@@ -509,7 +580,9 @@ int main(int argc, char **argv) {
     }
     if (argc > 1) {
         int listener = native_listener();
-        if (!strcmp(argv[1], "newer-native-pause")) newer_native_pause(listener);
+        if (!strcmp(argv[1], "dump-recovery-active-job")) dump_recovery_active_job(listener);
+        else if (!strcmp(argv[1], "dump-previous-boot-marker")) dump_previous_boot_marker();
+        else if (!strcmp(argv[1], "newer-native-pause")) newer_native_pause(listener);
         else if (!strcmp(argv[1], "native-backlog-pause")) native_backlog_pause(listener);
         else if (!strcmp(argv[1], "reject-nonunit-overrides")) reject_nonunit_overrides(listener);
         else if (!strcmp(argv[1], "owner-heartbeat-expiry")) owner_heartbeat_expiry(listener);
@@ -577,6 +650,8 @@ int main(int argc, char **argv) {
     delayed_move_cancel(listener);
     persistent_barrier_failure(listener);
     dump_marker_survives_service_restart(listener);
+    dump_recovery_active_job(listener);
+    dump_previous_boot_marker();
     close(listener);
     unlink(native_socket);
     rmdir(native_dir);

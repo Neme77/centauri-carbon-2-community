@@ -23,17 +23,45 @@ static struct {
     char move[384];
 } filament_dump = {.exchange = {.fd = -1}, .reason = "none"};
 
-/* Like the screw-session marker, this survives an app restart on the same
- * boot. The printer clears /tmp when the whole system reboots. */
+/* Store the kernel boot ID so an interrupted move survives an app restart,
+ * even on firmware where /tmp contents survive a reboot. */
 static char dump_marker_path[64];
+enum { DUMP_BOOT_ID_LENGTH = 37 }; /* UUID and newline. */
+
+static int dump_boot_id_valid(const char *id) {
+    for (int i = 0; i < DUMP_BOOT_ID_LENGTH - 1; i++) {
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (id[i] != '-') return 0;
+        } else if (!id[i] || !strchr("0123456789abcdef", id[i])) return 0;
+    }
+    return id[DUMP_BOOT_ID_LENGTH - 1] == '\n';
+}
+
+static int dump_read_boot_id(char id[DUMP_BOOT_ID_LENGTH]) {
+    int fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    ssize_t n = read(fd, id, DUMP_BOOT_ID_LENGTH);
+    close(fd);
+    return n == DUMP_BOOT_ID_LENGTH && dump_boot_id_valid(id);
+}
 
 static void dump_restore(void) {
-    struct stat st;
-    if (lstat(dump_marker_path, &st) == 0 || errno != ENOENT) {
-        filament_dump.motion_armed = 1;
-        filament_dump.reason = "rejected";
-        dump_recovery_required = 1;
+    int fd = open(dump_marker_path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0 && errno == ENOENT) return;
+    if (fd >= 0) {
+        char stored[DUMP_BOOT_ID_LENGTH + 1], current[DUMP_BOOT_ID_LENGTH];
+        ssize_t n = read(fd, stored, sizeof(stored));
+        close(fd);
+        if (n == DUMP_BOOT_ID_LENGTH && dump_boot_id_valid(stored) &&
+            dump_read_boot_id(current) && memcmp(stored, current, sizeof(current))) {
+            (void)unlink(dump_marker_path);
+            return;
+        }
     }
+    /* Retain the gate for unreadable, incomplete and legacy empty markers. */
+    filament_dump.motion_armed = 1;
+    filament_dump.reason = "rejected";
+    dump_recovery_required = 1;
 }
 
 static int dump_blocks_motion(void) {
@@ -42,12 +70,19 @@ static int dump_blocks_motion(void) {
 
 static int dump_arm_motion(void) {
     if (filament_dump.motion_armed || !dump_marker_path[0]) return 1;
+    char boot_id[DUMP_BOOT_ID_LENGTH];
+    if (!dump_read_boot_id(boot_id)) return 0;
     int fd = open(dump_marker_path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
     if (fd < 0) {
         if (errno == EEXIST) dump_restore();
         return 0;
     }
-    close(fd);
+    ssize_t n = write(fd, boot_id, sizeof(boot_id));
+    int closed = close(fd);
+    if (n != sizeof(boot_id) || closed != 0) {
+        if (unlink(dump_marker_path) != 0 && errno != ENOENT) dump_restore();
+        return 0;
+    }
     filament_dump.motion_armed = 1;
     return 1;
 }

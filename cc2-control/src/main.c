@@ -6485,7 +6485,10 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     }
     if (dump_recovery_required && control_post && body_len == sizeof("system:heaters_off") - 1 &&
         !memcmp(body, "system:heaters_off", body_len)) {
-        dump_recovery_heaters_off(fd, console);
+        if (dump_recovery_job_active(mqtt, console))
+            control_reject(fd, 409, "Printer is printing or paused");
+        else
+            dump_recovery_heaters_off(fd, console);
         return 0;
     }
     if (dump_blocks_motion() && strcmp(method, "GET") && strcmp(method, "HEAD") &&
@@ -6815,7 +6818,7 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         if (query && !strcmp(query, "strict=1")) console_submit_response(fd, console, mqtt, body, body_len, 1);
         else console_command_response(fd,console,mqtt,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/recovery/reboot")==0) {
-        recovery_reboot_response(fd,body,body_len);
+        recovery_reboot_response(fd,body,body_len,mqtt);
     } else if (!strcmp(method,"POST")&&!strcmp(path,"/api/filament-source")) {
         filament_source_response(fd,console,mqtt,body,body_len);
     } else if (!strcmp(method,"GET")&&!strcmp(path,"/api/external-filament")) {
@@ -7015,7 +7018,6 @@ int main(int argc, char **argv) {
     if(!pending){perror("HTTP receive pool");panda_stop(&panda);close(server);mqtt_close(&mqtt);console_destroy(&console);return 1;}
     for(int i=0;i<HTTP_PENDING_MAX;i++)pending[i].fd=-1;
     while (running) {
-        recovery_tick();
         bk_tick();
         mqtt_tick(&mqtt);
         object_query_path = uds_path;
@@ -7046,6 +7048,7 @@ int main(int argc, char **argv) {
         if(mqtt.fd>=0&&FD_ISSET(mqtt.fd,&read_set)){(void)mqtt_process(&mqtt);active_scan_follow(&mqtt);}
         if(telemetry.fd>=0&&FD_ISSET(telemetry.fd,&read_set))uds_process(&telemetry);
         uds_motion_light(&telemetry,&mqtt);
+        recovery_tick();
         quiet_disable_tick(&console);
         if (!dump_blocks_motion()) idle_motors_tick(&mqtt,&console);
         if (!dump_blocks_motion()) motor_mode_tick(&mqtt,&console);

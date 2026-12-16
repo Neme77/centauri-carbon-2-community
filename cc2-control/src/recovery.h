@@ -3,6 +3,7 @@
 static console_state *recovery_console;
 static int reboot_pending;
 static int dump_recovery_required;
+static const mqtt_client *dump_reboot_mqtt;
 static pid_t reboot_pid;
 static int reboot_launched;
 static time_t reboot_due;
@@ -26,6 +27,20 @@ static int recovery_available(void) {
     return dump_recovery_required || (recovery_console && atomic_load(&recovery_console->emergency_sent));
 }
 
+static int recovery_print_state_active(const char *state) {
+    return state && (!strcmp(state,"printing") || !strcmp(state,"paused"));
+}
+
+static int dump_recovery_job_active(const mqtt_client *mqtt, const console_state *console) {
+    if (console && atomic_load(&console->emergency_sent)) return 0;
+    if (recovery_print_state_active(uds_print_state(&telemetry))) return 1;
+    time_t now=time(NULL);
+    return mqtt && mqtt->connected && mqtt->registered && mqtt->last_message>0 &&
+        now>=mqtt->last_message && now-mqtt->last_message<=15 &&
+        ((mqtt->have_machine_status && mqtt->machine_status==2) ||
+         recovery_print_state_active(mqtt->print_state));
+}
+
 static time_t recovery_clock(void) {
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
@@ -35,7 +50,9 @@ static time_t recovery_clock(void) {
 static void recovery_tick(void) {
     if (!reboot_pending) return;
     if (!reboot_launched && recovery_clock() >= reboot_due) {
-        if (reboot_guard && !reboot_guard()) {
+        int active_job = dump_reboot_mqtt && dump_recovery_job_active(dump_reboot_mqtt,recovery_console);
+        dump_reboot_mqtt = NULL;
+        if (active_job || (reboot_guard && !reboot_guard())) {
             reboot_guard = NULL; reboot_pending = 0; reboot_error = "printer_busy";
             return;
         }
@@ -58,7 +75,7 @@ static void recovery_tick(void) {
     }
 }
 
-static void recovery_reboot_response(int fd, const char *body, size_t length) {
+static void recovery_reboot_response(int fd, const char *body, size_t length, const mqtt_client *mqtt) {
     static const char confirmation[] = "REBOOT_AFTER_EMERGENCY";
     const char *reply;
     int status;
@@ -66,7 +83,10 @@ static void recovery_reboot_response(int fd, const char *body, size_t length) {
         status=400; reply="{\"error\":\"Explicit reboot confirmation required\"}\n";
     } else if (!recovery_available() || reboot_pending) {
         status=409; reply="{\"error\":\"Reboot requires an emergency stop or unconfirmed filament motion, and no pending reboot\"}\n";
+    } else if (dump_recovery_required && dump_recovery_job_active(mqtt,recovery_console)) {
+        status=409; reply="{\"error\":\"Printer is printing or paused\"}\n";
     } else {
+        dump_reboot_mqtt=dump_recovery_required?mqtt:NULL;
         reboot_pending=1; reboot_launched=0; reboot_due=recovery_clock()+2; reboot_error="none";
         status=202; reply="{\"accepted\":true,\"reboot_pending\":true}\n";
     }
