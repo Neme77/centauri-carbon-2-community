@@ -31,3 +31,24 @@ Stage 1 for Orca item 608 is on `fix/cc2-control-state-gates`, based on `origin/
 - The native host distribution built with GCC and `-Werror`. TypeScript, Biome, the production Vite build, locale parity and the focused browser and C tests passed.
 - The independent host suite ran 66 scripts. Two RFID entry points also fail on the baseline, and three environment-gated tests skipped. Independent C harness runs passed 110 of 112 after individual reruns for USB copy priority and the UDS diagnostic fix. The remaining harness failures also reproduce on the baseline: RFID lifecycle and GCC's mesh test uninitialized-pointer warning.
 - Printer access was read-only. The branch is local. Stage 2 starts on this branch with a fresh worker for custom console buttons and a snapped-filament dump button.
+
+## Stage 2
+
+### T1. Dump snapped filament
+
+- Control has a confirmed Dump snapped filament action, live completed millimetres, a stop reason and Cancel. The backend reuses the manual extrude script at 300 mm/min, waits for native M400 completion and queries the head sensor after each 10 mm step. It stops at 300 mm total or gives the cleared filament up to a 3 mm final push within that cap. Cancel allows an accepted step to finish. The run requires Idle, including the native Stopping check, and a nozzle at or above 170 C.
+- Key paths are src/dump_filament.h, src/main.c, web-src/src/pages/control.tsx, tests/test_dump_filament.c and web-src/preview/test-control-interactions.mjs. The host harness covered empty readback, the final push, the cap, a cooling nozzle, a non-idle printer, native Stopping, sensor read failure, a rejected step, Cancel and competing mutations. The headless browser covered the shared extrusion gates, confirmation, progress, cancel and success.
+- On a real printer, confirm sensor readback and motion completion with a snapped piece after the printer reaches hot Idle. Check that the final push ejects the piece, that Cancel finishes at most the current step, and that Stopping and a cold nozzle prevent further extrusion.
+
+### T2. Custom Console buttons
+
+- The separate Custom card adds, edits and removes named G-code buttons. It stores the ordered list with the printer's UI preferences. Writes use a revision to reject stale edits. Other preference updates and restores preserve the list.
+- Running a custom button requires Unlock console and confirmation because it sends user-authored G-code. Each line goes through the existing console command checks. The browser sends the next line only after the current console job reports success. A refusal, lost confirmation, leaving the Console page or relocking before submission stops later lines.
+- Key paths are src/custom_buttons.h, src/main.c, src/backup.h, web-src/src/pages/console.tsx, tests/test_custom_buttons.c and web-src/preview/test-custom-console-buttons.mjs. The C harness covered round-trip, stale writes, malformed input and preference preservation. The browser covered add, edit, remove, Unlock console, confirmation, multiline send and stopping after failure. A loopback HTTP check verified shared storage, staleness, preference preservation, service restart and deletion.
+- On a real printer, verify the same list is visible in two browsers and survives a service restart. Try a read-only multiline button such as M105 followed by M114 and confirm both reports and refusal behaviour before testing motion commands.
+
+### T3. Validation
+
+- GCC native distribution built with -Werror. TypeScript, Biome, Vite production build, locale coverage, parity and shared-term checks passed. Ten relevant headless Playwright scripts passed, including the new or expanded interaction tests. Axe found no violations within the Control and Console app content at desktop and phone widths in light and dark themes. The standalone test fixture's preview badge is outside the app and triggers a landmark finding.
+- Host checks passed 61 of 65 scripts, with three environment-dependent skips and the existing RFID entry point failure. Independent GCC harness checks passed 112 of 114 after rerunning the timing-sensitive USB copy throttle test on its own. The existing RFID lifecycle failure and GCC mesh-test warning remain.
+- All validation used host builds, simulated browser state or a loopback backend. Printer installation and physical qualification are pending. The branch has no Stage 2 push.
