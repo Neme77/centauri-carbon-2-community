@@ -1817,9 +1817,9 @@ Screw pitch and alignment settings: `POST /api/experiments` accepts `mesh-align-
 
 ### Dump snapped filament
 
-- POST /api/control with body dump_filament to start one run. The backend checks live Idle and nozzle temperature (170 C minimum) and reads the native head sensor before each step.
-- GET /api/dump-filament returns running, pushed_mm and reason. Completed moves count toward pushed_mm. The backend waits for a 10 mm move at 300 mm/min to finish before reading the head sensor again. After it clears, up to 3 mm more can be pushed within the total 300 mm limit. An initially empty sensor needs no push.
-- POST /api/control with body dump_filament:cancel prevents further moves and lets an accepted step finish. Emergency stop remains available.
+- POST /api/control with body dump_filament to start one run and receive its owner token. POST dump_filament:heartbeat:<owner> to the same endpoint before the first step, then at least every 4.5 seconds while the browser owns the run. The backend checks live Idle, a settled native sub-status, at least 170 C and 100 percent speed and flow before each step.
+- GET /api/dump-filament returns running, pushed_mm, reason and awaiting_completion. Confirmed moves count toward pushed_mm. The backend waits for a 10 mm move at 300 mm/min to finish before reading the head sensor again. After it clears, up to 3 mm more can be pushed within the total 300 mm limit. An initially empty sensor needs no push.
+- POST /api/control with body dump_filament:cancel prevents further moves and lets an accepted step finish. Page exit attempts dump_filament:cancel:<owner>, with heartbeat expiry as the fallback. If motion completion is uncertain, the run stays active and blocks conflicting actions until a fresh M400 succeeds. Emergency stop remains available.
 - Reason codes are none, clear, limit, not_idle, cold, busy, sensor, rejected, cancelled and emergency. A rejected or unanswered movement is excluded from the reported total.
 
 ### Custom console buttons

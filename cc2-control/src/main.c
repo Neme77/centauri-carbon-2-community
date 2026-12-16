@@ -6471,10 +6471,11 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     /* Every printer change is refused while another session owns the printer; the measurement after a screw hold time
      * asks the same function (screws_measure_check). */
     int control_post = !strcmp(method, "POST") && !strcmp(path, "/api/control");
+    if (control_post && dump_owner_request(fd, body, body_len)) return 0;
     if (control_post && body_len == sizeof("dump_filament:cancel") - 1 &&
         !memcmp(body, "dump_filament:cancel", body_len)) {
         if (filament_dump.running) filament_dump.cancelled = 1;
-        dump_response(fd);
+        dump_response(fd, 0);
         return 0;
     }
     if (filament_dump.running && strcmp(method, "GET") && strcmp(method, "HEAD") &&
@@ -6812,7 +6813,7 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     } else if (!strcmp(method,"POST")&&!strcmp(path,"/api/rfid/action")) {
         rfid_action_response(fd,mqtt,console,body,body_len);
     } else if (!strcmp(method, "GET") && !strcmp(path, "/api/dump-filament")) {
-        dump_response(fd);
+        dump_response(fd, 0);
     } else if (control_post && body_len == sizeof("dump_filament") - 1 && !memcmp(body, "dump_filament", body_len)) {
         dump_start_response(fd, mqtt, console);
     } else if (control_post) {

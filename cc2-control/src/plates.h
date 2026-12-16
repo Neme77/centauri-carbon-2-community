@@ -1883,8 +1883,10 @@ static void plates_exchange_close(plates_exchange *x){
     free(x->buffer);memset(x,0,sizeof(*x));x->fd=-1;
 }
 static void plates_background_close(void){plates_exchange_close(&plates_background);plates_pending_stage=0;}
-/* 1 completed, 0 still pending, -1 failed. The caller owns a completed reply. */
-static int plates_exchange_step(plates_exchange *x,const char *query,char **reply,size_t *length){
+enum { PLATES_EXCHANGE_UNCONFIRMED = -2 };
+/* 1 completed, 0 pending, -1 failed before sending the whole frame, -2 sent
+ * the frame but lost its reply. The caller owns a completed reply. */
+static int plates_exchange_step_outcome(plates_exchange *x,const char *query,char **reply,size_t *length){
     *reply=NULL;*length=0;
     /* Existing unit fixtures use their in-memory firmware; production uses the
      * nonblocking transport below. */
@@ -1938,8 +1940,15 @@ static int plates_exchange_step(plates_exchange *x,const char *query,char **repl
     }
     if(monotonic_ms()>=x->deadline)goto failed;
     return 0;
- failed:
-    plates_exchange_close(x);return -1;
+ failed: {
+    int sent = x->request[0] && x->sent == strlen(x->request);
+    plates_exchange_close(x);
+    return sent ? PLATES_EXCHANGE_UNCONFIRMED : -1;
+ }
+}
+static int plates_exchange_step(plates_exchange *x,const char *query,char **reply,size_t *length){
+    int result=plates_exchange_step_outcome(x,query,reply,length);
+    return result==PLATES_EXCHANGE_UNCONFIRMED?-1:result;
 }
 static int plates_background_step(const char *query,char **reply,size_t *length){
     return plates_exchange_step(&plates_background,query,reply,length);

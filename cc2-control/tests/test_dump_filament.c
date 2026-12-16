@@ -5,11 +5,15 @@
 
 static mqtt_client machine;
 static console_state console;
+static char owner[48], native_socket[108];
+static char native_dir[] = "/tmp/cc2-dump-test.XXXXXX";
 static int moves, clear_after, cold_after, reject, omit_sensor, native_stopping;
 
 static int exchange(const char *query, char **reply, size_t *length) {
     char response[384];
-    if (strstr(query, "gcode/script")) {
+    if (strstr(query, "\"script\":\"M400\"")) {
+        strcpy(response, "{\"id\":204,\"result\":{}}");
+    } else if (strstr(query, "gcode/script")) {
         assert(strstr(query, "\\nM83\\nG1 E"));
         assert(strstr(query, " F300\\nRESTORE_GCODE_STATE NAME=CC2_CONTROL_EXTRUDE\\nM400"));
         assert(strstr(query, moves < clear_after ? "E10.00" : "E3.00"));
@@ -20,6 +24,7 @@ static int exchange(const char *query, char **reply, size_t *length) {
         snprintf(response, sizeof(response),
                  "{\"id\":203,\"result\":{\"status\":{\"print_stats\":{\"state\":\"standby\","
                  "\"machine_sub_status\":%d},\"extruder\":{\"temperature\":%d},"
+                 "\"gcode_move\":{\"speed_factor\":1,\"extrude_factor\":1},"
                  "\"filament_switch_sensor filament_sensor\":{%s}}}}",
                  native_stopping ? 2503 : 0, moves >= cold_after ? 169 : 170,
                  omit_sensor ? "" : moves < clear_after ? "\"filament_detected\":true" : "\"filament_detected\":false");
@@ -53,16 +58,32 @@ static void action(const char *command, const char *expected) {
     response[got] = 0;
     if (!strstr(response, expected)) fprintf(stderr, "%s: %s", command, response);
     assert(strstr(response, expected));
+    if (!strcmp(command, "dump_filament")) {
+        const char *token = strstr(response, "\"owner\":\"");
+        if (token) assert(sscanf(token, "\"owner\":\"%47[^\"]", owner) == 1);
+    }
     close(pair[1]);
 }
 
-static void start(int sensor_clear_after) {
+static void owner_action(const char *verb, const char *token, const char *expected) {
+    char command[96];
+    snprintf(command, sizeof(command), "dump_filament:%s:%s", verb, token);
+    action(command, expected);
+}
+
+static void start_without_heartbeat(int sensor_clear_after) {
     moves = reject = omit_sensor = native_stopping = 0;
     clear_after = sensor_clear_after;
     cold_after = 999;
     machine.machine_status = 1;
     machine.last_message = time(NULL);
+    owner[0] = 0;
     action("dump_filament", "200 OK");
+}
+
+static void start(int sensor_clear_after) {
+    start_without_heartbeat(sensor_clear_after);
+    if (owner[0]) owner_action("heartbeat", owner, "200 OK");
 }
 
 static void finish(const char *reason, int pushed) {
@@ -72,9 +93,163 @@ static void finish(const char *reason, int pushed) {
     assert(filament_dump.pushed == pushed);
 }
 
-int main(void) {
+static const char hot_occupied[] =
+    "{\"id\":203,\"result\":{\"status\":{\"print_stats\":{\"state\":\"standby\",\"machine_sub_status\":0},"
+    "\"extruder\":{\"temperature\":190},\"gcode_move\":{\"speed_factor\":1,\"extrude_factor\":1},"
+    "\"filament_switch_sensor filament_sensor\":{\"filament_detected\":true}}}}\003";
+
+static int native_listener(void) {
+    struct sockaddr_un address = {.sun_family = AF_UNIX};
+    assert(mkdtemp(native_dir));
+    snprintf(native_socket, sizeof(native_socket), "%s/native.sock", native_dir);
+    snprintf(address.sun_path, sizeof(address.sun_path), "%s", native_socket);
+    object_query_path = native_socket;
+    int listener = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0);
+    assert(listener >= 0);
+    assert(!bind(listener, (struct sockaddr *)&address, sizeof(address)));
+    assert(!listen(listener, 4));
+    plates_uds = uds_query_json;
+    return listener;
+}
+
+static int native_request(int listener, const char *expected, char *request, size_t cap) {
+    int fd = accept4(listener, NULL, NULL, SOCK_NONBLOCK);
+    assert(fd >= 0);
+    ssize_t n = recv(fd, request, cap - 1, 0);
+    assert(n > 0);
+    request[n] = 0;
+    assert(request[n - 1] == 3 && strstr(request, expected));
+    return fd;
+}
+
+static void native_reply(int fd, const char *reply) {
+    assert(send(fd, reply, strlen(reply), MSG_NOSIGNAL) == (ssize_t)strlen(reply));
+}
+
+static void queue_step(int listener, const char *reply) {
+    char request[512];
+    dump_tick(&machine, &console);
+    int sensor = native_request(listener, "objects/query", request, sizeof(request));
+    native_reply(sensor, reply);
+    close(sensor);
+    dump_tick(&machine, &console);
+}
+
+static void newer_native_pause(int listener) {
+    start(999);
+    queue_step(listener, hot_occupied);
+    int pair[2];
+    assert(!socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0, pair));
+    telemetry.fd = pair[0];
+    native_reply(pair[1], "{\"id\":11,\"result\":{\"eventtime\":1,\"status\":{"
+                         "\"print_stats\":{\"state\":\"paused\"},\"extruder\":{\"temperature\":165}}}}\003");
+    assert(machine.machine_status == 1 && !machine.print_state[0]);
+    dump_tick(&machine, &console);
+    assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
+    assert(!filament_dump.running && !strcmp(filament_dump.reason, "not_idle"));
+    close(pair[1]);
+    uds_close(&telemetry);
+}
+
+static void reject_nonunit_overrides(int listener) {
+    const char *factors[] = {
+        "\"speed_factor\":1,\"extrude_factor\":1.5",
+        "\"speed_factor\":1.7,\"extrude_factor\":1",
+        "\"speed_factor\":1",
+    };
+    for (size_t i = 0; i < sizeof(factors) / sizeof(factors[0]); i++) {
+        start(999);
+        char reply[360];
+        snprintf(reply, sizeof(reply), "{\"id\":203,\"result\":{\"status\":{\"print_stats\":{\"state\":\"standby\","
+                 "\"machine_sub_status\":0},\"extruder\":{\"temperature\":190},\"gcode_move\":{%s},"
+                 "\"filament_switch_sensor filament_sensor\":{\"filament_detected\":true}}}}\003", factors[i]);
+        queue_step(listener, reply);
+        dump_tick(&machine, &console);
+        assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
+        assert(!filament_dump.running && !strcmp(filament_dump.reason, "rejected"));
+    }
+}
+
+static void owner_heartbeat_expiry(int listener) {
+    start_without_heartbeat(999);
+    dump_tick(&machine, &console);
+    assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
+    assert(owner[0]);
+    owner_action("heartbeat", owner, "200 OK");
+    char previous[48];
+    snprintf(previous, sizeof(previous), "%s", owner);
+    queue_step(listener, hot_occupied);
+    if (owner[0]) owner_action("heartbeat", "different-run", "409 Conflict");
+    struct timespec wait = {.tv_sec = 5};
+    assert(!nanosleep(&wait, NULL));
+    dump_tick(&machine, &console);
+    assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
+    assert(!filament_dump.running && !strcmp(filament_dump.reason, "cancelled"));
+    start(999);
+    owner_action("heartbeat", previous, "409 Conflict");
+    owner_action("cancel", previous, "409 Conflict");
+    action("dump_filament:cancel", "200 OK");
+    finish("cancelled", 0);
+}
+
+static void reject_unsettled_sub_status(int listener) {
+    const char *fields[] = {"", ",\"machine_sub_status\":\"0\"", ",\"machine_sub_status\":0.5",
+                            ",\"machine_sub_status\":2502", ",\"machine_sub_status\":2503"};
+    for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
+        start(999);
+        char reply[360];
+        snprintf(reply, sizeof(reply), "{\"id\":203,\"result\":{\"status\":{\"print_stats\":{\"state\":\"cancelled\"%s},"
+                 "\"extruder\":{\"temperature\":190},"
+                 "\"filament_switch_sensor filament_sensor\":{\"filament_detected\":true}}}}\003", fields[i]);
+        queue_step(listener, reply);
+        dump_tick(&machine, &console);
+        assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
+        assert(!filament_dump.running && !strcmp(filament_dump.reason, "not_idle"));
+    }
+}
+
+static void delayed_move_cancel(int listener) {
+    start(999);
+    queue_step(listener, hot_occupied);
+    dump_tick(&machine, &console);
+    char request[512];
+    int move = native_request(listener, "G1 E10.00 F300", request, sizeof(request));
+    action("dump_filament:cancel", "200 OK");
+    action("extrude:10", "409 Conflict");
+    /* The firmware accepted the full request and withheld its reply past the deadline. */
+    filament_dump.exchange.deadline = monotonic_ms() - 1;
+    dump_tick(&machine, &console);
+    assert(filament_dump.running);
+    action("dump_filament:cancel", "\"awaiting_completion\":true");
+    action("extrude:10", "409 Conflict");
+    close(move);
+    dump_tick(&machine, &console);
+    int barrier = native_request(listener, "\"script\":\"M400\"", request, sizeof(request));
+    action("extrude:10", "409 Conflict");
+    native_reply(barrier, "{\"id\":204,\"result\":{}}\003");
+    close(barrier);
+    finish("cancelled", 0);
+    assert(accept(listener, NULL, NULL) == -1 && errno == EAGAIN);
+}
+
+int main(int argc, char **argv) {
+    uds_init(&telemetry);
     machine.connected = machine.registered = machine.have_machine_status = 1;
     assert(!pthread_mutex_init(&console.lock, NULL));
+    if (argc > 1) {
+        int listener = native_listener();
+        if (!strcmp(argv[1], "newer-native-pause")) newer_native_pause(listener);
+        else if (!strcmp(argv[1], "reject-nonunit-overrides")) reject_nonunit_overrides(listener);
+        else if (!strcmp(argv[1], "owner-heartbeat-expiry")) owner_heartbeat_expiry(listener);
+        else if (!strcmp(argv[1], "reject-unsettled-sub-status")) reject_unsettled_sub_status(listener);
+        else if (!strcmp(argv[1], "delayed-move-cancel")) delayed_move_cancel(listener);
+        else assert(0);
+        close(listener);
+        unlink(native_socket);
+        rmdir(native_dir);
+        pthread_mutex_destroy(&console.lock);
+        return 0;
+    }
     plates_uds = exchange;
 
     start(2);
@@ -117,6 +292,15 @@ int main(void) {
     finish("cancelled", 10);
     assert(moves == 1);
 
+    int listener = native_listener();
+    newer_native_pause(listener);
+    reject_nonunit_overrides(listener);
+    owner_heartbeat_expiry(listener);
+    reject_unsettled_sub_status(listener);
+    delayed_move_cancel(listener);
+    close(listener);
+    unlink(native_socket);
+    rmdir(native_dir);
     pthread_mutex_destroy(&console.lock);
     puts("PASS: filament dump readback, cap, gates, rejection and cancel");
 }

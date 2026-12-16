@@ -487,29 +487,81 @@ const dumpReasons = {
   emergency: 'control.dump_emergency',
 } as const
 
-type DumpStatus = { running: boolean; pushed_mm: number; reason: keyof typeof dumpReasons | 'none' }
+type DumpStatus = {
+  running: boolean
+  pushed_mm: number
+  reason: keyof typeof dumpReasons | 'none'
+  owner?: string
+  awaiting_completion?: boolean
+}
 
 const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
   const [len, setLen] = useState('10')
   const [dump, setDump] = useState<DumpStatus>()
   const [changing, setChanging] = useState(false)
   const update = useRef(0)
+  const owner = useRef<string>()
+  const mounted = useRef(false)
+  const cancelOnExit = (token: string) => {
+    void request('/api/control', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: `dump_filament:cancel:${token}`,
+      keepalive: true,
+    }).catch(() => {})
+  }
+  useEffect(() => {
+    mounted.current = true
+    const leave = () => {
+      if (owner.current) cancelOnExit(owner.current)
+      owner.current = undefined
+      update.current++
+    }
+    window.addEventListener('pagehide', leave)
+    return () => {
+      mounted.current = false
+      window.removeEventListener('pagehide', leave)
+      leave()
+    }
+  }, [])
   usePoll(async () => {
     const version = update.current
-    const status = await request('/api/dump-filament')
-    if (version === update.current) setDump(status)
+    const token = owner.current
+    let status: DumpStatus
+    if (token) {
+      try {
+        status = await post('/api/control', `dump_filament:heartbeat:${token}`)
+      } catch (err) {
+        if ((err as { status?: number }).status !== 409) throw err
+        status = await request('/api/dump-filament')
+        if (version === update.current) owner.current = undefined
+      }
+    } else {
+      status = await request('/api/dump-filament')
+    }
+    if (version === update.current) {
+      if (!status.running) owner.current = undefined
+      setDump(status)
+    }
   }, 1500)
   const changeDump = async (cancel: boolean) => {
     if (!cancel && !(await ask(t('control.dump_confirm')))) return
+    if (!mounted.current) return
     setChanging(true)
-    update.current++
+    const version = ++update.current
     try {
-      setDump(await post('/api/control', cancel ? 'dump_filament:cancel' : 'dump_filament'))
+      const status: DumpStatus = await post('/api/control', cancel ? 'dump_filament:cancel' : 'dump_filament')
+      if (!mounted.current || version !== update.current) {
+        if (status.owner) cancelOnExit(status.owner)
+        return
+      }
+      owner.current = status.owner
+      setDump(status)
     } catch (err) {
-      notify(tpl('common.rejected_error', { error: errText(err) }), 'error')
+      if (mounted.current) notify(tpl('common.rejected_error', { error: errText(err) }), 'error')
     } finally {
-      update.current++
-      setChanging(false)
+      if (version === update.current) update.current++
+      if (mounted.current) setChanging(false)
     }
   }
   const temperature = d?.extruder?.temperature
@@ -575,6 +627,7 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
         {dump && (dump.running || dump.reason !== 'none') && (
           <span role="status">
             {tpl('control.dump_progress', { mm: dump.pushed_mm })}
+            {dump.awaiting_completion && ` ${t('control.pid_running')}`}
             {!dump.running && dump.reason !== 'none' && ` ${t(dumpReasons[dump.reason])}`}
           </span>
         )}

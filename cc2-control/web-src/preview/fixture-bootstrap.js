@@ -189,9 +189,15 @@
       state.commands.push(action)
       if (action === 'dump_filament') {
         state.dump = { running: true, pushed_mm: 0, reason: 'none' }
-        return reply(state.dump)
+        state.dumpGeneration = (state.dumpGeneration ?? 0) + 1
+        state.dumpOwner = 'preview-' + state.dumpGeneration
+        return reply({ ...state.dump, owner: state.dumpOwner })
       }
-      if (action === 'dump_filament:cancel') {
+      if (action.startsWith('dump_filament:heartbeat:')) {
+        if (state.dump?.running && action === 'dump_filament:heartbeat:' + state.dumpOwner) return reply(state.dump)
+        return reply({ error: 'Filament dump owner has expired or changed' }, 409)
+      }
+      if (action === 'dump_filament:cancel' || action === 'dump_filament:cancel:' + state.dumpOwner) {
         state.dump = { ...state.dump, running: false, reason: 'cancelled' }
         return reply(state.dump)
       }

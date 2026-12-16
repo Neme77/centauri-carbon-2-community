@@ -1,22 +1,30 @@
 /* Main-loop owned. Wait for native motion completion before sampling the sensor again. */
 #include "connections/json.h"
 
-enum { DUMP_STEP_MM = 10, DUMP_EXTRA_MM = 3, DUMP_MAX_MM = 300 };
+enum { DUMP_STEP_MM = 10, DUMP_EXTRA_MM = 3, DUMP_MAX_MM = 300, DUMP_OWNER_MS = 4500 };
+static const char dump_barrier[] =
+    "{\"id\":204,\"method\":\"gcode/script\",\"params\":{\"script\":\"M400\"}}\003";
 static const char dump_sensor_query[] =
     "{\"id\":203,\"method\":\"objects/query\",\"params\":{\"objects\":{"
     "\"print_stats\":[\"state\",\"machine_sub_status\"],\"extruder\":[\"temperature\"],"
+    "\"gcode_move\":[\"speed_factor\",\"extrude_factor\"],"
     "\"filament_switch_sensor filament_sensor\":[\"filament_detected\"]}}}\003";
 
 static struct {
     plates_exchange exchange;
-    int running, cancelled, pushed, pending, final_push;
+    int running, cancelled, pushed, pending, final_push, awaiting_completion, owner_ready;
+    long long owner_until, retry_barrier_at;
+    struct timespec query_started;
+    unsigned long generation;
     const char *reason;
+    char owner[48];
     char move[384];
 } filament_dump = {.exchange = {.fd = -1}, .reason = "none"};
 
 static void dump_finish(const char *reason) {
     plates_exchange_close(&filament_dump.exchange);
     filament_dump.running = 0;
+    filament_dump.awaiting_completion = 0;
     filament_dump.reason = reason;
 }
 
@@ -36,6 +44,26 @@ static const char *dump_gate(const mqtt_client *mqtt, console_state *console) {
     return snapshot.busy ? "busy" : NULL;
 }
 
+static int dump_native_idle(const char *state) {
+    return !strcmp(state, "standby") || !strcmp(state, "complete") || !strcmp(state, "cancelled");
+}
+
+static int dump_native_updated(enum uds_field field) {
+    return cc2_report_after(telemetry.motion_value_at[field], filament_dump.query_started);
+}
+
+static const char *dump_native_gate(void) {
+    if ((cc2_report_after(telemetry.print_state_at, filament_dump.query_started) &&
+         !dump_native_idle(telemetry.print_state)) ||
+        (dump_native_updated(U_MACHINE_SUB_STATUS) && !cc2_stop_settled(telemetry.values[U_MACHINE_SUB_STATUS])))
+        return "not_idle";
+    if (dump_native_updated(U_ET) && telemetry.values[U_ET] < 170) return "cold";
+    if ((dump_native_updated(U_SPEED_FACTOR) && telemetry.values[U_SPEED_FACTOR] != 1) ||
+        (dump_native_updated(U_FLOW_FACTOR) && telemetry.values[U_FLOW_FACTOR] != 1))
+        return "rejected";
+    return NULL;
+}
+
 static const char *dump_readback(const char *reply, size_t length, int *detected, double *temperature) {
     ng_json json;
     if (!ng_json_parse(&json, reply, length) || ng_member(&json, 0, "error") >= 0) return "sensor";
@@ -43,22 +71,52 @@ static const char *dump_readback(const char *reply, size_t length, int *detected
     int print = ng_member(&json, status, "print_stats");
     const char *state = ng_string(&json, print, "state");
     double sub_status;
-    if (!state || (strcmp(state, "standby") && strcmp(state, "complete") && strcmp(state, "cancelled")) ||
-        (ng_number(&json, print, "machine_sub_status", &sub_status) && sub_status == CC2_STATUS_STOPPING))
+    if (!state || !dump_native_idle(state) ||
+        !ng_number(&json, print, "machine_sub_status", &sub_status) || !cc2_stop_settled(sub_status))
         return "not_idle";
     if (!ng_number(&json, ng_member(&json, status, "extruder"), "temperature", temperature) ||
         *temperature < 170) return "cold";
     int sensor = ng_member(&json, status, "filament_switch_sensor filament_sensor");
-    return ng_bool(&json, sensor, "filament_detected", detected) ? NULL : "sensor";
+    if (!ng_bool(&json, sensor, "filament_detected", detected)) return "sensor";
+    int motion = ng_member(&json, status, "gcode_move");
+    double speed, flow;
+    if (!ng_number(&json, motion, "speed_factor", &speed) || speed != 1 ||
+        !ng_number(&json, motion, "extrude_factor", &flow) || flow != 1) return "rejected";
+    return NULL;
 }
 
-static void dump_tick(const mqtt_client *mqtt, console_state *console) {
+static void dump_tick(mqtt_client *mqtt, console_state *console) {
     if (!filament_dump.running) return;
 
-    /* Once any part of a motion request is on the socket, drain its response.
-     * Cancel suppresses all later moves and lets an accepted step finish. */
-    int moving = filament_dump.pending && filament_dump.exchange.sent;
+    long long now = monotonic_ms();
+    if (now >= filament_dump.owner_until) filament_dump.cancelled = 1;
+
+    char *reply = NULL;
+    size_t length = 0;
+    if (filament_dump.awaiting_completion) {
+        if (now < filament_dump.retry_barrier_at) return;
+        int starting = filament_dump.exchange.fd < 0;
+        int result = plates_exchange_step(&filament_dump.exchange, dump_barrier, &reply, &length);
+        if (!result) {
+            if (starting) filament_dump.exchange.deadline = now + 8000;
+            return;
+        }
+        int complete = result > 0 && nx_reply_ok(reply, length);
+        free(reply);
+        if (complete) dump_finish(filament_dump.cancelled ? "cancelled" : filament_dump.reason);
+        else filament_dump.retry_barrier_at = now + 1000;
+        return;
+    }
+
+    /* Only a complete ETX-terminated frame can start motion. Revalidate a
+     * queued or partially written step before sending any more bytes. */
+    int moving = filament_dump.pending && filament_dump.exchange.sent == strlen(filament_dump.move);
+    if (filament_dump.pending) {
+        uds_process(&telemetry);
+        uds_motion_light(&telemetry, mqtt);
+    }
     const char *gate = dump_gate(mqtt, console);
+    if (!gate && filament_dump.pending) gate = dump_native_gate();
     if (!moving && (filament_dump.cancelled || gate)) {
         dump_finish(filament_dump.cancelled ? "cancelled" : gate);
         return;
@@ -68,19 +126,25 @@ static void dump_tick(const mqtt_client *mqtt, console_state *console) {
         filament_dump.reason = gate;
     }
 
-    char *reply = NULL;
-    size_t length = 0;
+    if (!filament_dump.owner_ready) return;
     if (filament_dump.pending) {
         int starting = filament_dump.exchange.fd < 0;
-        int result = plates_exchange_step(&filament_dump.exchange, filament_dump.move, &reply, &length);
+        int result = plates_exchange_step_outcome(&filament_dump.exchange, filament_dump.move, &reply, &length);
         if (!result) {
-            if (starting) filament_dump.exchange.deadline = monotonic_ms() + 8000;
+            if (starting) filament_dump.exchange.deadline = now + 8000;
             return;
         }
         int accepted = result > 0 && nx_reply_ok(reply, length);
         free(reply);
         if (accepted) filament_dump.pushed += filament_dump.pending;
         filament_dump.pending = 0;
+        if (!accepted && (result > 0 || result == PLATES_EXCHANGE_UNCONFIRMED)) {
+            /* Even an error reply may follow G1 and precede the script's M400. */
+            filament_dump.awaiting_completion = 1;
+            filament_dump.retry_barrier_at = now;
+            if (!strcmp(filament_dump.reason, "none")) filament_dump.reason = "rejected";
+            return;
+        }
         if (filament_dump.cancelled) dump_finish("cancelled");
         else if (strcmp(filament_dump.reason, "none")) dump_finish(filament_dump.reason);
         else if (!accepted) dump_finish("rejected");
@@ -88,10 +152,11 @@ static void dump_tick(const mqtt_client *mqtt, console_state *console) {
         return;
     }
 
+    if (filament_dump.exchange.fd < 0) clock_gettime(CLOCK_MONOTONIC, &filament_dump.query_started);
     int result = plates_exchange_step(&filament_dump.exchange, dump_sensor_query, &reply, &length);
     if (!result) return;
-    int detected;
-    double temperature;
+    int detected = 0;
+    double temperature = 0;
     const char *reason = result > 0 ? dump_readback(reply, length, &detected, &temperature) : "sensor";
     free(reply);
     if (reason) { dump_finish(reason); return; }
@@ -121,11 +186,38 @@ static void dump_tick(const mqtt_client *mqtt, console_state *console) {
     filament_dump.final_push = !detected;
 }
 
-static void dump_response(int fd) {
-    char body[160];
-    int length = snprintf(body, sizeof(body), "{\"running\":%s,\"pushed_mm\":%d,\"reason\":\"%s\"}\n",
-                          filament_dump.running ? "true" : "false", filament_dump.pushed, filament_dump.reason);
+static void dump_response(int fd, int include_owner) {
+    char body[256], owner[64] = "";
+    if (include_owner) snprintf(owner, sizeof(owner), ",\"owner\":\"%s\"", filament_dump.owner);
+    int length = snprintf(body, sizeof(body),
+                          "{\"running\":%s,\"pushed_mm\":%d,\"reason\":\"%s\",\"awaiting_completion\":%s%s}\n",
+                          filament_dump.running ? "true" : "false", filament_dump.pushed,
+                          filament_dump.awaiting_completion ? "none" : filament_dump.reason,
+                          filament_dump.awaiting_completion ? "true" : "false", owner);
     respond(fd, 200, "OK", "application/json; charset=utf-8", body, (size_t)length);
+}
+
+static int dump_owner_request(int fd, const char *body, size_t length) {
+    const char heartbeat[] = "dump_filament:heartbeat:";
+    const char cancel[] = "dump_filament:cancel:";
+    int cancel_request = length >= sizeof(cancel) - 1 && !memcmp(body, cancel, sizeof(cancel) - 1);
+    if (!cancel_request && (length < sizeof(heartbeat) - 1 || memcmp(body, heartbeat, sizeof(heartbeat) - 1)))
+        return 0;
+    size_t prefix = cancel_request ? sizeof(cancel) - 1 : sizeof(heartbeat) - 1;
+    size_t owner_len = strlen(filament_dump.owner);
+    long long now = monotonic_ms();
+    if (!owner_len || length - prefix != owner_len || memcmp(body + prefix, filament_dump.owner, owner_len) ||
+        (!cancel_request && (!filament_dump.running || filament_dump.cancelled || now >= filament_dump.owner_until))) {
+        control_reject(fd, 409, "Filament dump owner has expired or changed");
+    } else {
+        if (cancel_request) filament_dump.cancelled = 1;
+        else {
+            filament_dump.owner_ready = 1;
+            filament_dump.owner_until = now + DUMP_OWNER_MS;
+        }
+        dump_response(fd, 0);
+    }
+    return 1;
 }
 
 static void dump_start_response(int fd, const mqtt_client *mqtt, console_state *console) {
@@ -136,5 +228,8 @@ static void dump_start_response(int fd, const mqtt_client *mqtt, console_state *
     filament_dump.running = 1;
     filament_dump.cancelled = filament_dump.pushed = filament_dump.pending = filament_dump.final_push = 0;
     filament_dump.reason = "none";
-    dump_response(fd);
+    filament_dump.owner_ready = 0;
+    filament_dump.owner_until = monotonic_ms() + DUMP_OWNER_MS;
+    snprintf(filament_dump.owner, sizeof(filament_dump.owner), "%s-%lu", console->instance, ++filament_dump.generation);
+    dump_response(fd, 1);
 }

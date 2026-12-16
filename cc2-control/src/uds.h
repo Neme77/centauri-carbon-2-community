@@ -51,6 +51,7 @@ typedef struct {
  /* print_stats.state: printing, paused, complete, cancelled, error or standby. */
  char print_state[16];
  int have_print_state;
+ struct timespec print_state_at, motion_value_at[U_FIELDS];
  cc2_stop_report stop_report; /* Survives EOF after a valid frame. */
  /* Counts the times the running print's values were dropped (uds_forget_job): a new print or another file. */
  unsigned long job_resets;

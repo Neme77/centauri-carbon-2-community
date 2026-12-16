@@ -344,11 +344,12 @@ int uds_message(uds_client *c,const char *json,size_t length){
  if(!status||!numeric(container,ce,"eventtime",&event)||event<0)return 0;
  int older=c->messages&&event<c->eventtime;
  if(older&&!initial){c->parse_error="out_of_order_event";return 0;}
+ struct timespec received=now_mono();
  /* Initial snapshots can follow an earlier notification with the same time. */
  const char *pe=NULL;const char *ps=json_member_object(status,se,"print_stats",'{',&pe);
  double sub_status;
  if(!older&&ps&&numeric(ps,pe,"machine_sub_status",&sub_status))
-  cc2_note_stop_report(&c->stop_report,sub_status,now_mono());
+  cc2_note_stop_report(&c->stop_report,sub_status,received);
  if(ps&&(!older||!c->have_filename)&&json_member(ps,pe,"filename")){
   char filename[sizeof(c->filename)];
   int valid=filename_read(ps,pe,filename,sizeof(filename));
@@ -395,7 +396,7 @@ int uds_message(uds_client *c,const char *json,size_t length){
    * after a (re)connection only tells where the print is; resuming from "paused" starts nothing. The
    * values this very message carries are read below and stay. */
   if(c->have_print_state&&!strcmp(state,"printing")&&uds_idle_state(c->print_state))uds_forget_job(c);
-  strcpy(c->print_state,state);c->have_print_state=1;
+  strcpy(c->print_state,state);c->have_print_state=1;c->print_state_at=received;
  }
  const char *be;const char *bm=json_member_object(status,se,"bed_mesh",'{',&be);
  char profile[sizeof(c->mesh_profile)];
@@ -405,7 +406,9 @@ int uds_message(uds_client *c,const char *json,size_t length){
  for(size_t i=0;i<sizeof(fields)/sizeof(fields[0]);i++){
   const char *oe;const char *o=json_member_object(status,se,fields[i].object,'{',&oe);double v;
   if((!older||!(c->present&(UINT32_C(1)<<fields[i].field)))&&o&&numeric(o,oe,fields[i].key,&v)&&v>=fields[i].min&&v<=fields[i].max){
+   if(fields[i].field==U_MACHINE_SUB_STATUS&&v!=floor(v))continue;
    c->values[fields[i].field]=v;c->present|=UINT32_C(1)<<fields[i].field;
+   c->motion_value_at[fields[i].field]=received;
   }
  }
  const char *ge;const char *g=json_member_object(status,se,"gcode_move",'{',&ge);
@@ -444,7 +447,7 @@ int uds_message(uds_client *c,const char *json,size_t length){
  }
  canvas_merge(c,status,se,older);
  if(!older)c->eventtime=event;
- c->messages++;c->last_rx=now_mono();if(initial)c->ready=1;
+ c->messages++;c->last_rx=received;if(initial)c->ready=1;
  return 1;
 }
 void uds_init(uds_client *c){memset(c,0,sizeof(*c));c->fd=-1;}

@@ -106,7 +106,13 @@ try {
       window.__CC2_PREVIEW.dump = { running: false, pushed_mm: 23, reason: 'clear' }
     })
     await progress.getByText('23 mm pushed. Head sensor is clear.', { exact: true }).waitFor()
-    console.log('PASS: dump confirmation, progress, cancel and success')
+    await dump.click()
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+    await page.waitForFunction(() => window.__CC2_PREVIEW.commands.includes('dump_filament:heartbeat:preview-3'))
+    await page.evaluate(() => { location.hash = '#console' })
+    await page.waitForFunction(() => window.__CC2_PREVIEW.commands.includes('dump_filament:cancel:preview-3'))
+    assert.equal(await page.evaluate(() => window.__CC2_PREVIEW.dump.running), false)
+    console.log('PASS: dump confirmation, progress, owner heartbeat, page exit, cancel and success')
     console.log('PASS: hot pause, native stopping, cold idle and extrusion at 170 C')
   }
   assert.deepEqual(errors, [])
