@@ -580,7 +580,9 @@ static void mqtt_token_budget(void) {
     assert(machine.machine_status == 2 && machine.last_message == before && !machine.have_sub_status);
     machine.stop_report.status = 2503;
     memcpy(strstr(frame, "2503"), "2504", 4);
+    strcpy(frame + used, "],\"canvas_info\":{\"canvas_list\":[]}}");
     publish_test_status(pair[1], "elegoo/test/api_status", frame);
+    assert(!machine.canvas_snapshot_len && !machine.canvas_revision);
     action("extrude:5", "409 Conflict");
     action("zoffset:adjust:0.01", "409 Conflict");
     assert(mqtt_stopping(&machine) && machine.last_message == before);

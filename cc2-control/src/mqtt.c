@@ -613,11 +613,11 @@ static int state_int(const ng_json *doc,int object,const char *key,int *out) {
     return 1;
 }
 
-static void update_state(mqtt_client *c,const char *json,size_t len,int envelope_method) {
+static int update_state(mqtt_client *c,const char *json,size_t len,int envelope_method) {
     ng_json doc;
     /* Failed validation, including exhaustion of the bounded parser, contributes
      * neither safety fields nor a fresh timestamp for cached telemetry. */
-    if(!ng_json_parse(&doc,json,len)||doc.v[0].type!='{')return;
+    if(!ng_json_parse(&doc,json,len)||doc.v[0].type!='{')return 0;
     int machine=ng_member(&doc,0,"machine_status");
     int result=ng_member(&doc,0,"result");
     int wrapped=ng_member(&doc,result,"machine_status");
@@ -625,10 +625,10 @@ static void update_state(mqtt_client *c,const char *json,size_t len,int envelope
         double method,error;
         if(machine>=0||!envelope_method||!ng_number(&doc,0,"method",&method)||method!=envelope_method||
            (ng_member(&doc,result,"error_code")>=0&&
-            (!ng_number(&doc,result,"error_code",&error)||error!=0)))return;
+            (!ng_number(&doc,result,"error_code",&error)||error!=0)))return 0;
         machine=wrapped;
     }
-    if(machine>=0&&doc.v[machine].type!='{')return;
+    if(machine>=0&&doc.v[machine].type!='{')return 0;
     size_t temperature_len=0;double temperature;
     const char *extruder=object_for(json,len,"extruder",&temperature_len);
     if(extruder){
@@ -709,6 +709,7 @@ static void update_state(mqtt_client *c,const char *json,size_t len,int envelope
         int refill;if(boolean_in(o,n,"auto_refill",&refill)){c->auto_refill=refill;c->have_auto_refill=1;}
     }
     c->last_message=time(NULL); c->messages++;
+    return 1;
 }
 
 static void serial_from_topic(mqtt_client *c,const char *topic,size_t len) {
@@ -822,15 +823,16 @@ static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned cha
     int api_status=status_len>0&&(size_t)status_len<sizeof(status_topic)&&
         topic_len==(size_t)status_len&&!memcmp(topic,status_topic,topic_len);
     capture_diagnostic(c,payload,payload_len);
+    int state_valid=update_state(c,payload,payload_len,own_reply?1002:api_status?6000:0);
     if(contains_text(payload,payload_len,"\"canvas_info\"")&&
        contains_text(payload,payload_len,"\"canvas_list\"")) {
-        if(payload_len<sizeof(c->canvas_snapshot)){
+        if(payload_len>=sizeof(c->canvas_snapshot))c->oversized_snapshots++;
+        else if(state_valid){
             memcpy(c->canvas_snapshot,payload,payload_len);
             c->canvas_snapshot[payload_len]='\0';c->canvas_snapshot_len=payload_len;
             c->canvas_discovery_complete=1;c->canvas_revision++;
-        }else c->oversized_snapshots++;
+        }
     }
-    update_state(c,payload,payload_len,own_reply?1002:api_status?6000:0);
     if(contains_text(topic,topic_len,"/register_response")) {
         char expected[256],client[64];
         int n=snprintf(expected,sizeof(expected),"elegoo/%s/%s/register_response",c->serial,c->client_id);
