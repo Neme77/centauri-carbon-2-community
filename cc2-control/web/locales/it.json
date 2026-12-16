@@ -294,6 +294,7 @@
   "control.internal_light_off_press_to_turn": "Luce interna spenta: premi per accendere",
   "control.internal_light_on_press_to_turn": "Luce interna accesa: premi per spegnere",
   "control.invalid_material_profile_values": "Valori del profilo materiale non validi.",
+  "control.motion_refreshing": "Aggiornamento dello stato della stampante. Riprova.",
   "control.invalid_temperature_target": "Temperatura obiettivo non valida.",
   "control.length": "Lunghezza",
   "control.live_session_adjustment_it_resets": "Regolazione rispetto al riferimento della stampante, limitata a ±0,50 mm. Annulla ripristina quel riferimento. Ricaricare la pagina conserva la sessione; la calibrazione salvata non cambia.",

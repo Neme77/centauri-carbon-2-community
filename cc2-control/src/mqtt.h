@@ -24,8 +24,9 @@ typedef struct {
     time_t last_message;
     time_t motion_status_at, motion_temperature_at, motion_target_at;
     time_t motion_position_at[3];
+    time_t motion_snapshot_at, job_telemetry_at;
     time_t job_status_at, job_state_at;
-    int job_status_active, job_state_active, native_job_active;
+    int job_status_active, job_state_active, job_state_current, native_job_active;
     time_t last_ping;
     time_t last_app_ping; /* CC2 application-level heartbeat, separate from MQTT PINGREQ */
     time_t app_ping_pending_since;
@@ -175,8 +176,18 @@ static inline int mqtt_effective_status(const mqtt_client *m) {
 static inline int mqtt_recent(time_t received, time_t now) {
     return received > 0 && now >= received && now - received <= 15;
 }
+int mqtt_refresh_motion_snapshot(mqtt_client *m);
 static inline int mqtt_motion_fresh(const mqtt_client *m) {
+    time_t now=time(NULL);
     return m->connected && m->registered && m->snapshot_len && !m->input_len &&
-           !m->large && !m->discard_remaining && mqtt_recent(m->motion_status_at,time(NULL));
+           !m->large && !m->discard_remaining && mqtt_recent(m->motion_status_at,now) &&
+           (!m->motion_snapshot_at || mqtt_recent(m->motion_snapshot_at,now));
+}
+static inline int mqtt_job_session_live(const mqtt_client *m,time_t now) {
+    return m->connected&&m->registered&&m->snapshot_len&&mqtt_recent(m->job_telemetry_at,now);
+}
+static inline int mqtt_job_state_active(const mqtt_client *m,time_t now) {
+    return m->job_state_active&&(mqtt_recent(m->job_state_at,now)||
+        (m->job_state_current&&mqtt_job_session_live(m,now)));
 }
 #endif

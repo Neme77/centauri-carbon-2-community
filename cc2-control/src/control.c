@@ -509,7 +509,7 @@ int control_screws_tick(const mqtt_client *m,int console_completed,int console_s
  * target afterwards. Always append an explicit restore so manual homing
  * cannot leave the hotend heating indefinitely. */
 static double homing_extruder_restore_target(const mqtt_client *m){
-    if(mqtt_recent(m->motion_target_at,time(NULL))&&m->have_extruder_target&&m->extruder_target>=0.0&&m->extruder_target<=CC2_NOZZLE_TARGET_MAX)
+    if(m->motion_target_at&&m->have_extruder_target&&m->extruder_target>=0.0&&m->extruder_target<=CC2_NOZZLE_TARGET_MAX)
         return m->extruder_target;
     return 0.0;
 }
@@ -538,8 +538,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     screws_built_direct=0;
     int manual_idle=!strncmp(action,"extrude:",8)||!strncmp(action,"home:",5)||!strncmp(action,"move:",5);
     int live_z=!strncmp(action,"zoffset:",8);
-    if(manual_idle&&(m->native_job_active||
-                     (m->job_state_active&&mqtt_recent(m->job_state_at,time(NULL)))))
+    if(manual_idle&&(m->native_job_active||mqtt_job_state_active(m,time(NULL))))
         return reject(reason,reason_cap,"Printer is printing or paused");
     if((manual_idle||live_z)&&!mqtt_motion_fresh(m))
         return reject(reason,reason_cap,"Fresh printer motion telemetry is unavailable");

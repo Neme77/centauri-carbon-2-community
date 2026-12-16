@@ -294,6 +294,7 @@
   "control.internal_light_off_press_to_turn": "Подсветка выключена: нажмите, чтобы включить",
   "control.internal_light_on_press_to_turn": "Подсветка включена: нажмите, чтобы выключить",
   "control.invalid_material_profile_values": "Неверные значения профиля материала.",
+  "control.motion_refreshing": "Состояние принтера обновляется. Повторите попытку.",
   "control.invalid_temperature_target": "Неверная целевая температура.",
   "control.length": "Длина",
   "control.live_session_adjustment_it_resets": "Поправка на лету относительно опорного значения принтера, в пределах ±0.50 мм. Отмена возвращает это опорное значение. Перезагрузка страницы сохраняет сессию; сохранённая калибровка не меняется.",

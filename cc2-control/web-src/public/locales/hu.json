@@ -294,6 +294,7 @@
   "control.internal_light_off_press_to_turn": "Belső világítás kikapcsolva: nyomd meg a bekapcsoláshoz",
   "control.internal_light_on_press_to_turn": "Belső világítás bekapcsolva: nyomd meg a kikapcsoláshoz",
   "control.invalid_material_profile_values": "Érvénytelen anyagprofil-értékek.",
+  "control.motion_refreshing": "A nyomtató állapota frissül. Próbálja újra.",
   "control.invalid_temperature_target": "Érvénytelen célhőmérséklet.",
   "control.length": "Hossz",
   "control.live_session_adjustment_it_resets": "Élő állítás a nyomtató referenciaértékéhez képest, legfeljebb ±0,50 mm-ig. A Visszavonás visszaállítja a referenciát. Az oldal újratöltése nem szakítja meg a munkamenetet; a mentett kalibráció változatlan marad.",

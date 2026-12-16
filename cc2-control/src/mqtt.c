@@ -116,10 +116,13 @@ int mqtt_load_config(mqtt_client *c, const char *path) {
 static void invalidate_motion(mqtt_client *c) {
     c->motion_status_at = c->motion_temperature_at = c->motion_target_at = 0;
     memset(c->motion_position_at,0,sizeof(c->motion_position_at));
+    c->job_telemetry_at=0;
+    c->job_state_current=0;
 }
 
 void mqtt_close(mqtt_client *c) {
     invalidate_motion(c);
+    c->motion_snapshot_at=0;
     if(c->fd>=0)close(c->fd);
     c->fd=-1; c->connected=0; c->registered=0; c->register_sent=0;
     c->snapshot_sent=0; c->input_len=0;c->discard_remaining=0;
@@ -174,6 +177,17 @@ static int send_snapshot_request(mqtt_client *c) {
     return 0;
 }
 
+int mqtt_refresh_motion_snapshot(mqtt_client *c) {
+    if(c->fd<0||!c->connected||!c->registered||!c->serial[0])return 0;
+    time_t now=time(NULL);
+    if(now<c->discovery_ready_at)return 0;
+    if(!c->last_snapshot_request||now-c->last_snapshot_request>=10){
+        c->last_snapshot_request=now;
+        if(send_snapshot_request(c)<0)return 0;
+    }
+    return 1;
+}
+
 int mqtt_request_canvas(mqtt_client *c) {
     char topic[256];
     if(!c||c->fd<0||!c->connected||!c->registered||!c->serial[0])return -1;
@@ -206,6 +220,7 @@ static int discovery_due(unsigned int attempts,time_t last,time_t now) {
 static void recover_registration(mqtt_client *c) {
     if(!c->connected || !c->registered)return;
     invalidate_motion(c);
+    c->motion_snapshot_at=0;
     c->registered=0;c->register_sent=0;c->snapshot_sent=0;
     c->last_registration_request=0;
     /* Snapshot budget survives automatic registration recovery. */
@@ -790,6 +805,7 @@ static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json
         snprintf(c->print_state,sizeof(c->print_state),"%s",state);
         c->job_state_active=!strcmp(state,"printing")||!strcmp(state,"paused");
         c->job_state_at=now;
+        c->job_state_current=1;
     }
     const char *filename=ng_string(doc,print,"filename");
     if(filename){
@@ -875,7 +891,12 @@ static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json
         int refill;if(boolean_in(o,n,"auto_refill",&refill)){c->auto_refill=refill;c->have_auto_refill=1;}
     }
     c->last_message=now; c->messages++;
-    if(snapshot)capture_snapshot(c,json,len);
+    if(snapshot){
+        capture_snapshot(c,json,len);
+        c->motion_snapshot_at=c->job_telemetry_at=now;
+    }else if(envelope_method==6000&&c->job_telemetry_at){
+        c->job_telemetry_at=now;
+    }
     return 1;
 }
 
@@ -956,6 +977,12 @@ static int handle_own_reply(mqtt_client *c,const char *payload,size_t len) {
     return 1;
 }
 
+static int reply_topic(const char *topic,size_t len) {
+    static const char suffix[]="/api_response";
+    size_t n=sizeof(suffix)-1;
+    return len>=n&&!memcmp(topic+len-n,suffix,n);
+}
+
 static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned char *body,size_t remain) {
     if(remain<2){invalidate_motion(c);return;}
     size_t topic_len=((size_t)body[0]<<8)|body[1],pos=2+topic_len;
@@ -977,10 +1004,7 @@ static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned cha
     int status_len=snprintf(status_topic,sizeof(status_topic),"elegoo/%s/api_status",c->serial);
     int api_status=status_len>0&&(size_t)status_len<sizeof(status_topic)&&
         topic_len==(size_t)status_len&&!memcmp(topic,status_topic,topic_len);
-    static const char reply_suffix[]="/api_response";
-    size_t suffix_len=sizeof(reply_suffix)-1;
-    int reply=topic_len>=suffix_len&&!memcmp(topic+topic_len-suffix_len,reply_suffix,suffix_len);
-    if(reply&&!own_reply)invalidate_motion(c);
+    int reply=reply_topic(topic,topic_len);
     const char *raw_payload=payload;
     size_t raw_length=payload_len;
     ng_json doc;
@@ -1051,7 +1075,9 @@ static void consume_packets(mqtt_client *c) {
                 c->oversized_replies++;
                 if(c->history_requested){c->history_requested=0;c->history_error=-2;c->history_received=time(NULL);}
             }
-            invalidate_motion(c);
+            if(have<2+topic_len||!reply_topic((const char*)body+2,topic_len)||
+               own_reply_topic(c,(const char*)body+2,topic_len))
+                invalidate_motion(c);
             c->discard_remaining=total-(c->input_len-offset);
             c->oversized_packets++;offset=c->input_len;break;
         }

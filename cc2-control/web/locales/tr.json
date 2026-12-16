@@ -294,6 +294,7 @@
   "control.internal_light_off_press_to_turn": "İç ışık kapalı: açmak için basın",
   "control.internal_light_on_press_to_turn": "İç ışık açık: kapatmak için basın",
   "control.invalid_material_profile_values": "Geçersiz malzeme profili değerleri.",
+  "control.motion_refreshing": "Yazıcı durumu yenileniyor. Tekrar deneyin.",
   "control.invalid_temperature_target": "Geçersiz sıcaklık hedefi.",
   "control.length": "Uzunluk",
   "control.live_session_adjustment_it_resets": "Yazıcı referansına göre canlı ayar, ±0,50 mm ile sınırlıdır. Geri al, bu referansı geri yükler. Sayfayı yeniden yüklemek oturumu korur; kayıtlı kalibrasyon değişmez.",

@@ -294,6 +294,7 @@
   "control.internal_light_off_press_to_turn": "Oświetlenie wyłączone: naciśnij, aby włączyć",
   "control.internal_light_on_press_to_turn": "Oświetlenie włączone: naciśnij, aby wyłączyć",
   "control.invalid_material_profile_values": "Nieprawidłowe wartości profilu materiału.",
+  "control.motion_refreshing": "Trwa odświeżanie stanu drukarki. Spróbuj ponownie.",
   "control.invalid_temperature_target": "Nieprawidłowa temperatura docelowa.",
   "control.length": "Długość",
   "control.live_session_adjustment_it_resets": "Regulacja na żywo względem punktu odniesienia drukarki, ograniczona do ±0,50 mm. Cofnięcie przywraca ten punkt odniesienia. Odświeżenie strony zachowuje sesję; zapisana kalibracja nie zmienia się.",

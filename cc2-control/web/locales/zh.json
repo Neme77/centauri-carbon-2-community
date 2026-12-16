@@ -294,6 +294,7 @@
   "control.internal_light_off_press_to_turn": "内部照明已关闭：按下开启",
   "control.internal_light_on_press_to_turn": "内部照明已开启：按下关闭",
   "control.invalid_material_profile_values": "材料配置数值无效。",
+  "control.motion_refreshing": "正在刷新打印机状态。请重试。",
   "control.invalid_temperature_target": "目标温度无效。",
   "control.length": "长度",
   "control.live_session_adjustment_it_resets": "相对于打印机参考值进行调整，限制为 ±0.50 mm。撤销恢复该参考值。刷新页面保留会话；已保存的校准不变。",

@@ -58,7 +58,8 @@ export async function control(action: string, confirmation = '') {
     notify(t('common.command_accepted'))
     return true
   } catch (e: any) {
-    notify(tpl('common.rejected_error', { error: e.message }), 'error')
+    const error = e.data?.code === 'motion_refreshing' ? t('control.motion_refreshing') : e.message
+    notify(tpl('common.rejected_error', { error }), 'error')
     return false
   }
 }

@@ -294,6 +294,7 @@
   "control.internal_light_off_press_to_turn": "Innenlicht aus: zum Einschalten drücken",
   "control.internal_light_on_press_to_turn": "Innenlicht an: zum Ausschalten drücken",
   "control.invalid_material_profile_values": "Ungültige Materialprofilwerte.",
+  "control.motion_refreshing": "Der Druckerstatus wird aktualisiert. Versuchen Sie es erneut.",
   "control.invalid_temperature_target": "Ungültige Zieltemperatur.",
   "control.length": "Länge",
   "control.live_session_adjustment_it_resets": "Live-Anpassung relativ zur Druckerreferenz, begrenzt auf ±0,50 mm. „Rückgängig“ stellt diese Referenz wieder her. Das Neuladen der Seite behält die Sitzung bei; die gespeicherte Kalibrierung bleibt unverändert.",

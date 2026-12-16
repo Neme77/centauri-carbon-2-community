@@ -40,8 +40,9 @@ static int dump_recovery_job_active(const mqtt_client *mqtt, const console_state
     if (console && atomic_load(&console->emergency_sent)) return 0;
     if (native_job_active()) return 1;
     time_t now=time(NULL);
-    return mqtt && ((mqtt->job_status_active && mqtt_recent(mqtt->job_status_at,now)) ||
-                    (mqtt->job_state_active && mqtt_recent(mqtt->job_state_at,now)));
+    if(!mqtt)return 0;
+    return (mqtt->job_status_active&&(mqtt_job_session_live(mqtt,now)||mqtt_recent(mqtt->job_status_at,now)))||
+           mqtt_job_state_active(mqtt,now);
 }
 
 static int telemetry_socket_pending(int fd) {

@@ -294,6 +294,7 @@
   "control.internal_light_off_press_to_turn": "Luz interna apagada: presione para encender",
   "control.internal_light_on_press_to_turn": "Luz interna encendida: presione para apagar",
   "control.invalid_material_profile_values": "Valores de perfil de material invalidos.",
+  "control.motion_refreshing": "Actualizando el estado de la impresora. Inténtalo de nuevo.",
   "control.invalid_temperature_target": "Objetivo de temperatura invalido.",
   "control.length": "Longitud",
   "control.live_session_adjustment_it_resets": "Ajuste en vivo relativo a la referencia de la impresora, limitado a ±0.50 mm. Deshacer restaura esa referencia. Recargar la pagina conserva la sesion; la calibracion guardada no cambia.",

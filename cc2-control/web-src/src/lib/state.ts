@@ -109,7 +109,8 @@ export const thermalHistory = { nozzle: [] as number[], bed: [] as number[], cha
 export async function refreshPrinter() {
   const sent = performance.now()
   try {
-    const data = await request('/api/printer')
+    const headers = nav.get().page === 'control' ? { 'X-CC2-Motion': '1' } : undefined
+    const data = await request('/api/printer', { headers })
     for (const [key, v] of [
       ['nozzle', data.extruder?.temperature],
       ['bed', data.heater_bed?.temperature],

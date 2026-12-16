@@ -294,6 +294,7 @@
   "control.internal_light_off_press_to_turn": "Vnitřní světlo vypnuto: stisknutím zapnete",
   "control.internal_light_on_press_to_turn": "Vnitřní světlo zapnuto: stisknutím vypnete",
   "control.invalid_material_profile_values": "Neplatné hodnoty profilu materiálu.",
+  "control.motion_refreshing": "Aktualizuje se stav tiskárny. Zkuste to znovu.",
   "control.invalid_temperature_target": "Neplatná cílová teplota.",
   "control.length": "Délka",
   "control.live_session_adjustment_it_resets": "Živá úprava vůči referenční hodnotě tiskárny, omezená na ±0,50 mm. Vrácení obnoví tuto hodnotu. Obnovení stránky zachová relaci; uložená kalibrace se nemění.",

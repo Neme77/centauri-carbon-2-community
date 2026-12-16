@@ -652,6 +652,93 @@ static void mqtt_foreign_reconnect(void) {
     mqtt_close(&machine);
 }
 
+static const char motion_idle_snapshot[] =
+    "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1,\"sub_status\":0},"
+    "\"print_status\":{\"state\":\"standby\"},\"extruder\":{\"temperature\":190,\"target\":200},"
+    "\"gcode_move\":{\"x\":10,\"y\":10,\"z\":5}}}";
+
+static void mqtt_motion_snapshot_refresh(void) {
+    const char *own="elegoo/test/control/api_response", *status="elegoo/test/api_status";
+    const char *foreign="elegoo/test/other/api_response", *pong="{\"type\":\"PONG\"}";
+    const char *actions[]={"extrude:5","home:ALL","move:X:1","zoffset:adjust:0.01"};
+    int pair[2], native[2];
+    motion_status_fixture(pair);
+    begin_motion_readback(native);
+    publish_test_status(pair[1],own,motion_idle_snapshot);
+    machine.motion_status_at-=16;
+    machine.motion_temperature_at-=16;
+    machine.motion_target_at-=16;
+    for(int i=0;i<3;i++)machine.motion_position_at[i]-=16;
+    publish_test_status(pair[1],status,"{\"method\":6000,\"result\":{\"extruder\":{\"temperature\":190.5}}}");
+    publish_test_status(pair[1],foreign,pong);
+    action("extrude:5","Refreshing printer state. Try again.");
+    char request[2048];
+    int n=recv(pair[1],request,sizeof(request),MSG_DONTWAIT);
+    assert(n>0&&memmem(request,(size_t)n,"\"method\":1002",strlen("\"method\":1002")));
+    action("home:ALL","Refreshing printer state. Try again.");
+    assert(recv(pair[1],request,sizeof(request),MSG_DONTWAIT)<0&&errno==EAGAIN);
+
+    publish_test_status(pair[1],own,motion_idle_snapshot);
+    publish_test_status(pair[1],foreign,pong);
+    publish_test_status(pair[1],foreign,
+        "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":2}}}");
+    char script[700], reason[256];
+    for(size_t i=0;i<sizeof(actions)/sizeof(actions[0]);i++)
+        assert(control_build_script(actions[i],&machine,script,sizeof(script),reason,sizeof(reason)));
+
+    publish_test_status(pair[1],own,
+        "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":2},\"print_status\":{\"state\":\"printing\"}}}");
+    publish_test_status(pair[1],status,"{\"method\":6000,\"result\":{\"machine_status\":{\"progress\":46}}}");
+    publish_test_status(pair[1],foreign,pong);
+    assert(control_build_script("zoffset:adjust:0.01",&machine,script,sizeof(script),reason,sizeof(reason)));
+    close(native[1]);
+    uds_close(&telemetry);
+    close(pair[1]);
+    mqtt_close(&machine);
+}
+
+static void homing_restores_preheat_target(void) {
+    const char *own="elegoo/test/control/api_response", *status="elegoo/test/api_status";
+    int pair[2];
+    motion_status_fixture(pair);
+    publish_test_status(pair[1],own,
+        "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1,\"sub_status\":0},"
+        "\"extruder\":{\"temperature\":25,\"target\":0}}}");
+    char script[700], reason[256];
+    assert(control_build_script("preheat:200:0",&machine,script,sizeof(script),reason,sizeof(reason)));
+    publish_test_status(pair[1],status,"{\"method\":6000,\"result\":{\"extruder\":{\"target\":200}}}");
+    machine.motion_target_at-=16;
+    publish_test_status(pair[1],status,"{\"method\":6000,\"result\":{\"extruder\":{\"temperature\":198}}}");
+    publish_test_status(pair[1],own,
+        "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1,\"sub_status\":0}}}");
+    assert(control_build_script("home:ALL",&machine,script,sizeof(script),reason,sizeof(reason)));
+    assert(strstr(script,"SET_HEATER_TEMPERATURE HEATER=extruder TARGET=200.0"));
+    close(pair[1]);
+    mqtt_close(&machine);
+}
+
+static void dump_recovery_job_delta(void) {
+    int pair[2];
+    motion_status_fixture(pair);
+    publish_test_status(pair[1],"elegoo/test/control/api_response",
+        "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":2},\"print_status\":{\"state\":\"printing\"}}}");
+    dump_recovery_required=1;
+    machine.job_status_at-=16;
+    machine.job_state_at-=16;
+    publish_test_status(pair[1],"elegoo/test/api_status",
+        "{\"method\":6000,\"result\":{\"machine_status\":{\"progress\":46}}}");
+    assert(dump_recovery_job_active(&machine,&console));
+    action("system:heaters_off","409 Conflict");
+    request_action("/api/recovery/reboot","REBOOT_AFTER_EMERGENCY","409 Conflict");
+    publish_test_status(pair[1],"elegoo/test/api_status","{\"machine_status\":");
+    publish_test_status(pair[1],"elegoo/test/control/api_response",
+        "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1}}}");
+    assert(!dump_recovery_job_active(&machine,&console));
+    dump_recovery_required=0;
+    close(pair[1]);
+    mqtt_close(&machine);
+}
+
 static void mqtt_legacy_filename(void) {
     const char *topic = "elegoo/test/api_status";
     const char *frames[] = {
@@ -821,6 +908,18 @@ int main(int argc, char **argv) {
         mqtt_foreign_reconnect();
         return 0;
     }
+    if (argc > 1 && !strcmp(argv[1], "mqtt-motion-snapshot-refresh")) {
+        mqtt_motion_snapshot_refresh();
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "homing-restores-preheat-target")) {
+        homing_restores_preheat_target();
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "dump-recovery-job-delta")) {
+        dump_recovery_job_delta();
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "mqtt-legacy-filename")) {
         mqtt_legacy_filename();
         return 0;
@@ -918,6 +1017,9 @@ int main(int argc, char **argv) {
     rmdir(native_dir);
     mqtt_machine_status_envelopes();
     mqtt_token_budget();
+    mqtt_motion_snapshot_refresh();
+    homing_restores_preheat_target();
+    dump_recovery_job_delta();
     mqtt_foreign_reconnect();
     mqtt_legacy_filename();
     dump_recovery_startup_job();

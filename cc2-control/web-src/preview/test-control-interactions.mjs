@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { fixture, launchOptions } from './fixture.mjs'
 
-const demo = await fixture(`Object.assign(window.__CC2_PREVIEW, JSON.parse(sessionStorage.getItem('cc2-control-test-state') || '{}'))`)
+const demo = await fixture(`
+  Object.assign(window.__CC2_PREVIEW, JSON.parse(sessionStorage.getItem('cc2-control-test-state') || '{}'))
+  const fixtureFetch = window.fetch
+  window.fetch = (url, options) => {
+    if (url === '/api/printer' && new Headers(options?.headers).get('X-CC2-Motion') === '1')
+      window.__CC2_PREVIEW.requestedMotionSnapshot = true
+    return fixtureFetch(url, options)
+  }
+`)
 const browser = await chromium.launch(launchOptions)
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
@@ -16,6 +24,7 @@ try {
   page.on('pageerror', e => errors.push(e.message))
   if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'fans') {
     await page.goto(demo.url + '#control')
+    await page.waitForFunction(() => window.__CC2_PREVIEW.requestedMotionSnapshot)
     const range = page.locator('.cc2-fans input[type=range]').first()
     await range.waitFor()
     const box = await range.boundingBox()

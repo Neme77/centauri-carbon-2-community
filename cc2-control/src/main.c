@@ -6058,6 +6058,17 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
         if(!ready){const char *error="{\"error\":\"Complete a PID calibration before saving\"}\n";respond(fd,409,"Conflict","application/json",error,strlen(error));return;}
     }
     int z_action=!strncmp(action,"zoffset:",8);
+    int motion_action=z_action||!strncmp(action,"extrude:",8)||
+        !strncmp(action,"home:",5)||!strncmp(action,"move:",5);
+    if(motion_action&&telemetry_backlogged(mqtt)){
+        control_reject(fd,409,"Printer telemetry is still being read");
+        return;
+    }
+    if(motion_action&&!mqtt_motion_fresh(mqtt)&&mqtt_refresh_motion_snapshot(mqtt)){
+        const char *error="{\"accepted\":false,\"code\":\"motion_refreshing\",\"error\":\"Refreshing printer state. Try again.\"}\n";
+        respond(fd,409,"Conflict","application/json; charset=utf-8",error,strlen(error));
+        return;
+    }
     double z_next=0,z_reference=0;
     if(z_action){
         double current,delta;int end=0;
@@ -6104,11 +6115,6 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
             mqtt->external_temperature=state.temperature;
         }
         free(reply);
-    }
-    if ((!strncmp(action,"extrude:",8)||!strncmp(action,"home:",5)||
-         !strncmp(action,"move:",5)||z_action)&&telemetry_backlogged(mqtt)) {
-        control_reject(fd,409,"Printer telemetry is still being read");
-        return;
     }
     control_screws_after_mesh(screws_measure_action(action)?screws_after_mesh_bed(console):-1);
     mqtt->native_job_active=native_job_active();
@@ -6610,6 +6616,9 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/uds")==0) {
         uds_response(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/printer")==0) {
+        char motion[8];
+        if(!mqtt_motion_fresh(mqtt)&&http_header(request,"X-CC2-Motion",motion,sizeof(motion))==1&&
+           !strcmp(motion,"1"))mqtt_refresh_motion_snapshot(mqtt);
         printer_response(fd, mqtt);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/camera/claim")==0) {
         camera_claim_response(fd, body, body_len);

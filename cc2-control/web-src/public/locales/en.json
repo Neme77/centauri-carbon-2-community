@@ -294,6 +294,7 @@
   "control.internal_light_off_press_to_turn": "Internal light off: press to turn on",
   "control.internal_light_on_press_to_turn": "Internal light on: press to turn off",
   "control.invalid_material_profile_values": "Invalid material profile values.",
+  "control.motion_refreshing": "Refreshing printer state. Try again.",
   "control.invalid_temperature_target": "Invalid temperature target.",
   "control.length": "Length",
   "control.live_session_adjustment_it_resets": "Live adjustment relative to the printer reference, limited to ±0.50 mm. Undo restores that reference. Reloading the page preserves the session; saved calibration is unchanged.",

@@ -294,6 +294,7 @@
   "control.internal_light_off_press_to_turn": "Éclairage interne éteint : appuyez pour allumer",
   "control.internal_light_on_press_to_turn": "Éclairage interne allumé : appuyez pour éteindre",
   "control.invalid_material_profile_values": "Valeurs du profil de matériau invalides.",
+  "control.motion_refreshing": "Actualisation de l’état de l’imprimante. Réessayez.",
   "control.invalid_temperature_target": "Température cible invalide.",
   "control.length": "Longueur",
   "control.live_session_adjustment_it_resets": "Réglage relatif à la référence de l’imprimante, limité à ±0,50 mm. Annuler rétablit cette référence. La session est conservée au rechargement ; la calibration enregistrée reste inchangée.",
