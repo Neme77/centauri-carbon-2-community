@@ -2452,6 +2452,111 @@ static void sync_adapter(int fd, const char *body, size_t length) {
 }
 static int call_sync(void) { return call_handler(sync_adapter, ""); }
 
+static void inventory_sync(void) {
+    assert(call_sync() == 202);
+    wait_worker();
+    spoolman_tick(monotonic_ms());
+    assert(!spoolman_busy());
+}
+
+static void test_deleted_import_leaves_active_inventory(void) {
+    fake_start(0, 1000); fake_launch();
+    setup_linked(0, 1000);
+    spools.count = 0;
+    fake.list_body = "[{\"id\":7,\"remaining_weight\":1000,\"filament\":{\"name\":\"Burly Wood\",\"material\":\"PLA\"}}]";
+    inventory_sync();
+    spool_entry *sp = spool_find_by_spoolman_id("7");
+    assert(sp && !sp->archived && spools.count == 1);
+    char id[SPOOL_ID_LEN + 1]; snprintf(id, sizeof(id), "%s", sp->id);
+    fake.missing_id = 7;
+    fake.list_body = "[{\"id\":9,\"remaining_weight\":950,\"filament\":{\"name\":\"Sunlu Oak\",\"material\":\"PLA\"}}]";
+    inventory_sync();
+    assert(!sp->archived && spools.count == 2);
+    inventory_sync();
+    assert(sp->archived && "two confirmed GET misses must remove the old spool from active stock");
+    spool_entry *replacement = spool_find_by_spoolman_id("9");
+    assert(replacement && !replacement->archived && near(replacement->remaining, 950));
+    assert(!strcmp(id, sp->id) && near(sp->remaining, 1000) && spools.log_count == 2 && fake.use_count == 0);
+    size_t n;
+    char *backup = spools_encode_ex(&spools, &n, 1);
+    assert(backup && !strstr(backup, "spoolman_auto_archived"));
+    free(backup);
+    assert(spools_save() == 0);
+    spools_load();
+    sp = spool_find(id);
+    assert(spools_available && sp && sp->archived);
+    fake.missing_id = 0; fake.archived = 1;
+    inventory_sync();
+    assert(sp->archived);                 /* a remote archive is not an active return */
+    fake.archived = 0;
+    inventory_sync();
+    assert(!sp->archived && !strcmp(sp->spoolman_id, "7") && spools.count == 2 && spools.log_count == 2);
+    fake_finish(); teardown_file();
+    puts("PASS: deleted import leaves active stock, history survives reload, same live ID returns once");
+}
+
+static void test_missing_requires_independent_evidence(void) {
+    fake_start(100, 600); fake.missing_id = 7; fake_launch();
+    spool_entry *sp = setup_linked(0, 500);
+    cycle();
+    fake.answer_all = 404; cycle(); fake.answer_all = 0;
+    cycle(); assert(!sp->archived);
+    fake.list_body = "not a spool list"; cycle(); cycle();
+    fake.list_body = "[{}]"; cycle(); cycle();
+    fake.list_body = "[]"; cycle(); assert(!sp->archived);
+    fake.missing_id = 0; fake.archived = 1; cycle(); cycle();
+    assert(!sp->archived);                /* archived remotely and still readable */
+    fake.archived = 0; fake.use_mode = 5; fake.use_status = 404;
+    sp->spoolman_unsent = 5; cycle(); cycle();
+    assert(!sp->archived && spools.held_count == 1 && near(spools.held[0].grams, 5));
+    fake.missing_id = 7; cycle(); cycle();
+    assert(!sp->archived && spools.held_count == 1 && near(spools.held[0].grams, 5));
+    fake_finish(); teardown_file();
+    puts("PASS: no archive on transient or global errors, bad lists, archived remote, use 404 or held grams");
+}
+
+static void test_deleted_spool_local_guards(void) {
+    fake_start(100, 600); fake.missing_id = 7; fake_launch();
+    spool_entry *sp = setup_linked(0, 500);
+    sp->spoolman_stale = 1;
+    cycle(); cycle(); assert(!sp->archived);
+    sp->spoolman_stale = 0;
+    cycle(); assert(!sp->archived);
+    /* A load between the point lookup and the main-thread drain must win. */
+    virtual_now += SPOOLMAN_TICK_MS; spoolman_tick(virtual_now); wait_worker();
+    memcpy(spools.slots[4].spool, sp->id, sizeof(sp->id));
+    spoolman_tick(virtual_now + 1);
+    cycle(); assert(!sp->archived && !strcmp(spools.slots[4].spool, sp->id));
+    spools.slots[4].spool[0] = 0;
+    cycle(); assert(!sp->archived);
+    cycle(); assert(sp->archived);
+    assert(call_handler(spools_save_response, "id=3333333333333333\narchived=0") == 200);
+    assert(call_handler(spools_save_response, "id=3333333333333333\narchived=1") == 200);
+    fake.missing_id = 0; cycle(); assert(sp->archived);
+    fake_finish(); teardown_file();
+    puts("PASS: stale links, loaded spools and manual archives stay under local control");
+}
+
+static void test_relink_resets_inventory_evidence(void) {
+    fake_start(0, 500); fake.missing_id = 7; fake_launch();
+    spool_entry *sp = setup_linked(0, 500);
+    cycle();
+    assert(call_handler(spools_save_response, "id=3333333333333333\nspoolman_id=8") == 200);
+    fake.missing_id = 8; cycle(); assert(!sp->archived);
+    cycle(); assert(sp->archived);
+    assert(call_handler(spools_save_response, "id=3333333333333333\nspoolman_id=9") == 200);
+    cycle(); assert(sp->archived && !strcmp(sp->spoolman_id, "9"));
+    fake_finish(); teardown_file();
+    puts("PASS: a new link inherits neither a previous absence nor automatic restore");
+}
+
+static void test_inventory_sync(void) {
+    test_deleted_import_leaves_active_inventory();
+    test_missing_requires_independent_evidence();
+    test_deleted_spool_local_guards();
+    test_relink_resets_inventory_evidence();
+}
+
 static void test_manual_sync_imports_and_coalesces(void) {
     fake_start(100, 600); fake_launch();
     spool_entry *sp = setup_linked(12.5, 500);
@@ -2519,12 +2624,17 @@ static void test_manual_sync_keeps_held_and_stale_guards(void) {
 int main(void) {
     setvbuf(stdout, NULL, _IOLBF, 1024);
     spools_clock = clock_fake; spools_wall = wall_fake;
+    if (getenv("CC2_TEST_INVENTORY_ONLY")) {
+        test_inventory_sync();
+        return 0;
+    }
     if (getenv("CC2_TEST_MANUAL_SYNC_ONLY")) {
         test_manual_sync_imports_and_coalesces();
         test_manual_sync_refusals_and_memory();
         test_manual_sync_keeps_held_and_stale_guards();
         return 0;
     }
+    test_inventory_sync();
     test_parse_url();
     test_persistence_and_backward_compat();
     test_charge_accumulates_only_when_linked();

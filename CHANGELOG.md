@@ -38,7 +38,11 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
-- On first boot, back up and refresh two known older Community display pairs so the optional Home menus work after an upgrade. Keep semi-original and unknown display files in place. Follow-up to #465 and #505 by **Neme77** with Codex (#514).
+- Give print preparation priority over optional G-code scans and load embedded thumbnails on demand. Interrupted reads leave no partial cache entries. Implemented by **Neme77** with Codex (#514).
+
+- Move deleted Spoolman spools out of active stock after two confirmed syncs. Preserve history, loaded slots, pending usage and manual archives. Reported by **DooshPastesh** in #516, implemented by **Neme77** with Codex (#514).
+
+- On first boot, back up and refresh three recognized Community display pairs, including the 1.2.30 pair. Update the three matching Home images. Preserve semi-original displays and unrecognized custom files. Follow-up to #465 and #505 by **Neme77** with Codex (#514).
 - Restore saved static Wi-Fi settings without applying a conflicting DHCP lease. Carry forward eligible active 4.4.4 RFID installations using the existing journal and original backup. The migration does not flash Canvas. Implemented by **Neme77** with Codex (#514).
 
 - Bed PID tuning waits up to 30 minutes for the native result; other console operations retain their existing deadlines and saving PID values remains explicit. Reported and tested by **Neme77** (#504).

@@ -42,7 +42,7 @@ Community outer signing modes require an explicit matching RSA key.
 
 ## Exact source bytes for preparing components
 
-The repository retains CRLF in twelve existing C files and headers. The R4.7
+The repository retains CRLF in twelve existing C files and headers. The qualified
 component build used LF copies of those files. In a separate staging area for
 component compilation, overlay the following export onto a copy of the
 checkout, preserving its relative paths.

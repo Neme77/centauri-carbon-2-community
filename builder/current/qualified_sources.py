@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-# SHA-256 of the LF copies used for R4.7 before restoring repository line endings.
+# SHA-256 of the LF copies used in the qualified component build.
 SHA256 = {
     "cc2-control/src/connections/cli.h": "e1d47aaac5da5d6225d1ab567990034ead30238fa49cdb6e4af1804efebeea2c",
     "cc2-control/src/connections/pin.h": "824fb05ed45c5dca20635240b1f75657820f005ce973e220c38c280a3b101d6d",

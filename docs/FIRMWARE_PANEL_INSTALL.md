@@ -26,11 +26,24 @@ copies must not select an earlier panel payload.
 
 The boot entry `S95printer` uses `cc2-migrating-printer`. It waits for the
 firmware handoff, checks the writable display files and then delegates to
-the vendor service. Only two recognized older Community pairs are eligible
-for replacement. The script verifies the ROM pair and saves the originals
-first. An interrupted replacement can resume only with matching evidence.
-A current pair, a semi-original style or unrecognized custom files stay
-in place. CC2 Control keeps the optional Home menus off by default. When
+the vendor service. The launcher recognizes three exact older Community
+GUI and library pairs, including the pair distributed with 1.2.30.
+The GUI and library must match each other and the expected source hashes.
+The script verifies the target against ROM, saves the old pair and records
+a pending replacement before changing the library and GUI. An interrupted
+swap requires matching files and a matching receipt.
+
+With the current Community pair, the launcher can also update residual
+1.2.30 Home X, Home Y and background images. It checks each copy under
+`/opt/inst/images/theme_default` and `/opt/usr/images/theme_default` separately.
+The original images are saved on user storage before atomic replacement.
+If a rename is interrupted, only known old images still need work.
+On the pinned native service, differing user files at these three paths
+are excluded from the boot image sync. Other themes and fonts retain
+their existing vendor behaviour. A semi-original or custom pair is left
+in place and may require a separate compatible display kit for Home menus.
+
+CC2 Control keeps the optional Home menus off by default. When
 the display cannot be verified it shows a disabled switch and a reason.
 
 The active RFID path is limited to the supported Community 4.4.4 profile.
