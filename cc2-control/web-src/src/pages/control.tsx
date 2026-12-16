@@ -477,7 +477,18 @@ const PidCalibration = ({ d }: { d: any }) => {
 
 const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
   const [len, setLen] = useState('10')
-  const ok = v.idle && Number(d?.extruder?.temperature) >= 170
+  const temperature = d?.extruder?.temperature
+  const hasTemperature = typeof temperature === 'number' && Number.isFinite(temperature)
+  const disabledReason = v.paused
+    ? t('substate.paused')
+    : !v.idle
+      ? t('common.available_when_idle')
+      : !hasTemperature
+        ? t('control.extrusion_temperature_unavailable')
+        : temperature < 170
+          ? tpl('control.extrusion_temperature_low', { temperature: num(temperature) })
+          : ''
+  const ok = !disabledReason
   return (
     <Card class="cc2-extruder">
       <CardHead icon="control" title="control.extruder" />
@@ -486,7 +497,7 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
           <span>
             {t('control.extrusion_disabled')}
             <br />
-            <small>{t('control.idle_only_nozzle_temperature_170_c')}</small>
+            <small>{disabledReason}</small>
           </span>
         </Notice>
       )}

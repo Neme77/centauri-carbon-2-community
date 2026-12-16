@@ -978,6 +978,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         snprintf(script,cap,"M104 S%.0f\nM140 S%.0f",value,value2);return 1;
     }
     if(sscanf(action,"extrude:%lf",&value)==1){
+        if(!strcmp(m->print_state,"paused"))return reject(reason,reason_cap,"Printer is paused");
         if(printing(m))return reject(reason,reason_cap,"Manual extrusion is blocked while printing");
         if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Manual extrusion requires the printer to be idle");
         if(!m->have_extruder_temp||m->extruder_temp<170.0)return reject(reason,reason_cap,"Nozzle must be at least 170 C");

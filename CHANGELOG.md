@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Control gives the reason extrusion is disabled, including a paused print or the current nozzle temperature when it is below 170 C. By **AJIADb9**.
 - Spools page, Spoolman card: the second line of a warning (what to do next) was drawn at reduced opacity and failed the 4.5:1 contrast check on the amber background in light themes; it is now drawn at full opacity. Found and fixed by **AJIADb9** with Claude Code (#460).
 
 - Plate-library action menus attach their outside-click and scroll guards before becoming visible, preventing an immediately scrolled menu from remaining open. Added a deterministic browser regression and Ember/Rose preference persistence checks. Implemented by **Neme77** (#453).
