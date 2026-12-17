@@ -127,16 +127,23 @@ if ! exists "$STAGE/extracted";then
 else
  private "$STAGE/extracted" && [ "$(B cat "$STAGE/extracted")" = EXTRACTED ] || fail extraction_receipt
 fi
-# Admit the RFID state before moving any software group. Current-profile
-# components stay intact. Old inactive components are archived with their
-# original journal; active or interrupted Canvas operations require recovery.
+# Decide what to do with the RFID/Canvas state, but never stop the boot over it.
+# The Canvas microcontroller has no flash read-back, so its true state cannot be
+# measured here; cc2-rfid on data is only a claim (journal + recovery profile).
+# Current-profile state is kept as is. State of another origin is NOT refused
+# (that used to exit 125 and, through the shared ready marker below, brick the
+# printer): it is published over with the firmware's own cc2-rfid, the previous
+# tree is archived intact by the publish loop, and the panel is told the Canvas
+# state is unknown so it can offer a verified re-apply or restore. The modified
+# library ships in the read-only image, so the software side needs nothing here.
 keep_rfid=0
+rfid_status=ok
 if exists "$DATA/cc2-rfid";then
  if private "$DATA/cc2-rfid/recovery-profile" &&
     [ "$(hash "$DATA/cc2-rfid/recovery-profile")" = '@RFID_PROFILE_SHA@' ];then
   keep_rfid=1
  elif exists "$STAGE/code/cc2-rfid";then
-  admit_rfid || fail rfid_base_update_requires_verified_stock
+  admit_rfid || rfid_status=unknown
  fi
 fi
 # Match the qualified service-directory boundary once during publication.
@@ -175,6 +182,15 @@ B sync
 ! exists "$READY" || fail ready_destination_present
 B mv "$STAGE/ready.next" "$READY" || fail ready_publication
 B sync
+# Advisory Canvas/RFID status for the panel; never fatal, so it cannot block boot.
+# ok: current profile or admitted. unknown: state of another origin was published
+# over and the Canvas microcontroller (no read-back) may not match this firmware.
+rfid_status_file="$DATA/.cc2-fw45-rfid-status"
+if [ ! -L "$DATA/rfid-status.next" ];then
+ { printf '%s\n' "$rfid_status" > "$DATA/rfid-status.next" &&
+   B chmod 600 "$DATA/rfid-status.next" &&
+   B mv "$DATA/rfid-status.next" "$rfid_status_file" && B sync; } || :
+fi
 panel_source="$DATA/.cc2-fw45-panel-source"
 ! exists "$panel_source" || private "$panel_source" || fail panel_source_receipt
 ! exists "$STAGE/panel-source.next" || fail panel_source_stage

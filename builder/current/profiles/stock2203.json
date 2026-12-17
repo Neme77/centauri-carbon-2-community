@@ -8767,7 +8767,7 @@
     }
   },
   "runtime_sources": {
-    "components/cc2-control/runtime/bootstrap.sh.in": "eb9be66f761c12ebf4f6c3d28d1e5be12e4d914b1733c7202abce94022228bd4",
+    "components/cc2-control/runtime/bootstrap.sh.in": "972deeb62d93331887f87ccc4bac713c64e2c384e9c6c8fcf7a1c19b0fae19d4",
     "components/cc2-control/runtime/exhaust-boot.init.in": "0e1733060ca4db45e7c4b3a969ef8d030bd8a3920b18f6a46f7f3218dfd15f3a",
     "components/cc2-control/runtime/firmware-bootstrap.init.in": "c30a767fe4a07b39e4076c0e056a52d4dea4a4d34e2aa36993c96be0a4af46f0",
     "components/cc2-control/runtime/firmware-launch.sh.in": "869197eca971bbc02e3c31b0cdaf3ca80105b8689aff8ece686faa0f114da9a7",
