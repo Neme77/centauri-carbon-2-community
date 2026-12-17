@@ -37,7 +37,7 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
-- Firmware 4.5: a mixed installation (another origin, a skipped version, a return from stock and back) no longer bricks the printer. The RFID/Canvas state on `/opt/usr` could make the firmware bootstrap stop, which also blocked the panel; it is now published over, the previous state archived, and the boot always continues, with an advisory status left for the panel. Reported by **Neme77**, implemented with Claude Code (#TBD).
+- Firmware 4.5: a mixed installation (another origin, a skipped version, a return from stock and back) no longer bricks the printer. The RFID/Canvas state on `/opt/usr` could make the firmware bootstrap stop, which also blocked the panel; it is now published over, the previous state archived, and the boot always continues, with an advisory status left for the panel. Reported by **Neme77**, implemented with Claude Code (#519).
 - Bed PID tuning waits up to 30 minutes for the native result; other console operations retain their existing deadlines and saving PID values remains explicit. Reported and tested by **Neme77** (#504).
 
 - Application backups remain importable across firmware families when their model, schema, checksum and application sections are compatible. Legacy 4.4 backups can be restored on 4.5 without restoring native firmware. Reported and tested by **Neme77** (#504).
