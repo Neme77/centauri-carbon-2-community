@@ -330,7 +330,7 @@ static int bk_spool_item(const char *o,const char *end,void *opaque) {
         return 1;
     }
     if(ctx->kind==1) {
-        if(ctx->slot>=SPOOL_SLOTS || !bk_keys(o,end,",spool,last,question,question_since,question_mm,question_job,seen,") ||
+        if(ctx->slot>=SPOOL_SLOTS || !bk_keys(o,end,",spool,last,question,question_since,question_mm,question_job,question_uuid,seen,") ||
             !bk_int(o,end,"question",0,2,NULL))return 0;
         const char *seen=json_member(o,end,"seen"),*se;
         if(seen&&*seen=='{') {
@@ -339,7 +339,7 @@ static int bk_spool_item(const char *o,const char *end,void *opaque) {
         }
         return spools_parse_slot(o,end,&s->slots[ctx->slot++]);
     }
-    if(s->log_count>=SPOOL_LOG_MAX || !bk_keys(o,end,",time,spool,slot,kind,grams,mm,job,result,") ||
+    if(s->log_count>=SPOOL_LOG_MAX || !bk_keys(o,end,",time,spool,slot,kind,grams,mm,job,job_uuid,result,") ||
         !bk_int(o,end,"slot",-1,SPOOL_SLOTS-1,NULL))return 0;
     if(!spools_parse_event(o,end,&s->log[s->log_count]))return 0;
     s->log_count++;

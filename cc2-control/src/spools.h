@@ -29,6 +29,7 @@
 #define SPOOL_EXTERNAL 4
 #define SPOOL_LOG_MAX 150
 #define SPOOL_JOB_MAX 128        /* bytes of a print's file name kept in the log */
+#define SPOOL_UUID_SIZE sizeof(((mqtt_client *)0)->uuid)
 #define SPOOLS_FILE_MAX (256 * 1024)
 #define SPOOL_ABSENT_MS 15000LL  /* an empty tray this long has had its spool taken out */
 #define SPOOL_ACCEPT_MS 30000LL  /* after an assignment the tray's new filament data is the spool's */
@@ -96,6 +97,7 @@ typedef struct {
     long long question_since;
     double question_mm;             /* extruded from this tray while the question was open */
     char question_job[SPOOL_JOB_MAX + 1];
+    char question_uuid[SPOOL_UUID_SIZE]; /* empty for unknown or mixed print origins */
     long long absent_ms, runout_ms, accept_ms; /* monotonic; not saved */
 } spool_slot;
 
@@ -103,7 +105,7 @@ typedef struct {
  * same; it is logged when the spool changes or the print ends. */
 typedef struct {
     int active, baseline, last_tray;
-    char file[256], uuid[128];
+    char file[256], uuid[SPOOL_UUID_SIZE];
     double used, duration;          /* the last print_stats.filament_used and total_duration */
     double between;                 /* mm extruded since the last tray stopped feeding, for the next one */
     double mm[SPOOL_SLOTS], grams[SPOOL_SLOTS];
@@ -118,7 +120,7 @@ typedef struct {
     int slot;                       /* 0..4, or -1 */
     char kind;                      /* p print, r ran out, c correction, n new spool */
     double grams, mm;               /* grams < 0: taken from the spool */
-    char job[SPOOL_JOB_MAX + 1], result[16];
+    char job[SPOOL_JOB_MAX + 1], job_uuid[SPOOL_UUID_SIZE], result[16];
 } spool_event;
 
 #define SPOOLMAN_URL_MAX 255
@@ -423,7 +425,7 @@ static void spoolman_slot_identity_changed(const char *key, const char *name) {
 }
 
 static void spools_log(char kind, const char *spool, int slot, double grams, double mm, const char *job,
-                       const char *result) {
+                       const char *job_uuid, const char *result) {
     if (spools.log_count == SPOOL_LOG_MAX) {
         memmove(spools.log, spools.log + 1, sizeof(spools.log[0]) * (SPOOL_LOG_MAX - 1));
         spools.log_count--;
@@ -434,6 +436,7 @@ static void spools_log(char kind, const char *spool, int slot, double grams, dou
     e->kind = kind; e->slot = slot; e->grams = grams; e->mm = mm;
     spool_copy_id(e->spool, spool);
     spool_clean(e->job, sizeof(e->job), job ? job : "", job ? strlen(job) : 0);
+    if (job_uuid) snprintf(e->job_uuid, sizeof(e->job_uuid), "%s", job_uuid);
     spool_clean(e->result, sizeof(e->result), result ? result : "", result ? strlen(result) : 0);
     spools_touch(0);
 }
@@ -447,7 +450,7 @@ static void spools_job_split(int index, const char *result) {
     if (!job->active) return;
     if (fabs(job->mm[index]) >= 1.0 && (job->spool[index][0] || !spools.slots[index].question)) {
         double grams = job->spool[index][0] ? job->grams[index] : spool_grams_at(job->mm[index], 1.75, SPOOL_DENSITY);
-        spools_log('p', job->spool[index], index, -grams, job->mm[index], job->file, result);
+        spools_log('p', job->spool[index], index, -grams, job->mm[index], job->file, job->uuid, result);
     }
     job->mm[index] = job->grams[index] = 0;
     job->spool[index][0] = 0;
@@ -468,6 +471,9 @@ static void spools_charge(int index, double mm) {
         spools_unsaved += fabs(grams);
         if (sp->spoolman_id[0]) sp->spoolman_unsent += grams;
     } else if (s->question) {
+        /* A delayed answer can cover several prints, even of the same file. */
+        if (s->question_mm == 0) memcpy(s->question_uuid, job->uuid, sizeof(s->question_uuid));
+        else if (strcmp(s->question_uuid, job->uuid)) s->question_uuid[0] = 0;
         s->question_mm += mm;
         spool_clean(s->question_job, sizeof(s->question_job), job->file, strlen(job->file));
     }
@@ -579,7 +585,7 @@ static void spools_release(int index, int removed, const char *result) {
         s->spool[0] = 0;
     }
     if (removed) {
-        s->question = 0; s->question_mm = 0; s->question_job[0] = 0; s->question_since = 0;
+        s->question = 0; s->question_mm = 0; s->question_job[0] = s->question_uuid[0] = 0; s->question_since = 0;
     }
     s->runout_ms = 0;
     spools_touch(1);
@@ -589,7 +595,7 @@ static void spools_ask(int index, int reason) {
     spool_slot *s = &spools.slots[index];
     if (s->spool[0] || !s->question) {
         spools_release(index, 0, "changed");
-        s->question_mm = 0; s->question_job[0] = 0;
+        s->question_mm = 0; s->question_job[0] = s->question_uuid[0] = 0;
     }
     s->question = reason;
     s->question_since = (long long)spools_wall(NULL);
@@ -604,7 +610,7 @@ static void spools_runout(int index) {
     spool_clean(file, sizeof(file), spools.job.file, spools.job.active ? strlen(spools.job.file) : 0);
     spools_release(index, 1, "runout");
     if (!sp) return;
-    spools_log('r', sp->id, index, -sp->remaining, 0, file, "runout");
+    spools_log('r', sp->id, index, -sp->remaining, 0, file, spools.job.active ? spools.job.uuid : NULL, "runout");
     sp->remaining = 0;
     sp->used = (long long)spools_wall(NULL);
 }
@@ -789,11 +795,18 @@ static const char *spools_question_name(int question) {
     return question == 1 ? "inserted" : question == 2 ? "changed" : "";
 }
 
+static void spools_job_uuid_json(json_builder *b, const char *uuid) {
+    if (!uuid[0]) return;
+    json_builder_printf(b, ",\"job_uuid\":");
+    json_builder_string(b, uuid);
+}
+
 static void spools_event_json(json_builder *b, const spool_event *e) {
     json_builder_printf(b, "{\"time\":%lld,\"spool\":\"%s\",\"slot\":%d,\"kind\":\"%s\",\"grams\":%.3f,\"mm\":%.1f,\"job\":",
         e->time, e->spool, e->slot,
         e->kind == 'p' ? "print" : e->kind == 'r' ? "runout" : e->kind == 'c' ? "correction" : "new", e->grams, e->mm);
     json_builder_string(b, e->job);
+    spools_job_uuid_json(b, e->job_uuid);
     json_builder_printf(b, ",\"result\":");
     json_builder_string(b, e->result);
     json_builder_printf(b, "}");
@@ -836,6 +849,10 @@ static char *spools_encode_ex(const spool_store *store, size_t *length, int back
             "\"question_mm\":%.3f,\"question_job\":", i ? "," : "", s->spool, s->last, s->question, s->question_since,
             s->question_mm);
         json_builder_string(&b, s->question_job);
+        if (s->question_uuid[0]) {
+            json_builder_printf(&b, ",\"question_uuid\":");
+            json_builder_string(&b, s->question_uuid);
+        }
         json_builder_printf(&b, ",\"seen\":");
         if (s->seen.have) spools_tray_json(&b, &s->seen);
         else json_builder_printf(&b, "null");
@@ -1037,7 +1054,9 @@ static int spools_parse_slot(const char *obj, const char *end, spool_slot *s) {
         !json_member_int(obj, end, "question", &s->question) || s->question < 0 || s->question > 2 ||
         (s->question && s->spool[0]) || !spools_time_member(obj, end, "question_since", &s->question_since) ||
         !plates_member_double(obj, end, "question_mm", &s->question_mm) || fabs(s->question_mm) > 1e9 ||
-        !spools_text_member(obj, end, "question_job", s->question_job, sizeof(s->question_job), SPOOL_JOB_MAX, 1))
+        !spools_text_member(obj, end, "question_job", s->question_job, sizeof(s->question_job), SPOOL_JOB_MAX, 1) ||
+        (json_member(obj, end, "question_uuid") &&
+         !spools_raw_member(obj, end, "question_uuid", s->question_uuid, sizeof(s->question_uuid))))
         return 0;
     const char *seen = json_member(obj, end, "seen"), *seen_end;
     if (!seen) return 0;
@@ -1091,6 +1110,9 @@ static int spools_parse_event(const char *obj, const char *end, spool_event *e) 
     static const char *kinds[] = {"print", "runout", "correction", "new"};
     for (size_t k = 0; k < sizeof(kinds) / sizeof(kinds[0]); ++k)
         if ((size_t)length == strlen(kinds[k]) && !memcmp(text, kinds[k], (size_t)length)) e->kind = "prcn"[k];
+    if (json_member(obj, end, "job_uuid") &&
+        ((e->kind != 'p' && e->kind != 'r') ||
+         !spools_raw_member(obj, end, "job_uuid", e->job_uuid, sizeof(e->job_uuid)))) return 0;
     return e->kind != 0;
 }
 
@@ -1348,18 +1370,19 @@ static void spools_bind(int index, spool_entry *sp) {
             sp->remaining -= grams;
             sp->used = (long long)spools_wall(NULL);
             if (sp->spoolman_id[0]) sp->spoolman_unsent += grams;
-            if (job->active && !job->spool[index][0] && fabs(job->mm[index] - s->question_mm) < 1e-6) {
+            if (job->active && !job->spool[index][0] && !strcmp(job->uuid, s->question_uuid) &&
+                fabs(job->mm[index] - s->question_mm) < 1e-6) {
                 /* The open segment is this print's usage from the tray: it becomes the spool's. */
                 spool_copy_id(job->spool[index], sp->id);
                 job->grams[index] = grams;
             } else {
-                spools_log('p', sp->id, index, -grams, s->question_mm, s->question_job, "late");
+                spools_log('p', sp->id, index, -grams, s->question_mm, s->question_job, s->question_uuid, "late");
                 if (job->active && !job->spool[index][0]) job->mm[index] = job->grams[index] = 0;
             }
         }
         spool_copy_id(s->spool, sp->id);
     }
-    s->question = 0; s->question_mm = 0; s->question_job[0] = 0; s->question_since = 0;
+    s->question = 0; s->question_mm = 0; s->question_job[0] = s->question_uuid[0] = 0; s->question_since = 0;
     s->absent_ms = s->runout_ms = 0;
     s->accept_ms = spools_clock() + SPOOL_ACCEPT_MS;
     spools_touch(1);
@@ -1404,6 +1427,7 @@ static void spools_get_response(int fd, const mqtt_client *mqtt) {
     const spool_job *job = &spools.job;
     json_builder_printf(&b, "],\"job\":{\"active\":%s,\"file\":", job->active ? "true" : "false");
     json_builder_string(&b, job->file);
+    if (job->active) spools_job_uuid_json(&b, job->uuid);
     json_builder_printf(&b, ",\"started\":%lld,\"slots\":[", job->started);
     for (int i = 0; i < SPOOL_SLOTS; ++i)
         json_builder_printf(&b, "%s{\"mm\":%.1f,\"grams\":%.2f,\"spool\":\"%s\"}", i ? "," : "", job->mm[i],
@@ -1536,7 +1560,7 @@ static void spools_save_response(int fd, const char *body, size_t length) {
     if (target->archived)
         for (int i = 0; i < SPOOL_SLOTS; ++i)
             if (!strcmp(spools.slots[i].spool, target->id)) spools_release(i, 0, "archived");
-    if (!existing) spools_log('n', target->id, slot, target->remaining, 0, "", "");
+    if (!existing) spools_log('n', target->id, slot, target->remaining, 0, "", NULL, "");
     if (slot >= 0) spools_bind(slot, target);
     char reply[96];
     snprintf(reply, sizeof(reply), "{\"ok\":true,\"id\":\"%s\"}\n", target->id);
@@ -1592,7 +1616,7 @@ static void spools_dismiss_response(int fd, const char *body, size_t length) {
     spool_store *before = spools_snapshot(fd);
     if (!before) return;
     spool_slot *s = &spools.slots[slot];
-    s->question = 0; s->question_mm = 0; s->question_job[0] = 0; s->question_since = 0;
+    s->question = 0; s->question_mm = 0; s->question_job[0] = s->question_uuid[0] = 0; s->question_since = 0;
     if (spools_commit(fd, before)) spools_reply(fd, 200, "{\"ok\":true}\n");
 }
 
@@ -1616,7 +1640,7 @@ static void spools_adjust_response(int fd, const char *body, size_t length) {
     }
     spool_store *before = spools_snapshot(fd);
     if (!before) return;
-    spools_log('c', sp->id, -1, value - sp->remaining, 0, "", gross ? "weighed" : "set");
+    spools_log('c', sp->id, -1, value - sp->remaining, 0, "", NULL, gross ? "weighed" : "set");
     sp->remaining = value;
     char reply[96];
     snprintf(reply, sizeof(reply), "{\"ok\":true,\"remaining\":%.1f}\n", value);

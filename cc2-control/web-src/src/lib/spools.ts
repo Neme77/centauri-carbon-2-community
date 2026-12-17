@@ -45,6 +45,7 @@ export type SpoolEvent = {
   grams: number
   mm: number
   job: string
+  job_uuid?: string
   result: string
 }
 export type SpoolLibrary = {
@@ -55,7 +56,13 @@ export type SpoolLibrary = {
   canvas: boolean
   active_tray: number
   slots: SpoolSlot[]
-  job: { active: boolean; file: string; started: number; slots: { mm: number; grams: number; spool: string }[] }
+  job: {
+    active: boolean
+    file: string
+    job_uuid?: string
+    started: number
+    slots: { mm: number; grams: number; spool: string }[]
+  }
   spools: Spool[]
   log: SpoolEvent[]
   spoolman_enabled: boolean
