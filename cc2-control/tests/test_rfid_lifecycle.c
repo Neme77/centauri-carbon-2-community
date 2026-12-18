@@ -42,7 +42,7 @@ static int maintenance_barrier_active(void){return 0;}
 static double rfid_now(void){struct timespec t;assert(!clock_gettime(CLOCK_MONOTONIC,&t));return t.tv_sec+t.tv_nsec/1e9;}
 static void rfid_cancel(const char *reason){(void)reason;}
 static int reply;
-static char reply_body[512];
+static char reply_body[640];
 static void respond(int fd,int code,const char *reason,const char *type,const char *body,size_t size){
     (void)fd;(void)reason;(void)type;assert(size==strlen(body)&&size<sizeof(reply_body));reply=code;
     memcpy(reply_body,body,size+1);
@@ -62,7 +62,7 @@ int main(int argc,char **argv){
     assert(!mkdir(native_root,0700)&&!mkdir(api_root,0700));
     fixture.mode=1;fixture.phase=1;fixture.generation=3;
     memset(fixture.app,'a',64);fixture.app[64]=0;
-    assert(rn_reboot(fixture)&&!rn_automatic(fixture,1)&&rn_blocks()&&!rn_resume_required(fixture));
+    assert(rn_reboot(fixture)&&!rn_automatic(fixture,1)&&!rn_blocks()&&!rn_resume_required(fixture));
     fixture.new_boot=1;assert(!strcmp(rn_automatic(fixture,0),"--stage-host"));
     assert(!strcmp(rn_automatic(fixture,1),"--advance"));
     for(int phase=0;phase<11;phase++){
@@ -70,8 +70,21 @@ int main(int argc,char **argv){
         assert((rn_automatic(fixture,1)!=NULL)==(phase==1||phase==2||phase==4||phase==7||phase==9));
         assert(rn_resume_required(fixture)==(phase==1||phase==2));
     }
-    fixture.phase=3;assert(rn_blocks());fixture.phase=5;assert(!rn_blocks());fixture.phase=10;assert(!rn_blocks());
-    fixture.mode=-1;assert(rn_blocks());fixture.mode=0;assert(!rn_blocks());fixture.mode=1;
+    /* Uncertain history must isolate RFID without blocking the printer.
+     * Only a live coordinator job takes the operation lock. */
+    for(int phase=3;phase<=6;phase+=3){
+        fixture.phase=phase;
+        assert(rn_review(fixture)&&!rn_blocks()&&!rn_automatic(fixture,1));
+        rfid_native_status_response(-1);
+        assert(reply==200&&strstr(reply_body,"\"recovery_required\":true"));
+        assert(strstr(reply_body,"\"rfid_isolated\":true")&&strstr(reply_body,"\"flash_on_boot\":false"));
+        rfid_native_action_response(-1,&console,"resume",6);
+        assert(reply==409&&!rfid_native_job.child);
+    }
+    fixture.phase=5;assert(!rn_blocks()&&!rn_review(fixture));
+    fixture.phase=10;assert(!rn_blocks()&&!rn_review(fixture));
+    fixture.mode=-1;assert(!rn_blocks()&&rn_review(fixture)&&!rn_automatic(fixture,1));
+    fixture.mode=0;assert(!rn_blocks());fixture.mode=1;
     fixture.phase=-1;assert(!rn_blocks()&&!rn_automatic(fixture,0));fixture.requested=1;
     assert(!rn_blocks()&&!rn_automatic(fixture,0));fixture.requested=0;
     char helper[512],log[512];assert(snprintf(helper,sizeof(helper),"%s/coordinator",api_root)>0);
@@ -84,7 +97,7 @@ int main(int argc,char **argv){
     assert(!rn_start("--advance"));
     double deadline=rfid_now()+5;
     while(rfid_native_job.child&&rfid_now()<deadline){rfid_native_tick(&console);struct timespec pause={0,10000000};nanosleep(&pause,NULL);}
-    assert(!rfid_native_job.child&&rfid_native_job.result==0);
+    assert(!rfid_native_job.child&&!rn_blocks()&&rfid_native_job.result==0);
     rfid_native_status_response(-1);assert(reply==200);
     assert(strstr(reply_body,"\"app_binding_sha256\":\"")&&strstr(reply_body,fixture.app));
     fixture.phase=3;rfid_native_action_response(-1,&console,"resume",6);assert(reply==409);

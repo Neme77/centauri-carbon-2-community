@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Browser fixtures contain assertion strings unrelated to the shipped UI. */
+@source not "../preview";
 
 /* Canvas: settings determine the desktop row height; observations never stretch it. */
 .cc2-canvas-overview { display:flex; align-items:center; gap:16px; }
