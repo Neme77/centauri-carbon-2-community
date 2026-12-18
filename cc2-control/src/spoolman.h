@@ -1758,7 +1758,7 @@ static int spoolman_tick_ex(long long now, int force) {
             s.spoolman_base = -1;
             s.created = (long long)spools_wall(NULL);
             spools.spools[spools.count++] = s;
-            spools_log('n', s.id, -1, s.remaining, 0, "", "");
+            spools_log('n', s.id, -1, s.remaining, 0, "", NULL, "");
             spools_touch(1);
             continue;
         }

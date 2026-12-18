@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Expose the optional print identifier `job_uuid` on the active job and consumption history in `GET /api/spools`. Older backups remain importable. Suggested by **DooshPastesh** (#517), implemented by **Neme77** with Codex (#518).
 - Arm the optional restart control in the top bar for an idle printer. The server checks availability again before accepting the request. Suggested by **DamiBFryta**, implemented by **Neme77** with Codex (#514).
 - Review eligible RFID leftovers in Settings → Integrations and confirm archiving a verified marker. The journal and original Canvas backup stay intact. **Neme77** with Codex (#514).
 

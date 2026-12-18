@@ -1334,6 +1334,13 @@ Endpoints (changes are `POST` with `key=value` lines and need `X-CC2-Request: 1`
   question (`inserted` or `changed`), the printer's report of the tray, the print being counted with each
   tray's millimetres and grams, the spools, and the newest 150 log entries (prints, run-outs, corrections,
   additions).
+  When the printer supplies a job UUID at the start of tracking, `job.job_uuid` identifies the active print.
+  Each associated `print` or `runout` entry carries the same string in `log[].job_uuid`, including after a
+  service restart. A single print may produce several entries across trays or spool changes. Use this field
+  to group entries by print. Deduplicating on it alone would discard valid consumption.
+  Both fields are optional. Older records, manual corrections, new spools and usage combined from different
+  prints have no UUID. A late spool assignment retains the original print UUID when known. The existing
+  `log[].job` filename is unchanged. Restoring an older backup leaves missing identifiers absent.
 - `/api/spools/enable` (`on` or `off`).
 - `/api/spools/save` creates a spool (no `id`) or edits one: `name`, `brand`, `material`, `color` (`#RRGGBB`),
   `diameter`, `density`, `net`, `tare` (empty spool weight), `low` (warning level), `price`, `note`,
