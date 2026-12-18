@@ -1068,3 +1068,22 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .75; }
 @container cc2-mini (max-width: 237px) { .cc2-mini-zoombar { display: none; } .cc2-mini-close { margin-left: auto; } }
 /* The smallest phone windows (below 198 px): no room for the close button in the bar, it sits on the picture. */
 @container cc2-mini (max-width: 195px) { .cc2-mini-close { position: absolute; z-index: 3; right: 0; top: 44px; } }
+
+/* One compact group, separate touch targets. Never shrink the emergency stop. */
+.cc2-restart button { min-width: 42px; }
+.cc2-restart-track {
+  display: flex; align-items: center; width: 30px; height: 17px;
+  padding: 2px; border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 32%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 52%, transparent);
+}
+.cc2-restart-track span { width: 13px; height: 13px; border-radius: 50%; background: var(--text); }
+.cc2-restart [aria-checked="true"] .cc2-restart-track { background: var(--cyan); }
+.cc2-restart [aria-checked="true"] .cc2-restart-track span { transform: translateX(13px); background: var(--panel); }
+@media (max-width: 1240px) {
+  .cc2-restart .cc2-header-action-label { display: none; }
+}
+@media (max-width: 500px) {
+  .cc2-header-actions .cc2-header-status { display: none; }
+  .cc2-restart button { padding-inline: 5px; }
+}

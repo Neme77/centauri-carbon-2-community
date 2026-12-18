@@ -30,8 +30,22 @@ def source_bytes(name, root=ROOT):
     return lf
 
 
-def export(directory):
+def manual_canvas_flow():
+    """Only for the coordinator in the classic 02.02.00.03 recipe."""
+    data = source_bytes('experimental/canvas-rfid/lifecycle/normal_flow.h')
+    old = b'SC_BASE "/transfer-worker"'
+    if data.count(old) != 3:
+        raise ValueError('Missing worker digest or exec path')
+    result = data.replace(old, b'"/rom/opt/inst/cc2-rfid-base-migration/manual-worker"')
+    if hashlib.sha256(result).hexdigest() != '095f7478b0fa9a038983300313def4595dc00c513fd488be92d1e325dcff1ca8':
+        raise ValueError('Unexpected manual coordinator input')
+    return result
+
+
+def export(directory, *, manual_canvas=False):
     sources = {name: source_bytes(name) for name in SHA256}
+    if manual_canvas:
+        sources['experimental/canvas-rfid/lifecycle/normal_flow.h'] = manual_canvas_flow()
     directory.mkdir(mode=0o700, exist_ok=False)
     for name, data in sources.items():
         dest = directory / name
@@ -43,7 +57,9 @@ def export(directory):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path, help='new output directory outside the source tree')
+    parser.add_argument('--manual-canvas', action='store_true',
+                        help='bind the 4.5 coordinator to the verified manual ROM worker')
     args = parser.parse_args()
     if args.directory.resolve().is_relative_to(ROOT):
         parser.error('Choose an output directory outside the checkout')
-    export(args.directory)
+    export(args.directory, manual_canvas=args.manual_canvas)

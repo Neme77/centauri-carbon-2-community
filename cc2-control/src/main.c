@@ -6441,6 +6441,7 @@ static int screws_soak_blocks_path(const char *path) {
  * always pass. NULL when the request may go on, else the 409 text; *plates_form tells the reply (plates_fail, otherwise
  * app_update_fail). A start that no request carries asks as the request that would have started it (the measurement
  * after a hold time: POST /api/control). */
+static int idle_restart_guard(void);
 static const char *printer_change_refusal(const char *method, const char *path, const char *body, size_t body_len, int *plates_form) {
     int emergency = !strcmp(method, "POST") && !strcmp(path, "/api/control") &&
         body_len == strlen("system:emergency_stop") && !memcmp(body, "system:emergency_stop", body_len);
@@ -6450,6 +6451,8 @@ static const char *printer_change_refusal(const char *method, const char *path, 
         !memcmp(body, "cancel", 6);
     int change = strcmp(method, "GET") && strcmp(method, "HEAD") && !emergency;
     *plates_form = 0;
+    if (reboot_pending && reboot_guard==idle_restart_guard && change && !console_emergency)
+        return "Idle restart pending";
     if (maintenance_request_blocked(method, emergency, console_emergency) && !owned_rfid_cancel)
         return "Installation or native maintenance is running; printer changes are paused";
     if (change && !console_emergency && strcmp(path, "/api/rfid/lifecycle/action") && !owned_rfid_cancel && rn_blocks())
@@ -6493,6 +6496,8 @@ static const char *printer_change_blocked(void) {
 #include "network_status_http.h"
 #include "connections_http.h"
 #include "static_wifi_events.h"
+#include "idle_restart.h"
+#include "rfid_reconcile_http.h"
 
 #define HTTP_PENDING_MAX 8
 typedef struct {
@@ -6702,7 +6707,12 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     if(!strcmp(method,"GET")&&!strcmp(path,"/api/rfid/lifecycle")) {
         rfid_native_status_response(fd);
     } else if(!strcmp(method,"POST")&&!strcmp(path,"/api/rfid/lifecycle/action")) {
-        rfid_native_action_response(fd,console,body,body_len);
+#ifdef CC2_PANEL_ABI2
+        if(body_len>=9&&!memcmp(body,"reconcile",9))
+            rcn_response(fd,mqtt,console,body,body_len);
+        else
+#endif
+            rfid_native_action_response(fd,console,body,body_len);
     } else if(!strcmp(method,"GET")&&!strcmp(path,"/api/calibration-tools/status")) {
         tools_status(fd);
     } else if(!strcmp(method,"POST")&&!strcmp(path,"/api/calibration-tools/action")) {
@@ -7027,6 +7037,8 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         console_clear_response(fd,console);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/console/command")==0) {
         console_command_response(fd,console,mqtt,body,body_len);
+    } else if (!strcmp(method,"POST") && !strcmp(path,"/api/recovery/idle-reboot")) {
+        idle_restart_response(fd,mqtt,console,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/recovery/reboot")==0) {
         recovery_reboot_response(fd,body,body_len);
     } else if (!strcmp(method,"POST")&&!strcmp(path,"/api/filament-source")) {
@@ -7224,6 +7236,7 @@ int main(int argc, char **argv) {
     for(int i=0;i<HTTP_PENDING_MAX;i++)pending[i].fd=-1;
     while (running) {
         recovery_tick();
+        if (!reboot_pending && reboot_guard==idle_restart_guard) reboot_guard=NULL;
         bk_tick();
         mqtt_tick(&mqtt);
         object_query_path = uds_path;

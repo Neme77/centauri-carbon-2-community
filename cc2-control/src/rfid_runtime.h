@@ -120,11 +120,8 @@ static int rr_self(void){
     }
     return rfid_runtime_self_sha[0]!=0;
 }
-static rfid_runtime rfid_runtime_get(int force){
-    struct timespec stamp;double now=0;
-    if(!clock_gettime(CLOCK_MONOTONIC,&stamp))now=stamp.tv_sec+stamp.tv_nsec/1e9;
-    if(!force&&now>=rfid_runtime_checked&&now-rfid_runtime_checked<1)return rfid_runtime_cache;
-    rfid_runtime out;memset(&out,0,sizeof(out));out.phase=-1;rfid_runtime_checked=now;
+static rfid_runtime rr_inspect(void){
+    rfid_runtime out;memset(&out,0,sizeof(out));out.phase=-1;
     int root=open(CC2_RFID_NATIVE_ROOT,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);struct stat st;
     if(root<0){out.mode=errno==ENOENT?0:-1;goto done;}
     out.mode=-1;
@@ -172,7 +169,18 @@ static rfid_runtime rfid_runtime_get(int force){
 close_root:
     close(root);
 done:
-    rfid_runtime_cache=out;return out;
+    return out;
+}
+static rfid_runtime rfid_runtime_get(int force){
+    struct timespec stamp;double now=0;
+    if(!clock_gettime(CLOCK_MONOTONIC,&stamp))now=stamp.tv_sec+stamp.tv_nsec/1e9;
+    if(!force&&now>=rfid_runtime_checked&&now-rfid_runtime_checked<1)return rfid_runtime_cache;
+    rfid_runtime out;memset(&out,0,sizeof(out));out.phase=-1;rfid_runtime_checked=now;
+    struct stat quarantined;
+    if(lstat("/tmp/cc2-r413-isolated",&quarantined)==0||errno!=ENOENT){
+        out.mode=-1;out.phase=-2;rfid_runtime_cache=out;return out;
+    }
+    rfid_runtime_cache=rr_inspect();return rfid_runtime_cache;
 }
 static int rfid_runtime_allowed(int force){rfid_runtime mode=rfid_runtime_get(force);return mode.mode==0||(mode.mode==1&&mode.active);}
 static int rfid_runtime_helper(char *path,size_t size,char digest[65],int require_active){

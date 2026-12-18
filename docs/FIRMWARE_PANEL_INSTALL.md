@@ -46,12 +46,21 @@ in place and may require a separate compatible display kit for Home menus.
 CC2 Control keeps the optional Home menus off by default. When
 the display cannot be verified it shows a disabled switch and a reason.
 
-The active RFID path is limited to the supported Community 4.4.4 profile.
-The first boot checks the previous state and original backup after the
-firmware has been written. The migration keeps the original journal and
-records the mapping to the target profile separately. A version number
-alone cannot establish eligibility. Review an uncertain operation before
-upgrading. These host-side changes do not perform a Canvas transfer.
+## Optional RFID at startup
+
+The automatic active migration targets the known Community 4.4.4 profile.
+For a verified disabled phase 10 record, the exact old activation marker
+can remain on disk without activating the guard. Other inconsistent evidence
+selects isolation with the verified passive filter. Protection of the native
+decoder still requires intact boot files and a working loader. No Canvas
+firmware transfer is scheduled at startup.
+
+Use Settings → Integrations → Canvas firmware if the panel requests review.
+Reconcile RFID appears only for eligible states. It checks the local record
+and can archive a verified leftover marker after explicit confirmation.
+It cannot read back the Canvas flash. Preserve the journal and original .44
+backup. An interrupted or unknown operation requires review before transfer.
+A normal restored journal does not require the reconciliation button.
 
 ## Required publication sequence
 

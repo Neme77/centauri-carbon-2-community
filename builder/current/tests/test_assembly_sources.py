@@ -61,6 +61,29 @@ class AssemblySources(unittest.TestCase):
         self.assertEqual(header.read_bytes(), ''.join(
             f'#define {k} "{value}"\n' for k, value in expected.items()).encode())
 
+    def test_classic_manual_canvas_publication(self):
+        base = 'opt/inst/cc2-rfid-base-migration/'
+        self.assertEqual(len(PROFILE['required_files']), 24)
+        for key, expected in PROFILE['required_files'].items():
+            if key in PROFILE['expected_delta']:
+                self.assertEqual(PROFILE['expected_delta'][key][1], expected, key)
+        for name in ('extensions413.sh', 'reactor413.sh'):
+            source = BASE / 'components/printer/runtime' / name
+            self.assertEqual(digest(source), installed(base + name))
+        selector = (BASE / 'components/printer/runtime/extensions413.sh').read_text('utf-8')
+        self.assertIn(installed(base + 'isolate.so'), selector)
+        self.assertIn(installed(base + 'enabled'), selector)
+        self.assertIn('--boot-policy', selector)
+        self.assertNotIn('manual-worker', selector)
+        self.assertNotIn('stock44.bin', selector)
+        self.assertEqual(PROFILE['removed'], [
+            'opt/inst/ota/canvas_gd32-20251029_184624-00.00.00.44-app.bin'])
+        self.assertEqual(installed(base + 'stock44.bin'),
+                         'f1267ee3219dcad73efffa8dc38e30ff0f17c02c0a1674cbead48a99bdff3228')
+        header = qualified_sources.manual_canvas_flow()
+        self.assertEqual(header.count(('/rom/' + base + 'manual-worker').encode()), 3)
+        self.assertNotIn(b'SC_BASE "/transfer-worker"', header)
+
     def test_migrated_api_selection_is_complete(self):
         # Both generations are present in inputs. Mixing them broke RFID scans.
         panel = PROFILE['panel']

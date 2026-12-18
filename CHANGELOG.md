@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Arm the optional restart control in the top bar for an idle printer. The server checks availability again before accepting the request. Suggested by **DamiBFryta**, implemented by **Neme77** with Codex (#514).
+- Review eligible RFID leftovers in Settings → Integrations and confirm archiving a verified marker. The journal and original Canvas backup stay intact. **Neme77** with Codex (#514).
+
 - Add an optional switch in Settings → Integrations for the native nozzle and plate menus on compatible Community 4.5 displays. Adapted from #465 by **Noahwhite2014** in #514. Off by default. Unrecognized display files leave the switch disabled with an explanation.
 
 - Select the original homing sequence or Y → X → Z for manual Home All in Controls. Changing the selection sends no movement. Print startup, calibration, individual axes and shortcuts retain their original behaviour. Requested by **Neme77**, implemented with Codex (#509).
@@ -37,6 +40,8 @@ This experimental development feature is excluded from the published 1.2.31 pack
 - Print dialog: each tool now starts on the one Canvas slot that holds the G-code's filament (same material and colour, slot not reported empty), so an exact match no longer has to be clicked. No match or two matching slots leave the tool unset as before; the operator still confirms the start and can choose another slot or, for a queued job, another filament. Requested and implemented by **AJIADb9** (#475).
 
 ### Fixed
+
+- A restored Canvas journal could retain an activation marker that interfered with native startup. Recognize the verified disabled state and use a separate passive filter for uncertain RFID data. Keep the original .44 for manual recovery and outside automatic OTA discovery. **Neme77** with Codex, with reports in #491 (#514).
 
 - Give print preparation priority over optional G-code scans and load embedded thumbnails on demand. Interrupted reads leave no partial cache entries. Implemented by **Neme77** with Codex (#514).
 

@@ -5,11 +5,18 @@ and SSH on the exact vendor **02.02.00.03** base. It is an offline image builder
 it does not connect to a printer, install firmware or reboot anything.
 The legacy builder and its qualified defaults are unchanged.
 
+## Hardware scope
+
+This release candidate targets the classic CC2 on the 02.02.00.03 recipe.
+CC2L, ST7102 and packages requiring a different model identifier are outside
+the qualification. A Combo sales label or a display part number alone does
+not establish compatibility. Never rename a package to change its target.
+
 ## Explicit external inputs
 
 The repository supplies the assembly code, runtime templates and the complete
 relative input inventory in `builder/current/profiles/stock2203.json`.
-Supply a directory whose files match that inventory. Its 798 regular files are
+Supply a directory whose files match that inventory. Its 805 regular files are
 grouped as follows; the profile lists every individual filename and SHA-256:
 
 | Directory | Required content |
@@ -22,6 +29,7 @@ grouped as follows; the profile lists every individual filename and SHA-256:
 | `ssh/` | Qualified OpenSSH program, init script and configuration. |
 | `panel/` | Managed supervisor, signed application slot, API/RFID helpers, admission readers and defaults. |
 | `handoff45/` | Native OTA coordinator, loader and service entry. |
+| `r413/` | Host guard installer, passive filter, marker template, two boot scripts, the manual Canvas worker and its original .44 input. |
 | `migration45/` | RFID migration worker, lifecycle components, pinned recovery profile, launch hook and API metadata. |
 | `r4/` | Automatic migration helper and display-aware printer boot script. |
 
@@ -48,7 +56,7 @@ component compilation, overlay the following export onto a copy of the
 checkout, preserving its relative paths.
 
 ~~~sh
-python3 builder/current/qualified_sources.py /tmp/cc2-r47-lf
+python3 builder/current/qualified_sources.py --manual-canvas /tmp/cc2-45-lf
 ~~~
 
 Choose a new directory outside the checkout. The exporter checks the twelve
@@ -79,6 +87,23 @@ all prepared inputs to match the original signed profile.
   pins bind the native executable, transfer worker, guard and recovery profile.
   Use the include directories `experimental/canvas-rfid/host`,
   `experimental/canvas-rfid/lifecycle` and `builder/current/components/printer/include`.
+- In the private run_printer.sh input, replace the single reactor launcher
+  path with /rom/opt/inst/cc2-rfid-base-migration/reactor413.sh. Use the
+  exact reactor413.sh and extensions413.sh from components/printer/runtime.
+  The r413 directory name is retained for compatibility. Its contents are
+  bound to this profile, including the updated selector and filter.
+- Build align-guard from experimental/canvas-rfid/host/install_guard.c.
+  Build isolate.so from passive416.c and rfid_guard.c in that directory
+  with native2203_compat.h pre-included, CC2_NATIVE_STOCK13 and the
+  qualified 2203 addresses. Keep the existing active module separate.
+- For this target use the --manual-canvas LF export in the staged source tree
+  for coordinator.c. It pins the digest check and both exec arguments in
+  normal_flow.h to the ROM manual-worker. Set SC_TRANSFER_SHA to that
+  worker's hash and SC_RUN_SHA to the selected run_printer.sh hash. Use
+  /rom/opt/inst/cc2-rfid-base-migration/stock44.bin for SC_ORIGINAL and
+  CV_ORIGINAL. The manual worker uses canvas_worker.c with CV_COORDINATED
+  and CV_NATIVE_RESTORE_GUARD. The archive retains the legacy source path
+  for other profiles. Assembly uses the supplied pinned binaries.
 - Follow `panel.api` in the profile. It selects the complete `migration45/api/`
   set. The earlier `panel/api/` files are still in the input inventory.
   Substituting either older program breaks the runtime binding.
@@ -118,8 +143,12 @@ This verifies the input closure, all pins, panel payload/binding closure, runtim
 templates and the complete output recipe. It also checks the network
 manager, native launchers, RFID recovery profile and API bindings. It regenerates the 28 bootstrap files
 in memory and compares their exact bytes and modes with the qualified candidate.
-The recipe accounts for all 821 changed inventory entries, including directories
-and boot links. It writes no files and needs no private key. This mode does not
+The recipe accounts for all 828 changed inventory entries, including directories
+and boot links. The image audit also requires exactly one removal. Before
+removing the Canvas OTA image in the private extraction, assembly checks
+both original .44 copies against the same size and digest and rejects
+additional Canvas payloads. The recovery copy stays in ROM. Input
+verification writes no files and needs no private key. This mode does not
 claim to have built an image or verified a fresh package signature.
 
 ## Assemble and verify a new signed package

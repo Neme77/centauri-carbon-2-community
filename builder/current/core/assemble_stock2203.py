@@ -207,6 +207,23 @@ def write_file(root, name, data, mode):
     path.chmod(mode)
 
 
+def isolate_canvas_payload(root, profile):
+    """The extracted, private root only. No fallback to a different firmware."""
+    previous = 'opt/inst/ota/canvas_gd32-20251029_184624-00.00.00.44-app.bin'
+    manual = 'opt/inst/cc2-rfid-base-migration/stock44.bin'
+    expected = 'f1267ee3219dcad73efffa8dc38e30ff0f17c02c0a1674cbead48a99bdff3228'
+    if (root.resolve() == Path(root.resolve().anchor) or profile['removed'] != [previous]
+            or profile['required_files'].get(manual) != expected):
+        raise ValueError('Unexpected Canvas layout')
+    before, after = no_links(root / previous), no_links(root / manual)
+    for f in (before, after):
+        if not f.is_file() or f.stat().st_nlink != 1 or f.stat().st_size != 51472 or digest(f) != expected:
+            raise ValueError('Both local copies of the original .44 must match')
+    if list(before.parent.glob('canvas_gd32*')) != [before]:
+        raise ValueError('Unexpected additional Canvas payload')
+    before.unlink()
+
+
 def apply_components(root, inputs, profile):
     for name, (mode, _) in sorted(profile['expected_delta'].items(),
                                  key=lambda pair: (len(PurePosixPath(pair[0]).parts), pair[0])):
@@ -216,6 +233,7 @@ def apply_components(root, inputs, profile):
             path.chmod(stat.S_IMODE(mode))
     for name, row in profile['rootfs_files'].items():
         write_file(root, name, inputs.read(row['input']), row['mode'])
+    isolate_canvas_payload(root, profile)
     for name, (data, mode) in generated_files(inputs, profile).items():
         write_file(root, name, data, mode)
     for name, target in profile['links'].items():
