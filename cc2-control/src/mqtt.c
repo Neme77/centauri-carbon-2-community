@@ -759,7 +759,9 @@ static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json
     int nozzle=ng_member(doc,scope,"extruder");
     if((print>=0&&doc->v[print].type!='{')||(nozzle>=0&&doc->v[nozzle].type!='{'))return 0;
     const char *state=ng_string(doc,print,"state");
-    if(ng_member(doc,print,"state")>=0&&(!state||!*state||strlen(state)>=sizeof(c->print_state)))return 0;
+    /* Idle CC2 snapshots use an empty string when no print state is reported. */
+    if(ng_member(doc,print,"state")>=0&&
+       (!state||strlen(state)>=sizeof(c->print_state)||(!*state&&!(snapshot&&status==1))))return 0;
     int temperature_present=ng_member(doc,nozzle,"temperature")>=0;
     int target_present=ng_member(doc,nozzle,"target")>=0;
     double measured=0,target=0;
@@ -800,13 +802,14 @@ static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json
         c->job_status_active=status==2;
         c->job_status_at=now;
     }
-    if(state){
+    if(state&&*state){
         snprintf(c->print_state,sizeof(c->print_state),"%s",state);
         c->job_state_active=!strcmp(state,"printing")||!strcmp(state,"paused");
         c->job_state_at=now;
         c->job_state_current=1;
     }else if(snapshot&&status==1&&!mqtt_job_session_live(c,now)&&!mqtt_recent(c->job_state_at,now)){
         /* An idle snapshot replaces expired print-state evidence after a gap. */
+        if(state)c->print_state[0]='\0';
         c->job_state_active=0;
         c->job_state_current=0;
     }

@@ -30,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- CC2 Control accepts idle snapshots from Community Firmware 4.4.4 when the printer reports an empty print state. By **AJIADb9**.
+
 - The filament dump heartbeat continues in hidden tabs and OrcaSlicer's embedded device view. Leaving Control ends ownership. By **AJIADb9**.
 
 - CC2 Control archives unreadable UI preferences, preserves valid settings when only the custom buttons are unreadable and shows the recovery until the next successful save. Application backups include nonempty custom Console button lists. By **AJIADb9**.
