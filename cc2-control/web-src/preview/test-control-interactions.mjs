@@ -81,6 +81,7 @@ try {
     console.log('PASS: persistent camera preserves normal card/frame dimensions on dashboard/job at four viewport widths')
   }
   if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'extruder-layout') {
+    await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto(demo.url + '#control')
     const card = page.locator('.cc2-extruder')
     const actions = ['Extrude', 'Retract', 'Dump snapped filament'].map(name =>
