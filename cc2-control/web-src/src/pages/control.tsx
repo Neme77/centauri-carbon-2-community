@@ -620,15 +620,19 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
         mm
       </div>
       <div class="flex flex-wrap items-stretch gap-2">
-        <Button class="min-h-14 flex-auto px-1.5!" disabled={!ok} onClick={() => control(`extrude:${len}`)}>
+        <Button class="min-h-14 flex-1 min-w-fit px-1.5!" disabled={!ok} onClick={() => control(`extrude:${len}`)}>
           <ArrowBigUp {...I} />
           {t('control.extrude')}
         </Button>
-        <Button class="min-h-14 flex-auto px-1.5!" disabled={!ok} onClick={() => control(`extrude:${-Number(len)}`)}>
+        <Button
+          class="min-h-14 flex-1 min-w-fit px-1.5!"
+          disabled={!ok}
+          onClick={() => control(`extrude:${-Number(len)}`)}
+        >
           <ArrowBigDown {...I} />
           {t('control.retract')}
         </Button>
-        <Button class="min-h-14 flex-auto px-1.5!" disabled={!ok || !dump} onClick={() => changeDump('start')}>
+        <Button class="min-h-14 flex-1 min-w-fit px-1.5!" disabled={!ok || !dump} onClick={() => changeDump('start')}>
           {t('control.dump_start')}
         </Button>
       </div>

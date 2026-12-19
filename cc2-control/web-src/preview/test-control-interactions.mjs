@@ -87,20 +87,33 @@ try {
     const actions = ['Extrude', 'Retract', 'Dump snapped filament'].map(name =>
       card.getByRole('button', { name, exact: true })
     )
-    const bounds = () => Promise.all(actions.map(button => button.boundingBox()))
+    const bounds = () => actions[0].evaluate(button => {
+      const row = button.parentElement
+      const rect = el => el.getBoundingClientRect().toJSON()
+      return { row: rect(row), buttons: Array.from(row.children, rect) }
+    })
+    const fillsRow = (row, first, last) => {
+      assert(Math.abs(first.left - row.left) <= 1)
+      assert(Math.abs(last.right - row.right) <= 1)
+    }
     await actions[2].waitFor()
-    const [wideExtrude, wideRetract, wideDump] = await bounds()
-    assert.equal(wideExtrude.y, wideRetract.y)
-    assert.equal(wideExtrude.y, wideDump.y)
+    for (const width of [1000, 600, 394]) {
+      await card.evaluate((el, width) => { el.style.width = width + 'px' }, width)
+      const { row, buttons: [extrude, retract, dump] } = await bounds()
+      assert.equal(extrude.y, retract.y)
+      assert.equal(extrude.y, dump.y)
+      assert(Math.abs(extrude.width - retract.width) <= 1)
+      if (width >= 600) assert(Math.abs(extrude.width - dump.width) <= 1)
+      fillsRow(row, extrude, dump)
+    }
     await page.setViewportSize({ width: 380, height: 1000 })
     await page.reload()
     await actions[2].waitFor()
-    const [narrowExtrude, narrowRetract, narrowDump] = await bounds()
+    const { row, buttons: [narrowExtrude, narrowRetract, narrowDump] } = await bounds()
     assert.equal(narrowExtrude.y, narrowRetract.y)
     assert(narrowDump.y > narrowExtrude.y)
-    const narrowCard = await card.boundingBox()
-    for (const button of [narrowExtrude, narrowRetract, narrowDump])
-      assert(button.x >= narrowCard.x && button.x + button.width <= narrowCard.x + narrowCard.width)
+    fillsRow(row, narrowExtrude, narrowRetract)
+    fillsRow(row, narrowDump, narrowDump)
     await page.setViewportSize({ width: 1440, height: 1000 })
     console.log('PASS: Extruder actions share a wide row and wrap inside a narrow card')
   }
