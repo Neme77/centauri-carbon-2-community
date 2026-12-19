@@ -58,7 +58,7 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 - CC2 Control archives unreadable UI preferences, preserves valid settings when only the custom buttons are unreadable and shows the recovery until the next successful save. Application backups include nonempty custom Console button lists. By **AJIADb9** (#524).
 
-- CC2 Control keeps motion telemetry current while the UI is open. Dashboard homing, jogging, extrusion and live Z adjustment briefly wait for a fresh snapshot if needed. Emergency stop remains responsive during the wait and prevents the pending move. Homing keeps the current nozzle target. Dump recovery preserves its active-job veto through rejected or missing telemetry and waits for queued telemetry to drain before restarting. Pause and Cancel remain available for a fresh active job after a missed stop update. By **AJIADb9** (#524).
+- CC2 Control keeps motion telemetry current while the UI is open. Dashboard homing, jogging, extrusion and live Z adjustment briefly wait for a fresh snapshot if needed. Emergency stop remains responsive during the wait and prevents the pending move. CC2 Control refuses all later motion until it restarts. Homing keeps the current nozzle target. Dump recovery preserves its active-job veto through rejected or missing telemetry and waits for queued telemetry to drain before restarting. Pause and Cancel remain available for a fresh active job after a missed stop update. By **AJIADb9** (#524).
 
 - HTTPS pages use /camera/ by default, and Settings accepts a custom camera URL. Direct HTTP pages still default to port 8080. By **AJIADb9** (#524).
 
