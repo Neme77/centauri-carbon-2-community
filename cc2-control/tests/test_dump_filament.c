@@ -35,10 +35,7 @@ static int exchange(const char *query, char **reply, size_t *length) {
     return 0;
 }
 
-static void request_control_http(const char *method, const char *path, const char *headers,
-                                 const char *command, const char *expected) {
-    char request[512], response[512];
-    int pair[2];
+static void control_http_pair(int pair[2]) {
     struct sockaddr_in addr = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
     int listener = socket(AF_INET, SOCK_STREAM, 0);
     assert(listener >= 0 && !bind(listener, (struct sockaddr *)&addr, sizeof(addr)) && !listen(listener, 1));
@@ -50,10 +47,30 @@ static void request_control_http(const char *method, const char *path, const cha
     pair[0] = accept(listener, NULL, NULL);
     assert(pair[0] >= 0);
     close(listener);
+}
+
+static void request_control_http(const char *method, const char *path, const char *headers,
+                                 const char *command, const char *expected) {
+    char request[512], response[512];
+    int pair[2];
+    control_http_pair(pair);
     int len = snprintf(request, sizeof(request),
                        "%s %s HTTP/1.1\r\nHost: localhost:%d\r\nX-CC2-Request: 1\r\n%s\r\n%s",
                        method, path, service_http_port, headers, command);
-    handle_client(pair[0], request, (size_t)len, ".", &machine, &console);
+    long long deadline=0;
+    int result=dispatch_client(pair[0],request,(size_t)len,".",&machine,&console,&deadline);
+    if(result==HTTP_DEFER_MOTION){
+        while(!motion_wait_finished(deadline,&machine,&console)){
+            struct pollfd sources[]={{machine.fd,POLLIN,0},{telemetry.fd,POLLIN,0}};
+            int remaining=(int)(deadline-monotonic_ms());
+            if(remaining<=0)break;
+            assert(poll(sources,2,remaining)>=0);
+            if(sources[0].revents)assert(!mqtt_process(&machine));
+            if(sources[1].revents)uds_process(&telemetry);
+            uds_motion_light(&telemetry,&machine);
+        }
+        assert(!dispatch_client(pair[0],request,(size_t)len,".",&machine,&console,&deadline));
+    }else assert(!result);
     close(pair[0]);
     int got = read(pair[1], response, sizeof(response) - 1);
     assert(got > 0);
@@ -737,6 +754,52 @@ static void mqtt_motion_first_press(void) {
     mqtt_close(&machine);
 }
 
+static void emergency_during_motion_refresh(int listener) {
+    int source[2], motion[2], emergency[2];
+    motion_status_fixture(source);
+    machine.motion_snapshot_at=0;
+    control_http_pair(motion);
+    control_http_pair(emergency);
+    char move[]="POST /api/control HTTP/1.1\r\nHost: localhost\r\nX-CC2-Request: 1\r\n\r\nhome:x";
+    char stop[]="POST /api/control HTTP/1.1\r\nHost: localhost\r\nX-CC2-Request: 1\r\n\r\nsystem:emergency_stop";
+    long long deadline=0;
+    assert(dispatch_client(motion[0],move,strlen(move),".",&machine,&console,&deadline)==HTTP_DEFER_MOTION);
+    assert(deadline>monotonic_ms()&&!motion_wait_finished(deadline,&machine,&console));
+    expect_snapshot_request(source[1]);
+    char previous_socket[sizeof(console.socket_path)];
+    memcpy(previous_socket,console.socket_path,sizeof(previous_socket));
+    snprintf(console.socket_path,sizeof(console.socket_path),"%s",native_socket);
+    pid_t firmware=fork();
+    assert(firmware>=0);
+    if(!firmware){
+        struct pollfd ready={listener,POLLIN,0};
+        if(poll(&ready,1,2000)!=1)_exit(2);
+        int fd=accept(listener,NULL,NULL);
+        char frame[128];
+        static const char expected[]="{\"id\":112,\"method\":\"emergency_stop\",\"params\":{}}\003";
+        if(fd<0||recv(fd,frame,sizeof(expected)-1,MSG_WAITALL)!=sizeof(expected)-1||
+           memcmp(frame,expected,sizeof(expected)-1))_exit(2);
+        static const char reply[]="{\"id\":112,\"result\":{}}\003";
+        if(write(fd,reply,sizeof(reply)-1)!=sizeof(reply)-1)_exit(3);
+        close(fd);
+        _exit(0);
+    }
+    assert(!handle_client(emergency[0],stop,strlen(stop),".",&machine,&console));
+    assert(atomic_load(&console.emergency_sent)&&motion_wait_finished(deadline,&machine,&console));
+    assert(!dispatch_client(motion[0],move,strlen(move),".",&machine,&console,&deadline));
+    char response[512];
+    ssize_t got=recv(emergency[1],response,sizeof(response)-1,MSG_DONTWAIT);
+    assert(got>0);response[got]=0;assert(strstr(response,"202 Accepted"));
+    got=recv(motion[1],response,sizeof(response)-1,MSG_DONTWAIT);
+    assert(got>0);response[got]=0;assert(strstr(response,"409 Conflict"));
+    int status;
+    assert(waitpid(firmware,&status,0)==firmware&&WIFEXITED(status)&&!WEXITSTATUS(status));
+    memcpy(console.socket_path,previous_socket,sizeof(previous_socket));
+    close(motion[0]);close(motion[1]);close(emergency[0]);close(emergency[1]);
+    close(source[1]);mqtt_close(&machine);
+    atomic_store(&console.emergency_sent,0);
+}
+
 static void mqtt_motion_snapshot_refresh(void) {
     const char *own="elegoo/test/control/api_response", *status="elegoo/test/api_status";
     const char *foreign="elegoo/test/other/api_response", *pong="{\"type\":\"PONG\"}";
@@ -1152,6 +1215,7 @@ int main(int argc, char **argv) {
     dump_marker_survives_service_restart(listener);
     dump_recovery_active_job(listener);
     dump_previous_boot_marker();
+    emergency_during_motion_refresh(listener);
     close(listener);
     unlink(native_socket);
     rmdir(native_dir);

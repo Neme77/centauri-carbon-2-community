@@ -52,6 +52,20 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
+- CC2 Control accepts idle snapshots from Community Firmware 4.4.4 when the printer reports an empty print state. By **AJIADb9** (#524).
+
+- The filament dump heartbeat continues in hidden tabs and OrcaSlicer's embedded device view. Leaving Control ends ownership. By **AJIADb9** (#524).
+
+- CC2 Control archives unreadable UI preferences, preserves valid settings when only the custom buttons are unreadable and shows the recovery until the next successful save. Application backups include nonempty custom Console button lists. By **AJIADb9** (#524).
+
+- CC2 Control keeps motion telemetry current while the UI is open. Dashboard homing, jogging, extrusion and live Z adjustment briefly wait for a fresh snapshot if needed. Emergency stop remains responsive during the wait and prevents the pending move. Homing keeps the current nozzle target. Dump recovery preserves its active-job veto through rejected or missing telemetry and waits for queued telemetry to drain before restarting. Pause and Cancel remain available for a fresh active job after a missed stop update. By **AJIADb9** (#524).
+
+- HTTPS pages use /camera/ by default, and Settings accepts a custom camera URL. Direct HTTP pages still default to port 8080. By **AJIADb9** (#524).
+
+- Control shows Stopping and closes idle and live Z offset motion gates during the native print stop routine, including across dropped telemetry. By **AJIADb9** (#524).
+
+- Control gives the reason extrusion is disabled, including a paused print or the current nozzle temperature when it is below 170 C. By **AJIADb9** (#524).
+
 
 - Keep the native printer controller running when the optional RFID scan channel fails to start or publish results. Control reports a channel fault and disables capture without rewriting the Canvas journal or flashing the module.
 - A restored Canvas journal could retain an activation marker that interfered with native startup. Recognize the verified disabled state and use a separate passive filter for uncertain RFID data. Keep the original .44 for manual recovery and outside automatic OTA discovery. **Neme77** with Codex, with reports in #491 (#514).

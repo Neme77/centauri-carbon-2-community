@@ -6176,39 +6176,25 @@ static void control_reject(int fd, int status, const char *reason) {
     respond(fd, status, status == 400 ? "Bad Request" : "Conflict", "application/json; charset=utf-8", response, (size_t)n);
 }
 
-/* Keep the HTTP request pending briefly while reading both telemetry sources.
- * Run the usual motion gates after the read, including the backlog check. */
-static int wait_for_motion_snapshot(mqtt_client *mqtt) {
-    long long deadline=monotonic_ms()+1000;
-    int refreshing=0;
-    while(mqtt->connected&&mqtt->registered){
-        int fresh=mqtt_motion_fresh(mqtt);
-        int backlogged=telemetry_backlogged(mqtt);
-        if(fresh&&!backlogged)break;
-        long long remaining=deadline-monotonic_ms();
-        if(remaining<=0)break;
-        if(!fresh&&!refreshing)refreshing=mqtt_refresh_motion_snapshot(mqtt);
-        if(!refreshing&&!backlogged)break;
-        struct pollfd sources[]={{mqtt->fd,POLLIN,0},{telemetry.fd,POLLIN,0}};
-        int ready=poll(sources,2,(int)remaining);
-        if(ready<0&&errno==EINTR)continue;
-        if(ready<=0)break;
-        if(sources[0].revents){(void)mqtt_process(mqtt);active_scan_follow(mqtt);}
-        if(sources[1].revents)uds_process(&telemetry);
-        uds_motion_light(&telemetry,mqtt);
-    }
-    return refreshing;
+static int control_action_name(char action[160], const char *body, size_t length) {
+    while(length&&isspace((unsigned char)*body)){body++;length--;}
+    while(length&&isspace((unsigned char)body[length-1]))length--;
+    if(!length||length>=160||memchr(body,'\0',length))return 0;
+    memcpy(action,body,length);action[length]='\0';
+    return 1;
+}
+
+static int control_motion_action(const char *action) {
+    return !strncmp(action,"zoffset:",8)||!strncmp(action,"extrude:",8)||
+        !strncmp(action,"home:",5)||!strncmp(action,"move:",5);
 }
 
 static void control_response(int fd,console_state *console,mqtt_client *mqtt,const char *body,size_t body_len){
     char action[160],script[700],reason[256];
-    while(body_len&&isspace((unsigned char)*body)){body++;body_len--;}
-    while(body_len&&isspace((unsigned char)body[body_len-1]))body_len--;
-    if(!body_len||body_len>=sizeof(action)||memchr(body,'\0',body_len)){
-        const char *error="{\"accepted\":false,\"error\":\"Invalid action\"}\n";
-        respond(fd,400,"Bad Request","application/json; charset=utf-8",error,strlen(error));return;
+    if(!control_action_name(action,body,body_len)){
+        control_reject(fd,400,"Invalid action");
+        return;
     }
-    memcpy(action,body,body_len);action[body_len]='\0';
     if(!strcmp(action,"system:emergency_stop")){
         control_screws_invalidate_for(CONTROL_SCREWS_END_EMERGENCY);
         screws_soak_end(mqtt,"ended","Emergency stop",0);
@@ -6314,16 +6300,8 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
         if(!ready){const char *error="{\"error\":\"Complete a PID calibration before saving\"}\n";respond(fd,409,"Conflict","application/json",error,strlen(error));return;}
     }
     int z_action=!strncmp(action,"zoffset:",8);
-    int motion_action=z_action||!strncmp(action,"extrude:",8)||
-        !strncmp(action,"home:",5)||!strncmp(action,"move:",5);
-    int refreshing=motion_action&&wait_for_motion_snapshot(mqtt);
-    if(motion_action&&telemetry_backlogged(mqtt)){
+    if(control_motion_action(action)&&telemetry_backlogged(mqtt)){
         control_reject(fd,409,"Printer telemetry is still being read");
-        return;
-    }
-    if(refreshing&&!mqtt_motion_fresh(mqtt)){
-        const char *error="{\"accepted\":false,\"code\":\"motion_refreshing\",\"error\":\"Refreshing printer state. Try again.\"}\n";
-        respond(fd,409,"Conflict","application/json; charset=utf-8",error,strlen(error));
         return;
     }
     double z_next=0,z_reference=0;
@@ -6584,6 +6562,7 @@ typedef struct {
     int fd;
     size_t used;
     struct timespec started;
+    long long motion_deadline;
     char request[REQUEST_MAX+1];
 } http_pending;
 
@@ -6753,7 +6732,10 @@ static void object_preview_follow(const mqtt_client *mqtt,const uds_client *uds)
     object_preview_expire();
 }
 
-static int handle_client(int fd,char *request,size_t used,const char *web_root,mqtt_client *mqtt,console_state *console){
+enum { HTTP_DEFER_MOTION = 2 };
+
+static int dispatch_client(int fd,char *request,size_t used,const char *web_root,mqtt_client *mqtt,
+                           console_state *console,long long *motion_deadline){
     /* A full initial read may contain a valid header followed by upload bytes.
      * Reject only oversized headers, not a streaming body's first chunk. */
     const char *request_header_end = strstr(request, "\r\n\r\n");
@@ -7178,6 +7160,26 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     } else if (control_post && body_len == sizeof("dump_filament") - 1 && !memcmp(body, "dump_filament", body_len)) {
         dump_start_response(fd, mqtt, console);
     } else if (control_post) {
+        char action[160];
+        if(control_action_name(action,body,body_len)&&control_motion_action(action)){
+            if(atomic_load(&console->emergency_sent)){
+                control_reject(fd,409,"An emergency stop was sent: restart the printer before moving");
+                return 0;
+            }
+            int fresh=mqtt_motion_fresh(mqtt),backlogged=telemetry_backlogged(mqtt);
+            if(!fresh||backlogged){
+                int refreshing=!fresh&&mqtt_refresh_motion_snapshot(mqtt);
+                if((refreshing||backlogged)&&motion_deadline&&!*motion_deadline){
+                    *motion_deadline=monotonic_ms()+1000;
+                    return HTTP_DEFER_MOTION;
+                }
+                if(!backlogged&&(refreshing||(motion_deadline&&*motion_deadline))){
+                    const char *error="{\"accepted\":false,\"code\":\"motion_refreshing\",\"error\":\"Refreshing printer state. Try again.\"}\n";
+                    respond(fd,409,"Conflict","application/json; charset=utf-8",error,strlen(error));
+                    return 0;
+                }
+            }
+        }
         control_response(fd,console,mqtt,body,body_len);
     } else if (strcmp(method,"GET")!=0 && strcmp(method,"POST")!=0 && strcmp(method,"PUT")!=0) {
         const char *error="Method not allowed\n";
@@ -7232,6 +7234,15 @@ static int installer_native_observation(int canvas_only,int canvas_transfer){
 static int installer_native_status(int canvas_only){return installer_native_observation(canvas_only,0);}
 
 #include "rfid_app_update_boot.h"
+static int handle_client(int fd,char *request,size_t used,const char *web_root,mqtt_client *mqtt,console_state *console){
+    return dispatch_client(fd,request,used,web_root,mqtt,console,NULL);
+}
+
+static int motion_wait_finished(long long deadline,mqtt_client *mqtt,console_state *console){
+    return atomic_load(&console->emergency_sent)||!mqtt->connected||!mqtt->registered||
+        monotonic_ms()>=deadline||(mqtt_motion_fresh(mqtt)&&!telemetry_backlogged(mqtt));
+}
+
 int main(int argc, char **argv) {
     if(argc>=2&&(!strcmp(argv[1],"--installer-native-idle")||!strcmp(argv[1],"--installer-native-canvas"))){
         if(argc==4&&!strcmp(argv[2],"--uds-socket"))object_query_path=argv[3];
@@ -7364,6 +7375,7 @@ int main(int argc, char **argv) {
     http_pending *pending=calloc(HTTP_PENDING_MAX,sizeof(*pending));
     if(!pending){perror("HTTP receive pool");panda_stop(&panda);close(server);mqtt_close(&mqtt);console_destroy(&console);return 1;}
     for(int i=0;i<HTTP_PENDING_MAX;i++)pending[i].fd=-1;
+    http_pending *motion_wait=NULL;
     while (running) {
         bk_tick();
         mqtt_tick(&mqtt);
@@ -7452,7 +7464,7 @@ int main(int argc, char **argv) {
         sw_tick((long long)now.tv_sec * 1000 + now.tv_nsec / 1000000);
         if (spools_available) spoolman_tick((long long)now.tv_sec * 1000 + now.tv_nsec / 1000000);
         for(int i=0;i<HTTP_PENDING_MAX;i++){
-            http_pending *p=&pending[i];if(p->fd<0)continue;
+            http_pending *p=&pending[i];if(p->fd<0||p==motion_wait)continue;
             double age=(double)(now.tv_sec-p->started.tv_sec)+(now.tv_nsec-p->started.tv_nsec)/1e9;
             /* Probe every pending nonblocking socket before expiring it.
              * Readiness is a scheduling hint: an empty/stale select result
@@ -7472,7 +7484,27 @@ int main(int argc, char **argv) {
             if(complete<0){
                 const char *error="Request body too large\n";
                 respond(fd,413,"Payload Too Large","text/plain; charset=utf-8",error,strlen(error));close(fd);
-            }else if(!handle_client(fd,p->request,p->used,web_root,&mqtt,&console))close(fd);
+            }else if(motion_wait){
+                if(!handle_client(fd,p->request,p->used,web_root,&mqtt,&console))close(fd);
+            }else{
+                int result=dispatch_client(fd,p->request,p->used,web_root,&mqtt,&console,&p->motion_deadline);
+                if(result==HTTP_DEFER_MOTION){p->fd=fd;motion_wait=p;}
+                else if(!result)close(fd);
+            }
+        }
+        /* Keep one socket waiting for telemetry without holding the HTTP event loop.
+         * Check the waiting client and re-run the request gates after handling other clients. */
+        if(motion_wait){
+            char byte;
+            ssize_t peek=recv(motion_wait->fd,&byte,1,MSG_PEEK|MSG_DONTWAIT);
+            if(peek>=0||(errno!=EAGAIN&&errno!=EWOULDBLOCK&&errno!=EINTR)){
+                close(motion_wait->fd);motion_wait->fd=-1;motion_wait=NULL;
+            }else if(motion_wait_finished(motion_wait->motion_deadline,&mqtt,&console)){
+                int fd=motion_wait->fd;
+                if(!dispatch_client(fd,motion_wait->request,motion_wait->used,web_root,&mqtt,&console,
+                                   &motion_wait->motion_deadline))close(fd);
+                motion_wait->fd=-1;motion_wait=NULL;
+            }
         }
         if(first_run_restart_requested){running=0;continue;}
         if(!FD_ISSET(server,&read_set))continue;
@@ -7495,6 +7527,7 @@ int main(int argc, char **argv) {
         }
         if(client>=FD_SETSIZE||flags<0||fcntl(client,F_SETFL,flags|O_NONBLOCK)<0){close(client);continue;}
         pending[slot].fd=client;pending[slot].used=0;pending[slot].request[0]=0;
+        pending[slot].motion_deadline=0;
         clock_gettime(CLOCK_MONOTONIC,&pending[slot].started);
         if (first_run_restart_requested) {
             fprintf(stderr, "First-run configuration saved; requesting a clean CC2 Control restart\n");
