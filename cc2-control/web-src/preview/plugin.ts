@@ -1335,7 +1335,6 @@ export function previewPlugin(): Plugin {
           '/__preview/scenario',
           '/api/control',
           '/api/console/custom-buttons',
-          '/api/console/command',
           '/api/screws/history/clear',
           '/api/preferences',
           '/api/appearance',
@@ -1392,7 +1391,10 @@ export function previewPlugin(): Plugin {
           '/api/queue/hold',
           '/api/queue/abandon',
         ]
-        if (!simulated.includes(path)) return reply({ error: 'Operation disabled in isolated preview' }, 403)
+        const strictConsole =
+          path === '/api/console/command' && req.method === 'POST' && reqUrl.searchParams.get('strict') === '1'
+        if (!simulated.includes(path) && !strictConsole)
+          return reply({ error: 'Operation disabled in isolated preview' }, 403)
         let body = ''
         let oversized = false
         req.on('data', chunk => {
@@ -2105,7 +2107,7 @@ export function previewPlugin(): Plugin {
               customButtons = { revision: customButtons.revision + 1, buttons: update.custom_buttons }
               return reply(customButtons)
             }
-            if (path === '/api/console/command' && req.method === 'POST' && reqUrl.searchParams.get('strict') === '1') {
+            if (strictConsole) {
               if (scene !== 'idle' || consoleJob.busy) return reply({ error: 'Printer is busy' }, 409)
               consoleJob = {
                 busy: false,
