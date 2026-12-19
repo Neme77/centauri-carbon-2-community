@@ -6,9 +6,19 @@ The qualified 4.5 / CC2 Control 1.2.32 / SSH image has a public offline assembly
 entry point: `python3 builder/current/assemble.py --inputs /srv/cc2-inputs`.
 Use the [assembly guide](../../docs/FIRMWARE_ASSEMBLY.md) for the read-only input
 check, external component inventory, explicit signing inputs and complete image
-verification. The legacy build path described below keeps its qualified defaults.
+verification. The assembly profile pins 798 external inputs, including the
+signed panel and first-boot display and RFID components. Use the complete
+repository for managed panel sources and the external component bundle for
+assembly.
 
-This is the current source builder for **Community Firmware 4.4.3**
+## Legacy builder
+
+The legacy build path below retains its earlier base and patch profiles.
+Use the matching historical checkout to reproduce an older release. The
+legacy launcher rejects the current 4.5 snapshot with its 4.4.3 release file.
+Keep that guard in place and use the explicit assembly entry point above.
+
+The legacy path was qualified for **Community Firmware 4.4.3**
 with **CC2 Control 1.2.25**, based on the exact official CC2 **02.01.01.07** OTA.
 The integrated firmware was installed and accepted by the maintainer. The final
 updater-page-only correction passed its browser regression. Release notes record

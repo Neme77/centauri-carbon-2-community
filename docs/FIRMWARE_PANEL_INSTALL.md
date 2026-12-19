@@ -22,6 +22,46 @@ Firmware-owned system resources come from the new read-only image, including
 the display, SSH service and panel publication source. Old writable overlay
 copies must not select an earlier panel payload.
 
+## First boot and retained display files
+
+The boot entry `S95printer` uses `cc2-migrating-printer`. It waits for the
+firmware handoff, checks the writable display files and then delegates to
+the vendor service. The launcher recognizes three exact older Community
+GUI and library pairs, including the pair distributed with 1.2.30.
+The GUI and library must match each other and the expected source hashes.
+The script verifies the target against ROM, saves the old pair and records
+a pending replacement before changing the library and GUI. An interrupted
+swap requires matching files and a matching receipt.
+
+With the current Community pair, the launcher can also update residual
+1.2.30 Home X, Home Y and background images. It checks each copy under
+`/opt/inst/images/theme_default` and `/opt/usr/images/theme_default` separately.
+The original images are saved on user storage before atomic replacement.
+If a rename is interrupted, only known old images still need work.
+On the pinned native service, differing user files at these three paths
+are excluded from the boot image sync. Other themes and fonts retain
+their existing vendor behaviour. A semi-original or custom pair is left
+in place and may require a separate compatible display kit for Home menus.
+
+CC2 Control keeps the optional Home menus off by default. When
+the display cannot be verified it shows a disabled switch and a reason.
+
+## Optional RFID at startup
+
+The automatic active migration targets the known Community 4.4.4 profile.
+For a verified disabled phase 10 record, the exact old activation marker
+can remain on disk without activating the guard. Other inconsistent evidence
+selects isolation with the verified passive filter. Protection of the native
+decoder still requires intact boot files and a working loader. No Canvas
+firmware transfer is scheduled at startup.
+
+Use Settings → Integrations → Canvas firmware if the panel requests review.
+Reconcile RFID appears only for eligible states. It checks the local record
+and can archive a verified leftover marker after explicit confirmation.
+It cannot read back the Canvas flash. Preserve the journal and original .44
+backup. An interrupted or unknown operation requires review before transfer.
+A normal restored journal does not require the reconciliation button.
+
 ## Required publication sequence
 
 1. Authenticate the new firmware and its bundled panel archive, and verify the

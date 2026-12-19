@@ -1,4 +1,4 @@
-"""Offline assembly of the qualified 4.5 image from explicit, pinned inputs."""
+"""Offline assembly of the qualified Community image from explicit, pinned inputs."""
 import argparse
 import hashlib
 import io
@@ -11,10 +11,12 @@ import stat
 import struct
 import subprocess
 import tarfile
+import zipfile
 
 import firmware_builder as fw
 import package_firmware as package
 import panel_firmware
+from final_bindings import verify_runtime_bindings
 
 BASE = Path(__file__).resolve().parents[1]
 PROFILE = BASE / 'profiles/stock2203.json'
@@ -64,10 +66,22 @@ class Inputs:
         return data
 
 
+def snapshot_versions():
+    # Read both canonical versions from the same verified bytes. Keep stdout
+    # reserved for the JSON result of --verify-inputs.
+    data = (BASE / 'components/cc2-control/source/source.zip').read_bytes()
+    if hashlib.sha256(data).hexdigest() != fw.CC2_CONTROL_SOURCE_SHA256:
+        raise ValueError('CC2 Control source snapshot digest mismatch')
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return (archive.read('FIRMWARE_VERSION').decode('ascii').strip(),
+                archive.read('VERSION').decode('ascii').strip())
+
+
 def validate_profile(profile):
-    if (profile.get('schema') != 1 or profile.get('firmware') != '4.5'
+    firmware, panel = snapshot_versions()
+    if (profile.get('schema') != 1 or profile.get('firmware') != firmware
             or profile.get('vendor_version') != '02.02.00.03'
-            or profile.get('panel_version') != '1.2.32'):
+            or profile.get('panel_version') != panel):
         raise ValueError('Unsupported assembly profile')
     for name, row in profile['inputs'].items():
         relative(name)
@@ -151,6 +165,7 @@ def verify_inputs(directory, profile):
             raise ValueError('Qualified runtime template changed: ' + name)
     validate_slot(inputs, profile)
     verify_recipe(profile, generated_files(inputs, profile))
+    verify_runtime_bindings(inputs, profile)
     return inputs
 
 
@@ -192,6 +207,23 @@ def write_file(root, name, data, mode):
     path.chmod(mode)
 
 
+def isolate_canvas_payload(root, profile):
+    """The extracted, private root only. No fallback to a different firmware."""
+    previous = 'opt/inst/ota/canvas_gd32-20251029_184624-00.00.00.44-app.bin'
+    manual = 'opt/inst/cc2-rfid-base-migration/stock44.bin'
+    expected = 'f1267ee3219dcad73efffa8dc38e30ff0f17c02c0a1674cbead48a99bdff3228'
+    if (root.resolve() == Path(root.resolve().anchor) or profile['removed'] != [previous]
+            or profile['required_files'].get(manual) != expected):
+        raise ValueError('Unexpected Canvas layout')
+    before, after = no_links(root / previous), no_links(root / manual)
+    for f in (before, after):
+        if not f.is_file() or f.stat().st_nlink != 1 or f.stat().st_size != 51472 or digest(f) != expected:
+            raise ValueError('Both local copies of the original .44 must match')
+    if list(before.parent.glob('canvas_gd32*')) != [before]:
+        raise ValueError('Unexpected additional Canvas payload')
+    before.unlink()
+
+
 def apply_components(root, inputs, profile):
     for name, (mode, _) in sorted(profile['expected_delta'].items(),
                                  key=lambda pair: (len(PurePosixPath(pair[0]).parts), pair[0])):
@@ -201,6 +233,7 @@ def apply_components(root, inputs, profile):
             path.chmod(stat.S_IMODE(mode))
     for name, row in profile['rootfs_files'].items():
         write_file(root, name, inputs.read(row['input']), row['mode'])
+    isolate_canvas_payload(root, profile)
     for name, (data, mode) in generated_files(inputs, profile).items():
         write_file(root, name, data, mode)
     for name, target in profile['links'].items():

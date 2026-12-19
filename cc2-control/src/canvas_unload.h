@@ -29,7 +29,7 @@ static int canvas_unload_restart_requested;
 /* A longer pull-back for a 4-in-1 merger far from the toolhead (issue #172) needs the
  * community firmware's elegoo_printer with the maximum of
  * getdouble("unload_fila_dist") raised from 350.0 to 1000.0. Only the exact
- * qualified .07 and .13 programs unlock values above 350 while running.
+ * qualified .07, .13 and 02.02.00.03 programs unlock values above 350 while running.
  *
  * Hashing the 29 MB file takes a few seconds on the printer, so it runs on a thread,
  * never in the HTTP loop, and the stock range applies until the result is known. A
@@ -43,6 +43,8 @@ static int canvas_unload_restart_requested;
 static const char *canvas_unload_extended_sha256 = "15ea20771b1424560bfa0c6e4170993e1ce20001b90715d2b00f57dfcb0ea1bc";
 static const char canvas_unload_extended_stock13_sha256[] =
     "768a9e8c307d2398dc486be3a3ca8dfa6e9265677627d133f03b6914a1a34e59";
+static const char canvas_unload_extended_stock2203_sha256[] =
+    "2109aa394eabd07727e45c6217936b480fd116989a86ecc9319fa1faa9074711";
 static const char *canvas_unload_program = NULL; /* tests: this file instead of the running printer */
 static void (*canvas_unload_after_hash)(void) = NULL; /* tests: runs between hashing and storing the result */
 static pthread_mutex_t canvas_unload_check_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -146,7 +148,8 @@ static void *canvas_unload_check_worker(void *arg) {
     char digest[65];
     int ok = canvas_unload_hash_program(job, digest) &&
         (!strcmp(digest, canvas_unload_extended_sha256) ||
-         !strcmp(digest, canvas_unload_extended_stock13_sha256));
+         !strcmp(digest, canvas_unload_extended_stock13_sha256) ||
+         !strcmp(digest, canvas_unload_extended_stock2203_sha256));
     if (canvas_unload_after_hash) canvas_unload_after_hash();
     /* Still the same process and file now that the result is known. */
     int current = canvas_unload_find_program(&now) && !strcmp(now.identity, job->identity);

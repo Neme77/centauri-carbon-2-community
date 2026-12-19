@@ -61,6 +61,8 @@ typedef struct {
     double spoolman_inflight, spoolman_base;
     unsigned spoolman_gen;                         /* bumped when the Spoolman link changes; not saved */
     int spoolman_miss;                             /* sync cycles in a row in which Spoolman answered 404 for it; not saved */
+    unsigned spoolman_absent_cycle;              /* inventory evidence only, never persisted */
+    int spoolman_auto_archived;                   /* only an archive made by inventory sync can be reversed by it */
     int spoolman_stale;                            /* the address changed and this spool is still linked to a number of the old server; saved */
 } spool_entry;
 
@@ -773,9 +775,10 @@ static void spools_entry_json(json_builder *b, const spool_entry *s, int backup)
         s->remaining, s->tare, s->low, s->price);
     json_builder_string(b, s->note);
     json_builder_printf(b, ",\"created\":%lld,\"used\":%lld,\"archived\":%s,\"spoolman_id\":\"%s\","
-                        "\"spoolman_unsent\":%.4f,\"spoolman_inflight\":%.4f,\"spoolman_base\":%.4f%s}", s->created, s->used,
+                        "\"spoolman_unsent\":%.4f,\"spoolman_inflight\":%.4f,\"spoolman_base\":%.4f%s%s}", s->created, s->used,
                         s->archived ? "true" : "false", s->spoolman_id, backup ? 0.0 : s->spoolman_unsent,
                         backup ? 0.0 : s->spoolman_inflight, backup ? -1.0 : s->spoolman_base,
+                        !backup && s->spoolman_auto_archived ? ",\"spoolman_auto_archived\":true" : "",
                         !backup && s->spoolman_stale ? ",\"spoolman_stale\":true" : "");   /* only when set */
 }
 
@@ -1006,6 +1009,9 @@ static int spools_parse_entry(const char *obj, const char *end, spool_entry *s) 
         s->spoolman_inflight < 0 || s->spoolman_inflight > 1e6) s->spoolman_inflight = 0;
     if (!s->spoolman_inflight || !plates_member_double(obj, end, "spoolman_base", &s->spoolman_base) ||
         s->spoolman_base < 0 || s->spoolman_base > 1e9) s->spoolman_base = -1;
+    int auto_archived = 0;
+    s->spoolman_auto_archived = s->archived && s->spoolman_id[0] &&
+        spools_bool_member(obj, end, "spoolman_auto_archived", &auto_archived) && auto_archived;
     int stale = 0;
     s->spoolman_stale = s->spoolman_id[0] && spools_bool_member(obj, end, "spoolman_stale", &stale) && stale;
     return 1;
@@ -1528,6 +1534,7 @@ static void spools_save_response(int fd, const char *body, size_t length) {
     if ((value = spool_form_get(&f, "archived"))) {
         if (strcmp(value, "0") && strcmp(value, "1")) { spools_fail(fd, 400, "Invalid spool"); return; }
         s.archived = value[0] == '1';
+        s.spoolman_absent_cycle = s.spoolman_auto_archived = 0;
     }
     if ((value = spool_form_get(&f, "spoolman_id"))) {
         if (strlen(value) > SPOOLMAN_ID_MAX || !spoolman_id_ok(value)) { spools_fail(fd, 400, "Invalid Spoolman id"); return; }
@@ -1541,6 +1548,7 @@ static void spools_save_response(int fd, const char *body, size_t length) {
             s.spoolman_base = -1;
             s.spoolman_gen++;
             s.spoolman_miss = 0;
+            s.spoolman_absent_cycle = s.spoolman_auto_archived = 0;
             s.spoolman_stale = 0;                      /* a link set by hand belongs to the server in use */
         }
     }

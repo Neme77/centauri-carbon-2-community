@@ -258,10 +258,11 @@ static void memory_values(long *total, long *available) {
     fclose(file);
 }
 
+static atomic_ulong analysis_paused, analysis_resumed, thumbnail_alloc_failed;
 static void layer_path_health_json(char *out, size_t cap);
 static int clock_sync_clock_valid(void);
 static void health_response(int fd, const mqtt_client *mqtt) {
-    char body[1536], layer_path[512];
+    char body[1792], layer_path[512];
     layer_path_health_json(layer_path, sizeof(layer_path));
     char load[96] = "unknown";
     long uptime = read_first_long("/proc/uptime");
@@ -278,10 +279,11 @@ static void health_response(int fd, const mqtt_client *mqtt) {
         "\"mode\":\"protected-control\",\"clock_valid\":%s,\"uptime_seconds\":%ld,"
         "\"mem_total_kb\":%ld,\"mem_available_kb\":%ld,"
         "\"loadavg\":\"%s\",\"mqtt_connected\":%s,\"mqtt_registered\":%s,"
-        "\"snapshot_received\":%s,\"mqtt_received_publishes\":%lu,\"mqtt_skipped_requests\":%lu,\"mqtt_skipped_request_bytes\":%lu,\"mqtt_oversized_packets\":%lu,\"mqtt_oversized_snapshots\":%lu,\"mqtt_oversized_replies\":%lu,%s}\n",
+        "\"snapshot_received\":%s,\"mqtt_received_publishes\":%lu,\"mqtt_skipped_requests\":%lu,\"mqtt_skipped_request_bytes\":%lu,\"mqtt_oversized_packets\":%lu,\"mqtt_oversized_snapshots\":%lu,\"mqtt_oversized_replies\":%lu,\"analysis_paused\":%lu,\"analysis_resumed\":%lu,\"thumbnail_alloc_failed\":%lu,%s}\n",
         clock_sync_clock_valid() ? "true" : "false", uptime, mem_total, mem_available, load, mqtt->connected ? "true" : "false",
         mqtt->registered ? "true" : "false", mqtt->snapshot_len ? "true" : "false",
-        mqtt->received_publishes,mqtt->skipped_requests,mqtt->skipped_request_bytes,mqtt->oversized_packets,mqtt->oversized_snapshots,mqtt->oversized_replies,layer_path);
+        mqtt->received_publishes,mqtt->skipped_requests,mqtt->skipped_request_bytes,mqtt->oversized_packets,mqtt->oversized_snapshots,mqtt->oversized_replies,
+        atomic_load(&analysis_paused), atomic_load(&analysis_resumed), atomic_load(&thumbnail_alloc_failed), layer_path);
     if (length < 0 || (size_t)length >= sizeof(body)) return;
     respond(fd, 200, "OK", "application/json; charset=utf-8", body, (size_t)length);
 }
@@ -2112,17 +2114,56 @@ static int gcode_scan_cancelled(void) {
     if (gcode_scan_cancel) usb_start_beat_now(); /* only the start worker sets gcode_scan_cancel */
     return gcode_scan_cancel && atomic_load(gcode_scan_cancel);
 }
+/* File browser jobs only. The mandatory start worker has independent TLS and
+ * must finish its own validation. A stopped scan is never EOF for the cache.
+ * Bridge the interval between a successful dispatch and the next MQTT state. */
+static long long analysis_start_until; /* main thread only */
+static atomic_int analysis_preparing;
+enum { OPTIONAL_NONE, OPTIONAL_TEXT, OPTIONAL_IMAGE, OPTIONAL_STOP };
+static _Thread_local int optional_mode;
+static _Thread_local int optional_waited;
+static int optional_stop(void) {
+    if (optional_mode == OPTIONAL_NONE) return 0;
+    if (optional_mode == OPTIONAL_STOP) return 1;
+    if (!atomic_load(&gcode_read_hold)) return 0;
+    /* A short telemetry transition can clear without rereading the file.
+     * Never wait with image buffers, during start preparation, or twice per job. */
+    if (optional_mode == OPTIONAL_TEXT && !optional_waited && !atomic_load(&analysis_preparing)) {
+        optional_waited = 1;
+        atomic_fetch_add(&analysis_paused, 1);
+        for (int i = 0; i < 40 && !atomic_load(&analysis_preparing); ++i) {
+            nanosleep(&(struct timespec){0, 50000000L}, NULL);
+            if (!atomic_load(&gcode_read_hold)) {
+                atomic_fetch_add(&analysis_resumed, 1);
+                return 0;
+            }
+        }
+    }
+    optional_mode = OPTIONAL_STOP;
+    return 1;
+}
+static char *optional_line(char *line, int capacity, FILE *file) {
+    return optional_stop() ? NULL : fgets(line, capacity, file);
+}
+static int optional_char(FILE *file) {
+    return optional_stop() ? EOF : fgetc(file);
+}
+static void analysis_hold_reply(int fd, int stopped) {
+    if (stopped) gcode_read_count_stopped();
+    else gcode_read_count_blocked();
+    layer_path_fail(fd, 503, "Service Unavailable", GCODE_READ_HELD_ERROR);
+}
 static int gcode_detect_tools(const char *root, const char *relative,
                               int tools[GCODE_TOOLS_MAX], size_t *tool_count, double *lengths) {
     char path[PATH_MAX_LOCAL * 2], line[GCODE_TOOLS_LINE];
     if (!gcode_resolved_path(root, relative, path, sizeof(path))) return -1;
-    FILE *file = fopen(path, "r");
+    FILE *file = optional_stop() ? NULL : fopen(path, "r");
     if (!file) return -1;
     int present[GCODE_TOOLS_MAX] = {0};
     if (lengths) for (int tool = 0; tool < GCODE_TOOLS_MAX; ++tool) lengths[tool] = -1;
     atomic_fetch_add(&gcode_scan_passes, 1);
     int failed = 0;
-    while (fgets(line, sizeof(line), file)) {
+    while (optional_line(line, sizeof(line), file)) {
         if (gcode_scan_cancelled()) { failed = 1; break; }
         gcode_tools_line(line, present, lengths);
     }
@@ -2144,11 +2185,11 @@ static void gcode_scan_filaments(FILE *file, size_t budget,
                                  gcode_filament_info info[GCODE_TOOLS_MAX]) {
     char line[4096];
     size_t scanned = 0;
-    while (scanned < budget && fgets(line, sizeof(line), file)) {
+    while (scanned < budget && optional_line(line, sizeof(line), file)) {
         scanned += strlen(line);
         /* Discard truncated lines rather than assigning partial metadata. */
         if (!strchr(line, '\n') && !feof(file)) {
-            int ch; while (scanned < budget && (ch = fgetc(file)) != EOF && ch != '\n') scanned++;
+            int ch; while (scanned < budget && (ch = optional_char(file)) != EOF && ch != '\n') scanned++;
             continue;
         }
         char *cursor = line;
@@ -2189,23 +2230,23 @@ static int gcode_read_filaments(const char *root, const char *relative,
     char path[PATH_MAX_LOCAL * 2];
     memset(info, 0, sizeof(*info) * GCODE_TOOLS_MAX);
     if (!gcode_resolved_path(root, relative, path, sizeof(path))) return -1;
-    FILE *file = fopen(path, "r");
+    FILE *file = optional_stop() ? NULL : fopen(path, "r");
     if (!file) return -1;
     gcode_scan_filaments(file, GCODE_FILAMENT_SCAN_BYTES, info);
     int failed = ferror(file);
     /* Orca/Prusa-style config comments can follow the entire print. Seek to a
      * bounded footer rather than scanning large files again. Later valid values
      * take precedence, and a partial first line is never treated as metadata. */
-    if (!failed && fseeko(file, 0, SEEK_END) == 0) { /* off_t: files over 2 GiB on the 32-bit printer */
+    if (!failed && !optional_stop() && fseeko(file, 0, SEEK_END) == 0) { /* off_t: files over 2 GiB on the 32-bit printer */
         off_t size = ftello(file);
         if (size > GCODE_FILAMENT_SCAN_BYTES) {
             off_t start = size - GCODE_FILAMENT_SCAN_BYTES;
             if (start < GCODE_FILAMENT_SCAN_BYTES) start = GCODE_FILAMENT_SCAN_BYTES;
-            if (fseeko(file, start - 1, SEEK_SET) != 0) failed = 1;
+            if (optional_stop() || fseeko(file, start - 1, SEEK_SET) != 0) failed = 1;
             else {
-                int ch = fgetc(file);
+                int ch = optional_char(file);
                 if (ch != '\n') {
-                    while ((ch = fgetc(file)) != EOF && ch != '\n') {}
+                    while ((ch = optional_char(file)) != EOF && ch != '\n') {}
                 }
                 off_t position = ftello(file);
                 if (position < 0) failed = 1;
@@ -2225,10 +2266,10 @@ static int gcode_read_setup(const char *root, const char *relative, double *bed,
     char path[PATH_MAX_LOCAL * 2], line[4096];
     *bed = -1; *nozzle = -1;
     if (!gcode_resolved_path(root, relative, path, sizeof(path))) return -1;
-    FILE *file = fopen(path, "r");
+    FILE *file = optional_stop() ? NULL : fopen(path, "r");
     if (!file) return -1;
     size_t scanned = 0;
-    while (*bed < 0 && scanned < 4 * 1024 * 1024 && fgets(line, sizeof(line), file)) {
+    while (*bed < 0 && scanned < 4 * 1024 * 1024 && optional_line(line, sizeof(line), file)) {
         scanned += strlen(line);
         const char *p = line;
         while (*p == ' ' || *p == '\t') p++;
@@ -2241,10 +2282,10 @@ static int gcode_read_setup(const char *root, const char *relative, double *bed,
             break;
         }
     }
-    off_t size = fseeko(file, 0, SEEK_END) == 0 ? ftello(file) : -1; /* files over 2 GiB on the 32-bit printer */
-    if (size > 0 && fseeko(file, size > 256 * 1024 ? size - 256 * 1024 : 0, SEEK_SET) == 0) {
-        if (size > 256 * 1024 && !fgets(line, sizeof(line), file)) line[0] = 0; /* skip a partial line */
-        while (fgets(line, sizeof(line), file)) {
+    off_t size = !optional_stop() && fseeko(file, 0, SEEK_END) == 0 ? ftello(file) : -1; /* files over 2 GiB on the 32-bit printer */
+    if (size > 0 && !optional_stop() && fseeko(file, size > 256 * 1024 ? size - 256 * 1024 : 0, SEEK_SET) == 0) {
+        if (size > 256 * 1024 && !optional_line(line, sizeof(line), file)) line[0] = 0; /* skip a partial line */
+        while (optional_line(line, sizeof(line), file)) {
             const char *p = line;
             while (*p == ' ' || *p == '\t') p++;
             if (*p++ != ';') continue;
@@ -2263,12 +2304,12 @@ static int gcode_read_setup(const char *root, const char *relative, double *bed,
 static int gcode_has_adaptive_mesh(const char *root, const char *relative, int *adaptive) {
     char path[PATH_MAX_LOCAL * 2], line[GCODE_MESH_LINE];
     if (!adaptive || !gcode_resolved_path(root, relative, path, sizeof(path))) return -1;
-    FILE *file = fopen(path, "r");
+    FILE *file = optional_stop() ? NULL : fopen(path, "r");
     if (!file) return -1;
     *adaptive = 0;
     atomic_fetch_add(&gcode_scan_passes, 1);
     int failed = 0;
-    while (fgets(line, sizeof(line), file)) {
+    while (optional_line(line, sizeof(line), file)) {
         if (gcode_scan_cancelled()) { failed = 1; break; }
         if (gcode_mesh_line(line)) {
             *adaptive = 1;
@@ -2341,6 +2382,7 @@ typedef struct { int valid; struct stat stamp; char path[PATH_MAX_LOCAL*2]; size
 static analysis_cache analysis_cached[2];
 static _Thread_local analysis_cache *analysis_capture;
 static void analysis_respond(int fd,int code,const char *status,const char *type,const char *body,size_t length) {
+    if (optional_mode == OPTIONAL_STOP) return; /* worker sends 503 once, after cleanup */
     if(analysis_capture && code==200 && length<sizeof(analysis_capture->response)) {
         memcpy(analysis_capture->response,body,length);analysis_capture->length=length;
     }
@@ -2447,12 +2489,14 @@ static int base64_value(unsigned char ch) {
     return -1;
 }
 
-static unsigned char *decode_base64(const char *input, size_t length, size_t *decoded_length) {
-    size_t capacity = length / 4 * 3 + 3, used = 0;
-    unsigned char *output = malloc(capacity ? capacity : 1);
+/* Consume each quartet before writing at most three bytes behind the
+ * cursor. Ownership of the allocation transfers here, including on failure. */
+static unsigned char *decode_base64(char *input, size_t length, size_t *decoded_length) {
+    size_t used = 0;
+    unsigned char *output = (unsigned char *)input;
     int quartet[4]; size_t count = 0;
-    if (!output) return NULL;
     for (size_t index = 0; index < length; ++index) {
+        if ((index & 4095u) == 0 && optional_stop()) { free(output); return NULL; }
         unsigned char ch = (unsigned char)input[index];
         if (isspace(ch)) continue;
         if (ch == '=') quartet[count++] = -2;
@@ -2479,6 +2523,7 @@ static unsigned char *decode_base64(const char *input, size_t length, size_t *de
     return output;
 }
 
+static void analysis_reading_set(const char *root, const char *name);
 static void gcode_thumbnail_response(int fd, const char *body, size_t body_len) {
     char storage[16], filename[PATH_MAX_LOCAL], path[PATH_MAX_LOCAL * 2], line[4096];
     const char *root, *media;
@@ -2489,20 +2534,20 @@ static void gcode_thumbnail_response(int fd, const char *body, size_t body_len) 
         return;
     }
     (void)media;
+    if (optional_stop()) return;
     FILE *file = fopen(path, "rb");
     char *current = NULL, *best = NULL;
+    size_t capacity = 0;
+    int oom = 0;
     size_t current_used = 0, best_used = 0, scanned = 0;
-    unsigned long current_pixels = 0, best_pixels = 0;
+    unsigned long long current_pixels = 0, best_pixels = 0;
     int collecting = 0;
     if (!file) {
         const char *error = "{\"error\":\"Cannot open G-code file\"}\n";
         respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
         return;
     }
-    current = malloc(GCODE_THUMBNAIL_BASE64_MAX + 1);
-    best = malloc(GCODE_THUMBNAIL_BASE64_MAX + 1);
-    if (!current || !best) { fclose(file); free(current); free(best); return; }
-    while (scanned < GCODE_THUMBNAIL_SCAN_MAX && fgets(line, sizeof(line), file)) {
+    while (scanned < GCODE_THUMBNAIL_SCAN_MAX && optional_line(line, sizeof(line), file)) {
         size_t line_length = strlen(line); scanned += line_length;
         unsigned int width = 0, height = 0; unsigned long declared = 0;
         char *text = line;
@@ -2510,15 +2555,17 @@ static void gcode_thumbnail_response(int fd, const char *body, size_t body_len) 
         if (sscanf(text, "thumbnail begin %ux%u %lu", &width, &height, &declared) >= 2 ||
             sscanf(text, "thumbnail_JPG begin %ux%u %lu", &width, &height, &declared) >= 2) {
             (void)declared;
-            collecting = width > 0 && height > 0;
-            current_pixels = (unsigned long)width * (unsigned long)height;
+            current_pixels = (unsigned long long)width * height;
+            collecting = current_pixels > best_pixels;
             current_used = 0;
             continue;
         }
         if (collecting && (strncasecmp(text, "thumbnail end", 13) == 0 ||
                            strncasecmp(text, "thumbnail_JPG end", 17) == 0)) {
             if (current_used && current_pixels > best_pixels) {
-                memcpy(best, current, current_used); best_used = current_used; best_pixels = current_pixels;
+                free(best);
+                best = current; best_used = current_used; best_pixels = current_pixels;
+                current = NULL; capacity = 0;
             }
             collecting = 0; current_used = 0; current_pixels = 0;
             continue;
@@ -2528,21 +2575,41 @@ static void gcode_thumbnail_response(int fd, const char *body, size_t body_len) 
             size_t chunk = strcspn(text, "\r\n");
             if (current_used + chunk > GCODE_THUMBNAIL_BASE64_MAX) {
                 collecting = 0; current_used = 0; current_pixels = 0;
-            } else {
+            } else if (chunk) {
+                /* Do not trust declared sizes. Two candidates at most, both
+                 * bounded. Preserve the last complete image if the next is truncated. */
+                if (current_used + chunk > capacity) {
+                    size_t next = capacity ? capacity : 4096;
+                    while (next < current_used + chunk) next *= 2;
+                    char *grown = realloc(current, next);
+                    if (!grown) { oom = 1; break; }
+                    current = grown; capacity = next;
+                }
                 memcpy(current + current_used, text, chunk); current_used += chunk;
             }
         }
     }
+    int error_reading = ferror(file);
     fclose(file);
+    if (optional_mode != OPTIONAL_NONE) analysis_reading_set(NULL, NULL); /* done before sending the image */
+    free(current);
+    if (optional_stop()) { free(best); return; }
+    if (oom || error_reading) {
+        free(best);
+        if (oom) atomic_fetch_add(&thumbnail_alloc_failed, 1);
+        const char *error = "{\"error\":\"Thumbnail unavailable\"}\n";
+        respond(fd, 503, "Service Unavailable", "application/json", error, strlen(error));
+        return;
+    }
     if (!best_used) {
-        free(current); free(best);
+        free(best);
         const char *error = "{\"error\":\"No embedded thumbnail\"}\n";
         respond(fd, 404, "Not Found", "application/json; charset=utf-8", error, strlen(error));
         return;
     }
     size_t image_length = 0;
     unsigned char *image = decode_base64(best, best_used, &image_length);
-    free(current); free(best);
+    if (optional_stop()) { free(image); return; }
     if (!image || image_length < 8) {
         free(image);
         const char *error = "{\"error\":\"Invalid embedded thumbnail\"}\n";
@@ -2965,6 +3032,8 @@ static int gcode_start_run(int fd, mqtt_client *mqtt, const char *body, size_t b
         respond(fd, 503, "Service Unavailable", "application/json; charset=utf-8", error, strlen(error));
         return 503;
     }
+    analysis_start_until = monotonic_ms() + 5000;
+    atomic_store(&gcode_read_hold, 1);
     plates_print_arm(late, print_layout);
     if (large) print_watch_arm(mqtt, print_filename, strcmp(storage, "usb") == 0);
     char watch[48] = "";
@@ -3213,7 +3282,12 @@ static int usb_start_begin_for(int fd, mqtt_client *mqtt, const char *body, size
     int failed = pthread_attr_init(&attr);
     if (!failed) {
         failed = pthread_attr_setstacksize(&attr, 256 * 1024);
-        if (!failed) failed = pthread_create(&thread, &attr, usb_start_worker, NULL);
+        if (!failed) {
+            atomic_store(&analysis_preparing, 1);
+            atomic_store(&gcode_read_hold, 1);
+            failed = pthread_create(&thread, &attr, usb_start_worker, NULL);
+            if (failed) atomic_store(&analysis_preparing, 0);
+        }
         pthread_attr_destroy(&attr);
     }
     if (failed) {
@@ -3403,6 +3477,7 @@ static void usb_start_tick(mqtt_client *mqtt) {
         if (length > 0 && (size_t)length < sizeof(path) && !unlink(path)) layer_store_forget(path);
     }
     usb_start_fd = -1; usb_start_canvas_waiting = 0; usb_start_trays_late = 0;
+    atomic_store(&analysis_preparing, 0);
     close(fd);
     if (usb_start_peer >= 0) close(usb_start_peer);
     usb_start_peer = -1; usb_start_queue_id = usb_start_queue_auto = 0;
@@ -3493,7 +3568,7 @@ static void gcode_metadata_response(int fd, const char *body, size_t body_len) {
         return;
     }
     (void)media;
-    FILE *file = fopen(path, "r");
+    FILE *file = optional_stop() ? NULL : fopen(path, "r");
     if (!file) {
         const char *error = "{\"error\":\"Cannot open G-code file\"}\n";
         analysis_respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
@@ -3503,7 +3578,7 @@ static void gcode_metadata_response(int fd, const char *body, size_t body_len) {
     double filament = -1.0, nozzle = -1.0, bed = -1.0;
     double first_nozzle = -1.0, first_bed = -1.0;
     double commanded_bed = -1.0, waited_bed = -1.0;
-    while (fgets(line, sizeof(line), file)) {
+    while (optional_line(line, sizeof(line), file)) {
         const char *comment=line;while(isspace((unsigned char)*comment))comment++;
         if(*comment!=';') {
             if (waited_bed < 0) {
@@ -3658,21 +3733,34 @@ static void *analysis_worker(void *unused) {
         const char *root,*media;struct stat before,after;
         int keyed=gcode_request_file(job.body,job.length,storage,name,NULL,NULL,&root,&media) &&
             gcode_resolved_path(root,name,path,sizeof(path)) && stat(path,&before)==0;
-        analysis_cache *cache=&analysis_cached[job.kind];
-        if(keyed && cache->valid && !strcmp(path,cache->path) && analysis_same_file(&before,&cache->stamp)) {
+        /* Thumbnails share the bounded worker but never occupy a text cache slot. */
+        analysis_cache *cache = job.kind == 3 ? NULL : &analysis_cached[job.kind];
+        if (cache && keyed && cache->valid && !strcmp(path,cache->path) && analysis_same_file(&before,&cache->stamp)) {
             respond(job.fd,200,"OK","application/json; charset=utf-8",cache->response,cache->length);
+        } else if (atomic_load(&gcode_read_hold)) {
+            analysis_hold_reply(job.fd, 0);
         } else {
-            /* Under the lock: a USB start reads the inspect cache from its own thread. */
-            pthread_mutex_lock(&analysis_mutex);cache->valid=0;cache->length=0;pthread_mutex_unlock(&analysis_mutex);
-            analysis_capture=cache;
-            if(keyed)analysis_reading_set(root,name);
-            if(job.kind)gcode_metadata_response(job.fd,job.body,job.length);
+            analysis_cache fresh = {0};
+            analysis_priority priority = analysis_priority_lower();
+            optional_mode = cache ? OPTIONAL_TEXT : OPTIONAL_IMAGE;
+            optional_waited = 0;
+            analysis_capture = cache ? &fresh : NULL;
+            if (keyed) analysis_reading_set(root,name);
+            if (!cache) gcode_thumbnail_response(job.fd,job.body,job.length);
+            else if (job.kind) gcode_metadata_response(job.fd,job.body,job.length);
             else gcode_inspect_response(job.fd,job.body,job.length);
-            if(keyed)analysis_reading_set(NULL,NULL);
-            analysis_capture=NULL;
-            if(keyed && cache->length && stat(path,&after)==0 && analysis_same_file(&before,&after)) {
+            if (keyed) analysis_reading_set(NULL,NULL);
+            analysis_capture = NULL;
+            int stopped = optional_mode == OPTIONAL_STOP;
+            optional_mode = OPTIONAL_NONE;
+            analysis_priority_restore(priority);
+            if (stopped) analysis_hold_reply(job.fd, 1);
+            else if (cache && keyed && fresh.length && stat(path,&after)==0 && analysis_same_file(&before,&after)) {
+                snprintf(fresh.path,sizeof(fresh.path),"%s",path);
+                fresh.stamp = after;
+                fresh.valid = 1;
                 pthread_mutex_lock(&analysis_mutex);
-                snprintf(cache->path,sizeof(cache->path),"%s",path);cache->stamp=after;cache->valid=1;
+                *cache = fresh;
                 pthread_mutex_unlock(&analysis_mutex);
             }
         }
@@ -6353,6 +6441,7 @@ static int screws_soak_blocks_path(const char *path) {
  * always pass. NULL when the request may go on, else the 409 text; *plates_form tells the reply (plates_fail, otherwise
  * app_update_fail). A start that no request carries asks as the request that would have started it (the measurement
  * after a hold time: POST /api/control). */
+static int idle_restart_guard(void);
 static const char *printer_change_refusal(const char *method, const char *path, const char *body, size_t body_len, int *plates_form) {
     int emergency = !strcmp(method, "POST") && !strcmp(path, "/api/control") &&
         body_len == strlen("system:emergency_stop") && !memcmp(body, "system:emergency_stop", body_len);
@@ -6362,6 +6451,8 @@ static const char *printer_change_refusal(const char *method, const char *path, 
         !memcmp(body, "cancel", 6);
     int change = strcmp(method, "GET") && strcmp(method, "HEAD") && !emergency;
     *plates_form = 0;
+    if (reboot_pending && reboot_guard==idle_restart_guard && change && !console_emergency)
+        return "Idle restart pending";
     if (maintenance_request_blocked(method, emergency, console_emergency) && !owned_rfid_cancel)
         return "Installation or native maintenance is running; printer changes are paused";
     if (change && !console_emergency && strcmp(path, "/api/rfid/lifecycle/action") && !owned_rfid_cancel && rn_blocks())
@@ -6404,6 +6495,9 @@ static const char *printer_change_blocked(void) {
 #include "backup.h"
 #include "network_status_http.h"
 #include "connections_http.h"
+#include "static_wifi_events.h"
+#include "idle_restart.h"
+#include "rfid_reconcile_http.h"
 
 #define HTTP_PENDING_MAX 8
 typedef struct {
@@ -6443,8 +6537,8 @@ static int running_print_layer(const mqtt_client *mqtt,const char *file,int *cur
     return 1;
 }
 
-/* The read hold: while the printer homes, levels, probes or starts a print, no G-code file is read for the
- * layer path, the object preview or a picture (seen four times, last on 18.11.2026: a long read on the two
+/* Hold optional inspection, metadata, layer, object and thumbnail reads during start preparation,
+ * dispatch and motion-sensitive states (seen four times, last on 18.11.2026: a long read on the two
  * small cores while the printer homed for a print start, then the MCU's "Timer too close", error 803, and the
  * printer program crashed). One check for every file; it is on while
  * - fresh MQTT reports machine status 5 (Auto leveling), 7 (Resonance test), 8 (Self check) or
@@ -6479,6 +6573,7 @@ static int gcode_read_homing_script(const char *script){
     return 0;
 }
 static int gcode_read_blocked(const mqtt_client *mqtt,console_state *console){
+    if (usb_start_active() || monotonic_ms() < analysis_start_until) return 1;
     if(console){
         pthread_mutex_lock(&console->lock);
         int homing=console->busy&&gcode_read_homing_script(console->command);
@@ -6496,7 +6591,7 @@ static int gcode_read_blocked(const mqtt_client *mqtt,console_state *console){
     if(uds_job_matches(&telemetry,mqtt->filename)&&uds_value(&telemetry,U_LAYER,&live))layer=(int)live;
     return layer<1;
 }
-/* Answers a request (main thread) and tells running scans: they end at their next line once it is on. */
+/* Main thread publishes the hold. Optional text readers may pause briefly at a line boundary. */
 static int gcode_read_hold_now(const mqtt_client *mqtt,console_state *console){
     int held=gcode_read_blocked(mqtt,console);
     atomic_store(&gcode_read_hold,held);
@@ -6612,7 +6707,12 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     if(!strcmp(method,"GET")&&!strcmp(path,"/api/rfid/lifecycle")) {
         rfid_native_status_response(fd);
     } else if(!strcmp(method,"POST")&&!strcmp(path,"/api/rfid/lifecycle/action")) {
-        rfid_native_action_response(fd,console,body,body_len);
+#ifdef CC2_PANEL_ABI2
+        if(body_len>=9&&!memcmp(body,"reconcile",9))
+            rcn_response(fd,mqtt,console,body,body_len);
+        else
+#endif
+            rfid_native_action_response(fd,console,body,body_len);
     } else if(!strcmp(method,"GET")&&!strcmp(path,"/api/calibration-tools/status")) {
         tools_status(fd);
     } else if(!strcmp(method,"POST")&&!strcmp(path,"/api/calibration-tools/action")) {
@@ -6798,14 +6898,15 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         if(object_preview_guard(fd,mqtt,query))return 0;
         return gcode_object_preview_begin(fd,query,gcode_read_hold_now(mqtt,console));
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/gcode-files/inspect")==0) {
+        (void)gcode_read_hold_now(mqtt,console);
         return analysis_start(fd,0,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/gcode-files/thumbnail")==0) {
-        /* Up to 4 MB are read on this thread (#352): not while the printer homes, levels or starts a print. */
         if(gcode_read_hold_now(mqtt,console)){
             gcode_read_count_blocked();
             layer_path_fail(fd,503,"Service Unavailable",GCODE_READ_HELD_ERROR);
-        }else gcode_thumbnail_response(fd,body,body_len);
+        } else return analysis_start(fd,3,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/gcode-files/metadata")==0) {
+        (void)gcode_read_hold_now(mqtt,console);
         return analysis_start(fd,1,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/gcode-files/delete")==0) {
         gcode_delete_response(fd,request,mqtt,body,body_len);
@@ -6936,6 +7037,8 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         console_clear_response(fd,console);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/console/command")==0) {
         console_command_response(fd,console,mqtt,body,body_len);
+    } else if (!strcmp(method,"POST") && !strcmp(path,"/api/recovery/idle-reboot")) {
+        idle_restart_response(fd,mqtt,console,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/recovery/reboot")==0) {
         recovery_reboot_response(fd,body,body_len);
     } else if (!strcmp(method,"POST")&&!strcmp(path,"/api/filament-source")) {
@@ -7133,6 +7236,7 @@ int main(int argc, char **argv) {
     for(int i=0;i<HTTP_PENDING_MAX;i++)pending[i].fd=-1;
     while (running) {
         recovery_tick();
+        if (!reboot_pending && reboot_guard==idle_restart_guard) reboot_guard=NULL;
         bk_tick();
         mqtt_tick(&mqtt);
         object_query_path = uds_path;
@@ -7214,6 +7318,7 @@ int main(int argc, char **argv) {
             (void)layer_store_prewarm(gcode_internal_root, LAYER_STORE_PREWARM_MAX);
         }
         struct timespec now;clock_gettime(CLOCK_MONOTONIC,&now);
+        sw_tick((long long)now.tv_sec * 1000 + now.tv_nsec / 1000000);
         if (spools_available) spoolman_tick((long long)now.tv_sec * 1000 + now.tv_nsec / 1000000);
         for(int i=0;i<HTTP_PENDING_MAX;i++){
             http_pending *p=&pending[i];if(p->fd<0)continue;

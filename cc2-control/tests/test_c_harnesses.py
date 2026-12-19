@@ -107,6 +107,7 @@ HARNESSES = {
     "test_layer_path_guard.c": BACKEND,
     "test_layer_path_stats.c": BACKEND,
     "test_gcode_read_guard.c": BACKEND,
+    "test_gcode_optional_readers.c": [*BACKEND, "-Wl,--wrap=fgets", "-U_FORTIFY_SOURCE", "-D_FORTIFY_SOURCE=0"],
     "test_gcode_object_preview.c": [],
     "test_object_preview_http.c": BACKEND,
     "test_object_preview_deadline.c": BACKEND,

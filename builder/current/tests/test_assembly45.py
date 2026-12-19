@@ -34,12 +34,25 @@ class Assembly45Tests(unittest.TestCase):
     def test_release_lock_and_runtime_templates_are_self_contained(self):
         release = json.loads(assembly.PROFILE.read_bytes())
         assembly.validate_profile(release)
-        self.assertEqual(len(release['inputs']), 783)
-        self.assertEqual(len(release['expected_delta']), 807)
+        self.assertEqual(len(release['inputs']), 806)
+        self.assertEqual(len(release['expected_delta']), 829)
         for name, expected in release['runtime_sources'].items():
             self.assertEqual(assembly.digest(BASE / name), expected, name)
         self.assertEqual(release['links']['etc/rc.d/S24cc2-exhaust-prepare'], '../init.d/cc2-exhaust-prepare')
         self.assertIn('etc/init.d/cc2-fw45-bootstrap', release['generated'])
+
+    def test_profile_requires_the_pinned_snapshot_and_both_versions(self):
+        release = profile()
+        self.assertEqual(assembly.snapshot_versions(), (release['firmware'], release['panel_version']))
+        with patch.object(assembly.fw, 'CC2_CONTROL_SOURCE_SHA256', '0' * 64):
+            with self.assertRaisesRegex(ValueError, 'snapshot digest'):
+                assembly.validate_profile(release)
+        with patch.object(assembly, 'snapshot_versions', return_value=('4.5', '1.2.33')):
+            with self.assertRaisesRegex(ValueError, 'Unsupported'):
+                assembly.validate_profile(release)
+        with patch.object(assembly, 'snapshot_versions', return_value=('4.6', '1.2.32')):
+            with self.assertRaisesRegex(ValueError, 'Unsupported'):
+                assembly.validate_profile(release)
 
     def test_recipe_covers_every_output_and_rejects_drift(self):
         release = profile()
@@ -106,10 +119,35 @@ class Assembly45Tests(unittest.TestCase):
             retained.write_bytes(b'keep existing data')
             release = profile()
             release['links'] = {}
-            with patch.object(assembly, 'generated_files', return_value={}):
+            with patch.object(assembly, 'generated_files', return_value={}), \
+                    patch.object(assembly, 'isolate_canvas_payload'):
                 assembly.apply_components(root, assembly.Inputs(source, release), release)
             self.assertEqual((root / 'opt/bin/control').read_bytes(), b'control')
             self.assertEqual(retained.read_bytes(), b'keep existing data')
+
+    def test_canvas_payload_relocation_requires_two_copies_and_one_source(self):
+        release = json.loads(assembly.PROFILE.read_bytes())
+        manual = 'opt/inst/cc2-rfid-base-migration/stock44.bin'
+        expected = release['required_files'][manual]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            old, new = root / release['removed'][0], root / manual
+            for path in (old, new):
+                path.parent.mkdir(parents=True)
+                path.write_bytes(bytes(51472))
+            with self.assertRaisesRegex(ValueError, 'Both local copies'):
+                assembly.isolate_canvas_payload(root, release)
+            self.assertTrue(old.exists())
+            extra = old.with_name('canvas_gd32_other.bin')
+            extra.write_bytes(b'unknown')
+            with patch.object(assembly, 'digest', return_value=expected):
+                with self.assertRaisesRegex(ValueError, 'additional Canvas'):
+                    assembly.isolate_canvas_payload(root, release)
+                self.assertTrue(old.exists())
+                extra.unlink()
+                assembly.isolate_canvas_payload(root, release)
+            self.assertFalse(old.exists())
+            self.assertEqual(new.read_bytes(), bytes(51472))
 
     def test_signed_slot_closure_refuses_payload_or_binding_changes(self):
         raw = io.BytesIO()

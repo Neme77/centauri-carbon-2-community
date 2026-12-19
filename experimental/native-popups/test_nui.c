@@ -27,7 +27,7 @@ static struct _lv_timer_t timers[16]; static int ntimers;
 static int home_shown, released;
 
 void ui_view_home_home_show(void *a, void *b, void *c, void *d) { (void)a; (void)b; (void)c; (void)d; home_shown++; }
-lv_disp_t *lv_disp_get_default(void) { return NULL; }
+lv_disp_t *lv_disp_get_default(void) { return (lv_disp_t *)&screen; }
 lv_obj_t *lv_disp_get_scr_act(lv_disp_t *d) { (void)d; return &screen; }
 lv_obj_t *lv_disp_get_layer_top(lv_disp_t *d) { (void)d; return &top; }
 static lv_obj_t *add(lv_obj_t *parent) {
@@ -97,6 +97,9 @@ static const char *PLATES =
 /* What CC2 Control 1.2.30 answers when the chosen mesh is not loaded yet. */
 static const char *MOUNT_NEEDS_RESTART =
     "{\"ok\":false,\"reboot_required\":true,\"error\":\"Writing this mesh to the printer needs a printer restart\"}";
+#ifdef NUI_45
+static int test_age, test_up=1;
+#endif
 static const char *printer_status = "Idle";
 static char last_post[256], last_body[256];
 static int posts, post_code = 200;
@@ -148,7 +151,12 @@ static void answer(void) {
     int code = 404; char json[1024] = "{}";
     if (!strcmp(method, "GET") && !strcmp(path, "/api/plates")) { code = 200; snprintf(json, sizeof(json), "%s", PLATES); }
     else if (!strcmp(method, "GET") && !strcmp(path, "/api/printer")) {
+#ifdef NUI_45
+        code=200;
+        snprintf(json, sizeof(json), "{\"connected\":%s,\"last_message_age\":%d,\"machine\":{\"status\":1,\"status_name\":\"%s\"}}",test_up?"true":"false",test_age,printer_status);
+#else
         code = 200; snprintf(json, sizeof(json), "{\"machine\":{\"status_name\":\"%s\"}}", printer_status);
+#endif
     } else if (!strcmp(method, "POST")) {
         posts++;
         snprintf(last_post, sizeof(last_post), "%s", path);
@@ -324,7 +332,11 @@ int main(void) {
     snprintf(big, sizeof(big), "HTTP/1.0 409 X\r\n\r\n{\"reboot_required\":true,\"error\":\"%5000d", 1);
     raw_reply = big;                                                        /* longer than the buffer */
     assert(post("/api/plates/mount", "p1\nm1\n", err, sizeof(err), &reboot) == 409 && reboot);
-    assert(strlen(err) == sizeof(err) - 1);
+    assert(!*err); /* An unterminated JSON string is never exposed to the UI. */
+    snprintf(big, sizeof(big), "HTTP/1.0 409 X\r\n\r\n{\"error\":\"%0256d\"}", 1);
+    raw_reply = big; /* A complete string longer than err still gets a bounded copy. */
+    assert(post("/api/plates/mount", "p1\nm1\n", err, sizeof(err), &reboot) == 409 && !reboot);
+    assert(strlen(err) == sizeof(err) - 1 && strspn(err, "0") == sizeof(err) - 1);
     raw_reply = NULL;
     char small[16];
     assert(http("GET", "/api/printer", NULL, small, sizeof(small)) == 200 && !small[0]);

@@ -1,0 +1,266 @@
+#!/bin/sh /etc/rc.common
+START=95
+STOP=99
+DEPEND=boot
+cc2_wait_start(){
+    local n
+    n=0
+    while [ "$n" -lt 240 ];do
+        if [ -d /tmp/cc2-r4-native-ready ] && [ ! -L /tmp/cc2-r4-native-ready ];then
+            return 0
+        fi
+        /bin/busybox sleep 1 || return 125
+        n=$((n+1))
+    done
+    echo STOP_CC2_R4_NATIVE_HANDOFF_NOT_READY >&2
+    return 125
+}
+cc2_image_names="ctrl_prepare_bg_mid.png ctrl_prepare_button_x_home.png ctrl_prepare_button_y_home.png"
+cc2_image_conflicts(){
+    local f src dst left right
+    src=/opt/inst/images
+    dst=/opt/usr/images
+    # Return only constant filter names. Never follow redirected theme paths.
+    for f in /opt /opt/inst /opt/usr "$src" "$dst"; do
+        if [ -L "$f" ]; then echo all; return; fi
+    done
+    for f in "$src/theme_default" "$dst/theme_default"; do
+        if [ -L "$f" ] || { [ -e "$f" ] && [ ! -d "$f" ]; }; then
+            echo theme; return
+        fi
+    done
+    for f in $cc2_image_names; do
+        if [ -L "$dst/theme_default/$f" ] || [ -L "$src/theme_default/$f" ]; then
+            echo "$f"
+        elif [ -e "$dst/theme_default/$f" ]; then
+            [ -f "$dst/theme_default/$f" ] && [ -f "$src/theme_default/$f" ] &&
+                left=$(/bin/busybox sha256sum "$src/theme_default/$f") &&
+                right=$(/bin/busybox sha256sum "$dst/theme_default/$f") &&
+                [ "${left%% *}" = "${right%% *}" ] || echo "$f"
+        fi
+    done
+}
+# The verified native boot action is start(). Limit the rsync filter to that
+# one call in a subshell. Do not edit the native startup file or network pins.
+cc2_filtered_start() (
+    filters=$1
+    shift
+    . /etc/init.d/printer
+    rsync(){
+        local f
+        if [ "$#" = 4 ] && [ "$1" = -av ] && [ "$2" = --delete ] &&
+           [ "$3" = /opt/inst/images/ ] && [ "$4" = /opt/usr/images/ ]; then
+            for f in $filters; do
+                case "$f" in
+                    all) return 0 ;;
+                    theme) set -- --exclude=/theme_default "$@" ;;
+                    *) set -- "--exclude=/theme_default/$f" "$@" ;;
+                esac
+            done
+        fi
+        command rsync "$@"
+    }
+    start "$@"
+)
+cc2_stock(){
+    local filters stock
+    if [ "$1" = boot ]; then
+        filters=$(cc2_image_conflicts)
+        if [ -n "$filters" ] && [ -f /etc/init.d/printer ] && [ ! -L /etc/init.d/printer ]; then
+            stock=$(/bin/busybox sha256sum /etc/init.d/printer) || stock=
+            if [ "${stock%% *}" = 0828fc91be79524e7f5dbf729015080d1cb39de31268dd8a71794fd258b92d17 ]; then
+                shift
+                cc2_filtered_start "$filters" "$@"
+                return $?
+            fi
+        fi
+    fi
+    /bin/sh /etc/rc.common /etc/init.d/printer "$@"
+}
+# Run synchronously after the normal handoff, before the first native GUI.
+# No overlay writes for an unknown style. Never remove an upperdir entry.
+cc2_display_sync() (
+    unset LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT
+    umask 077
+    B(){ /bin/busybox "$@"; }
+    g=/opt/bin/ec-eeb001-gui
+    l=/opt/inst/cc2-native-display/libcc2-native-display.so
+    rom=/rom
+    usr=/opt/usr
+    base="$usr/.cc2-display-14036478895cd972"
+    legacy_gui=607dce1bae40f19a82f2318a71f769cf2394e2fc45d84090dcd308a0bc686c9e
+    legacy_lib=d4e4ecaed628b97faacd81475f741656294d20f8a59c332b9607eb9c1d63f361
+    ng=14036478895cd972804ae6b545d4ef2a9fb9e1f2fbf101f672c1c57e2ff8d972
+    nl=91787a38a505834d7317bb21dd2071d299d0250c29ac3b34df465cc64e0ffcf6
+    skip(){ echo "DISPLAY_SCOPE_$1"; exit 0; }
+    safe(){
+        local p
+        p=$1
+        while [ -n "$p" ]; do
+            [ ! -L "$p" ] || return 1
+            p=${p%/*}
+        done
+    }
+    hash(){
+        local value
+        safe "$1" && [ -f "$1" ] || return 1
+        value=$(B sha256sum "$1") || return 1
+        printf '%s\n' "${value%% *}"
+    }
+    checked(){ [ "$(hash "$1")" = "$2" ]; }
+    known(){
+        case "$1.$2" in
+            "$legacy_gui.$legacy_lib") return 0 ;;
+            fe03bda16dcb8b03b1e4bb8cae467f2787b4834c53e913ee37e3175c4c67f086.8928ae187c5df1ac6b58d784882eb1a1d82c4798eb0ddb778869dfb841fbc7a7|1733f4b0579856957fe5294805bfe069bb59ceac8a971d2c095db54c404dcb9d.3039887c3d04fe1c1fcbfc024063797588af439537ba89460fb548639dc35f0f) return 0 ;;
+            *) return 1 ;;
+        esac
+    }
+    copy_checked(){
+        [ ! -L "$2" ] && [ ! -e "$2" ] && B cp "$1" "$2" &&
+            B chmod "$3" "$2" && checked "$2" "$4"
+    }
+    idle(){
+        ! B pidof ec-eeb001-gui >/dev/null 2>&1 &&
+        [ ! -e "$usr/.cc2-display-install.lock" ] && [ ! -L "$usr/.cc2-display-install.lock" ]
+    }
+    image_ids(){
+        case "$1" in
+            ctrl_prepare_bg_mid.png) old_png=924a94a408c71c2264d8a550cc68f80c9b749b83d27e931cce60c51e3e698bd2; new_png=0c8965e0b15de1652f5aecae1f017eab9c6107fdab3dfb9e2fdf81098a7ed9d8 ;;
+            ctrl_prepare_button_x_home.png) old_png=da6c47f2c5332a3ebe28122f950155d754e76cfcd702624ec7d58748ab246eb0; new_png=a7f02e890fa586b64215ce5d0b0378ddadb411146472232d0aa1aa8ce53eaa6d ;;
+            ctrl_prepare_button_y_home.png) old_png=38a19de55755077e1182482494befc933d86a104cf3588887d3a65bad0d42d48; new_png=a7f02e890fa586b64215ce5d0b0378ddadb411146472232d0aa1aa8ce53eaa6d ;;
+            *) return 1 ;;
+        esac
+    }
+    # Keep independent originals for the two copies. Only write a file if its
+    # current contents are the released bytes for that exact path.
+    image_plan(){
+        local f side a n old_png new_png value
+        plan=
+        for f in $cc2_image_names; do
+            image_ids "$f" || return 1
+            for side in inst usr; do
+                a=/opt/$side/images/theme_default/$f
+                value=$(hash "$a") || continue
+                [ "$value" = "$old_png" ] || continue
+                n="$rom/opt/inst/images/theme_default/$f"
+                checked "$n" "$new_png" || return 1
+                plan="$plan $side/$f"
+            done
+        done
+    }
+    image_pass(){
+        local item f side a n b t old_png new_png
+        for item in $plan; do
+            side=${item%/*}
+            f=${item#*/}
+            image_ids "$f" || return 1
+            a=/opt/$side/images/theme_default/$f
+            n="$rom/opt/inst/images/theme_default/$f"
+            b="$photos/$side-$f"
+            t="$a.cc2-130-next"
+            checked "$a" "$old_png" || return 1
+            case "$1" in
+                stage)
+                    if [ ! -e "$b" ] && [ ! -L "$b" ]; then
+                        copy_checked "$a" "$b" 600 "$old_png" || return 1
+                    fi
+                    checked "$b" "$old_png" || return 1
+                    if [ ! -e "$t" ] && [ ! -L "$t" ]; then
+                        copy_checked "$n" "$t" 644 "$new_png" || return 1
+                    fi
+                    checked "$t" "$new_png" || return 1 ;;
+                commit)
+                    idle && checked "$b" "$old_png" && checked "$t" "$new_png" &&
+                    checked "$a" "$old_png" && B mv -f "$t" "$a" && checked "$a" "$new_png" || return 1 ;;
+            esac
+        done
+    }
+    stage_images(){
+        photos="$usr/.cc2-display-png-130-14036478895cd972"
+        image_plan || skip PNG_ROM
+        [ -n "$plan" ] || return 0
+        safe "$photos" && storage || skip PNG_STORAGE
+        if [ ! -e "$photos" ]; then B mkdir -m 700 "$photos" || skip PNG_STORAGE; fi
+        [ -d "$photos" ] && image_pass stage || skip PNG_STAGE
+    }
+    align_images(){
+        local plan photos
+        stage_images
+        [ -n "$plan" ] || skip "$1"
+        B sync || skip PNG_STAGE
+        idle && checked "$g" "$ng" && checked "$l" "$nl" && image_pass commit && B sync || skip PNG_PENDING
+        skip "${1}_PNG_ALIGNED"
+    }
+    storage(){ B awk '$2=="/opt/usr"{n++;if(($1!="/dev/by-name/UDISK"&&$1!="/dev/mmcblk0p12")||$3!="ext4"||$4!~/^rw(,|$)/)bad=1} END{exit !(n==1&&!bad)}' /proc/mounts; }
+    idle || skip BUSY
+    # A missing upper GUI does not rule out residual /opt/usr graphics.
+    upper=$(B awk '$2=="/"{n++;split($4,a,",");for(i in a)if(a[i]~/^upperdir=/){sub(/^upperdir=/,"",a[i]);u=a[i]}} END{if(n==1)print u}' /proc/mounts)
+    if [ "$upper" = /overlay/upper ] && [ -d "$upper" ] &&
+       [ ! -e "$upper$g" ] && [ ! -e "$upper$l" ]; then
+        image_plan || skip PNG_ROM
+        [ -n "$plan" ] || skip NO_OVERLAY
+    fi
+    cg=$(hash "$g") && cl=$(hash "$l") || skip UNREADABLE
+    if [ "$cg" = "$ng" ] && [ "$cl" = "$nl" ]; then align_images CURRENT; fi
+    if [ "$cg" = "$legacy_gui" ]; then
+        base="$usr/.cc2-display-130-14036478895cd972"
+    fi
+    safe "$base" || skip UNSAFE
+    storage || skip STORAGE
+    if [ -e "$base" ]; then
+        [ ! -e "$base/complete" ] && [ ! -L "$base/complete" ] || skip KEEP_BACKUP
+        [ -d "$base" ] && [ ! -L "$base/pending" ] && [ -f "$base/pending" ] || skip KEEP_BACKUP
+        og=$(hash "$base/gui") && ol=$(hash "$base/library") || skip KEEP_BACKUP
+        known "$og" "$ol" || skip UNKNOWN_BACKUP
+        [ "$(B cat "$base/pending")" = "$og.$ol.$ng.$nl" ] || skip UNKNOWN_BACKUP
+        [ "$cg" = "$og" ] || skip KEEP_BACKUP
+        if [ "$cl" = "$nl" ]; then
+            checked "$g.cc2-next" "$ng" || skip REVIEW
+            checked "$rom$g" "$ng" && checked "$rom$l" "$nl" || skip ROM
+            idle && checked "$g" "$og" && checked "$l" "$nl" &&
+                B mv -f "$g.cc2-next" "$g" && checked "$g" "$ng" && B sync || skip REVIEW
+            B mv "$base/pending" "$base/complete" || skip REVIEW
+            [ "$cg" != "$legacy_gui" ] || { checked "$l.cc2-previous" "$ol" && B rm -f "$l.cc2-previous"; }
+            align_images COMPLETED_PENDING
+        fi
+        checked "$rom$g" "$ng" && checked "$rom$l" "$nl" || skip ROM
+        [ "$cg" = "$legacy_gui" ] && [ "$cl" = "$ol" ] &&
+            checked "$g.cc2-next" "$ng" && checked "$l.cc2-next" "$nl" &&
+            checked "$l.cc2-previous" "$cl" || skip KEEP_BACKUP
+    else
+        known "$cg" "$cl" || skip CUSTOM_OR_MIXED
+        checked "$rom$g" "$ng" && checked "$rom$l" "$nl" || skip ROM
+        for p in "$g.cc2-next" "$l.cc2-next" "$l.cc2-previous"; do
+            [ ! -e "$p" ] && [ ! -L "$p" ] || skip CONFLICT
+        done
+        if [ "$cg" = "$legacy_gui" ]; then
+            stage_images
+        fi
+        B mkdir -m 700 "$base" || skip STORAGE
+        copy_checked "$g" "$base/gui" 755 "$cg" && copy_checked "$l" "$base/library" 600 "$cl" || skip BACKUP
+        copy_checked "$rom$g" "$g.cc2-next" 755 "$ng" &&
+            copy_checked "$rom$l" "$l.cc2-next" 600 "$nl" &&
+            copy_checked "$base/library" "$l.cc2-previous" 600 "$cl" || skip STAGING
+        printf '%s\n' "$cg.$cl.$ng.$nl" > "$base/pending" && B sync || skip STORAGE
+    fi
+    idle && checked "$g" "$cg" && checked "$l" "$cl" || skip CHANGED
+    B mv -f "$l.cc2-next" "$l" || skip UNCHANGED
+    if ! B mv -f "$g.cc2-next" "$g"; then
+        checked "$g" "$cg" && checked "$l" "$nl" && checked "$l.cc2-previous" "$cl" &&
+            B mv -f "$l.cc2-previous" "$l" && checked "$l" "$cl" && B sync || skip REVIEW
+        skip ROLLED_BACK
+    fi
+    checked "$g" "$ng" && checked "$l" "$nl" && B sync || skip REVIEW
+    B mv "$base/pending" "$base/complete" || skip REVIEW
+    checked "$l.cc2-previous" "$cl" && B rm -f "$l.cc2-previous"
+    align_images ALIGNED
+)
+boot(){
+    cc2_wait_start || return $?
+    cc2_display_sync || echo DISPLAY_SCOPE_CHECK_FAILED >&2
+    cc2_stock boot "$@"
+}
+start(){ cc2_wait_start && cc2_stock start "$@"; }
+restart(){ cc2_wait_start && cc2_stock restart "$@"; }
+stop(){ cc2_stock stop "$@"; }
+shutdown(){ cc2_stock shutdown "$@"; }

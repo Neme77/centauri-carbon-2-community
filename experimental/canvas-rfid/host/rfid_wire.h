@@ -27,7 +27,11 @@ static uint64_t rf_now(void) {
 }
 static int rf_directory(void) {
     struct stat st;
+#ifdef RF_EXCLUSIVE_CHANNEL
+    if (mkdir(RF_CHANNEL, 0700)) return -1;
+#else
     if (mkdir(RF_CHANNEL, 0700) && errno != EEXIST) return -1;
+#endif
     int fd = open(RF_CHANNEL, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (fd < 0) return -1;
     if (rf_fstat(fd, &st) || !S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 077)) {

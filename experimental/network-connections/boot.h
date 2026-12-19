@@ -177,6 +177,121 @@ static inline int ng_wait_camera_link(void) {
                  : "camera_ethernet_carrier_timeout");
   return ready;
 }
+#include "static_wifi.h"
+/* Called only for a managed Wi-Fi profile. Do not assign a static IP to a
+ * different network that deliberately fell back to automatic configuration. */
+static inline int sw_boot_confirm(const ng_config *c, const char *boot) {
+  if (!sw_selected(c)) return 1;
+  int leases = ng_lock("lease.lock", 1);
+  int result = SW_RETRY;
+  if (leases >= 0) {
+    ng_lease l;
+    char actual[33];
+    if (ng_lease_load(NG_WIFI,&l) && l.present && l.method == NG_DHCP &&
+        ng_wifi_connected(-1) && ng_wifi_ssid(actual) &&
+        strcmp(actual,c->link[NG_WIFI].ssid)) {
+      close(leases);
+      return 1;
+    }
+    result = sw_reconcile(c,1);
+    close(leases);
+  }
+  if (result >= 0) return 1;
+  ng_atomic(NG_RUN,"static.pending",boot,36);
+  ng_event(result == SW_CONFLICT ? "static_wifi_profile_conflict" :
+                                  "static_wifi_routes_unconfirmed");
+  return 0;
+}
+/* Exit 75 requests a bounded delayed observation by the panel. Never
+ * acknowledge a boot which did not complete the original configuration. */
+static inline int sw_late_check(void) {
+  int op = ng_lock("operation.lock",0);
+  if (op < 0) return 75;
+  int code = 0, exists = 0, configured = 0;
+  ng_config saved, live;
+  ng_journal j;
+  char boot[40], marker[40];
+  size_t used;
+  if (!ng_read_journal_required(&j,&exists) || (exists && j.phase != NG_IDLE) ||
+      !ng_config_load(&saved,&configured) || !configured || !sw_selected(&saved) ||
+      !ng_effective_config(&live) || !sw_selected(&live) ||
+      memcmp(&saved.link[NG_WIFI],&live.link[NG_WIFI],sizeof(ng_iface)))
+    goto done;
+  code = 75;
+  if (!ng_boot_id(boot) || !ng_qualified_this_boot()) goto done;
+  int complete = ng_read_file(NG_RUN "/boot.complete",marker,sizeof(marker),&used,1) &&
+                 used == 36 && !memcmp(marker,boot,36);
+  if (!complete && !(ng_read_file(NG_RUN "/static.pending",marker,sizeof(marker),&used,1) &&
+                     used == 36 && !memcmp(marker,boot,36))) goto done;
+  int lease = ng_lock("lease.lock",0);
+  if (lease < 0) goto done;
+  int checked = sw_reconcile(&live,1);
+  close(lease);
+  if (checked >= 0) {
+    if (!complete) {
+      if (!ng_atomic(NG_RUN,"boot.complete",boot,36)) goto done;
+      ng_event("boot_static_wifi_confirmed_late");
+    }
+    code = 0;
+  } else if (checked == SW_CONFLICT) {
+    code = 1;
+  }
+done:
+  close(op);
+  return code;
+}
+/* Never compete with S23 for operation.lock before its first configuration.
+ * The manager will check the same boot ID again under both ownership checks. */
+static inline int sw_boot_observed(void) {
+  char boot[40], marker[40];
+  size_t used;
+  if (!ng_boot_id(boot)) return 0;
+  if (ng_read_file(NG_RUN "/boot.complete",marker,sizeof(marker),&used,1) &&
+      used == 36 && !memcmp(marker,boot,36)) return 1;
+  return ng_read_file(NG_RUN "/static.pending",marker,sizeof(marker),&used,1) &&
+         used == 36 && !memcmp(marker,boot,36);
+}
+/* Native udhcpc can deliver a lease while S23 validates a static profile.
+ * Wait only inside this early callback. Never take a lock needed by S23,
+ * start a client, write an address or claim an unqualified connection. */
+static inline int sw_native_wifi_lease(void) {
+  ng_config saved;
+  ng_journal j;
+  int configured, exists;
+  char boot[40], reply[4096], state[32], escaped[129], ssid[33];
+  struct stat st;
+  long long start = ng_now();
+  if (start < 0 || start >= 120000 ||
+      !ng_config_load(&saved, &configured) || !configured ||
+      !sw_selected(&saved))
+    return 0; /* The original native decision stands for automatic DHCP. */
+  if (!ng_boot_id(boot) || sw_boot_observed() ||
+      !ng_read_journal_required(&j, &exists) || (exists && j.phase != NG_IDLE) ||
+      !lstat(NG_RUN "/boot-config.bin", &st) || errno != ENOENT)
+    return ng_managed();
+  /* One STATUS reply binds both the association and the exact saved SSID. */
+  if (!ng_wpa("STATUS", reply, sizeof(reply), 500) ||
+      !ng_wpa_field(reply, "wpa_state", state, sizeof(state)) ||
+      strcmp(state, "COMPLETED") ||
+      !ng_wpa_field(reply, "ssid", escaped, sizeof(escaped)) ||
+      !ng_wifi_unescape(escaped, ssid) || strcmp(ssid, saved.link[NG_WIFI].ssid))
+    return ng_managed();
+  /* The marker is only a wakeup. The normal owner check is authoritative. */
+  for (int i = 0; i < 80; ++i) {
+    char marker[40];
+    size_t n;
+    if (ng_read_file(NG_RUN "/qualified", marker, sizeof(marker), &n, 1) &&
+        n == 36 && !memcmp(marker, boot, 36))
+      break;
+    long long now = ng_now();
+    if (now < start || now - start >= 8000 || poll(NULL, 0, 100) < 0)
+      break;
+  }
+  int owned = ng_managed();
+  ng_event(owned ? "static_wifi_native_lease_suppressed" :
+                   "static_wifi_native_lease_fallback");
+  return owned;
+}
 static inline int ng_boot_run(void) {
   if (!ng_directory(NG_RUN) || !ng_directory(NG_STATE))
     return 0;
@@ -251,6 +366,7 @@ static inline int ng_boot_run(void) {
   }
   ng_event("boot_apply_saved_connection");
   if (ng_apply_config(&config, NULL, 0, 1)) {
+    if (!sw_boot_confirm(&config,boot)) goto finish;
     ng_event("boot_connection_ready");
     ok = 1;
     goto finish;
@@ -266,7 +382,7 @@ wifi_recovery:
   if (!ng_blob_write(NG_RUN, "boot-config.bin", &config, sizeof(config)) ||
       !ng_mark_qualified())
     goto finish;
-  ok = ng_apply_config(&config, NULL, 0, 1);
+  ok = ng_apply_config(&config, NULL, 0, 1) && sw_boot_confirm(&config,boot);
   ng_event(ok ? "boot_wifi_recovery" : "boot_recovery_incomplete");
 finish:
   if (ok)
