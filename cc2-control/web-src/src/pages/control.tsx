@@ -9,6 +9,7 @@ import { Card, CardHead, Page } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Dot, Pip, Tag } from '@/components/ui/badge'
 import { Input, Select } from '@/components/ui/field'
+import { InfoHint } from '@/components/info-hint'
 import { Icon } from '@/components/icons'
 import { FanSlider, Notice, Warn } from '@/components/shared'
 import { control, errText, notify, post, request } from '@/lib/api'
@@ -650,9 +651,20 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
           <ArrowBigDown {...I} />
           {t('control.retract')}
         </Button>
-        <Button class="min-h-14 flex-1 min-w-fit px-1.5!" disabled={!ok || !dump} onClick={() => changeDump('start')}>
-          {t('control.dump_start')}
-        </Button>
+        <InfoHint
+          text={t('control.dump_hint')}
+          label={t('control.dump_help')}
+          action={trigger => (
+            <Button
+              {...trigger}
+              class="min-h-14 flex-1 min-w-fit px-1.5!"
+              disabled={!ok || !dump}
+              onClick={() => changeDump('start')}
+            >
+              {t('control.dump_start')}
+            </Button>
+          )}
+        />
       </div>
       <div class="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
         {dump?.running && (

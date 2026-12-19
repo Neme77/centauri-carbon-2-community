@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Control explains when Dump can clear snapped filament. By **AJIADb9** (AJIADb9/centauri-carbon-2-community#8).
+
 - Console has a Custom card for shared G-code buttons saved on the printer. Saved multiline buttons wait for each command to finish. By **AJIADb9**.
 
 - Control can dump snapped filament in bounded steps with live progress and cancellation. The run requires current idle telemetry, 100 percent speed and flow, and a connected Control page. If motion completion cannot be confirmed, Control offers a fresh completion check. Heater shutdown and restart during dump recovery are refused when fresh telemetry shows a printing or paused job. By **AJIADb9**.

@@ -260,6 +260,8 @@
   "console.unlock_expert_mode": "解锁专家模式",
   "console.unlocked": "已解锁",
   "console.warning_manual_g_code_can_move": "警告：手动 G-code 可能移动轴、加热部件并改变校准。打印期间控制台会被禁用；移动需要先回零，直接执行 G0/G1 也会进行行程范围检查。是否继续？",
+  "control.dump_help": "断料排出说明",
+  "control.dump_hint": "断料若仍能接触挤出机齿轮，此功能可将其从热喷嘴推出。它无法清除卡在合流器或管内且齿轮够不到的断料，也无法解决喷嘴堵塞或热蠕变。",
   "control.dump_start": "排出断裂的耗材",
   "control.dump_confirm": "缓慢推进耗材，直到打印头传感器不再检测到耗材？打印机必须保持空闲和加热状态。",
   "control.dump_progress": "已推进 {mm} 毫米。",

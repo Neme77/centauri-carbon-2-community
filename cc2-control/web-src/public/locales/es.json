@@ -260,6 +260,8 @@
   "console.unlock_expert_mode": "Desbloquear Modo Experto",
   "console.unlocked": "Desbloqueada",
   "console.warning_manual_g_code_can_move": "ADVERTENCIA: El G-code manual puede mover ejes, calentar componentes y alterar la calibracion. La consola esta bloqueada durante la impresion; el movimiento requiere ir al origen y los movimientos directos G0/G1 tienen verificacion de rango. ¿Continuar?",
+  "control.dump_help": "Ayuda para expulsar filamento",
+  "control.dump_hint": "La función puede expulsar un trozo roto por la boquilla caliente si aún llega a los engranajes del extrusor. No sirve si el trozo queda fuera de su alcance en el combinador o el tubo, si la boquilla está obstruida o si el calor sube por el extrusor.",
   "control.dump_start": "Expulsar filamento roto",
   "control.dump_confirm": "¿Empujar lentamente el filamento hasta que el sensor del cabezal quede libre? La impresora debe permanecer en reposo y caliente.",
   "control.dump_progress": "Se han empujado {mm} mm.",

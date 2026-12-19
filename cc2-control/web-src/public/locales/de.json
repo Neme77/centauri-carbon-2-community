@@ -260,6 +260,8 @@
   "console.unlock_expert_mode": "Expertenmodus entsperren",
   "console.unlocked": "Entsperrt",
   "console.warning_manual_g_code_can_move": "WARNUNG: Manueller G-Code kann Achsen bewegen, Komponenten heizen und die Kalibrierung verändern. Die Konsole ist während des Drucks gesperrt; Bewegungen erfordern Referenzierung, und direkte G0/G1-Bewegungen werden auf ihren Bereich geprüft. Fortfahren?",
+  "control.dump_help": "Hilfe zum Ausstoßen von Filament",
+  "control.dump_hint": "Die Funktion kann ein abgebrochenes Stück durch die heiße Düse drücken, wenn es noch bis zu den Extruderzahnrädern reicht. Sie hilft nicht bei einem unerreichbaren Stück im Verteiler oder Schlauch, einer verstopften Düse oder Heat Creep.",
   "control.dump_start": "Abgebrochenes Filament ausstoßen",
   "control.dump_confirm": "Filament langsam fördern, bis der Sensor im Druckkopf frei ist? Der Drucker muss im Leerlauf und heiß bleiben.",
   "control.dump_progress": "{mm} mm gefördert.",

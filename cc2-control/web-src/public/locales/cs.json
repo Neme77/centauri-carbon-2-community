@@ -260,6 +260,8 @@
   "console.unlock_expert_mode": "Odemknout expertní režim",
   "console.unlocked": "Odemčeno",
   "console.warning_manual_g_code_can_move": "UPOZORNĚNÍ: Ruční G-code může pohybovat osami, zahřívat součásti a měnit kalibraci. Konzole je při tisku blokována; pohyb vyžaduje referencování a rozsah příkazů G0/G1 je kontrolován. Pokračovat?",
+  "control.dump_help": "O odstranění ulomeného filamentu",
+  "control.dump_hint": "Funkce vytlačí ulomený kus horkou tryskou, pokud ještě dosahuje k podávacím kolečkům extrudéru. Nepomůže s kusem mimo jejich dosah ve slučovači nebo trubičce, s ucpanou tryskou ani s předčasným měknutím filamentu vlivem tepla.",
   "control.dump_start": "Vytlačit ulomený filament",
   "control.dump_confirm": "Pomalu vytlačit filament, dokud se snímač v hlavě neuvolní? Tiskárna musí zůstat v klidu a zahřátá.",
   "control.dump_progress": "Vytlačeno {mm} mm.",
