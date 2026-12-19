@@ -80,6 +80,29 @@ try {
     }
     console.log('PASS: persistent camera preserves normal card/frame dimensions on dashboard/job at four viewport widths')
   }
+  if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'extruder-layout') {
+    await page.goto(demo.url + '#control')
+    const card = page.locator('.cc2-extruder')
+    const actions = ['Extrude', 'Retract', 'Dump snapped filament'].map(name =>
+      card.getByRole('button', { name, exact: true })
+    )
+    const bounds = () => Promise.all(actions.map(button => button.boundingBox()))
+    await actions[2].waitFor()
+    const [wideExtrude, wideRetract, wideDump] = await bounds()
+    assert.equal(wideExtrude.y, wideRetract.y)
+    assert.equal(wideExtrude.y, wideDump.y)
+    await page.setViewportSize({ width: 380, height: 1000 })
+    await page.reload()
+    await actions[2].waitFor()
+    const [narrowExtrude, narrowRetract, narrowDump] = await bounds()
+    assert.equal(narrowExtrude.y, narrowRetract.y)
+    assert(narrowDump.y > narrowExtrude.y)
+    const narrowCard = await card.boundingBox()
+    for (const button of [narrowExtrude, narrowRetract, narrowDump])
+      assert(button.x >= narrowCard.x && button.x + button.width <= narrowCard.x + narrowCard.width)
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    console.log('PASS: Extruder actions share a wide row and wrap inside a narrow card')
+  }
   if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'extrusion') {
     const status = async (values) => {
       await page.evaluate(values => sessionStorage.setItem('cc2-control-test-state', JSON.stringify(values)), values)
