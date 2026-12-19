@@ -7,4 +7,13 @@ if [ -x "$ROOT/control" ] && "$ROOT/control" --managed;then
         *) exit 1;;
     esac
 fi
+# Only an early native wlan0 lease can race static Wi-Fi qualification.
+case "${1:-}" in
+    bound|renew)
+        if [ "${interface:-}" = wlan0 ] && [ -x "$ROOT/control" ] &&
+           "$ROOT/control" --native-wifi-lease;then
+            exit 0
+        fi
+        ;;
+esac
 exec /bin/sh "$ROOT/native-set_lan.sh" "$@"

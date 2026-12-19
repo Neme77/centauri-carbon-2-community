@@ -20,6 +20,7 @@ static int rr_api_metadata(void){
 }
 #include "connections/json.h"
 #ifdef CC2_PANEL_ABI2
+#include "../../experimental/canvas-rfid/lifecycle/migration_profile.h"
 #ifndef CC2_RFID_PANEL_ABI_SELF
 #include "panel_api_self.h"
 #define CC2_RFID_PANEL_ABI_SELF panel_api_self
@@ -79,7 +80,27 @@ static int rr_journal(int root,rfid_runtime *out){
         if(dash?c!='-':!((c>='0'&&c<='9')||(c>='a'&&c<='f')))return 0;
     }
     static const char hex[]="0123456789abcdef";
-    for(unsigned i=0;i<32;i++)if(out->profile[2*i]!=hex[bytes[84+i]>>4]||out->profile[2*i+1]!=hex[bytes[84+i]&15])return 0;
+    char origin[65];
+    for(unsigned i=0;i<32;i++){
+        origin[2*i]=hex[bytes[84+i]>>4];
+        origin[2*i+1]=hex[bytes[84+i]&15];
+    }
+    origin[64]=0;
+    if(strcmp(origin,out->profile)){
+#ifdef CC2_PANEL_ABI2
+        /* The host migration keeps the original transaction and plan. Borrow
+         * the directory descriptor without opening or creating a lock. Only
+         * the same committed proof accepted by the coordinator qualifies. */
+        struct cl_store view={.directory=root,.lock=-1};
+        struct cl_record record;
+        struct stat pending;
+        if(!fstatat(root,"lifecycle.next",&pending,AT_SYMLINK_NOFOLLOW)||errno!=ENOENT||
+           out->metadata_protocol!=2||!cl_decode(bytes,&record)||record.phase<CL_ACTIVE||
+           !cl_migrated_profile(&view,&record,out->profile))return 0;
+#else
+        return 0;
+#endif
+    }
     out->phase=bytes[16];out->generation=rr_u64(bytes+24);out->active=out->phase==5;
     int boot=open("/proc/sys/kernel/random/boot_id",O_RDONLY|O_CLOEXEC);
     char current[38]={0};
@@ -99,11 +120,8 @@ static int rr_self(void){
     }
     return rfid_runtime_self_sha[0]!=0;
 }
-static rfid_runtime rfid_runtime_get(int force){
-    struct timespec stamp;double now=0;
-    if(!clock_gettime(CLOCK_MONOTONIC,&stamp))now=stamp.tv_sec+stamp.tv_nsec/1e9;
-    if(!force&&now>=rfid_runtime_checked&&now-rfid_runtime_checked<1)return rfid_runtime_cache;
-    rfid_runtime out;memset(&out,0,sizeof(out));out.phase=-1;rfid_runtime_checked=now;
+static rfid_runtime rr_inspect(void){
+    rfid_runtime out;memset(&out,0,sizeof(out));out.phase=-1;
     int root=open(CC2_RFID_NATIVE_ROOT,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);struct stat st;
     if(root<0){out.mode=errno==ENOENT?0:-1;goto done;}
     out.mode=-1;
@@ -151,12 +169,24 @@ static rfid_runtime rfid_runtime_get(int force){
 close_root:
     close(root);
 done:
-    rfid_runtime_cache=out;return out;
+    return out;
 }
-static int rfid_runtime_allowed(int force){rfid_runtime mode=rfid_runtime_get(force);return mode.mode==0||(mode.mode==1&&mode.active);}
+static rfid_runtime rfid_runtime_get(int force){
+    struct timespec stamp;double now=0;
+    if(!clock_gettime(CLOCK_MONOTONIC,&stamp))now=stamp.tv_sec+stamp.tv_nsec/1e9;
+    if(!force&&now>=rfid_runtime_checked&&now-rfid_runtime_checked<1)return rfid_runtime_cache;
+    rfid_runtime out;memset(&out,0,sizeof(out));out.phase=-1;rfid_runtime_checked=now;
+    struct stat quarantined;
+    if(lstat("/tmp/cc2-r413-isolated",&quarantined)==0||errno!=ENOENT){
+        out.mode=-1;out.phase=-2;rfid_runtime_cache=out;return out;
+    }
+    rfid_runtime_cache=rr_inspect();return rfid_runtime_cache;
+}
+#include "rfid_channel.h"
+static int rfid_runtime_allowed(int force){rfid_runtime mode=rfid_runtime_get(force);return !r418_down(mode.phase)&&(mode.mode==0||(mode.mode==1&&mode.active));}
 static int rfid_runtime_helper(char *path,size_t size,char digest[65],int require_active){
     rfid_runtime mode=rfid_runtime_get(1);
-    if(mode.mode<0||(mode.mode==1&&require_active&&!mode.active))return 0;
+    if(r418_down(mode.phase)||mode.mode<0||(mode.mode==1&&require_active&&!mode.active))return 0;
     int n=snprintf(path,size,mode.mode==1?"%s/capture":"%s",mode.mode==1?CC2_BASE_API_ROOT:CC2_RFID_HELPER);
     if(n<1||(size_t)n>=size)return 0;
     const char *expected=mode.mode==1?mode.capture:CC2_RFID_HELPER_SHA;

@@ -19,7 +19,7 @@ static inline int cl_profile_native_checked(struct cl_store *store,const struct 
     static const char hex[]="0123456789abcdef";
     for(unsigned i=0;i<32;i++){expected[2*i]=hex[record->plan[i]>>4];expected[2*i+1]=hex[record->plan[i]&15];}
     expected[64]=0;
-    if(strcmp(digest,expected)) return 0;
+    if(strcmp(digest,expected)&&!cl_migrated_profile(store,record,digest)) return 0;
     data[size]=0;unsigned seen=0;char *line=(char*)data;
     while(*line) {
         char *end=strchr(line,'\n');if(!end) return 0;*end=0;

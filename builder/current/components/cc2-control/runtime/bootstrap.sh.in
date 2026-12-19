@@ -48,6 +48,60 @@ data_mount_state(){
  B awk -v d="$DATA" '$2==d {n++;if($3!="ext4" || $4!~/^rw(,|$)/)bad=1} index($2,d"/")==1 {bad=1} END{if(n==0)exit 1;exit (n!=1||bad)?2:0}' "$ROOT/proc/mounts"
 }
 wait_tick(){ B sleep 1; }
+# CC2_MCU_WINDOW_BEGIN
+# A previous 4.5 installation can need a large panel refresh on the same
+# boot as an active host migration. Only defer the refresh. Never gate or
+# restart the native controller, and never treat open fds as printer health.
+native_mcu_fds(){
+ local p ex
+ p=$1
+ ex=$(B readlink "$ROOT/proc/$p/exe" 2>/dev/null) || return 1
+ [ "$ex" = /opt/usr/cc2-reactor-runtime-v2/elegoo_printer ] || return 1
+ B ls -ln "$ROOT/proc/$p/fd" 2>/dev/null | B awk '
+  NF>=3 && $(NF-1)=="->" {
+   if ($NF ~ /^\/dev\/rpmsg[0-9]+$/) channel=1
+   if ($NF=="/dev/ttyS3") head=1
+   if ($NF=="/dev/ttyS0") bed=1
+  }
+  END { exit !(channel && head && bed) }'
+}
+defer_active_refresh(){
+ local count previous pid start now rest
+ [ -d "$HANDOFF" ] && [ -f "$HANDOFF/done" ] &&
+ [ -f "$DATA/cc2-rfid/enabled" ] && [ -f "$DATA/cc2-rfid/lifecycle" ] || return 0
+ count=0
+ previous=''
+ IFS=' ' read -r start rest < "$ROOT/proc/uptime" || start=''
+ start=${start%%.*}
+ case "$start" in ''|*[!0-9]*) echo CC2_REFRESH_CLOCK_UNAVAILABLE;return 0;; esac
+ printf 'CC2_REFRESH_DEFERRED_BEGIN uptime=%s\n' "$start"
+ while [ "$count" -lt 90 ];do
+  IFS=' ' read -r now rest < "$ROOT/proc/uptime" || break
+  now=${now%%.*}
+  case "$now" in ''|*[!0-9]*) break;; esac
+  [ "$now" -ge "$start" ] && [ "$((now-start))" -lt 90 ] || break
+  pid=$(B pidof elegoo_printer 2>/dev/null) || pid=''
+  case "$pid" in
+   ''|0|*[!0-9]*) previous='';;
+   *)
+    if native_mcu_fds "$pid";then
+     if [ "$previous" = "$pid" ];then
+      printf 'CC2_REFRESH_MCU_FDS_OBSERVED uptime=%s\n' "$now"
+      return 0
+     fi
+     previous=$pid
+    else
+     previous=''
+    fi;;
+  esac
+  wait_tick || break
+  count=$((count+1))
+ done
+ # Keep the diagnostic panel accessible even if the vendor never connects.
+ echo CC2_REFRESH_MCU_FDS_UNCONFIRMED_CONTINUE_PANEL_ONLY
+ return 0
+}
+# CC2_MCU_WINDOW_END
 [ "$(B id -u)" = 0 ] || fail root
 waited=0
 while :;do
@@ -62,7 +116,134 @@ while :;do
  waited=$((waited+1))
 done
 printf 'CC2_BOOTSTRAP_DATA_READY waited=%s\n' "$waited"
+# Automatic host-only bridge for a supported active 4.4.4 installation.
+# The authenticated new root owns the target. An old pending record is never reset.
+HANDOFF="$DATA/.cc2-rfid-handoff45"
+allow_native(){
+ native_token="$ROOT/tmp/cc2-r4-native-ready"
+ if exists "$native_token";then
+  [ -d "$native_token" ] && [ ! -L "$native_token" ] || fail native_token
+ else
+  B mkdir -m 700 "$native_token" || fail native_token
+ fi
+}
+# A disabled .13 installation can retain its original enabled template.
+# With enabled present, the signed inactive reader only admits CL_DISABLED
+# with a canonical journal and verified .44 backup. Also bind its plan to
+# the exact source profile. Never use this path to finish a pending restore.
+restored_444(){
+ local d reader partial plan
+ d="$DATA/cc2-rfid"
+ reader="$SOURCE/rfid-base-admission"
+ ! exists "$READY" && ! exists "$HANDOFF" &&
+ ! exists "$DATA/.cc2-rfid-auto45" && ! exists "$DATA/.cc2-rfid-stage45" &&
+ ! exists "$DATA/.cc2-rfid-before45" && ! exists "$d/base45-migration" || return 1
+ for partial in "$DATA"/.cc2-rfid-building45-*;do
+  if exists "$partial";then return 1;fi
+ done
+ private "$d/enabled" && [ "$(hash "$d/enabled")" = '994bd35c57c8ed9f10ca1e2f847c47315846e9b644562e1ad36d2336076556c8' ] &&
+ private "$d/recovery-profile" && [ "$(hash "$d/recovery-profile")" = '32354677decfa0bf435e1d3c5d4b1d514d793e387a277cb3b3fe0449b1e2bbdf' ] &&
+ private "$d/lifecycle" && safe "$reader" && [ -f "$reader" ] &&
+ [ "$(hash "$reader")" = '32cf8c3ba4f879c0797b55b58b241122c18371c8eb63730dc3ddea0cf03c240a' ] || return 1
+ admit_rfid >/dev/null 2>&1 || return 1
+ # The validated LC1 record stores the raw 32-byte plan digest at offset 84.
+ plan=$(B dd if="$d/lifecycle" bs=1 skip=84 count=32 2>/dev/null | B sha256sum | B awk '{print $1}')
+ [ "$plan" = '27e9b3d16bc73d729b8f9333cc6c266e823de8daa015eb187085a0938bd21c65' ]
+}
+restored_journal=''
+isolate(){
+ echo "CC2_R413_RFID_ISOLATED $1" >&2
+ held="$ROOT/tmp/cc2-r413-isolated"
+ if ! exists "$held";then
+  B mkdir -m 700 "$held" || exists "$held" || echo CC2_HOLD_STORAGE_UNAVAILABLE >&2 || :
+ fi
+ isolated=1
+}
+isolated=0
+r413_migrate(){
+if ! exists "$HANDOFF";then
+ if exists "$DATA/cc2-rfid" &&
+    { exists "$DATA/cc2-rfid/enabled" || exists "$DATA/.cc2-rfid-auto45"; } &&
+    { ! private "$DATA/cc2-rfid/recovery-profile" ||
+      [ "$(hash "$DATA/cc2-rfid/recovery-profile")" != '@RFID_PROFILE_SHA@' ]; };then
+   AUTO="$ROOT/rom/opt/inst/cc2-rfid-base-migration/auto444"
+   [ -f "$AUTO" ] && [ ! -L "$AUTO" ] && [ "$(hash "$AUTO")" = '@AUTO444_SHA@' ] || fail rfid_auto_worker
+   "$AUTO" --from444 || fail rfid_auto_preserve_original
+   exists "$HANDOFF" || fail missing_automatic_handoff
+ elif exists "$DATA/.cc2-rfid-stage45" || exists "$DATA/.cc2-rfid-auto45" || exists "$DATA/.cc2-rfid-before45";then
+  fail orphan_rfid_migration
+ fi
+fi
+if exists "$HANDOFF";then
+ safe "$HANDOFF" && [ -d "$HANDOFF" ] || fail rfid_handoff_directory
+ if exists "$HANDOFF/done";then
+  private "$HANDOFF/done" && [ "$(B cat "$HANDOFF/done")" = '@RFID_PROFILE_SHA@' ] || fail rfid_handoff_receipt
+  private "$DATA/cc2-rfid/recovery-profile" &&
+   [ "$(hash "$DATA/cc2-rfid/recovery-profile")" = '@RFID_PROFILE_SHA@' ] || fail rfid_handoff_profile
+ else
+  MIGRATOR="$ROOT/rom/opt/inst/cc2-rfid-base-migration/migrate"
+  [ -f "$MIGRATOR" ] && [ ! -L "$MIGRATOR" ] &&
+   [ "$(hash "$MIGRATOR")" = '@MIGRATION_SHA@' ] || fail rfid_migrator
+  "$MIGRATOR" --commit || fail rfid_handoff_commit
+ fi
+fi
+}
+r413_prepare(){
+ r="$DATA/cc2-rfid"
+ if exists "$r" && { ! safe "$r" || [ ! -d "$r" ]; };then isolate unsafe_directory;return 0;fi
+ # Never hash a named pipe, foreign link or oversized historical profile.
+ if exists "$r/recovery-profile";then
+    private "$r/recovery-profile" || { isolate unsafe_profile;return 0; }
+    set -- $(B ls -ldn "$r/recovery-profile")
+    [ "$#" -ge 5 ] && [ "$5" -le 8192 ] || { isolate oversized_profile;return 0; }
+ fi
+ if exists "$r/lifecycle.next" || exists "$r/activation-request";then isolate unfinished;return 0;fi
+ if restored_444;then
+    restored_journal=$(hash "$r/lifecycle")
+    [ -n "$restored_journal" ] || isolate missing_receipt
+    return 0
+ fi
+ set +e
+ (set -e; r413_migrate)
+ code=$?
+ set -e
+ if [ "$code" != 0 ];then isolate historical_state;return 0;fi
+ if exists "$r";then
+    if private "$r/recovery-profile" && [ "$(hash "$r/recovery-profile")" = '@RFID_PROFILE_SHA@' ];then
+        "$ROOT/rom/opt/inst/cc2-rfid-base-migration/align-guard" || isolate guard_unavailable
+    elif exists "$READY" || ! admit_rfid;then
+        isolate unknown_origin
+    fi
+ fi
+}
+# The native and panel handoff does not depend on a successful optional
+# migration. Keep the trap in the parent and contain shell errors (including
+# set -u) inside the RFID-only transaction. Retain every untrusted input.
+trap 'allow_native' EXIT
+prepare_optional_rfid(){
+ local answer code
+ set +e
+ answer=$(
+   set -e
+   r413_prepare >&2
+   if [ "$isolated" = 1 ];then printf review
+   elif [ -n "$restored_journal" ];then printf '%s' "$restored_journal"
+   else printf ready;fi
+ )
+ code=$?
+ set -e
+ if [ "$code" != 0 ];then isolate prepare_failed;return 0;fi
+ case "$answer" in
+  ready) ;;
+  review) isolate prepare_review;;
+  ''|*[!0-9a-f]*) isolate invalid_prepare_result;;
+  *) if [ "${#answer}" = 64 ];then restored_journal=$answer;else isolate invalid_receipt;fi;;
+ esac
+}
+prepare_optional_rfid
 if exists "$READY";then
+ if [ -n "$restored_journal" ];then isolate old_restored;fi
+ allow_native
  private "$READY" && [ "$(B cat "$READY")" = CC2_FIRMWARE_45_INITIALIZED ] || fail ready_receipt
  panel_source="$DATA/.cc2-fw45-panel-source"
  if exists "$panel_source";then
@@ -72,6 +253,7 @@ if exists "$READY";then
    exit 0
   fi
  fi
+ defer_active_refresh
  [ "$(hash "$SOURCE/source.sha256")" = '@SOURCE_SHA@' ] || fail source_manifest
  (cd "$SOURCE" && B sha256sum -c source.sha256 >/dev/null) || fail source_bytes
  B sh "$SOURCE/refresh-panel.sh" "$ROOT" '@SOURCE_SHA@' '@SOURCE_ID@' || fail panel_refresh
@@ -83,7 +265,7 @@ safe "$SOURCE" && [ -d "$SOURCE" ] || fail immutable_source
 (cd "$SOURCE" && B sha256sum -c source.sha256 >/dev/null) || fail source_bytes
 LOCK="$ROOT/tmp/cc2-firmware-bootstrap.lock"
 B mkdir -m 700 "$LOCK" || fail bootstrap_already_running
-trap 'B rmdir "$LOCK"' EXIT
+trap 'B rmdir "$LOCK";allow_native' EXIT
 trap 'exit 125' HUP INT TERM
 # A first publication into four absent destinations cannot replace software
 # loaded by a running native process. Existing groups retain the cold gate;
@@ -127,28 +309,40 @@ if ! exists "$STAGE/extracted";then
 else
  private "$STAGE/extracted" && [ "$(B cat "$STAGE/extracted")" = EXTRACTED ] || fail extraction_receipt
 fi
-# Admit the RFID state before moving any software group. Current-profile
+# Only verified groups may be replaced. Retain any uncertain directory in place.
+# Current-profile
 # components stay intact. Old inactive components are archived with their
 # original journal; active or interrupted Canvas operations require recovery.
+if [ -n "$restored_journal" ];then
+ restored_444 && [ "$(hash "$DATA/cc2-rfid/lifecycle")" = "$restored_journal" ] &&
+ exists "$STAGE/code/cc2-rfid" || { isolate restored_state_changed;restored_journal=''; }
+fi
 keep_rfid=0
-if exists "$DATA/cc2-rfid";then
+if [ "$isolated" = 1 ];then
+ keep_rfid=1
+elif exists "$DATA/cc2-rfid";then
  if private "$DATA/cc2-rfid/recovery-profile" &&
     [ "$(hash "$DATA/cc2-rfid/recovery-profile")" = '@RFID_PROFILE_SHA@' ];then
   keep_rfid=1
  elif exists "$STAGE/code/cc2-rfid";then
-  admit_rfid || fail rfid_base_update_requires_verified_stock
+  admit_rfid || { isolate changed_state;keep_rfid=1; }
  fi
 fi
 # Match the qualified service-directory boundary once during publication.
 # This changes only the mount-root mode, never any contained user file.
 B chmod 755 "$DATA"
-for group in $GROUPS;do
- [ "$group" != cc2-rfid ] || [ "$keep_rfid" = 0 ] || continue
+publish_verified_group(){
+ local group
+ group=$1
  if exists "$STAGE/code/$group";then
   if exists "$DATA/$group";then
    ! exists "$STAGE/previous/$group" || fail ambiguous_previous_group
    safe "$DATA/$group" && [ -d "$DATA/$group" ] || fail component_directory
    ct_no_users || fail component_became_active
+   if [ "$group" = cc2-rfid ] && [ -n "$restored_journal" ];then
+    restored_444 && [ "$(hash "$DATA/cc2-rfid/lifecycle")" = "$restored_journal" ] ||
+     { isolate restored_state_changed;return 0; }
+   fi
    B mv "$DATA/$group" "$STAGE/previous/$group" || fail retain_previous_group
    B sync
   fi
@@ -159,6 +353,25 @@ for group in $GROUPS;do
   publication_point "$group"
  fi
  verify_group "$DATA" "$group" || fail published_group
+ if [ "$group" = cc2-rfid ] && [ -n "$restored_journal" ];then
+  [ "$(hash "$STAGE/previous/cc2-rfid/lifecycle")" = "$restored_journal" ] || { isolate restored_archive;return 0; }
+  restored_journal=''
+  echo CC2_RFID_RESTORED_444_ARCHIVED_UNCHANGED
+ fi
+}
+for group in $GROUPS;do
+ if [ "$group" = cc2-rfid ];then
+  [ "$keep_rfid" = 0 ] || continue
+  # The three required groups are already checked at this point. A failed
+  # optional publication keeps its private stage and is never retried here.
+  set +e
+  ( set -e; publish_verified_group "$group" )
+  optional_code=$?
+  set -e
+  if [ "$optional_code" != 0 ];then isolate optional_publication;fi
+ else
+  publish_verified_group "$group"
+ fi
 done
 # Defaults are copied only if absent. Existing settings, spool data,
 # calibrations, credentials and backups are never compared or replaced.
@@ -168,19 +381,21 @@ if ! exists "$DATA/cc2-control/material-presets.json";then
  B cp "$ROOT/opt/inst/cc2-control/defaults/material-presets.json" "$DATA/cc2-control/material-presets.json"
  B chmod 644 "$DATA/cc2-control/material-presets.json"
 fi
-[ ! -L "$STAGE/ready.next" ] || fail ready_stage_link
+panel_source="$DATA/.cc2-fw45-panel-source"
+! exists "$panel_source" || private "$panel_source" || fail panel_source_receipt
+if exists "$STAGE/panel-source.next";then
+ private "$STAGE/panel-source.next" && [ "$(B cat "$STAGE/panel-source.next")" = '@SOURCE_SHA@' ] || fail panel_source_stage
+fi
+printf '%s\n' '@SOURCE_SHA@' > "$STAGE/panel-source.next"
+B chmod 600 "$STAGE/panel-source.next"
+B sync
+B mv "$STAGE/panel-source.next" "$panel_source" || fail panel_source_publication
+B sync
+! exists "$STAGE/ready.next" || private "$STAGE/ready.next" || fail ready_stage_link
 printf 'CC2_FIRMWARE_45_INITIALIZED\n' > "$STAGE/ready.next"
 B chmod 600 "$STAGE/ready.next"
 B sync
 ! exists "$READY" || fail ready_destination_present
 B mv "$STAGE/ready.next" "$READY" || fail ready_publication
-B sync
-panel_source="$DATA/.cc2-fw45-panel-source"
-! exists "$panel_source" || private "$panel_source" || fail panel_source_receipt
-! exists "$STAGE/panel-source.next" || fail panel_source_stage
-printf '%s\n' '@SOURCE_SHA@' > "$STAGE/panel-source.next"
-B chmod 600 "$STAGE/panel-source.next"
-B sync
-B mv "$STAGE/panel-source.next" "$panel_source" || fail panel_source_publication
 B sync
 echo CC2_FIRMWARE_BOOTSTRAP_COMPLETE_NO_CANVAS_ACTION_NO_REBOOT

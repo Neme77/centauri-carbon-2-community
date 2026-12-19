@@ -21,6 +21,10 @@ static int panel_binding_valid=1;
 static int fixture_panel_binding(const char *digest){return panel_binding_valid&&digest&&strlen(digest)==64;}
 #define CC2_RFID_PANEL_ABI_SELF fixture_panel_binding
 #endif
+#include <errno.h>
+#define CC2_RF_DOWN ""
+#define CC2_RF_UDS ""
+#define CC2_RFID_READY ""
 #include "../src/rfid_runtime.h"
 static void put(const char *name,const void *data,size_t size){
     char path[512];assert(snprintf(path,sizeof(path),"%s/%s",runtime_root,name)>0);

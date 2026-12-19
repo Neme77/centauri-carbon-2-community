@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Public entry point for offline assembly of the qualified Community 4.5 image."""
+"""Public entry point for offline assembly of the qualified Community image."""
 from pathlib import Path
 import sys
 

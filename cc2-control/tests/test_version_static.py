@@ -22,12 +22,23 @@ code = [*root.glob("src/*"), *root.glob("installer/*"), *root.glob("scripts/*"),
         *root.glob("firmware-integration/**/*.sh"),
         *repo.glob("builder/current/*.py"), *repo.glob("builder/current/*.ps1"), *repo.glob("builder/current/core/*.py"),
         *repo.glob("builder/current/components/cc2-control/runtime/*")]
-# Documentation may describe release compatibility; executable sources keep central versions.
-code = [p for p in code if p.suffix.lower() != '.md']
-copies = [str(p.relative_to(repo)) for p in code if p.is_file() and version in p.read_text(encoding="utf-8", errors="ignore")]
+# Documentation and full-line comments in the pinned shell templates describe
+# compatibility. Keep checking every command, including shell assignments.
+runtime = repo / "builder/current/components/cc2-control/runtime"
+
+
+def executable_text(path):
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    if path.parent == runtime and path.name.endswith((".sh", ".sh.in", ".init", ".init.in")):
+        return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    return text
+
+
+sources = {p.relative_to(repo): executable_text(p) for p in code if p.is_file() and p.suffix.lower() != ".md"}
+copies = [str(name) for name, text in sources.items() if version in text]
 assert not copies, f"version {version} is written outside VERSION in: {copies}"
 # A release written as 4.2 or v4.2, but not as part of 1.4.2 or 4.2.1.
 fw = re.compile(rf"(?<![\d.])v?{re.escape(firmware)}(?![\d.])", re.I)
-copies = [str(p.relative_to(repo)) for p in code if p.is_file() and fw.search(p.read_text(encoding="utf-8", errors="ignore"))]
+copies = [str(name) for name, text in sources.items() if fw.search(text)]
 assert not copies, f"firmware release {firmware} is written outside FIRMWARE_VERSION in: {copies}"
 print(f"PASS: version {version} and firmware release {firmware} are each defined once")

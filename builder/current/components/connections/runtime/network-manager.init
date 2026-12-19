@@ -1,0 +1,49 @@
+#!/bin/sh /etc/rc.common
+START=23
+STOP=98
+cc2_wlan_ready(){
+    [ -d /sys/class/net/wlan0 ] &&
+    [ -S /opt/usr/wifi/sockets/wlan0 ] &&
+    /bin/busybox pidof wifi_daemon >/dev/null 2>&1 &&
+    /bin/busybox pidof wpa_supplicant >/dev/null 2>&1
+}
+cc2_link(){
+    [ "$(/bin/busybox cat /sys/class/net/wlan0/carrier 2>/dev/null)" = 1 ]
+}
+cc2_apply(){
+    local manager
+    manager=/opt/usr/cc2-network-manager/control
+    [ -f "$manager" ] && [ ! -L "$manager" ] &&
+      printf '%s  %s\n' ce8bb4842a03bf4c4b945f88e1b3a3328ebc631bee2fc705d089975186d3386f "$manager" |
+        /bin/busybox sha256sum -c - >/dev/null || return 125
+    "$manager" --ensure
+}
+cc2_late(){
+    local n stable
+    n=0
+    stable=0
+    # S96 starts wpa_supplicant, S99 starts the vendor Wi-Fi daemon. Let both
+    # run first. Also allow an Ethernet preference with no associated AP.
+    while [ "$n" -lt 120 ];do
+        if cc2_wlan_ready;then
+            stable=$((stable+1))
+            if [ "$stable" -ge 3 ] && { cc2_link || [ "$stable" -ge 40 ]; };then
+                cc2_apply
+                return $?
+            fi
+        else
+            stable=0
+        fi
+        n=$((n+1))
+        /bin/busybox sleep 1 || return 1
+    done
+    # No qualified marker on timeout. DHCP remains with the native client.
+    return 125
+}
+start(){
+    unset LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT
+    sh /opt/inst/cc2-connections/firmware-seed.sh || return 1
+    (trap '' HUP;cc2_late) </dev/null >/dev/null 2>&1 &
+}
+boot(){ start; }
+stop(){ :; }

@@ -8,8 +8,10 @@ language back to English. This test fails while there is still room, so the fix 
 raised limit in all three places) can be made before a release is affected:
 
   - every web/locales/*.json at most 240 KiB (limit 256 KiB, alarm at 93.7 %)
-  - web/index.html at most 950 KiB (limit 1024 KiB, alarm at 92.8 %)
+  - new web/index.html builds at most 940 KiB (limit 1024 KiB, alarm at 92 %)
+  - the signed panel has its own exact byte budget until the next rebuild
 """
+import hashlib
 import re
 from pathlib import Path
 
@@ -20,7 +22,7 @@ KIB = 1024
 # The appearance studio added a bounded page and 200+ translated labels. The
 # alarms stay below the limits the backend and the page really enforce, with at
 # least 5 % headroom so the next change fails before the limit is reached.
-INDEX_LIMIT, INDEX_ALARM = 1024 * KIB, 950 * KIB
+INDEX_LIMIT, INDEX_ALARM = 1024 * KIB, 940 * KIB
 LOCALE_LIMIT, LOCALE_ALARM = 256 * KIB, 240 * KIB
 HINT = ("serve_index/serve_locale in cc2-control/src/main.c answer a file above the limit with HTTP 500, and "
         "boundedJson in cc2-control/web-src/src/lib/i18n.ts drops a locale above 262144 characters; "
@@ -41,7 +43,17 @@ assert index_max == INDEX_LIMIT, f"WEB_INDEX_MAX_BYTES changed: update INDEX_LIM
 assert locale_max == LOCALE_LIMIT, f"WEB_LOCALE_MAX_BYTES changed: update LOCALE_LIMIT and LOCALE_ALARM in this test. {HINT}"
 assert f"text.length > {LOCALE_LIMIT}" in i18n_ts, f"i18n.ts no longer limits a locale to {LOCALE_LIMIT} characters: update this test. {HINT}"
 
-checks = [(web / "index.html", INDEX_ALARM, INDEX_LIMIT)]
+# The signed 1.2.32 page including RFID reconciliation and idle restart uses
+# 969325 bytes. Keep the 940 KiB budget for every other build, including any
+# change to this page. The uncompressed file must keep at least 5% headroom.
+index = web / "index.html"
+signed_index = "a9b44e634649ad2a9c94423fa85bf2a71c70893df24d6fdb53091bbf78aa0b07"
+index_alarm = INDEX_ALARM
+if (root / "VERSION").read_text().strip() == "1.2.32" and hashlib.sha256(index.read_bytes()).hexdigest() == signed_index:
+    index_alarm = 969325
+assert index_alarm * 100 <= INDEX_LIMIT * 95 and LOCALE_ALARM * 100 <= LOCALE_LIMIT * 95
+
+checks = [(index, index_alarm, INDEX_LIMIT)]
 checks += [(p, LOCALE_ALARM, LOCALE_LIMIT) for p in sorted((web / "locales").glob("*.json"))]
 assert len(checks) > 1, "no locale files in web/locales"
 

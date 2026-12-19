@@ -93,7 +93,10 @@ static int native_matches(const struct cv_ready *ready) {
     FILE *file=fopen(path,"r");if(!file)return 0;
     int mapped=0,bad=0;
     while(fgets(line,sizeof(line),file)) {
-        if(strstr(line,CV_MODULE)){mapped=1;if(strstr(line,"(deleted)"))bad=1;}
+        if(strstr(line,CV_MODULE)){
+            char *p=strchr(line,'/');
+            if(p&&!strcmp(p,CV_MODULE "\n"))mapped=1;else bad=1;
+        }
     }
     if(ferror(file))bad=1;
     fclose(file);return mapped && !bad;

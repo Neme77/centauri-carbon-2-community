@@ -5,11 +5,18 @@ and SSH on the exact vendor **02.02.00.03** base. It is an offline image builder
 it does not connect to a printer, install firmware or reboot anything.
 The legacy builder and its qualified defaults are unchanged.
 
+## Hardware scope
+
+This release candidate targets the classic CC2 on the 02.02.00.03 recipe.
+CC2L, ST7102 and packages requiring a different model identifier are outside
+the qualification. A Combo sales label or a display part number alone does
+not establish compatibility. Never rename a package to change its target.
+
 ## Explicit external inputs
 
 The repository supplies the assembly code, runtime templates and the complete
 relative input inventory in `builder/current/profiles/stock2203.json`.
-Supply a directory whose files match that inventory. Its 783 regular files are
+Supply a directory whose files match that inventory. Its 806 regular files are
 grouped as follows; the profile lists every individual filename and SHA-256:
 
 | Directory | Required content |
@@ -21,9 +28,13 @@ grouped as follows; the profile lists every individual filename and SHA-256:
 | `images/` | The qualified display resources at their image-relative paths. |
 | `ssh/` | Qualified OpenSSH program, init script and configuration. |
 | `panel/` | Managed supervisor, signed application slot, API/RFID helpers, admission readers and defaults. |
+| `handoff45/` | Native OTA coordinator, loader and service entry. |
+| `r413/` | Host guard installer, passive filter, marker template, two boot scripts, the manual Canvas worker and its original .44 input. |
+| `r418/` | The active host decoder for the classic board. It runs from ROM. |
+| `migration45/` | RFID migration worker, lifecycle components, pinned recovery profile, launch hook and API metadata. |
+| `r4/` | Automatic migration helper and display-aware printer boot script. |
 
-These are **prepared component inputs**, not source files to compile during
-assembly. Component compilation/qualification is a separate step. The accepted
+The builder uses **prepared component inputs**. Component compilation/qualification is a separate step. The accepted
 components can be reused without running their previous matrices. Missing,
 changed, extra or linked input files are rejected. The signed slot must contain
 the exact profiled application files and the 4.5 native bindings.
@@ -38,6 +49,106 @@ The already qualified panel slot is reused with its existing Ed25519 signature;
 no panel private key is needed to assemble this image. Both the original and
 Community outer signing modes require an explicit matching RSA key.
 
+## Exact source bytes for preparing components
+
+The repository retains CRLF in twelve existing C files and headers. The qualified
+component build used LF copies of those files. In a separate staging area for
+component compilation, overlay the following export onto a copy of the
+checkout, preserving its relative paths.
+
+~~~sh
+python3 builder/current/qualified_sources.py --manual-canvas /tmp/cc2-45-lf
+~~~
+
+Choose a new directory outside the checkout. The exporter checks the twelve
+SHA-256 digests before writing. It leaves the canonical Control archive and
+the checkout unchanged. Use these bytes for the embedded Connections source
+copies too. Other files stay byte-exact. The assembly step still requires
+all prepared inputs to match the original signed profile.
+
+## Mapping the repository to the signed profile
+
+- `cc2-control/VERSION` and `FIRMWARE_VERSION` identify the app and firmware
+  family. The complete managed ARM build also needs the repository's
+  `experimental/canvas-rfid` headers. Build from the repository root with
+  the qualified toolchain and the flags below when preparing that component.
+  The standalone panel snapshot is useful for source review. It does not
+  contain the external RFID headers or a signed application slot.
+- `experimental/network-connections/` contains the manager and the Wi-Fi
+  lease hook template. The installed hook delegates to the immutable
+  `/opt/inst/cc2-connections/native-set_lan.sh`. Its two installed copies
+  have the same digest. The template retains the standalone delegate.
+- `builder/current/components/connections/runtime/` carries the firmware
+  launch and profile scripts. `components/printer/runtime/migrating-printer.init`
+  matches `r4/printer.init`. The other printer runtime sources match
+  `handoff45/launch.sh` and `migration45/launch.sh`. Keep vendor executables
+  and the vendor-derived service input in the private bundle.
+- `experimental/canvas-rfid/lifecycle/auto444.c` and `base_migration.c` use
+  `builder/current/components/printer/include/base45_target.h`. The target
+  pins bind the native executable, transfer worker, guard and recovery profile.
+  Use the include directories `experimental/canvas-rfid/host`,
+  `experimental/canvas-rfid/lifecycle` and `builder/current/components/printer/include`.
+- In the private run_printer.sh input, replace the single reactor launcher
+  path with /rom/opt/inst/cc2-rfid-base-migration/reactor413.sh. Use the
+  exact reactor413.sh and extensions413.sh from components/printer/runtime.
+  The r413 directory name is retained for compatibility. Its contents are
+  bound to this profile, including the updated selector and filter.
+- Build align-guard from experimental/canvas-rfid/host/install_guard.c.
+  Build isolate.so from passive416.c and rfid_guard.c in that directory
+  with native2203_compat.h pre-included, CC2_NATIVE_STOCK13 and the
+  qualified 2203 addresses. Keep the legacy payload library intact for
+  journal and profile validation.
+- For the active decoder use `host/native_module418.c` and `host/rfid_guard.c`
+  from `experimental/canvas-rfid`. Build a shared ARM library with the same
+  2203 pre-include and stock compatibility definitions, RF_REQUIRED_NATIVE=1
+  and RF_COMPONENT set to the string "/opt/usr/cc2-rfid". Install the pinned
+  output as `r418/libcc2-rfid-418.so` in the input bundle. The target path
+  is `/rom/opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so` at runtime.
+  Use this path for CT_MODULE and CV_MODULE, and its SHA-256 for
+  SC_STRICT_SHA, CT_MODULE_SHA and CV_MODULE_SHA. The Ethernet qualifier
+  in `components/connections/runtime/activate.sh` checks this mapping.
+  Keep the original generic launcher in the embedded sources.
+- After the decoder guards are installed, an optional channel failure
+  cancels capture without exiting the controller. Check
+  `rfid_channel_fault` on `/api/rfid/lifecycle` before considering any
+  Canvas action. A channel fault blocks reconciliation. It does not
+  establish what firmware is on the physical Canvas.
+- For this target use the --manual-canvas LF export in the staged source tree
+  for coordinator.c. It binds the strict check in stage_worker.c to the
+  ROM decoder and pins the digest check and both exec arguments in
+  normal_flow.h to the ROM manual-worker. Set SC_TRANSFER_SHA to that
+  worker's hash and SC_RUN_SHA to the selected run_printer.sh hash. Use
+  /rom/opt/inst/cc2-rfid-base-migration/stock44.bin for SC_ORIGINAL and
+  CV_ORIGINAL. The manual worker uses canvas_worker.c with CV_COORDINATED
+  and CV_NATIVE_RESTORE_GUARD. The archive retains the legacy source path
+  for other profiles. Assembly uses the supplied pinned binaries.
+- Follow `panel.api` in the profile. It selects the complete `migration45/api/`
+  set. The earlier `panel/api/` files are still in the input inventory.
+  Substituting either older program breaks the runtime binding.
+  For the coordinator, the three compiler definitions `SC_MANAGER_SHA_444`,
+  `SC_MANAGER_SHA_07` and `SC_MANAGER_SHA_HU` all use the SHA-256 string of
+  `panel.manager`, the installed CC2 Control supervisor. Reuse the qualified
+  native definitions and set `SC_PANEL_ABI2`, `SC_IMMUTABLE_BOOT`,
+  `SC_STOCK_BOOTSTRAP` and `SC_NATIVE_RESTORE_GUARD` to `1`. Build capture
+  after the coordinator using the new coordinator digest as `CT_GUARD_SHA`.
+  Verify both digests against `app-integration.json`. The Wi-Fi manager and
+  the panel backend have their own distinct hashes.
+- The two native Home menu profiles live under `experimental/native-popups/`.
+  Only the Community pair ships in the complete firmware. See the
+  [panel installation boundaries](FIRMWARE_PANEL_INSTALL.md).
+
+```sh
+# CROSS must name the qualified ARM toolchain prefix, including its trailing dash.
+make -C cc2-control build/cc2-control CROSS="$CROSS" CC="${CROSS}gcc" \
+  EXTRA_CFLAGS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -DCC2_RFID_NATIVE_SCAN=1 -DCC2_PANEL_ABI2=1 -DCC2_STATIC_WIFI_EVENTS=1 -Werror"
+```
+
+Compare the resulting executable with `panel/slot/cc2-control` in the
+profile. The signed slot binds the executable and web assets together.
+Changing any of those bytes requires a new signed slot and a new profile.
+The current assembly keeps the original signed build metadata intact.
+A later source export has its own commit and hash.
+
 ## Read-only composition check
 
 Run with Python 3.11 or newer, on Windows or Linux:
@@ -47,10 +158,15 @@ python3 builder/current/assemble.py --inputs /srv/cc2-inputs --verify-inputs
 ```
 
 This verifies the input closure, all pins, panel payload/binding closure, runtime
-templates and the complete output recipe. It regenerates the 28 bootstrap files
+templates and the complete output recipe. It also checks the network
+manager, native launchers, RFID recovery profile and API bindings. It regenerates the 28 bootstrap files
 in memory and compares their exact bytes and modes with the qualified candidate.
-The recipe accounts for all 807 changed inventory entries, including directories
-and boot links. It writes no files and needs no private key. This mode does not
+The recipe accounts for all 829 changed inventory entries, including directories
+and boot links. The image audit also requires exactly one removal. Before
+removing the Canvas OTA image in the private extraction, assembly checks
+both original .44 copies against the same size and digest and rejects
+additional Canvas payloads. The recovery copy stays in ROM. Input
+verification writes no files and needs no private key. This mode does not
 claim to have built an image or verified a fresh package signature.
 
 ## Assemble and verify a new signed package
@@ -78,8 +194,9 @@ The builder authenticates the retained signed panel, extracts the pinned vendor
 RootFS, places only the enumerated components, sets the qualified directory/file
 modes and boot links, and audits the result against the complete accepted delta.
 It checks the console device, mount point, service entries, SSH dependencies and
-retained Canvas payload before packaging. The original bootloader, kernel and
-boot resources remain unchanged. No user-data reset or Canvas flash is added.
+retained Canvas payload before packaging. The official bootloader and kernel remain
+unchanged. The profile includes the qualified display and animation resources.
+It does not request a user-data reset or Canvas flash.
 
 The existing packager then compresses and re-extracts the whole RootFS, comparing
 every file byte, mode, link and device node. It rebuilds and re-extracts the SWU,
@@ -99,6 +216,7 @@ timestamps. IVs are not fixed or reused to force identical encrypted artifacts.
 ## Validation scope
 
 The previous native, display, startup, RFID, panel and signing qualifications are
-reused. The new tests cover only input relocation/boundaries, output composition,
-slot closure, CLI selection and the audited handoff to the packager. They do not
+reused. The assembly checks include the public launcher mirrors, the compiled
+migration targets, the display file pairs and the rendered lease hook.
+The offline recipe check uses the supplied component bytes. It does not
 simulate printer installation, power-loss recovery or a Canvas flash.

@@ -2,7 +2,7 @@
 import importlib.util
 from pathlib import Path
 import struct
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import unittest
 
 BASE = Path(__file__).resolve().parents[1]
@@ -55,8 +55,12 @@ class FirmwareUpdater(unittest.TestCase):
             p.validate_arm_elf(path, require_version=False)
 
     def test_release_number_does_not_change_compatibility_family(self):
-        self.assertEqual(b.firmware_release_version(), '4.4.3')
-        self.assertEqual(b.firmware_version(), '4.4')
+        # Keep the qualified legacy combination, then reject the real mixed checkout.
+        with patch.object(b, 'firmware_version', return_value='4.4'):
+            self.assertEqual(b.firmware_release_version(), '4.4.3')
+        self.assertEqual(b.firmware_version(), '4.5')
+        with self.assertRaisesRegex(RuntimeError, 'qualified compatibility family'):
+            b.firmware_release_version()
 
 if __name__ == '__main__':
     unittest.main()

@@ -100,9 +100,12 @@ def compose(read, profile):
     manifest = ''.join(sha(out[name][0]) + '  ' + name.removeprefix(source) + '\n' for name in names)
     put(source + 'source.sha256', manifest)
     source_sha = sha(manifest.encode())
+    migration_sha = sha(read(profile['migration']['worker']))
     script = template.decode().replace('@SOURCE_ID@', source_sha[:16]).replace(
         '@SOURCE_SHA@', source_sha).replace('@RFID_PROFILE_SHA@',
-                                          sha(read(config['rfid']['recovery-profile'])))
+                                          sha(read(config['rfid']['recovery-profile']))).replace('@MIGRATION_SHA@', migration_sha)
+    if '@AUTO444_SHA@' in script:
+        script = script.replace('@AUTO444_SHA@', sha(read(profile['migration']['automatic_worker'])))
     put(source + 'bootstrap.sh', script, 0o700)
     init = (RUNTIME / 'firmware-bootstrap.init.in').read_text().replace(
         '@SCRIPT@', sha(out[source + 'bootstrap.sh'][0]))
