@@ -42,6 +42,7 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
+- Keep the native printer controller running when the optional RFID scan channel fails to start or publish results. Control reports a channel fault and disables capture without rewriting the Canvas journal or flashing the module.
 - A restored Canvas journal could retain an activation marker that interfered with native startup. Recognize the verified disabled state and use a separate passive filter for uncertain RFID data. Keep the original .44 for manual recovery and outside automatic OTA discovery. **Neme77** with Codex, with reports in #491 (#514).
 
 - Give print preparation priority over optional G-code scans and load embedded thumbnails on demand. Interrupted reads leave no partial cache entries. Implemented by **Neme77** with Codex (#514).

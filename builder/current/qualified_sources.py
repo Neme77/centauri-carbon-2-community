@@ -42,10 +42,23 @@ def manual_canvas_flow():
     return result
 
 
+def manual_canvas_stage():
+    """Select the immutable active decoder only for the classic 02.02.00.03 recipe."""
+    data = source_bytes('experimental/canvas-rfid/lifecycle/stage_worker.c')
+    old = b'strict?SC_BASE "/libcc2-rfid.so"'
+    if data.count(old) != 1:
+        raise ValueError('Missing strict scanner module binding')
+    result = data.replace(old, b'strict?SC_PREFIX "/rom/opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so"')
+    if hashlib.sha256(result).hexdigest() != 'f443de43c6b4cf8848a37ca3d0499e7ab33f2b3e78c2a8b2943113c544dbf7f6':
+        raise ValueError('Unexpected strict scanner module')
+    return result
+
+
 def export(directory, *, manual_canvas=False):
     sources = {name: source_bytes(name) for name in SHA256}
     if manual_canvas:
         sources['experimental/canvas-rfid/lifecycle/normal_flow.h'] = manual_canvas_flow()
+        sources['experimental/canvas-rfid/lifecycle/stage_worker.c'] = manual_canvas_stage()
     directory.mkdir(mode=0o700, exist_ok=False)
     for name, data in sources.items():
         dest = directory / name
@@ -58,7 +71,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path, help='new output directory outside the source tree')
     parser.add_argument('--manual-canvas', action='store_true',
-                        help='bind the coordinator to the verified manual ROM worker')
+                        help='bind the coordinator to the verified ROM worker and active module')
     args = parser.parse_args()
     if args.directory.resolve().is_relative_to(ROOT):
         parser.error('Choose an output directory outside the checkout')

@@ -16,7 +16,7 @@ static int rn_blocks(void){
     return rfid_native_job.child!=0;
 }
 static int rn_review(rfid_runtime m){
-    return rn_isolated()||m.mode<0||m.phase==-2||m.phase==3||m.phase==6;
+    return r418_down(m.phase)||rn_isolated()||m.mode<0||m.phase==-2||m.phase==3||m.phase==6;
 }
 static int rn_restore_available(console_state *console){
     pthread_mutex_lock(&console->lock);int busy=console->busy;pthread_mutex_unlock(&console->lock);
@@ -30,7 +30,7 @@ static int rn_strict_mapped(void){
     if(n<1||(size_t)n>=sizeof(path))return 0;
     FILE *file=fopen(path,"r");if(!file)return 0;
     char line[1024],expected[512];int found=0;
-    n=snprintf(expected,sizeof(expected),"%s/libcc2-rfid.so\n",CC2_RFID_NATIVE_ROOT);
+    n=snprintf(expected,sizeof(expected),"/rom/opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so\n");
     if(n<1||(size_t)n>=sizeof(expected)){fclose(file);return 0;}
     while(fgets(line,sizeof(line),file)){
         char *name=strchr(line,'/');
@@ -118,13 +118,16 @@ static void rfid_native_status_response(int fd){
     capable=1;
 #endif
     rfid_runtime mode=rfid_runtime_get(0);
-    char body[640];int n=snprintf(body,sizeof(body),
-        "{\"installed\":%s,\"metadata_valid\":%s,\"app_binding_sha256\":\"%s\",\"phase\":%d,\"generation\":%llu,\"busy\":%s,\"reboot_required\":%s,\"recovery_required\":%s,\"result\":%d,\"retry_required\":%s,\"activation_requested\":false,\"physical_flash_readback\":false,\"rfid_isolated\":%s,\"flash_on_boot\":false,\"reconcile_available\":%s,\"reconcile_pending\":%s}\n",
+    int channel_down=r418_down(mode.phase);
+    int review=channel_down||rn_review(mode);
+    if(channel_down)capable=0;
+    char body[768];int n=snprintf(body,sizeof(body),
+        "{\"installed\":%s,\"metadata_valid\":%s,\"app_binding_sha256\":\"%s\",\"phase\":%d,\"generation\":%llu,\"busy\":%s,\"reboot_required\":%s,\"recovery_required\":%s,\"result\":%d,\"retry_required\":%s,\"activation_requested\":false,\"physical_flash_readback\":false,\"rfid_isolated\":%s,\"flash_on_boot\":false,\"reconcile_available\":%s,\"reconcile_pending\":%s,\"rfid_channel_fault\":%s}\n",
         mode.mode?"true":"false",mode.mode==1?"true":"false",mode.app,mode.phase,(unsigned long long)mode.generation,
         rfid_native_job.child?"true":"false",rn_reboot(mode)?"true":"false",
-        rn_review(mode)?"true":"false",rfid_native_job.result,
-        rfid_native_job.failures>=3||rn_resume_required(mode)?"true":"false",rn_review(mode)?"true":"false",
-        capable&&rn_review(mode)?"true":"false",rcn_waiting&&rn_review(mode)?"true":"false");
+        review?"true":"false",rfid_native_job.result,
+        rfid_native_job.failures>=3||rn_resume_required(mode)?"true":"false",review?"true":"false",
+        capable&&review?"true":"false",!channel_down&&rcn_waiting&&review?"true":"false",channel_down?"true":"false");
     respond(fd,200,"OK","application/json; charset=utf-8",body,(size_t)n);
 }
 static void rfid_native_action_response(int fd,console_state *console,const char *body,size_t length){

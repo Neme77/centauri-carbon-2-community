@@ -182,10 +182,11 @@ static rfid_runtime rfid_runtime_get(int force){
     }
     rfid_runtime_cache=rr_inspect();return rfid_runtime_cache;
 }
-static int rfid_runtime_allowed(int force){rfid_runtime mode=rfid_runtime_get(force);return mode.mode==0||(mode.mode==1&&mode.active);}
+#include "rfid_channel.h"
+static int rfid_runtime_allowed(int force){rfid_runtime mode=rfid_runtime_get(force);return !r418_down(mode.phase)&&(mode.mode==0||(mode.mode==1&&mode.active));}
 static int rfid_runtime_helper(char *path,size_t size,char digest[65],int require_active){
     rfid_runtime mode=rfid_runtime_get(1);
-    if(mode.mode<0||(mode.mode==1&&require_active&&!mode.active))return 0;
+    if(r418_down(mode.phase)||mode.mode<0||(mode.mode==1&&require_active&&!mode.active))return 0;
     int n=snprintf(path,size,mode.mode==1?"%s/capture":"%s",mode.mode==1?CC2_BASE_API_ROOT:CC2_RFID_HELPER);
     if(n<1||(size_t)n>=size)return 0;
     const char *expected=mode.mode==1?mode.capture:CC2_RFID_HELPER_SHA;

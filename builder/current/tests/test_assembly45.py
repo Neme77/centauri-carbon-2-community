@@ -34,8 +34,8 @@ class Assembly45Tests(unittest.TestCase):
     def test_release_lock_and_runtime_templates_are_self_contained(self):
         release = json.loads(assembly.PROFILE.read_bytes())
         assembly.validate_profile(release)
-        self.assertEqual(len(release['inputs']), 805)
-        self.assertEqual(len(release['expected_delta']), 828)
+        self.assertEqual(len(release['inputs']), 806)
+        self.assertEqual(len(release['expected_delta']), 829)
         for name, expected in release['runtime_sources'].items():
             self.assertEqual(assembly.digest(BASE / name), expected, name)
         self.assertEqual(release['links']['etc/rc.d/S24cc2-exhaust-prepare'], '../init.d/cc2-exhaust-prepare')

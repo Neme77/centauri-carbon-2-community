@@ -19,6 +19,10 @@
 #define CL_MIGRATION_TARGET "rom-pin"
 static int fixture_api(const char *s){return s&&strlen(s)==64;}
 #define CC2_RFID_PANEL_ABI_SELF fixture_api
+#include <errno.h>
+#define CC2_RF_DOWN ""
+#define CC2_RF_UDS ""
+#define CC2_RFID_READY ""
 #include "../src/rfid_runtime.h"
 int main(void){
     if(geteuid()!=0 || access("fixture-only",F_OK))return 125;

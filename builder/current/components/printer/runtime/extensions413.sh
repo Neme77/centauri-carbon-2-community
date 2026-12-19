@@ -150,8 +150,10 @@ modules_ok(){
     done
 }
 if [ "$route" = active ];then
-    preloads=$baseline:/opt/usr/cc2-rfid/libcc2-rfid.so
-    modules_ok || route=review
+    if matches /rom/opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so 03abdd1f5757fe85d258a778a45d5683e70a50dbef90ccb7b6c302958589381e;then
+        preloads=$baseline:/rom/opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so
+        modules_ok || route=review
+    else route=review;fi
 fi
 if held;then route=review;fi
 case "$route" in

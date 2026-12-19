@@ -16,7 +16,7 @@ not establish compatibility. Never rename a package to change its target.
 
 The repository supplies the assembly code, runtime templates and the complete
 relative input inventory in `builder/current/profiles/stock2203.json`.
-Supply a directory whose files match that inventory. Its 805 regular files are
+Supply a directory whose files match that inventory. Its 806 regular files are
 grouped as follows; the profile lists every individual filename and SHA-256:
 
 | Directory | Required content |
@@ -30,6 +30,7 @@ grouped as follows; the profile lists every individual filename and SHA-256:
 | `panel/` | Managed supervisor, signed application slot, API/RFID helpers, admission readers and defaults. |
 | `handoff45/` | Native OTA coordinator, loader and service entry. |
 | `r413/` | Host guard installer, passive filter, marker template, two boot scripts, the manual Canvas worker and its original .44 input. |
+| `r418/` | The active host decoder for the classic board. It runs from ROM. |
 | `migration45/` | RFID migration worker, lifecycle components, pinned recovery profile, launch hook and API metadata. |
 | `r4/` | Automatic migration helper and display-aware printer boot script. |
 
@@ -95,9 +96,26 @@ all prepared inputs to match the original signed profile.
 - Build align-guard from experimental/canvas-rfid/host/install_guard.c.
   Build isolate.so from passive416.c and rfid_guard.c in that directory
   with native2203_compat.h pre-included, CC2_NATIVE_STOCK13 and the
-  qualified 2203 addresses. Keep the existing active module separate.
+  qualified 2203 addresses. Keep the legacy payload library intact for
+  journal and profile validation.
+- For the active decoder use `host/native_module418.c` and `host/rfid_guard.c`
+  from `experimental/canvas-rfid`. Build a shared ARM library with the same
+  2203 pre-include and stock compatibility definitions, RF_REQUIRED_NATIVE=1
+  and RF_COMPONENT set to the string "/opt/usr/cc2-rfid". Install the pinned
+  output as `r418/libcc2-rfid-418.so` in the input bundle. The target path
+  is `/rom/opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so` at runtime.
+  Use this path for CT_MODULE and CV_MODULE, and its SHA-256 for
+  SC_STRICT_SHA, CT_MODULE_SHA and CV_MODULE_SHA. The Ethernet qualifier
+  in `components/connections/runtime/activate.sh` checks this mapping.
+  Keep the original generic launcher in the embedded sources.
+- After the decoder guards are installed, an optional channel failure
+  cancels capture without exiting the controller. Check
+  `rfid_channel_fault` on `/api/rfid/lifecycle` before considering any
+  Canvas action. A channel fault blocks reconciliation. It does not
+  establish what firmware is on the physical Canvas.
 - For this target use the --manual-canvas LF export in the staged source tree
-  for coordinator.c. It pins the digest check and both exec arguments in
+  for coordinator.c. It binds the strict check in stage_worker.c to the
+  ROM decoder and pins the digest check and both exec arguments in
   normal_flow.h to the ROM manual-worker. Set SC_TRANSFER_SHA to that
   worker's hash and SC_RUN_SHA to the selected run_printer.sh hash. Use
   /rom/opt/inst/cc2-rfid-base-migration/stock44.bin for SC_ORIGINAL and
@@ -143,7 +161,7 @@ This verifies the input closure, all pins, panel payload/binding closure, runtim
 templates and the complete output recipe. It also checks the network
 manager, native launchers, RFID recovery profile and API bindings. It regenerates the 28 bootstrap files
 in memory and compares their exact bytes and modes with the qualified candidate.
-The recipe accounts for all 828 changed inventory entries, including directories
+The recipe accounts for all 829 changed inventory entries, including directories
 and boot links. The image audit also requires exactly one removal. Before
 removing the Canvas OTA image in the private extraction, assembly checks
 both original .44 copies against the same size and digest and rejects

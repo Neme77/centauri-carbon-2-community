@@ -30,7 +30,7 @@ class AssemblySources(unittest.TestCase):
             'printer/runtime/extensions-launch.sh': 'opt/inst/cc2-printer-extensions13/launch.sh',
             'connections/runtime/network-manager.init': 'etc/init.d/cc2-network-manager',
         }
-        for name in ('profile.sh', 'native-preload.sh', 'install.sh'):
+        for name in ('profile.sh', 'native-preload.sh', 'install.sh', 'activate.sh'):
             mirrors['connections/runtime/' + name] = 'opt/inst/cc2-connections/' + name
         for source, target in mirrors.items():
             with self.subTest(target=target):
@@ -71,6 +71,17 @@ class AssemblySources(unittest.TestCase):
             source = BASE / 'components/printer/runtime' / name
             self.assertEqual(digest(source), installed(base + name))
         selector = (BASE / 'components/printer/runtime/extensions413.sh').read_text('utf-8')
+        active = base + 'libcc2-rfid-418.so'
+        path = '/rom/' + active
+        module = installed(active)
+        self.assertNotEqual(module, installed(base + 'payload/libcc2-rfid.so'))
+        self.assertIn('matches ' + path + ' ' + module, selector)
+        self.assertIn('preloads=$baseline:' + path, selector)
+        self.assertNotIn('preloads=$baseline:/opt/usr/cc2-rfid/', selector)
+        self.assertIn(path.encode(), qualified_sources.manual_canvas_stage())
+        ethernet = (BASE / 'components/connections/runtime/activate.sh').read_text('utf-8')
+        self.assertIn('RFID=' + path, ethernet)
+        self.assertIn(module, ethernet)
         self.assertIn(installed(base + 'isolate.so'), selector)
         self.assertIn(installed(base + 'enabled'), selector)
         self.assertIn('--boot-policy', selector)
