@@ -261,7 +261,7 @@
   "console.unlocked": "Odblokowana",
   "console.warning_manual_g_code_can_move": "OSTRZEŻENIE: Ręczny G-code może poruszać osiami, nagrzewać elementy i zmieniać kalibrację. Konsola jest zablokowana podczas druku; ruch wymaga bazowania, a zakres poleceń G0/G1 jest kontrolowany. Kontynuować?",
   "control.dump_help": "Pomoc dotycząca usuwania filamentu",
-  "control.dump_hint": "Funkcja może wypchnąć złamany fragment przez gorącą dyszę, jeśli nadal sięga do kół zębatych ekstrudera. Nie pomoże, gdy fragment utknął poza ich zasięgiem w złączce lub rurce, dysza jest zatkana lub ciepło cofa się w górę.",
+  "control.dump_hint": "Wypychanie rozpoczyna się tylko wtedy, gdy czujnik w głowicy wykrywa filament. Funkcja może wypchnąć złamany fragment przez gorącą dyszę, jeśli nadal sięga do kół zębatych ekstrudera. Nie pomoże, gdy fragment utknął poza ich zasięgiem w złączce lub rurce, dysza jest zatkana lub ciepło cofa się w górę.",
   "control.head_sensor": "Czujnik głowicy",
   "control.head_present": "Wykryto filament",
   "control.head_clear": "Pusto",

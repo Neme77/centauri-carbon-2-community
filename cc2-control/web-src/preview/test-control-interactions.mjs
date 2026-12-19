@@ -105,7 +105,7 @@ try {
       assert(Math.abs(last.right - row.right) <= 1)
     }
     await actions[2].waitFor()
-    for (const width of [1000, 600, 420]) {
+    for (const width of [1000, 600]) {
       await card.evaluate((el, width) => { el.style.width = width + 'px' }, width)
       const { row, buttons: [extrude, retract, dump] } = await bounds()
       assert.equal(extrude.y, retract.y)
@@ -114,14 +114,14 @@ try {
       if (width === 1000) assert(Math.abs(extrude.width - dump.width) <= 1)
       fillsRow(row, extrude, dump)
     }
-    await page.setViewportSize({ width: 380, height: 1000 })
-    await page.reload()
-    await actions[2].waitFor()
-    const { row, buttons: [narrowExtrude, narrowRetract, narrowDump] } = await bounds()
-    assert.equal(narrowExtrude.y, narrowRetract.y)
-    assert(narrowDump.y > narrowExtrude.y)
-    fillsRow(row, narrowExtrude, narrowRetract)
-    fillsRow(row, narrowDump, narrowDump)
+    for (const width of [500, 360]) {
+      await card.evaluate((el, width) => { el.style.width = width + 'px' }, width)
+      const { row, buttons: [extrude, retract, dump] } = await bounds()
+      assert.equal(extrude.y, retract.y)
+      assert(dump.y > extrude.y)
+      fillsRow(row, extrude, retract)
+      fillsRow(row, dump, dump)
+    }
     await page.setViewportSize({ width: 1440, height: 1000 })
     console.log('PASS: Extruder actions share a wide row and wrap inside a narrow card')
   }
@@ -253,6 +253,7 @@ try {
     await card.getByRole('button', { name: 'Dump snapped filament' }).click()
     await page.getByRole('button', { name: 'Confirm', exact: true }).click()
     await page.waitForFunction(() => window.__CC2_PREVIEW.commands.includes('dump_filament:heartbeat:preview-1'))
+    assert(await card.getByRole('button', { name: 'Check sensor' }).isDisabled())
     await page.evaluate(() => {
       const fetch = window.fetch
       window.dumpCancelTraffic = { attempts: [], heartbeats: 0, reads: 0 }

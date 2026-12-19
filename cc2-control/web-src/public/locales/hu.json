@@ -261,7 +261,7 @@
   "console.unlocked": "Feloldva",
   "console.warning_manual_g_code_can_move": "FIGYELMEZTETÉS: A kézi G-code megmozgathatja a tengelyeket, felmelegítheti az alkatrészeket és megváltoztathatja a kalibrációt. Nyomtatás közben a konzol le van tiltva; a mozgatáshoz alaphelyzetbe állítás szükséges, a közvetlen G0/G1 mozgások megengedett tartományát a rendszer ellenőrzi. Folytatod?",
   "control.dump_help": "Tudnivalók a szál kiürítéséről",
-  "control.dump_hint": "A funkció kitolhatja a letört darabot a forró fúvókán át, ha az még eléri az extruder fogaskerekeit. Nem segít a fogaskerekektől távolabb elakadt darabon az elosztóban vagy csőben, fúvókaelzáródásnál vagy a hő visszaterjedésekor.",
+  "control.dump_hint": "A kitolás csak akkor indul el, ha a nyomtatófej érzékelője filamentet észlel. A funkció kitolhatja a letört darabot a forró fúvókán át, ha az még eléri az extruder fogaskerekeit. Nem segít a fogaskerekektől távolabb elakadt darabon az elosztóban vagy csőben, fúvókaelzáródásnál vagy a hő visszaterjedésekor.",
   "control.head_sensor": "Fejérzékelő",
   "control.head_present": "Szál jelen van",
   "control.head_clear": "Üres",

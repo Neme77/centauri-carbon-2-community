@@ -261,7 +261,7 @@
   "console.unlocked": "Kilit açık",
   "console.warning_manual_g_code_can_move": "UYARI: Manuel G-code eksenleri hareket ettirebilir, bileşenleri ısıtabilir ve kalibrasyonu değiştirebilir. Konsol baskı sırasında engellenir; hareket için home gerekir ve doğrudan G0/G1 hareketlerinin aralığı denetlenir. Devam edilsin mi?",
   "control.dump_help": "Filament çıkarma yardımı",
-  "control.dump_hint": "Parça hâlâ ekstrüder dişlilerine ulaşıyorsa bu işlev kırık parçayı sıcak nozülden çıkarabilir. Birleştirici veya boruda dişlilerin erişemediği bir parçayı, nozül tıkanıklığını veya ısı sızmasını gideremez.",
+  "control.dump_hint": "Parçayı çıkarma işlemi yalnızca baskı kafası sensörü filament algıladığında başlar. Parça hâlâ ekstrüder dişlilerine ulaşıyorsa bu işlev kırık parçayı sıcak nozülden çıkarabilir. Birleştirici veya boruda dişlilerin erişemediği bir parçayı, nozül tıkanıklığını veya ısı sızmasını gideremez.",
   "control.head_sensor": "Kafa sensörü",
   "control.head_present": "Filament var",
   "control.head_clear": "Boş",

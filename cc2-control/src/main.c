@@ -6459,6 +6459,11 @@ static const char *printer_change_blocked(void) {
 #include "dump_filament.h"
 
 static const char *query_head_filament(void) {
+    /* Only the HTTP event loop calls this. Even a failed query has a reuse window. */
+    static const char *cached = "null";
+    static long long refresh_after_ms;
+    if (monotonic_ms() < refresh_after_ms) return cached;
+
     static const char query[] =
         "{\"id\":208,\"method\":\"objects/query\",\"params\":{\"objects\":{"
         "\"filament_switch_sensor filament_sensor\":[\"filament_detected\"]}}}\003";
@@ -6473,7 +6478,9 @@ static const char *query_head_filament(void) {
         known = ng_bool(&json, sensor, "filament_detected", &detected);
     }
     free(reply);
-    return known ? (detected ? "true" : "false") : "null";
+    cached = known ? (detected ? "true" : "false") : "null";
+    refresh_after_ms = monotonic_ms() + 1000;
+    return cached;
 }
 #include "network_status_http.h"
 #include "connections_http.h"

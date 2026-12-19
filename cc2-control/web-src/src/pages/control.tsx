@@ -635,7 +635,7 @@ const Extruder = ({ d, v, link }: { d: any; v: ReturnType<typeof view>; link: Re
           </span>
         </Notice>
       )}
-      <div class="my-4 flex flex-wrap items-center gap-2 text-xs">
+      <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
         {t('control.length')}{' '}
         <Select
           class="w-16"
@@ -648,31 +648,31 @@ const Extruder = ({ d, v, link }: { d: any; v: ReturnType<typeof view>; link: Re
           ))}
         </Select>{' '}
         mm
-        <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0 sm:ml-2">
-          <span>
-            {t('control.head_sensor')}{' '}
-            <strong aria-live="polite">
-              {t(head === true ? 'control.head_present' : head === false ? 'control.head_clear' : 'state.unknown')}
-            </strong>
-          </span>
-          <Button
-            class="size-7 min-h-0! px-0! py-0!"
-            variant="ghost"
-            aria-label={t('control.head_check')}
-            title={t('control.head_check')}
-            disabled={checkingHead}
-            onClick={checkHead}
-          >
-            <RefreshCw class="size-3.5 shrink-0" aria-hidden="true" />
-          </Button>
-          {link.headReadAt > 0 && (
-            <time class="text-muted whitespace-nowrap" dateTime={headTime.toISOString()}>
-              {tpl('control.head_read_at', { time: headTime.toLocaleTimeString() })}
-            </time>
-          )}
-        </div>
       </div>
-      <div class="flex flex-wrap items-stretch gap-2">
+      <div class="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0 text-xs">
+        <span>
+          {t('control.head_sensor')}{' '}
+          <strong aria-live="polite">
+            {t(head === true ? 'control.head_present' : head === false ? 'control.head_clear' : 'state.unknown')}
+          </strong>
+        </span>
+        <Button
+          class="size-7 min-h-0! px-0! py-0!"
+          variant="ghost"
+          aria-label={t('control.head_check')}
+          title={t('control.head_check')}
+          disabled={checkingHead || changing || dump?.running}
+          onClick={checkHead}
+        >
+          <RefreshCw class="size-3.5 shrink-0" aria-hidden="true" />
+        </Button>
+        {link.headReadAt > 0 && (
+          <time class="text-muted whitespace-nowrap" dateTime={headTime.toISOString()}>
+            {tpl('control.head_read_at', { time: headTime.toLocaleTimeString() })}
+          </time>
+        )}
+      </div>
+      <div class="mt-4 flex flex-wrap items-stretch gap-2">
         <Button class="min-h-14 flex-1 min-w-fit px-1.5!" disabled={!ok} onClick={() => control(`extrude:${len}`)}>
           <ArrowBigUp {...I} />
           {t('control.extrude')}
@@ -686,6 +686,7 @@ const Extruder = ({ d, v, link }: { d: any; v: ReturnType<typeof view>; link: Re
           {t('control.retract')}
         </Button>
         <InfoHint
+          data-hint="dump"
           text={t('control.dump_hint')}
           label={t('control.dump_help')}
           action={trigger => (

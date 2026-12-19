@@ -91,21 +91,32 @@ with tempfile.TemporaryDirectory(prefix="cc2-uds-api-") as temporary:
             }}})
             wait_for("/api/printer", lambda x: x["head_filament"] is detected)
         with ThreadPoolExecutor(max_workers=1) as executor:
-            fresh_read = executor.submit(get, "/api/printer", {"X-CC2-Head-Sensor": "1"})
+            headers = {"X-CC2-Head-Sensor": "1"}
+            cases = (
+                ({"result": {"status": {sensor: {"filament_detected": True}}}}, True),
+                ({"result": {"status": {sensor: {"filament_detected": "true"}}}}, None),
+                ({"error": {"message": "sensor query failed"}}, None),
+            )
+            fresh_read = executor.submit(get, "/api/printer", headers)
             query_peer, _ = listener.accept()
             with query_peer:
                 query_peer.settimeout(3)
-                query = b""
-                while b"\x03" not in query:
-                    chunk = query_peer.recv(4096)
-                    assert chunk
-                    query += chunk
-                query = json.loads(query.split(b"\x03")[0])
-                assert query["method"] == "objects/query"
-                assert query["params"]["objects"] == {sensor: ["filament_detected"]}
-                answer = {"id": query["id"], "result": {"status": {sensor: {"filament_detected": True}}}}
-                query_peer.sendall(json.dumps(answer).encode() + b"\x03")
-                assert fresh_read.result()["head_filament"] is True
+                for index, (answer, expected) in enumerate(cases):
+                    if index:
+                        send({"method": "cc2_status", "params": {"eventtime": 1.4, "status": {}}})
+                        time.sleep(1.05)
+                        fresh_read = executor.submit(get, "/api/printer", headers)
+                    query = b""
+                    while b"\x03" not in query:
+                        chunk = query_peer.recv(4096)
+                        assert chunk
+                        query += chunk
+                    query = json.loads(query.split(b"\x03")[0])
+                    assert query["method"] == "objects/query"
+                    assert query["params"]["objects"] == {sensor: ["filament_detected"]}
+                    query_peer.sendall(json.dumps({"id": query["id"], **answer}).encode() + b"\x03")
+                    assert fresh_read.result()["head_filament"] is expected
+                    assert get("/api/printer", headers)["head_filament"] is expected
         assert printer["fans"]["part"] == 153
         assert printer["tuning"] == {"speed_percent": 80, "flow_percent": 95, "live_velocity": None, "pressure_advance": None}
         send({"method": "cc2_status", "params": {"eventtime": 2, "status": {

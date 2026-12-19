@@ -8,9 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Control shows the live head filament sensor state and can query the sensor on demand. By **AJIADb9** (AJIADb9/centauri-carbon-2-community#8).
+- Control shows the live head filament sensor state and can query the sensor on demand. By **AJIADb9**.
 
-- Control explains when Dump can clear snapped filament. By **AJIADb9** (AJIADb9/centauri-carbon-2-community#8).
+- Control explains when Dump can clear snapped filament. By **AJIADb9**.
 
 - Console has a Custom card for shared G-code buttons saved on the printer. Saved multiline buttons wait for each command to finish. By **AJIADb9**.
 
@@ -102,9 +102,6 @@ This experimental development feature is excluded from the published 1.2.31 pack
 - Spoolman: the refusals of the Spoolman functions (list of unsent usage, Spoolman settings, spool choice) now carry a stable `code` next to the unchanged English `error`, and the page shows them in its own language; a code it does not know falls back to the English text. The Spools page asks `GET /api/spoolman` once for all of its parts, and the list of unsent usage asks the printer again for Spoolman's spools at most three more times, counting every try. The page now shows the IPv4-only note under the address field, and a new address or login starts the next sync at once instead of up to two minutes later. Codes are listed in `cc2-control/docs/API.md`. Implemented by **lpgamerzockt-ops** (#433).
 
 ### Fixed
-
-
-
 
 - Object exclusion: discard previous-job object definitions and fallback status when a new print reuses a filename, and reject exclusion commands when MQTT is disconnected, unregistered or stale. Report and initial offline reproductions by **@jcswearingin0515-glitch** (#469; issue #468).
 

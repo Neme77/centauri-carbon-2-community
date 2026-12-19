@@ -2304,7 +2304,7 @@
   "console.custom_stopped": "O comando guardado parou antes de terminar. Consulte a saída da consola.",
   "console.custom_retry": "Tentar carregar novamente os botões personalizados",
   "control.dump_help": "Ajuda para expulsar filamento",
-  "control.dump_hint": "A função pode expulsar um pedaço partido pelo bico quente se ainda chegar às engrenagens do extrusor. Não resolve um bloqueio fora do seu alcance no combinador ou no tubo, um bico entupido ou a subida de calor.",
+  "control.dump_hint": "A expulsão só começa quando o sensor da cabeça deteta filamento. A função pode expulsar um pedaço partido pelo bico quente se ainda chegar às engrenagens do extrusor. Não resolve um bloqueio fora do seu alcance no combinador ou no tubo, um bico entupido ou a subida de calor.",
   "control.head_sensor": "Sensor da cabeça",
   "control.head_present": "Filamento presente",
   "control.head_clear": "Livre",

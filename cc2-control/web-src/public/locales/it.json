@@ -261,7 +261,7 @@
   "console.unlocked": "Sbloccato",
   "console.warning_manual_g_code_can_move": "ATTENZIONE: il G-code manuale può muovere gli assi, riscaldare componenti e alterare la calibrazione. La console è bloccata durante la stampa; il movimento richiede l’homing e i movimenti G0/G1 diretti sono controllati nei limiti. Continuare?",
   "control.dump_help": "Guida all’espulsione del filamento",
-  "control.dump_hint": "La funzione può espellere un pezzo spezzato dall’ugello caldo se raggiunge ancora gli ingranaggi dell’estrusore. Non risolve un blocco nel raccordo o nel tubo fuori dalla loro portata, un ugello ostruito o una risalita di calore.",
+  "control.dump_hint": "L’espulsione si avvia solo quando il sensore della testina rileva il filamento. La funzione può espellere un pezzo spezzato dall’ugello caldo se raggiunge ancora gli ingranaggi dell’estrusore. Non risolve un blocco nel raccordo o nel tubo fuori dalla loro portata, un ugello ostruito o una risalita di calore.",
   "control.head_sensor": "Sensore della testina",
   "control.head_present": "Filamento presente",
   "control.head_clear": "Libero",
