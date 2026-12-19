@@ -120,6 +120,30 @@ static void enable(void) {
     tick();
 }
 
+static void test_optical_inventory(void) {
+    reset();
+    const char *old = create("material=PETG\ncolor=#ffffff");
+    const char *clear = create("material=PETG\ncolor=#ffffff\noptical=transparent");
+    assert(call("save", "material=PETG\ncolor=#ffffff\noptical=invalid") == 400);
+    assert(spools.count == 2);
+    assert(!spools_save());
+    spools_load();
+    assert(spool_find(old) && !spool_find(old)->optical[0]);
+    assert(spool_find(clear) && !strcmp(spool_find(clear)->optical, "transparent"));
+    spool_tray tray = {.have = 1, .status = 1, .type = "PETG", .color = "#FFFFFF"};
+    assert(spool_fits(spool_find(old), &tray) && spool_fits(spool_find(clear), &tray));
+    assert(!strcmp(spool_find(clear)->color, tray.color));
+    char body[96];
+    snprintf(body, sizeof(body), "id=%s\noptical=translucent", clear);
+    assert(call("save", body) == 200);
+    snprintf(body, sizeof(body), "id=%s\nname=Frost", clear);
+    assert(call("save", body) == 200);
+    assert(call("get", NULL) == 200 && strstr(body_of(), "\"optical\":\"translucent\""));
+    snprintf(body, sizeof(body), "id=%s\noptical=opaque", clear);
+    assert(call("save", body) == 200);
+    assert(call("get", NULL) == 200 && !strstr(body_of(), "\"optical\""));
+}
+
 static void test_values(void) {
     assert(spool_text_ok("Elegoo PLA Matte", 96, 0) && spool_text_ok("Синий PLA №2", 96, 0) && spool_text_ok("", 96, 1));
     assert(!spool_text_ok("", 96, 0) && !spool_text_ok(" lead", 96, 0) && !spool_text_ok("quo\"te", 96, 0) &&
@@ -470,13 +494,137 @@ static void test_damaged_file(void) {
     puts("PASS: a damaged library file stays untouched and the library closed");
 }
 
-int main(void) {
+/* The active job and the newest history row have independent lifetimes. */
+static void expect_uuid(const char *obj, const char *end, const char *expected) {
+    char value[SPOOL_UUID_SIZE];
+    assert(obj && end);
+    if (!expected) assert(!json_member(obj, end, "job_uuid"));
+    else assert(spools_raw_member(obj, end, "job_uuid", value, sizeof(value)) && !strcmp(value, expected));
+}
+
+static void check_spool_api(const char *active, const char *latest) {
+    assert(call("get", NULL) == 200);
+    const char *body = body_of(), *end = body + strlen(body), *je, *le;
+    const char *job = json_member_object(body, end, "job", '{', &je);
+    assert(job);
+    expect_uuid(job, je, active);
+    const char *log = json_member_object(body, end, "log", '[', &le);
+    assert(log);
+    const char *event = json_next_element(log, le);
+    assert(event);
+    expect_uuid(event, json_container_end(event, le), latest);
+}
+
+static void test_job_uuid(void) {
+    reset();
+    const char *a = create("material=PLA\ncolor=#2850DF\nnet=1000");
+    assign(0, a);
+    enable();
+    const char *first = "first-\"print\\1";
+    printer("printing", "same.gcode", 0);
+    strcpy(mqtt.uuid, first);
+    service("local/same.gcode", 0, 1); tick();
+    service("local/same.gcode", 500, 60); tick();
+    assert(!spools_save());
+    spools_load();
+    check_spool_api(first, NULL); /* the new-spool entry has no identity */
+    strcpy(mqtt.uuid, "second");
+    service("local/same.gcode", 0, 1); tick();
+    check_spool_api("second", first);
+    assert(near(spools.log[spools.log_count - 1].mm, 500));
+    spools_charge(0, 200);
+    spools_runout(0);
+    assert(!strcmp(spools.log[spools.log_count - 2].job_uuid, "second"));
+    spools_job_finish("complete");
+    assert(!spools_save());
+    spools_load();
+    check_spool_api(NULL, "second");
+    puts("PASS: active job, escaped UUID, restart, same-file reprint and runout");
+
+    size_t len;
+    static spool_store restored;
+    char *data = spools_encode_ex(&spools, &len, 1);
+    assert(data && bk_spools(data, data + len, &restored));
+    assert(restored.log_count == 4 && !strcmp(restored.log[1].job_uuid, first));
+    assert(!strcmp(restored.log[3].job_uuid, "second"));
+    char *bad = strstr(data, "\"job_uuid\":\"second\"");
+    assert(bad);
+    memcpy(bad + strlen("\"job_uuid\":"), "false   ", 8);
+    assert(!bk_spools(data, data + len, &restored));
+    free(data);
+    reset();
+    printer("printing", "same.gcode", 0);
+    spools_job_start(&mqtt);
+    spools_charge(0, 100);
+    spools_job_finish("complete");
+    assert(!spools_save());
+    spools_load();
+    check_spool_api(NULL, NULL);
+    data = spools_encode_ex(&spools, &len, 1);
+    assert(data && !strstr(data, "job_uuid") && !strstr(data, "question_uuid"));
+    assert(bk_spools(data, data + len, &restored) && restored.log_count == 1);
+    assert(!restored.log[0].job_uuid[0] && near(restored.log[0].mm, 100));
+    free(data);
+    puts("PASS: backup import with and without UUID fields");
+
+    reset();
+    a = create("material=PLA\ncolor=#2850DF\nnet=1000");
+    spools_ask(0, 1);
+    printer("printing", "same.gcode", 0);
+    strcpy(mqtt.uuid, "delayed");
+    spools_job_start(&mqtt);
+    spools_charge(0, 90);
+    spools_job_finish("complete");
+    data = spools_encode_ex(&spools, &len, 1);
+    assert(data && bk_spools(data, data + len, &restored));
+    assert(!strcmp(restored.slots[0].question_uuid, "delayed"));
+    free(data);
+    assert(!spools_save());
+    spools_load();
+    strcpy(mqtt.uuid, "later");
+    spools_job_start(&mqtt);
+    assign(0, a);
+    check_spool_api("later", "delayed");
+    spools_ask(0, 1);
+    spools_charge(0, 80);
+    spools_job_finish("complete");
+    strcpy(mqtt.uuid, "last");
+    spools_job_start(&mqtt);
+    spools_charge(0, 20);
+    assign(0, a);
+    check_spool_api("last", NULL);
+    assert(near(spools.log[spools.log_count - 1].mm, 100));
+    assert(near(spool_find(a)->remaining, 1000 - grams(a, 190)));
+    puts("PASS: delayed assignment keeps one UUID or omits mixed origins");
+
+    reset();
+    memset(mqtt.uuid, 'a', sizeof(mqtt.uuid) - 1);
+    for (int i = 0; i <= SPOOL_LOG_MAX; ++i) {
+        mqtt.uuid[0] = i == 0 ? 'b' : 'a';
+        spools_job_start(&mqtt);
+        spools_charge(0, 100);
+        spools_job_finish("complete");
+    }
+    assert(!spools_save());
+    spools_load();
+    assert(spools_available && spools.log_count == SPOOL_LOG_MAX);
+    for (int i = 0; i < spools.log_count; ++i) assert(!strcmp(spools.log[i].job_uuid, mqtt.uuid));
+    puts("PASS: full rolling history preserves maximum-length identifiers");
+}
+
+int main(int argc, char **argv) {
     static char path[64];
     snprintf(path, sizeof(path), "spools-test-%ld.json", (long)getpid());
     spools_path = path;
     spools_clock = clock_fake;
     spools_wall = wall_fake;
+    test_job_uuid();
+    if (argc == 2 && !strcmp(argv[1], "--job-uuid-only")) {
+        unlink(spools_path);
+        return 0;
+    }
     test_values();
+    test_optical_inventory();
     test_library();
     test_print();
     test_first_tray();

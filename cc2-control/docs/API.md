@@ -115,6 +115,50 @@ one included; a correct code resets the count. The count and the lock are the on
 the backup import), so a wrong code sent here counts against them. The route needs `X-CC2-Request: 1` like every
 other `POST`. See [REMEMBER_LAN.md](REMEMBER_LAN.md) for how the page uses it.
 
+## Printer firmware versions
+
+`GET /api/firmware/versions` returns the firmware the printer runs as its own display shows it: the touchscreen reads
+`/opt/inst/firmware_version/versions.json`, and this route serves that file unchanged under `printer`, together with
+the CC2 Community firmware family this CC2 Control was built for (`community_firmware`, as in
+`GET /api/v1/system/info`). The file is only read: at most 16 KiB, and only a JSON object is passed on; a missing,
+larger or invalid file gives `"printer": null`. Settings > About shows every entry, nested ones as dotted names. The
+host binary reads another file with `--firmware-versions PATH` (the tests use it). Only regular files are accepted;
+leaf symlinks, FIFOs and devices return `null` without blocking. These are stored firmware metadata, not a live MCU
+or Canvas query; a zero value is preserved as written by ELEGOO.
+
+```json
+{"community_firmware":"4.4","printer":{ ... versions.json ... }}
+```
+
+## Printer clock from the browser
+
+Without internet the printer gets no time (no NTP, no battery clock) and starts at 1970 on every boot; files
+uploaded or imported then get a 1970 date, which the Files page cannot order. `POST /api/clock` takes the browser
+time as decimal milliseconds since 1970 in a plain-text body (white space around it allowed) and sets the system
+clock with it, only when all of these hold:
+
+- the printer clock is before 2026-01-01 UTC, a date this code cannot have been built before. A clock that NTP or a
+  browser has already set is never moved, forwards or backwards, so the clock is set at most once per boot;
+- the time sent is from 2026-01-01 UTC to 40 years later, and no later than the system clock can hold: the printer
+  is built with a 32-bit `time_t`, which ends on 2038-01-19 03:14:07 UTC;
+- the printer service reports idle within 15 s, no session of CC2 Control is running and no screw adjustment is under
+  way (a screw session, a quick screw measurement, its bed hold time or the heaters-off that ends a session). The refusals every other
+  `POST` gets during maintenance, an application update or a calibration come first.
+
+| Answer | Meaning |
+|---|---|
+| `200 {"clock":"valid","now":…}` | the printer clock was already right; nothing changed |
+| `200 {"clock":"set","now":…}` | the clock was set; `now` is the new time in seconds |
+| `400 {"clock":"unchanged",…}` | the body is not milliseconds, or the time is not plausible |
+| `409 {"clock":"unchanged",…}` | the printer is not idle (or a session refuses printer changes) |
+| `500 {"clock":"unchanged",…}` | the system refused to set the clock |
+
+`GET /api/health` reports `"clock_valid"`: the page sends its time only when that is `false`, so a printer whose
+clock is right never gets the request. After a `409`, a `500` or a network error it asks again with a later health
+report, at most every 5 minutes; a `400` or `404` ends it for that page (`web-src/src/lib/clock.ts`). Files dated before the
+clock was set keep their date. The route needs `X-CC2-Request: 1` like every other `POST`; it needs no LAN code,
+because it can only correct a clock that is clearly wrong.
+
 ## OrcaSlicer Canvas filament synchronization
 
 - `GET /server/info` reports the live CC2 Control MQTT readiness state in Moonraker-compatible form.
@@ -543,6 +587,17 @@ never touched.
 headers, for example with 409 because the name exists, it first reads the rest of the
 request body, so a browser receives the error instead of a reset connection.
 
+The raw upload query takes `storage=internal|usb` and a URL-encoded basename in
+`name`. It accepts an existing relative directory in an optional URL-encoded
+`folder` parameter between them. For example,
+`?storage=usb&folder=Models%2FSpare%20Parts&name=Bracket.gcode` uploads to
+`Models/Spare Parts/Bracket.gcode` on the USB drive. Omit `folder` to use the
+storage root. Uploads rely on the listing's path length and depth limits.
+Missing or unsafe directories are refused. A transfer whose destination changes
+before publication fails and its temporary file is removed.
+Invalid query paths carry the code `file_upload_invalid_path`. Missing, unsafe
+or changed folders carry `file_upload_folder_unavailable`.
+
 ## Copying a G-code file between storages
 
 `POST /api/gcode-files/copy` copies one G-code file from one storage to the other (`internal` and `usb`). The body
@@ -565,6 +620,16 @@ current object. The excluded and current objects come from the telemetry stream,
 query that is shared for one second between clients. The route only reads. It answers `503` with
 `{"available":false,"error":…}` and one of `Object definitions unavailable`, `Object status unavailable` or
 `Invalid object status response`. See [OBJECT_EXCLUSION.md](OBJECT_EXCLUSION.md) for the page.
+
+Both caches are invalidated when the filename, job UUID, MQTT job-start counter,
+native job-reset counter or either connection generation changes. Reusing the
+same filename therefore cannot reuse a previous job's object map. Invalidation
+keeps the existing five-second definition-query limit; while a new list cannot
+yet be read, the route returns `503` rather than the previous job's objects.
+`POST /api/control` with `object:exclude:<name>` requires a connected, registered
+MQTT session, a known printing machine state and a message no more than 15 seconds
+old, with neither a missing nor a future timestamp; otherwise it returns `409`
+without queueing the command.
 
 ## Upload-and-print confirmation and the version route
 
@@ -1292,6 +1357,13 @@ Endpoints (changes are `POST` with `key=value` lines and need `X-CC2-Request: 1`
   question (`inserted` or `changed`), the printer's report of the tray, the print being counted with each
   tray's millimetres and grams, the spools, and the newest 150 log entries (prints, run-outs, corrections,
   additions).
+  When the printer supplies a job UUID at the start of tracking, `job.job_uuid` identifies the active print.
+  Each associated `print` or `runout` entry carries the same string in `log[].job_uuid`, including after a
+  service restart. A single print may produce several entries across trays or spool changes. Use this field
+  to group entries by print. Deduplicating on it alone would discard valid consumption.
+  Both fields are optional. Older records, manual corrections, new spools and usage combined from different
+  prints have no UUID. A late spool assignment retains the original print UUID when known. The existing
+  `log[].job` filename is unchanged. Restoring an older backup leaves missing identifiers absent.
 - `/api/spools/enable` (`on` or `off`).
 - `/api/spools/save` creates a spool (no `id`) or edits one: `name`, `brand`, `material`, `color` (`#RRGGBB`),
   `diameter`, `density`, `net`, `tare` (empty spool weight), `low` (warning level), `price`, `note`,
@@ -1853,3 +1925,34 @@ nonblank command is sent using POST /api/console/command?strict=1 and the same
 command safety rules as typed commands. The browser waits for a successful
 completion of the returned console generation and instance before sending the
 next line. Closing the Console page stops submission of further lines.
+
+## Browser appearance
+
+The Appearance studio stores browser themes, dashboard layouts, widgets and
+profiles in `appearance.json` beside the UI preferences. It preserves the
+previous accepted document as `appearance.json.bak`. All mutations use the
+usual same-origin/request-header checks and bounded, field-validated JSON.
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/api/appearance` | Current version-1 document and recovery diagnostics |
+| PUT | `/api/appearance` | Merge active profile, dashboard settings and themes |
+| POST | `/api/appearance/themes` | Upsert one `{ "theme": { ... } }` |
+| POST | `/api/appearance/themes/delete` | Delete a custom theme by `{ "id": "custom-example" }` |
+| POST | `/api/appearance/profiles` | Upsert one `{ "profile": { ... } }`, optionally with its theme |
+| POST | `/api/appearance/profiles/apply` | Apply a named `{ "id": "example" }` |
+| POST | `/api/appearance/profiles/delete` | Delete a custom profile by id |
+| POST | `/api/appearance/reset` | Restore default active appearance; `{ "profiles": true }` also clears custom libraries |
+
+The document contains `version`, `activeProfile`, `dashboard`, `themes` and
+`profiles`. GET also reports `recovered`, `unsupported` and `error` diagnostics.
+Up to eight custom themes, four layouts, nine allowed widget kinds and six
+profiles are supported. Colours are named `#rrggbb` values, with bounded
+sizes, enums and identifiers. Arbitrary CSS/HTML/JavaScript is not accepted.
+The stored document is limited to 32 KiB; the browser uses per-item mutation
+endpoints so full libraries do not have to fit in one HTTP request.
+
+Only browser appearance is included. Touchscreen fields in experimental
+exports are ignored, and no `/api/display` routes are exposed. Appearance has
+its own versioned JSON export/import; the printer's four-section backup format
+is unchanged. See [Browser appearance](../../docs/APPEARANCE.md).

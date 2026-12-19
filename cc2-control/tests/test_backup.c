@@ -105,6 +105,7 @@ static void seed(void) {
     snprintf(sp->name,sizeof(sp->name),"PLA matte");
     snprintf(sp->material,sizeof(sp->material),"PLA");
     snprintf(sp->color,sizeof(sp->color),"#abcdef");
+    snprintf(sp->optical,sizeof(sp->optical),"transparent");
     sp->net=1000;
     sp->remaining=998;
     sp->diameter=1.75;
@@ -317,6 +318,7 @@ int main(void) {
         snprintf(probe,sizeof(probe),"%s,\"match_temperature\":1}",plates_text); assert(!bk_plates(probe,probe+strlen(probe),store));
         free(store);
     }
+    assert(!strcmp(data->spool_data.spools[0].optical,"transparent"));
     assert(data->spool_data.spools[0].remaining==991.875&&data->spool_data.log_count==1);
     char *stored=read_target(3);
     assert(strstr(stored,"998.000"));
@@ -328,6 +330,12 @@ int main(void) {
     snprintf(bad,length+64,"{\"schema\":1,%s",backup+1);
     assert(!bk_parse(bad,strlen(bad),data));
     memcpy(bad,backup,length+1);
+    char *optical=strstr(bad,"\"optical\":\"transparent\"");
+    assert(optical);
+    memcpy(optical+strlen("\"optical\":\""),"unsupported",11);
+    checksum(bad);
+    assert(!bk_parse(bad,length,data));
+    memcpy(bad,backup,length+1);
     char *model=strstr(bad,"\"model\":\"CC2\"");
     assert(model);
     model[11]='3';
@@ -337,6 +345,10 @@ int main(void) {
     char *firmware=strstr(bad,"\"firmware\":\"4.4\"");
     assert(firmware);
     firmware[14]='3';
+    checksum(bad);
+    /* A different firmware label does not change application schema 1. */
+    assert(bk_parse(bad,length,data));
+    firmware[14]='/';
     checksum(bad);
     assert(!bk_parse(bad,length,data));
     memcpy(bad,backup,length+1);

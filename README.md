@@ -1,5 +1,8 @@
 # Centauri Carbon 2 Community Firmware
 
+> [!WARNING]
+> **CC2 Control 1.2.31 update withdrawn — do not retry installation.** The original 1.2.30 panel-only transport rejects the cumulative package (`PANEL_ONLY_PACKAGE_REQUIRED`). The online offer has been removed while the compatibility path is corrected and validated. Keep your current installation and reports; do not edit update markers or RFID files.
+
 A community firmware and local control experience for the **ELEGOO Centauri
 Carbon 2**, maintained by **Neme77** and built with the community.
 
@@ -7,87 +10,91 @@ Carbon 2**, maintained by **Neme77** and built with the community.
 
 ## Downloads
 
-Choose the package for your task. The complete firmware, Control update,
-optional display style and recovery tools are **separate downloads**.
+Choose the package for your task. All five downloads are listed below; the full firmware and the panel update are separate packages.
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-### First installation · Community firmware
+### CC2 Control 1.2.31 — update withdrawn
 
-**Universal 07 · ELEGOO base 02.01.01.13**  
-Complete Community firmware, including **CC2 Control 1.2.29**.
-
-[**↓ Download firmware (.zip.sig)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.4.4/CC2_4.4.4_UNIVERSAL_07_HU_02.01.01.13.zip.sig)
-
-[Installation guide](docs/FIRMWARE_UPGRADE.md) · [Release notes & checksums](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.4.4)
+**Download temporarily unavailable.** Do not retry the withdrawn package or modify its scope marker. Existing 1.2.30 installations can remain in use while the compatible update path is validated.
 
 </td>
 <td width="50%" valign="top">
 
-### Existing Community installation · Control update
+### Original display style
 
-**CC2 Control 1.2.30 · signed update**  
-For recognised Community **4.4.4, Universal 07 and 07 HU** installations.
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Original-Display-Style-1.2.31.zip"><img src="docs/images/downloads/display-style-1.2.31.svg" alt="Download Original display style" width="340"></a>
 
-[**↓ Download update (.cc2update)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Control-1.2.30-Universal.cc2update)
+Optional original ELEGOO layout with Community colours, extra languages and preview/Back fixes. Requires CC2 Control 1.2.31 first. Manual SSH installation.
 
-[Update guide](docs/MANAGED_UPDATES.md) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Control-1.2.30-Universal.cc2update.sha256.txt)
-
-Upload manually in **Settings → Updates**, or use the bell.
+[Instructions](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/ORIGINAL_DISPLAY_STYLE.md) · [Checksums / release](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Original-Display-Style-1.2.31.zip.sha256.txt)
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-### Optional appearance · Original display layout
+### CC2 Assist for Windows
 
-**Original ELEGOO layout · Community colours**  
-Requires **CC2 Control 1.2.30 already installed**. Keeps additional languages,
-previews and Back fixes.
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip"><img src="docs/images/downloads/assist-1.2.31.svg" alt="Download CC2 Assist for Windows" width="340"></a>
 
-[**↓ Download display-style kit (.zip)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Original-Display-Style-1.2.30/CC2-Original-Display-Style-1.2.30.zip)
+Reviewed cleanup, native mesh/calibration backup and restore, and separate CC2 configuration backups. Existing FEL recovery functions remain beta.
 
-[Instructions & restoration](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/ORIGINAL_DISPLAY_STYLE.md) · [Release & checksum](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Original-Display-Style-1.2.30)
-
-**Manual SSH installation only · Windows / macOS / Linux · No bell update**
+[Instructions](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/CC2_ASSIST.md) · [Checksums / release](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip.sha256.txt)
 
 </td>
 <td width="50%" valign="top">
 
-### Maintenance & recovery · CC2 Assist
+### Complete Community firmware
 
-**Windows app · FEL recovery beta**  
-SSH diagnosis, verified backups and reviewed cleanup; guided FEL recovery.
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.4.4/CC2_4.4.4_UNIVERSAL_07_HU_02.01.01.13.zip.sig"><img src="docs/images/downloads/community-universal07.svg" alt="Download Complete Community firmware" width="340"></a>
 
-[**↓ Download CC2 Assist (.zip)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Assist-0.7.0-FEL-Beta-r2.zip)
+Universal 07 HU on ELEGOO 02.01.01.13. Full firmware for a first Community installation. Includes CC2 Control 1.2.29. The 1.2.31 update is currently withdrawn; do not apply it.
 
-[Illustrated guide](docs/CC2_ASSIST.md) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Assist-0.7.0-FEL-Beta-r2.zip.sha256.txt)
-
-Read the recovery instructions and beta limitations before writing.
+[Instructions](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/FIRMWARE_UPGRADE.md) · [Checksums / release](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.4.4)
 
 </td>
 </tr>
 <tr>
 <td colspan="2" valign="top">
 
-**Optional return to stock · Original ELEGOO 02.01.01.13**
+### Original ELEGOO firmware
 
-[**↓ Download original ELEGOO firmware (.zip.sig)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/cc2_eeb001_02.01.01.13_20261020214142.zip.sig) · [Read before installing](#original-elegoo-firmware--optional-return-to-stock) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/cc2_eeb001_02.01.01.13_20261020214142.zip.sig.sha256.txt)
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/cc2_eeb001_02.01.01.13_20261020214142.zip.sig"><img src="docs/images/downloads/original-elegoo-13.svg" alt="Download Original ELEGOO firmware" width="340"></a>
 
-Unchanged vendor archive: **no CC2 Control or added SSH**. This file is **not
-needed** for the 1.2.30 update, the display-style kit or CC2 Assist's bundled FEL
-recovery procedure.
+Unchanged official ELEGOO 02.01.01.13 archive, without CC2 Control or added SSH. Read the return-to-stock instructions before installing.
+
+[Instructions](https://github.com/Neme77/centauri-carbon-2-community/blob/main/README.md#original-elegoo-firmware--optional-return-to-stock) · [Checksums / release](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/cc2_eeb001_02.01.01.13_20261020214142.zip.sig.sha256.txt)
 
 </td>
 </tr>
 </table>
 
-All packages and their release notes are also available in [GitHub Releases](https://github.com/Neme77/centauri-carbon-2-community/releases).
+The full Community and original ELEGOO archives are unchanged. The new clean-reset bases are still being validated and are not included in this release.
 
-## CC2 Control 1.2.30 — a stronger foundation for future updates
+## CC2 Control 1.2.31 — what changed
+
+- **Heated-bed PID:** the console wait increases from **15 to 30 minutes**, fixing a premature timeout while a long native calibration is still running. PID saving remains explicit; the timeout correction was tested with simulated durations on host and ARM.
+- **Remaining filament in the print dialog (#459/#462):** each Canvas slot shows its assigned spool's **remaining grams and a bar** when tracking is enabled; low remaining filament is highlighted in amber.
+- **Printer name (#460):** a custom name appears in the page header and browser tab, is included in backups and is used by Spoolman.
+- **Spoolman:** visible IDs and ID search, manual synchronization, clearer translated sync results, larger records and the optional per-printer Canvas-slot field, with field creation and automatic assignment/removal.
+- **Themes and controls:** Ember/Rose palettes, the **Ember selected-spool visibility fix (#455)**, plate-menu corrections, compressed pages/locales and stricter preheat input handling.
+- **Object exclusion (#468/#469):** corrected cache identity and stale-state dispatch keep selections tied to the current print job. Credit: **jcswearingin0515-glitch** for the report and proposed correction.
+- **Printer reports (#445):** reviewed ELEGOO messages and documentation links for recognised error codes without a native message, including Hungarian review.
+- **RFID and native startup:** the active panel and managed helper are identified separately; synchronized startup corrects the native-process launch conflict. The update itself does not flash Canvas firmware.
+- **Networking:** recognised .13 network manager, guarded DHCP repair, independent Wi-Fi address configuration and retained network settings across reboot.
+- **Updates and rollback:** protected cumulative installation through the panel with progress, recognised retained states including **#461**, corrected slot-directory admission and rollback to **1.2.29/1.2.30** preserving the current RFID journal even if it changed after installation.
+- **CC2 Assist:** improved reviewed cleanup recognition and backup/restore of native mesh and calibration files, independent of CC2 configuration backup.
+
+Installation and rollback preserve current credentials, RFID state and calibrations. Historical credential differences are handled separately from the before/after checks of an operation. The release notes distinguish offline checks from physical validation.
+
+[Complete release notes](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.31-V4.4.4-Universal) · [Full changelog](CHANGELOG.md) · [Contributor credits](docs/CONTRIBUTORS.md) · [Report a problem](https://github.com/Neme77/centauri-carbon-2-community/issues)
+
+The earlier 1.2.30 features remain included:
+
+### Included from 1.2.30 — the managed update foundation
 
 A substantial cumulative update: better print preparation, clearer filament
 management, new themes, native touchscreen improvements and a managed update
@@ -99,7 +106,7 @@ printer testing. The [changelog](CHANGELOG.md) records the individual changes;
 the [credits](docs/CONTRIBUTORS.md) preserve their authors and testers.
 
 The complete Universal 07 firmware remains based on **ELEGOO 02.01.01.13**
-and installs CC2 Control 1.2.29. The signed 1.2.30 application update is a
+and installs CC2 Control 1.2.29. The signed 1.2.31 cumulative application update is a
 separate package. An older 4.4.3 installation must first follow the documented
 firmware migration; it is not a direct target of this application package.
 
@@ -135,18 +142,19 @@ of that menu. The browser themes and the native touchscreen theme are separate.
 Restore the original layout, icons and boot artwork while keeping the Community
 colours, additional languages and preview/Back fixes.
 
-**Requires the published CC2 Control 1.2.30 to be already installed.**
+**Install the exact matching CC2 Control 1.2.31 first. The display install/reboot/restore/reboot cycle has passed on the maintainer's printer.**
 This kit does not work with 1.2.29 or other releases. It is a **separate,
 manual/offline installation via SSH**, with Windows, macOS and Linux launchers;
 it is **not delivered through the bell** and does not update CC2 Control.
 
-[**Download the original-layout style kit (.zip)**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Original-Display-Style-1.2.30/CC2-Original-Display-Style-1.2.30.zip) · [Checksum and release notes](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Original-Display-Style-1.2.30) · [Installation and restoration guide](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/ORIGINAL_DISPLAY_STYLE.md)
+Download the matching 1.2.31 kit from the card above and follow its included instructions.
 
 Extract the whole ZIP. Run **Check** first, then **Install** after a passed
 report, and reboot manually once after success. **Restore** returns to the
 backed-up Community appearance. Keep the kit and backup; restore Community
 appearance before a later firmware/panel update unless that release explicitly
-supports this style.
+supports this style. The 1.2.31 cumulative installer also recognises the published
+1.2.30 style; keep the matching old kit and backup rather than using its Restore on 1.2.31.
 
 ## Open, extensible RFID — with validation still to do
 
@@ -189,52 +197,75 @@ been physically qualified. See the [changelog](CHANGELOG.md),
 
 ## CC2 Control in pictures
 
-Actual screenshots from the 1.2.29 panel. Click any preview to open the
-full-size PNG in your browser. Available controls depend on printer state and
-connected accessories.
+Real printer screenshots supplied by **Neme77**, captured on **CC2 Control
+1.2.30 with the Swamp theme**. They illustrate the existing interface retained
+by the cumulative update; the new 1.2.31 themes and Spoolman controls are
+listed separately above. Click an image to open it at full resolution.
+Available controls depend on printer state and connected accessories.
+
+<p><strong>Dashboard · live camera, quick actions and printer status</strong></p>
+<a href="docs/images/control-dashboard.png"><img src="docs/images/control-dashboard.png" alt="CC2 Control Dashboard in the Swamp theme, with live camera and printer status" width="960"></a>
 
 <table>
-  <tr>
-    <td width="50%" valign="top">
-      <p><strong>Dashboard, live camera and first-layer overview</strong></p>
-      <a href="https://raw.githubusercontent.com/Neme77/centauri-carbon-2-community/develop/docs/images/control-dashboard.png"><img src="docs/images/control-dashboard.png" alt="CC2 Control: Dashboard, live camera and first-layer overview" width="460"></a>
-    </td>
-    <td width="50%" valign="top">
-      <p><strong>Movement, cooling and calibration controls</strong></p>
-      <a href="https://raw.githubusercontent.com/Neme77/centauri-carbon-2-community/develop/docs/images/control-control.png"><img src="docs/images/control-control.png" alt="CC2 Control: Movement, cooling and calibration controls" width="460"></a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <p><strong>Current job, camera and object exclusion</strong></p>
-      <a href="https://raw.githubusercontent.com/Neme77/centauri-carbon-2-community/develop/docs/images/control-job.png"><img src="docs/images/control-job.png" alt="CC2 Control: Current job, camera and object exclusion" width="460"></a>
-    </td>
-    <td width="50%" valign="top">
-      <p><strong>Interactive 3D bed mesh</strong></p>
-      <a href="https://raw.githubusercontent.com/Neme77/centauri-carbon-2-community/develop/docs/images/control-bed-mesh.png"><img src="docs/images/control-bed-mesh.png" alt="CC2 Control: Interactive 3D bed mesh" width="460"></a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <p><strong>Canvas slots, external spool and RFID actions</strong></p>
-      <a href="https://raw.githubusercontent.com/Neme77/centauri-carbon-2-community/develop/docs/images/control-canvas.png"><img src="docs/images/control-canvas.png" alt="CC2 Control: Canvas slots, external spool and RFID actions" width="460"></a>
-    </td>
-    <td width="50%" valign="top">
-      <p><strong>Spool tracking and filament inventory</strong></p>
-      <a href="https://raw.githubusercontent.com/Neme77/centauri-carbon-2-community/develop/docs/images/control-spools.png"><img src="docs/images/control-spools.png" alt="CC2 Control: Spool tracking and filament inventory" width="460"></a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <p><strong>Wi-Fi and USB Ethernet connection confirmation</strong></p>
-      <a href="https://raw.githubusercontent.com/Neme77/centauri-carbon-2-community/develop/docs/images/control-connections.png"><img src="docs/images/control-connections.png" alt="CC2 Control: Wi-Fi and USB Ethernet connection confirmation" width="460"></a>
-    </td>
-    <td width="50%" valign="top">
-      <p><strong>Optional integrations in the dark theme</strong></p>
-      <a href="https://raw.githubusercontent.com/Neme77/centauri-carbon-2-community/develop/docs/images/control-integrations.png"><img src="docs/images/control-integrations.png" alt="CC2 Control: Optional integrations in the dark theme" width="460"></a>
-    </td>
-  </tr>
+<tr>
+<td width="50%" valign="top">
+<p><strong>Movement, temperatures, cooling and live Z offset</strong></p>
+<a href="docs/images/control-control.png"><img src="docs/images/control-control.png" alt="CC2 Control: Movement, temperatures, cooling and live Z offset" width="460"></a>
+</td>
+<td width="50%" valign="top">
+<p><strong>Canvas slots, colours and external spool controls</strong></p>
+<a href="docs/images/control-canvas.png"><img src="docs/images/control-canvas.png" alt="CC2 Control: Canvas slots, colours and external spool controls" width="460"></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<p><strong>Interactive 3D bed mesh and saved profiles</strong></p>
+<a href="docs/images/control-bed-mesh.png"><img src="docs/images/control-bed-mesh.png" alt="CC2 Control: Interactive 3D bed mesh and saved profiles" width="460"></a>
+</td>
+<td width="50%" valign="top">
+<p><strong>G-code files, previews and local upload</strong></p>
+<a href="docs/images/control-files.png"><img src="docs/images/control-files.png" alt="CC2 Control: G-code files, previews and local upload" width="460"></a>
+</td>
+</tr>
 </table>
+
+<details>
+<summary><strong>Explore more: jobs, queue, history, connections and appearance</strong></summary>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<p><strong>Current job, camera and object exclusion</strong></p>
+<a href="docs/images/control-job.png"><img src="docs/images/control-job.png" alt="CC2 Control: Current job, camera and object exclusion" width="460"></a>
+</td>
+<td width="50%" valign="top">
+<p><strong>Print queue and prepared copies</strong></p>
+<a href="docs/images/control-queue.png"><img src="docs/images/control-queue.png" alt="CC2 Control: Print queue and prepared copies" width="460"></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<p><strong>Recorded jobs and print history</strong></p>
+<a href="docs/images/control-history.png"><img src="docs/images/control-history.png" alt="CC2 Control: Recorded jobs and print history" width="460"></a>
+</td>
+<td width="50%" valign="top">
+<p><strong>Wi-Fi settings and optional USB Ethernet support</strong></p>
+<a href="docs/images/control-connections.png"><img src="docs/images/control-connections.png" alt="CC2 Control: Wi-Fi settings and optional USB Ethernet support" width="460"></a>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<p><strong>Optional integrations and Canvas firmware status</strong></p>
+<a href="docs/images/control-integrations.png"><img src="docs/images/control-integrations.png" alt="CC2 Control: Optional integrations and Canvas firmware status" width="460"></a>
+</td>
+<td width="50%" valign="top">
+<p><strong>Appearance settings and Swamp theme selection</strong></p>
+<a href="docs/images/control-appearance.png"><img src="docs/images/control-appearance.png" alt="CC2 Control: Appearance settings and Swamp theme selection" width="460"></a>
+</td>
+</tr>
+</table>
+
+</details>
 
 ## Built, tested and recoverable
 
@@ -243,10 +274,17 @@ procd/ubus services on three recognised bases: published 4.4.4, Universal 07
 and 07 HU. The sequence covered installation, full rollback, reinstallation
 and a second rollback. Existing byte-identical test evidence was reused.
 
-The final package also completed installation, reboot, full rollback and another
-reboot on the maintainer's printer. Display languages, previews, Back, Canvas,
-Wi-Fi, light and panel were checked. RFID file hashes remained unchanged during
-both operations. This is separate from the earlier community migration tests.
+The DHCP-corrected candidate completed installation, confirmed Wi-Fi address
+persistence across reboot, rollback and another healthy reboot on the maintainer's
+printer. Current credentials, RFID and calibrations were preserved. A private
+1.2.31 candidate also completed a real panel-initiated installation through the
+protected cumulative dispatcher, displayed installer progress and remained
+healthy after reboot. These results apply to that exact tested candidate.
+The final signed 1.2.31 build completed panel installation and a healthy manual
+reboot. Its matching display install/reboot/restore/reboot and native calibration
+backup/restore/reboot also passed. Focused ARM cases cover rollback to 1.2.29 and
+1.2.30 while retaining the current RFID journal. Existing identical proofs were reused.
+The new clean-reset bases remain under development and are not part of this release.
 
 The managed updater checks recognised components, stages the panel separately
 and retains rollback evidence. Updates remain notified through the bell;
@@ -266,7 +304,7 @@ This is the **unchanged vendor firmware archive**, provided for users who
 specifically need to return to original ELEGOO firmware. It does **not** include
 CC2 Control, Community features or the added SSH recovery access.
 
-**You do not need this file to update CC2 Control to 1.2.30, install Community
+**You do not need this file to update CC2 Control to 1.2.31, install Community
 Universal 07, or use CC2 Assist's bundled FEL recovery kit.** Use the download
 matching your task in the table above. CC2 Assist already contains a separate,
 modified original-base **.13 + SSH** recovery image; the vendor archive here
@@ -281,7 +319,7 @@ you are unsure which recovery or installation route applies.
 
 ## CC2 Assist: illustrated FEL recovery guide
 
-[**Download CC2 Assist for Windows — FEL beta**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Assist-0.7.0-FEL-Beta-r2.zip) · [ZIP checksum](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Assist-0.7.0-FEL-Beta-r2.zip.sha256.txt) · [**Step-by-step illustrated guide**](docs/CC2_ASSIST.md)
+[**Download CC2 Assist for Windows — FEL beta**](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip) · [ZIP checksum](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip.sha256.txt) · [**Step-by-step illustrated guide**](docs/CC2_ASSIST.md)
 
 Extract the whole ZIP and open **CC2-Assist.exe**. English and Italian are
 available in the app. The ZIP includes XFEL, the .13 + SSH recovery images,
@@ -292,7 +330,7 @@ English instructions, the cable guide and report checklists.
 <td width="45%" valign="top"><strong>Real mainboard reference</strong><br>
 <a href="docs/images/cc2-assist/cc2-mainboard-reference.jpg"><img src="docs/images/cc2-assist/cc2-mainboard-reference.jpg" alt="CC2 mainboard photograph showing the J6 header below SW2 and the buzzer to the right" width="330"></a></td>
 <td width="55%" valign="top"><strong>Cable wiring and orientation</strong><br>
-<a href="docs/images/cc2-assist/cc2-fel-cable-map.svg"><img src="docs/images/cc2-assist/cc2-fel-cable-map.svg" alt="J6 to USB-A wiring: GND to 4, D+ to 3, D− to 2, +5 V to 1" width="500"></a></td>
+<a href="docs/images/cc2-assist/cc2-fel-cable-map.svg"><img src="docs/images/cc2-assist/cc2-fel-cable-map.svg" alt="J6 to USB-A wiring: GND to 4, D+ to 3, Dâˆ’ to 2, +5 V to 1" width="500"></a></td>
 </tr>
 </table>
 

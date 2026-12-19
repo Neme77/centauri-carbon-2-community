@@ -14,7 +14,7 @@ try {
   await server.listen()
   browser = await chromium.launch({ headless: true })
   const origin = server.resolvedUrls.local[0]
-  for (const code of ['cs', 'de', 'es', 'fr', 'hu', 'it', 'pl', 'ru', 'tr', 'zh']) {
+  for (const code of ['cs', 'de', 'es', 'fr', 'hu', 'it', 'pl', 'pt', 'ru', 'tr', 'zh']) {
     const labels = JSON.parse(await readFile(new URL(`../public/locales/${code}.json`, import.meta.url), 'utf8'))
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
     const saved = await context.request.put(origin + 'api/preferences', {

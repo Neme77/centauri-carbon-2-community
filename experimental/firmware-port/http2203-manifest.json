@@ -1,0 +1,125 @@
+{
+  "base_version": "02.02.00.03",
+  "input_sha256": "c97f436186aeeffa953ccc29927c5681b7c51940c8efafcfebf6faf92d8a1194",
+  "baseline_sha256": "c97f436186aeeffa953ccc29927c5681b7c51940c8efafcfebf6faf92d8a1194",
+  "output_sha256": "982fe98c6c727f34692e5be4ae04f258bfa0e0a46c20424819bd3018fca9e0f0",
+  "device_status_offset": "0xbbc",
+  "patches": [
+    {
+      "va": "0x826d88",
+      "offset": 8482184,
+      "before": "a5ace2eb0040a0e1f8004be2c03d03e3b93040e3e020a0e34c1104e3b91040e34c97e2ebe43204e3b93040e318300be518301be5ec300be518001be5137ee2eb0030a0e1e8300be504208de2ec304be2030093e8030082e80230a0e300308de5f8304be20e0093e80400a0e1548ee4eb",
+      "after": "1a0000eaa8011be5403090e5010053e3d600008a080090e5000050e3d300000a143090e5000053e3d000000af83500ebce0000ea00f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e3",
+      "reason": "Replace one mode-change informational log with an out-of-line HTTP-start block using the existing NetworkManager stack frame."
+    },
+    {
+      "va": "0x8270f4",
+      "offset": 8483060,
+      "before": "00f020e3",
+      "after": "24ffffea",
+      "reason": "Ensure HTTP is started after strategy selection and token setup, including direct WAN boot."
+    },
+    {
+      "va": "0x833e14",
+      "offset": 8535572,
+      "before": "ff0100eb",
+      "after": "00f020e3",
+      "reason": "Do not stop the HTTP file server in LanStrategy::stop; MQTT and camera stop paths remain original."
+    },
+    {
+      "va": "0x8639f0",
+      "offset": 8731120,
+      "before": "14301be50b0053e3",
+      "after": "020053e30b005313",
+      "reason": "Admit PRINTING=2 in addition to original states 1 and 11. All other states still fail the gate."
+    },
+    {
+      "va": "0x864710",
+      "offset": 8734480,
+      "before": "43b6e1eb0040a0e1bb0f4be21c3f02e3bb3040e36f2fa0e3101605e3bb1040e3eaa0e1ebb83c05e3bb3040e3e0320be5b80c05e3bb0040e3b287e1eb0030a0e1dc320be5493e4be20c3043e2083043e20c308de504208de22e3e4be2030093e8030082e80230a0e300308de5bb3f4be20e0093e80400a0e17d6ee5eb4e3e4be20c3043e20300a0e1ed6ce1eb0030a0e10300a0e1806ae1eb0030a0e1000053e30130a0130030a0037330efe6000053e33a00000a16b6e1eb0040a0e1b60f4be21c3f02e3bb3040e3072da0e3101605e3bb1040e3bda0e1ebe43c05e3bb3040e3cc320be5e40c05e3bb0040e38587e1eb0030a0e1c8320be54e3e4be20c3043e20c308de504208de2b33f4be2030093e8030082e80430a0e300308de5b63f4be20e0093e80400a0e1516ee5ebb8351be5683083e2641e02e3a81040e30300a0e1cfe3e1eb0040a0e1323302e3b0320be52b2e4be2b13f4be20210a0e10300a0e11defffebb13f4be20310a0e10400a0e13ce4e1ebb13f4be20300a0e1b6bce1eb493e4be20c3043e2083043e20310a0e1b0051be53b0900ebc840a0e3250400eafeab00eb0020a0e14b3e4be20c3043e20310a0e10200a0e1b5fe00eb",
+      "after": "491e4be2141041e2b0051be59d0900eb994100e3870400ea00f020e300f020e300f020e300f020e300f020e300f020e3bccb90e501005ce30b005c138cfc000a1eff2fe100f020e300f020e300f020e3bccb90e501005ce30b005c1372fb000a1eff2fe100f020e300f020e300f020e3bccb90e50b005ce34cfd000a1eff2fe100f020e300f020e300f020e300f020e342ac00ebbc3b90e5010053e30b0053130100000a994100e33c0600ea3c311be5300500ea00f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e300f020e3",
+      "reason": "Existing file on first chunk returns HTTP 409 without deletion, in every state. Reclaimed overwrite code hosts guarded state setters and a cancellation guard."
+    },
+    {
+      "va": "0x864dd0",
+      "offset": 8736208,
+      "before": "ebfa00eb",
+      "after": "5afeffeb",
+      "reason": "Only enter upload status when current machine status is 1 or 11."
+    },
+    {
+      "va": "0x865008",
+      "offset": 8736776,
+      "before": "4bf900eb",
+      "after": "d4fdffeb",
+      "reason": "Write-error path: do not force idle from printing or other active states."
+    },
+    {
+      "va": "0x865778",
+      "offset": 8738680,
+      "before": "6ff700eb",
+      "after": "f8fbffeb",
+      "reason": "MD5-error path: do not force idle from printing or other active states."
+    },
+    {
+      "va": "0x865794",
+      "offset": 8738708,
+      "before": "49f900eb",
+      "after": "f9fbffeb",
+      "reason": "Completion substatus 3001 is emitted only while current machine status is 11."
+    },
+    {
+      "va": "0x8672d0",
+      "offset": 8745680,
+      "before": "7af200eb",
+      "after": "2af5ffeb",
+      "reason": "Timeout substatus 3001 is emitted only while current machine status is 11."
+    },
+    {
+      "va": "0x865c84",
+      "offset": 8739972,
+      "before": "3c311be5",
+      "after": "c5faffea",
+      "reason": "After token validation, reject transfer cancellation outside idle/transfer states; prevents the stock arbitrary-path deletion during printing."
+    }
+  ],
+  "bindings": {
+    "device_status_offset": "0xbbc",
+    "singleton": "0x88f8b0",
+    "guards": [
+      {
+        "entry": "0x864740",
+        "native_target": "0x8a3984",
+        "allowed": [
+          1,
+          11
+        ]
+      },
+      {
+        "entry": "0x864760",
+        "native_target": "0x8a353c",
+        "allowed": [
+          1,
+          11
+        ]
+      },
+      {
+        "entry": "0x864780",
+        "native_target": "0x8a3cc0",
+        "allowed": [
+          11
+        ]
+      }
+    ],
+    "cancel": {
+      "entry": "0x8647a0",
+      "allowed_target": "0x865c88",
+      "refused_target": "0x8660b0",
+      "allowed_states": [
+        1,
+        11
+      ]
+    }
+  },
+  "status": "Offline relocated HTTP candidate; native guard emulation and full network composition pending"
+}

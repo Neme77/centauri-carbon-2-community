@@ -79,7 +79,9 @@ static int z_offset_readback(double *value){
     return 1;
 }
 
-#define REQUEST_MAX 12288
+/* 16 KiB: an appearance document with several layouts and profiles is larger
+ * than the old 12 KiB, and the bounded parser refuses anything above this. */
+#define REQUEST_MAX 16384
 #define FILE_UPLOAD_MAX (512UL * 1024UL * 1024UL)
 #define UPLOAD_CHUNK 16384
 #define PATH_MAX_LOCAL 512
@@ -257,6 +259,7 @@ static void memory_values(long *total, long *available) {
 }
 
 static void layer_path_health_json(char *out, size_t cap);
+static int clock_sync_clock_valid(void);
 static void health_response(int fd, const mqtt_client *mqtt) {
     char body[1536], layer_path[512];
     layer_path_health_json(layer_path, sizeof(layer_path));
@@ -272,11 +275,11 @@ static void health_response(int fd, const mqtt_client *mqtt) {
     memory_values(&mem_total, &mem_available);
     int length = snprintf(body, sizeof(body),
         "{\"service\":\"cc2-control\",\"version\":\"" CC2_CONTROL_VERSION "\","
-        "\"mode\":\"protected-control\",\"uptime_seconds\":%ld,"
+        "\"mode\":\"protected-control\",\"clock_valid\":%s,\"uptime_seconds\":%ld,"
         "\"mem_total_kb\":%ld,\"mem_available_kb\":%ld,"
         "\"loadavg\":\"%s\",\"mqtt_connected\":%s,\"mqtt_registered\":%s,"
         "\"snapshot_received\":%s,\"mqtt_received_publishes\":%lu,\"mqtt_skipped_requests\":%lu,\"mqtt_skipped_request_bytes\":%lu,\"mqtt_oversized_packets\":%lu,\"mqtt_oversized_snapshots\":%lu,\"mqtt_oversized_replies\":%lu,%s}\n",
-        uptime, mem_total, mem_available, load, mqtt->connected ? "true" : "false",
+        clock_sync_clock_valid() ? "true" : "false", uptime, mem_total, mem_available, load, mqtt->connected ? "true" : "false",
         mqtt->registered ? "true" : "false", mqtt->snapshot_len ? "true" : "false",
         mqtt->received_publishes,mqtt->skipped_requests,mqtt->skipped_request_bytes,mqtt->oversized_packets,mqtt->oversized_snapshots,mqtt->oversized_replies,layer_path);
     if (length < 0 || (size_t)length >= sizeof(body)) return;
@@ -320,7 +323,8 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
             "\"canvas_auto_refill\":true,"
             "\"canvas_unload_distance\":true,"
             "\"bed_plates\":true,"
-            "\"spool_tracking\":true"
+            "\"spool_tracking\":true,"
+            "\"appearance_profiles\":true"
         "},"
         "\"endpoints\":{"
             "\"printer\":\"/api/printer\","
@@ -334,6 +338,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
             "\"plates\":\"/api/plates\","
             "\"screws_history\":\"/api/screws/history\","
             "\"spools\":\"/api/spools\","
+            "\"appearance\":\"/api/appearance\","
             "\"discovery\":\"/api/v1/system/info\""
         "},"
         "\"runtime\":{"
@@ -890,8 +895,7 @@ missing:{const char *e="{\"error\":\"Source G-code file not found or unsafe\"}\n
 copy_failed:{const char *e="{\"error\":\"Cannot copy this file\"}\n";respond(fd,409,"Conflict","application/json",e,strlen(e));return;}
 }
 
-/* A small URL parser: storage and basename are encoded independently; never
- * allow directories or URL-decoded path separators in an upload filename. */
+/* The optional folder is decoded separately. The filename must stay a basename. */
 static int gcode_decode_name(char *out,size_t cap,const char *encoded){
     size_t n=0;
     for(size_t i=0;encoded[i];i++){
@@ -912,37 +916,60 @@ static int gcode_decode_name(char *out,size_t cap,const char *encoded){
     return n>6&&strcmp(out,".")!=0&&strcmp(out,"..")!=0&&is_gcode_filename(out);
 }
 
-static int gcode_upload_query(const char *query,char storage[16],char name[PATH_MAX_LOCAL]){
+static int gcode_upload_query(const char *query, char storage[16], char name[PATH_MAX_LOCAL],
+                              char folder[PATH_MAX_LOCAL]) {
     if(!query||strncmp(query,"storage=",8)!=0)return 0;
-    const char *separator=strstr(query+8,"&name=");
-    if(!separator||(size_t)(separator-(query+8))>=16)return 0;
-    memcpy(storage,query+8,(size_t)(separator-(query+8)));
-    storage[separator-(query+8)]=0;
-    return gcode_decode_name(name,PATH_MAX_LOCAL,separator+6);
+    const char *storage_end = strchr(query + 8, '&');
+    if (!storage_end || storage_end == query + 8 || storage_end - (query + 8) >= 16) return 0;
+    memcpy(storage, query + 8, (size_t)(storage_end - (query + 8)));
+    storage[storage_end - (query + 8)] = 0;
+    folder[0] = 0;
+    const char *name_param = storage_end;
+    if (!strncmp(storage_end, "&folder=", 8)) {
+        const char *encoded = storage_end + 8;
+        name_param = strchr(encoded, '&');
+        if (!name_param || !download_decode(folder, PATH_MAX_LOCAL, encoded, (size_t)(name_param - encoded)) ||
+            !safe_relative_path(folder)) return 0;
+        if (folder[0] == '.') return 0;
+        unsigned depth = 1;
+        for (const char *p = folder; *p; ++p) {
+            if (*p != '/') continue;
+            if (p[1] == '.') return 0;
+            ++depth;
+        }
+        if (depth > GCODE_SCAN_DEPTH_MAX) return 0;
+    }
+    if (strncmp(name_param, "&name=", 6) || strchr(name_param + 6, '&') ||
+        !gcode_decode_name(name, PATH_MAX_LOCAL, name_param + 6)) return 0;
+    return !folder[0] || strlen(folder) + 1 + strlen(name) < PATH_MAX_LOCAL;
 }
 
 typedef struct {
     int fd;
+    int directory;
     unsigned char initial[REQUEST_MAX+1];
     size_t initial_length;
     size_t header_length;
     size_t content_length;
     char storage[16];
     char name[PATH_MAX_LOCAL];
+    char folder[PATH_MAX_LOCAL];
     const mqtt_client *mqtt;
     struct timespec started;
 } gcode_upload_job;
 #define UPLOAD_TOTAL_SECONDS 1800
 #define UPLOAD_STORAGE_MARGIN (16ULL*1024*1024)
 static int (*upload_statvfs)(const char *,struct statvfs *)=statvfs;
-static int upload_has_space(const char *root,size_t length,unsigned copies){
-    struct statvfs st;
-    if(upload_statvfs(root,&st))return 0;
-    uint64_t block=st.f_frsize?st.f_frsize:st.f_bsize;
+static int upload_space_available(const struct statvfs *st, size_t length, unsigned copies) {
+    uint64_t block=st->f_frsize?st->f_frsize:st->f_bsize;
     if(!block)return 0;
-    uint64_t available=st.f_bavail>UINT64_MAX/block?UINT64_MAX:(uint64_t)st.f_bavail*block;
+    uint64_t available=st->f_bavail>UINT64_MAX/block?UINT64_MAX:(uint64_t)st->f_bavail*block;
     uint64_t required=(uint64_t)length*copies+UPLOAD_STORAGE_MARGIN;
     return available>=required;
+}
+static int upload_has_space(const char *root,size_t length,unsigned copies){
+    struct statvfs st;
+    return !upload_statvfs(root,&st) && upload_space_available(&st,length,copies);
 }
 static int upload_space_guard(int fd,const char *root,size_t length,unsigned copies){
     if(upload_has_space(root,length,copies))return 1;
@@ -1042,12 +1069,62 @@ static void orca_pending_clear_response(int fd,const char *body,size_t length){
 }
 
 
+/* Open each folder relative to its verified parent and keep the directory
+ * descriptor for the whole transfer. A renamed path cannot redirect a write. */
+static int gcode_upload_directory(const char *root, const char *storage, const char *folder,
+                                  struct stat *identity) {
+    const int flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
+    int fd = open(root, flags);
+    if (fd < 0) return -1;
+    struct stat root_stat, parent;
+    if (fstat(fd, &root_stat) ||
+        (!strcmp(storage, "usb") &&
+         (fstatat(fd, "..", &parent, 0) || root_stat.st_dev == parent.st_dev))) {
+        close(fd);
+        return -1;
+    }
+    *identity = root_stat;
+    char path[PATH_MAX_LOCAL];
+    snprintf(path, sizeof(path), "%s", folder);
+    for (char *part = path; *part;) {
+        char *slash = strchr(part, '/');
+        if (slash) *slash = 0;
+        int next = openat(fd, part, flags);
+        close(fd);
+        if (next < 0) return -1;
+        fd = next;
+        if (fstat(fd, identity) || identity->st_dev != root_stat.st_dev) {
+            close(fd);
+            return -1;
+        }
+        if (!slash) break;
+        part = slash + 1;
+    }
+    if (faccessat(fd, ".", W_OK | X_OK, 0)) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+static int gcode_upload_temp(int directory, const struct timespec *started, char name[96]) {
+    for (unsigned attempt = 0; attempt < 16; ++attempt) {
+        snprintf(name, 96, ".cc2-upload-%ld-%ld-%ld-%u",
+                 (long)getpid(), (long)started->tv_sec, started->tv_nsec, attempt);
+        int fd = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        if (fd >= 0 || errno != EEXIST) return fd;
+    }
+    return -1;
+}
+
 static void *gcode_upload_worker(void *arg){
     gcode_upload_job *job=arg;
     const char *root=NULL;
     const char *error=NULL;
+    const char *reason=NULL;
     int code=400;const char *status="Bad Request";
-    int output=-1;char destination[PATH_MAX_LOCAL*2],temporary[PATH_MAX_LOCAL*2];
+    int directory = job->directory, output = -1;
+    char destination[PATH_MAX_LOCAL*2], temporary[96];
     temporary[0]=0;
     size_t received=job->initial_length-job->header_length;
     unsigned char chunk[UPLOAD_CHUNK];
@@ -1057,20 +1134,25 @@ static void *gcode_upload_worker(void *arg){
     if(!job->content_length||job->content_length>FILE_UPLOAD_MAX){
         error="Invalid upload size";goto done;
     }
-    if(snprintf(destination,sizeof(destination),"%s/%s",root,job->name)>=(int)sizeof(destination)){
+    if(snprintf(destination,sizeof(destination),"%s/%s%s%s",root,job->folder,
+                job->folder[0]?"/":"",job->name)>=(int)sizeof(destination)){
         error="File name too long";goto done;
+    }
+    struct stat identity;
+    if (directory < 0 || fstat(directory,&identity)) {
+        error="Upload folder unavailable or unsafe";reason="file_upload_folder_unavailable";goto done;
     }
     /* Existing files are never overwritten, and symlinks are not followed. */
     struct stat st;
-    if(lstat(destination,&st)==0){code=409;status="Conflict";error="File already exists";goto done;}
+    if(fstatat(directory,job->name,&st,AT_SYMLINK_NOFOLLOW)==0){code=409;status="Conflict";error="File already exists";goto done;}
     if(errno!=ENOENT){error="Cannot inspect destination";goto done;}
     /* The temp filename must not end in .gcode, so the UI cannot list it. */
-    if(snprintf(temporary,sizeof(temporary),"%s/.cc2-upload-XXXXXX",root)>=(int)sizeof(temporary)){
-        error="Temporary path too long";goto done;
+    struct statvfs space;
+    if(fstatvfs(directory,&space) || !upload_space_available(&space,job->content_length,1)){
+        code=507;status="Insufficient Storage";error="Insufficient free space";goto done;
     }
-    if(!upload_has_space(root,job->content_length,1)){code=507;status="Insufficient Storage";error="Insufficient free space";goto done;}
-    output=mkstemp(temporary);
-    if(output<0){code=507;status="Insufficient Storage";error="Cannot create temporary file";goto done;}
+    output = gcode_upload_temp(directory, &job->started, temporary);
+    if(output<0){temporary[0]=0;code=507;status="Insufficient Storage";error="Cannot create temporary file";goto done;}
     (void)fchmod(output,0644);
     if(received>job->content_length){error="Invalid upload body";goto done;}
     {size_t offset=0;
@@ -1099,17 +1181,23 @@ static void *gcode_upload_worker(void *arg){
     if(fsync(output)!=0){code=507;status="Insufficient Storage";error="Cannot finalize upload";goto done;}
     if(close(output)!=0){output=-1;error="Cannot close uploaded file";goto done;}
     output=-1;
+    int current = gcode_upload_directory(root, job->storage, job->folder, &st);
+    if (current >= 0) close(current);
+    if (current < 0 || st.st_dev != identity.st_dev || st.st_ino != identity.st_ino) {
+        code=409;status="Conflict";error="Upload folder changed during transfer";
+        reason="file_upload_folder_unavailable";goto done;
+    }
     /* FAT/exFAT USB drives do not support hard links. Atomically reserve the
      * destination name using O_EXCL, then rename the completed temp file. */
-    int reservation=open(destination,O_WRONLY|O_CREAT|O_EXCL,0600);
+    int reservation=openat(directory,job->name,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0600);
     if(reservation<0){
         code=errno==EEXIST?409:507;
         status=code==409?"Conflict":"Insufficient Storage";
         error=code==409?"File already exists":"Cannot reserve uploaded file";goto done;
     }
     close(reservation);
-    if(rename(temporary,destination)!=0){
-        unlink(destination);
+    if(renameat(directory,temporary,directory,job->name)!=0){
+        unlinkat(directory,job->name,0);
         code=507;status="Insufficient Storage";
         error="Cannot publish uploaded file";goto done;
     }
@@ -1118,7 +1206,8 @@ static void *gcode_upload_worker(void *arg){
     code=201;status="Created";
 done:
     if(output>=0)close(output);
-    if(temporary[0])unlink(temporary);
+    if(temporary[0])unlinkat(directory,temporary,0);
+    if(directory>=0)close(directory);
     /* A rejected body is drained while the slot is still held, so only one
      * drain runs at a time; a stalled client (408) is not waited for again. */
     if(code!=201&&code!=408)upload_discard(job,received,chunk,sizeof(chunk));
@@ -1126,6 +1215,7 @@ done:
      * upload as soon as it reads this response. */
     upload_slot_release();
     {char body[220];int n=code==201?snprintf(body,sizeof(body),"{\"uploaded\":true}\n"):
+        reason?snprintf(body,sizeof(body),"{\"error\":\"%s\",\"code\":\"%s\"}\n",error,reason):
         snprintf(body,sizeof(body),"{\"error\":\"%s\"}\n",error?error:"Upload failed");
      respond(job->fd,code,status,"application/json",body,(size_t)n);}
     close(job->fd);free(job);
@@ -1138,9 +1228,10 @@ static int gcode_upload_start(int fd,const char *request,const char *query,
         const char *e="{\"error\":\"Printer must be idle or printing and connected\"}\n";
         respond(fd,409,"Conflict","application/json",e,strlen(e));return 0;
     }
-    char storage[16],name[PATH_MAX_LOCAL];
-    if(!gcode_upload_query(query,storage,name)){
-        const char *e="{\"error\":\"Invalid storage or G-code name\"}\n";
+    char storage[16],name[PATH_MAX_LOCAL],folder[PATH_MAX_LOCAL];
+    if(!gcode_upload_query(query,storage,name,folder)){
+        const char *e="{\"error\":\"Invalid storage, folder or G-code name\","
+                      "\"code\":\"file_upload_invalid_path\"}\n";
         respond(fd,400,"Bad Request","application/json",e,strlen(e));return 0;
     }
     const char *root;
@@ -1153,23 +1244,33 @@ static int gcode_upload_start(int fd,const char *request,const char *query,
         const char *e="{\"error\":\"Invalid upload size (maximum 512 MiB)\"}\n";
         respond(fd,413,"Payload Too Large","application/json",e,strlen(e));return 0;
     }
-    if(!upload_space_or_room(fd,mqtt,root,len,1))return 0;
+    /* Never free old USB imports for a destination that cannot be opened.
+     * The worker reports unsafe or missing folders after draining the body. */
+    struct stat folder_stat;
+    int directory = gcode_upload_directory(root, storage, folder, &folder_stat);
+    if (directory >= 0 && !upload_space_or_room(fd,mqtt,root,len,1)) {
+        close(directory);
+        return 0;
+    }
     if(!upload_slot_acquire()){
+        if(directory>=0)close(directory);
         const char *e="{\"error\":\"Another upload is running\"}\n";
         respond(fd,409,"Conflict","application/json",e,strlen(e));return 0;
     }
     gcode_upload_job *job=calloc(1,sizeof(*job));
-    if(!job){upload_slot_release();return 0;}
+    if(!job){if(directory>=0)close(directory);upload_slot_release();return 0;}
     clock_gettime(CLOCK_MONOTONIC,&job->started);
-    job->fd=fd;job->initial_length=used;job->header_length=header_length;
+    job->fd=fd;job->directory=directory;job->initial_length=used;job->header_length=header_length;
     job->content_length=len;memcpy(job->initial,request,used);
     snprintf(job->storage,sizeof(job->storage),"%s",storage);
     snprintf(job->name,sizeof(job->name),"%s",name);
+    snprintf(job->folder,sizeof(job->folder),"%s",folder);
     struct timeval timeout={20,0};
     setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
     setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout));
     pthread_t worker;
     if(pthread_create(&worker,NULL,gcode_upload_worker,job)!=0){
+        if(directory>=0)close(directory);
         free(job);upload_slot_release();return 0;
     }
     pthread_detach(worker);
@@ -4211,6 +4312,41 @@ static size_t exclude_dynamic_cache_len = 0;
 static char exclude_dynamic_cache_job[256] = "";
 static long long exclude_dynamic_cache_ms = 0;
 
+/* A filename can be reused by a different print. Keep both caches tied to
+ * the observed job/connection generation, without resetting the RPC throttle. */
+static struct {
+    int seen;
+    unsigned long starts, resets, mqtt_connections, uds_connections;
+    char filename[256], uuid[128];
+} exclude_objects_job;
+
+static void exclude_objects_follow_job(const mqtt_client *mqtt) {
+    const char *filename = mqtt ? mqtt->filename : "";
+    const char *uuid = mqtt ? mqtt->uuid : "";
+    unsigned long starts = mqtt ? mqtt->job_starts : 0;
+    unsigned long connections = mqtt ? mqtt->mqtt_connections : 0;
+    if (exclude_objects_job.seen &&
+        !strcmp(exclude_objects_job.filename, filename) &&
+        !strcmp(exclude_objects_job.uuid, uuid) &&
+        exclude_objects_job.starts == starts &&
+        exclude_objects_job.resets == telemetry.job_resets &&
+        exclude_objects_job.mqtt_connections == connections &&
+        exclude_objects_job.uds_connections == telemetry.connections) return;
+
+    free(exclude_objects_cache); exclude_objects_cache = NULL;
+    exclude_objects_cache_len = 0; exclude_objects_cache_job[0] = 0;
+    free(exclude_dynamic_cache); exclude_dynamic_cache = NULL;
+    exclude_dynamic_cache_len = 0; exclude_dynamic_cache_job[0] = 0;
+    exclude_dynamic_cache_ms = 0; exclude_objects_wait_ms = 5000;
+    exclude_objects_job.seen = 1;
+    exclude_objects_job.starts = starts;
+    exclude_objects_job.resets = telemetry.job_resets;
+    exclude_objects_job.mqtt_connections = connections;
+    exclude_objects_job.uds_connections = telemetry.connections;
+    snprintf(exclude_objects_job.filename, sizeof(exclude_objects_job.filename), "%s", filename);
+    snprintf(exclude_objects_job.uuid, sizeof(exclude_objects_job.uuid), "%s", uuid);
+}
+
 static long long monotonic_ms(void) {
     struct timespec ts;
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
@@ -4389,6 +4525,7 @@ static int cache_exclude_objects(const char *job) {
 }
 
 static void exclude_objects_response(int fd, const mqtt_client *mqtt) {
+    exclude_objects_follow_job(mqtt);
     const char *job = mqtt ? mqtt->filename : "";
     long long now_ms = monotonic_ms();
     /* The printer keeps every UDS request in memory, so the list is asked once
@@ -5972,7 +6109,7 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
     char action[160],script[700],reason[256];
     while(body_len&&isspace((unsigned char)*body)){body++;body_len--;}
     while(body_len&&isspace((unsigned char)body[body_len-1]))body_len--;
-    if(!body_len||body_len>=sizeof(action)){
+    if(!body_len||body_len>=sizeof(action)||memchr(body,'\0',body_len)){
         const char *error="{\"accepted\":false,\"error\":\"Invalid action\"}\n";
         respond(fd,400,"Bad Request","application/json; charset=utf-8",error,strlen(error));return;
     }
@@ -6143,7 +6280,7 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
     }
     control_screws_after_mesh(screws_measure_action(action)?screws_after_mesh_bed(console):-1);
     mqtt->native_job_active=native_job_active();
-    int built=control_build_script(action,mqtt,script,sizeof(script),reason,sizeof(reason));
+    int built=control_build_manual_script(action,mqtt,uds_query_json,script,sizeof(script),reason,sizeof(reason));
     int after_mesh=built&&control_screws_built_direct();
     control_screws_after_mesh(-1);
     mqtt->external_verified=0;
@@ -6236,6 +6373,10 @@ static void motor_mode_tick(const mqtt_client *mqtt,console_state *console){
 
 static int installer_native_status(int canvas_only);
 #include "app_updates.h"
+#include "clock_sync.h"
+/* Browser appearance storage (themes, layouts, widgets and profiles). */
+#include "appearance.h"
+#include "firmware_versions.h"
 #include "app_update_catalog.h"
 #include "bed_drying.h"
 #include "nozzle_expansion.h"
@@ -6628,8 +6769,12 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         orca_pending_clear_response(fd,body,body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/version")==0) {
         orca_version_response(fd);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/clock")==0) {
+        clock_sync_response(fd, mqtt, console, body, body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/health")==0) {
         health_response(fd, mqtt);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/firmware/versions")==0) {
+        firmware_versions_response(fd);
     } else if (strcmp(method,"GET")==0 && (strcmp(path,"/api/v1/system/info")==0 || strcmp(path,"/api/system/capabilities")==0)) {
         system_info_response(fd, mqtt);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/setup")==0) {
@@ -6711,6 +6856,22 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         preferences_get_response(fd);
     } else if (strcmp(method,"PUT")==0 && strcmp(path,"/api/preferences")==0) {
         preferences_put_response(fd,body,body_len);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/appearance")==0) {
+        ap_get_response(fd);
+    } else if (strcmp(method,"PUT")==0 && strcmp(path,"/api/appearance")==0) {
+        ap_put_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/themes")==0) {
+        ap_theme_put_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/themes/delete")==0) {
+        ap_theme_delete_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/profiles")==0) {
+        ap_profile_put_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/profiles/delete")==0) {
+        ap_profile_delete_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/profiles/apply")==0) {
+        ap_profile_apply_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/reset")==0) {
+        ap_reset_response(fd,body,body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/gcode-files")==0) {
         gcode_files_response(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/gcode-files/page")==0) {
@@ -6974,6 +7135,7 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--spools") == 0 && i + 1 < argc) spools_path = argv[++i];
         else if (strcmp(argv[i], "--queue") == 0 && i + 1 < argc) queue_path = argv[++i];
         else if (strcmp(argv[i], "--autosave") == 0 && i + 1 < argc) printer_autosave_path = argv[++i];
+        else if (strcmp(argv[i], "--firmware-versions") == 0 && i + 1 < argc) firmware_versions_path = argv[++i];
         else if (strcmp(argv[i], "--gcode-internal") == 0 && i + 1 < argc) gcode_internal_root = argv[++i];
         else if (strcmp(argv[i], "--gcode-usb") == 0 && i + 1 < argc) gcode_usb_root = argv[++i];
         else {

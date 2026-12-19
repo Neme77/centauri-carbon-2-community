@@ -1,6 +1,21 @@
+> **1.2.31 maintenance build:** use CC2-Assist-1.2.31-Windows.zip from the
+> [1.2.31 release](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.31-V4.4.4-Universal).
+> This exact executable retains the legacy 0.7.0 private-beta title. FEL remains beta.
+
+## Native meshes and calibrations
+
+Use the native calibration backup function to save the selected native user
+files. Keep the generated verified backup on your PC. To restore, select that
+backup using the native calibration restore function, with the printer idle;
+review the verification report and then reboot manually to load the values.
+CC2 configuration backup/restore remains independent. This does not restore old
+runtime components or RFID journal/Canvas firmware. A same-printer native
+backup/restore/reboot cycle passed; new clean-base restore is not yet a physical
+qualification. Retain reports and stop on unknown files or an incomplete scan.
+
 # CC2 Assist: backup, cleanup and FEL recovery beta
 
-[Project homepage](../README.md) · [Download CC2 Assist 0.7.0 beta](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Assist-0.7.0-FEL-Beta-r2.zip) · [ZIP checksum](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.30-V4.4.4-Universal/CC2-Assist-0.7.0-FEL-Beta-r2.zip.sha256.txt)
+[Project homepage](../README.md) · [Download CC2 Assist 0.7.0 beta](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip) · [ZIP checksum](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.31-V4.4.4-Universal/CC2-Assist-1.2.31-Windows.zip.sha256.txt)
 
 Windows · English / Italiano · **Centauri Carbon 2 only**.
 Extract the entire ZIP and open **CC2-Assist.exe**. Python, WSL, XFEL and

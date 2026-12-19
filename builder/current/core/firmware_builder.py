@@ -79,8 +79,8 @@ def reqhash(p,h,label):
  if a!=h: raise RuntimeError(f"{label} SHA256 mismatch\n expected {h}\n actual   {a}")
  print(f"[OK] {label}: {a[:16]}...")
 
-CC2_CONTROL_SOURCE_COMMIT='d70284be25ff91fccff19b97a6920ff6f3801bd7'
-CC2_CONTROL_SOURCE_SHA256='0260e6cc4c9fa500fe8b070185186975e3d92540e2a2cdadaa5ead3d46a4e7b6'
+CC2_CONTROL_SOURCE_COMMIT='b2e9150840bcd51db231cd53850634a25318bf0c'
+CC2_CONTROL_SOURCE_SHA256='01385399d6abeddfefa974c527290dd3e1c0bc085f590b950a42c98e4523effe'
 CC2_CONTROL_FILES=('cc2-control','web/index.html','defaults/material-presets.json','start.sh','launch.sh','cc2-control.init','cc2-configure')
 CC2_UPDATE_FILES=('cc2-update-worker', 'cc2-https-download', 'update-runner.sh', 'ca-bundle.pem', 'updater-trusted-key.json', 'THIRD_PARTY_NOTICES.txt')
 # Translation files are optional and open-ended (one per language), unlike the
@@ -444,23 +444,23 @@ def install_release_printer(printer,reference):
  reqhash(printer,manifest['input_sha256'],'HTTP intermediate')
  Path(printer).write_bytes(validate_release_printer(Path(reference).read_bytes()))
 
-REACTOR_HELPER_SHA256='6f503bf0aa116c5478f38b3805fb9a148206e277b9ba07f82f894f676d6b7399'
+REACTOR_HELPER_SHA256='627f0320c8064d5f3b828285f3a9a630078484e3e619bff40d73dc4a83a35f1a'
 CAMERA_HELPER_SHA256='4b79c897a5f83910681a5eaac10c4c58296939bdc7bee6683c604df70b154c40'
 INTEGRATION_HELPERS = {
  'connections_component.py': 'a92320c1f86be88e71c741c23111f31991603868f1cf3bb453c22cd3ae7bdcfa',
- 'native_display_component.py': '2c9a271b02af60bcb0751f192db5607c950649bf7bac7e948c39ebca5acb1647',
+ 'native_display_component.py': '901695ca5b9d150ecfdb03acab7739e55a56976dbed71d6748f7149a8e6056d4',
  'resource_update.py': '672f1b369e31723a52f79e24e55e58c31ff3185ec763c14394d78c65ddd789e1',
 }
 INTEGRATION_INPUTS = {
  'experimental/native-display/package.py': 'b75ee7d630ed35379dab70e2d8dc1b95ef67826b44a0d97327bae0a0d0465a79',
  'experimental/native-display/patch.py': '678b7ab79ce4c068128e2784c09bf6bda044e13be930486da70b10dcce5ac919',
  'experimental/native-display/patch-plan.json': 'ade9b489f067dc3e1eaab3cbff99144a27304975087b077d3e0d9748d55e7ab5',
- 'experimental/native-display/baseline-pins.txt': 'e1a46291a7c34c75d9019369921a495038c9f8cb04a04243662d5464f69b088f',
- 'experimental/native-display/png_palette.py': '9cbe383c4f751bd94f01e32205e90f46835e2ed50427901e3cce2ae3e0c9a161',
- 'experimental/native-display/recolor-plan.json': 'fa1d698f33efab313c56dc835734c129e3711e165d7fbccb18e8b8f3307b492c',
+ 'experimental/native-display/baseline-pins.txt': '25bff808fb3d2c729aa161e72f9b9cf90afc1a52b7bed2b3ad619552932ea1b0',
+ 'experimental/native-display/png_palette.py': '20e9285e58ff69ce87793f2c1132c3b16ae16be635ff35f08bb0c137809ef27c',
+ 'experimental/native-display/recolor-plan.json': '41af1be8ff87b009a10183f69f7b98ba74a7114f82fdef4b6ca25287d31c653f',
  'experimental/native-display/elf_layout.py': '9d1c016043f5a29133b7285c128d986e1c933281b89818df0b93c6b883dc3a82',
- 'experimental/native-display/assets/manifest.json': '1d5cd2cda513a7e726fb821c3a165c1443875fa769c029e600bd195a8a25a8e7',
- 'experimental/native-display/manage.sh': '081f50e94bfe8ff5aff8894364f7bfb81d03ba6041fd4d85441db60d113ee0d0',
+ 'experimental/native-display/assets/manifest.json': '781e5a3639b475ab996f0be3bb20a7da3a039818b5b15031f9affa52419f3540',
+ 'experimental/native-display/manage.sh': '7aa5b31a4c8d2077a0ed0952e05abcaaa8e4d080fe2da05ea98339d374b12188',
  'experimental/native-display/thermal.awk': '1cb4534a5c6b447cfd8dd963c125614115effeb4d469b61e0eb0f50469f2d749',
  'experimental/native-display/LICENSE-LUCIDE.txt': '6fc5b7332939dd5c61af3a5f97450f7bc05d4a396dd0bc21ac341716b3b05096',
  'builder/current/components/connections/firmware-seed.sh': 'fe9f93e04145fdfb9b656a8316d36eb38102cfcf0dfb51c18d6136c4515e38b0',

@@ -7,6 +7,7 @@ import { Tag } from '@/components/ui/badge'
 import { Input, PasswordInput, Select, Switch } from '@/components/ui/field'
 import { Tabs } from '@/components/ui/tabs'
 import { GithubIcon } from '@/components/github-icon'
+import { FirmwareVersionRows } from '@/components/firmware-versions'
 import { Activity, Info, Link, Palette, Plug, RefreshCw, Undo2, Archive, FileDown } from 'lucide-preact'
 import { errText, notify, post, request } from '@/lib/api'
 import { collectDiagnostics } from '@/lib/diagnostics'
@@ -24,10 +25,11 @@ import {
   setLanguage,
   setTheme,
   t,
-  THEMES,
+  THEME_CHOICES,
   theme,
   tpl,
 } from '@/lib/i18n'
+import { appearance, selectTheme } from '@/lib/appearance'
 import { QUICK_DEFAULTS, saveQuickActions } from '@/lib/quick'
 import { ls } from '@/lib/store'
 import { spools, refreshSpools, refusalText, saveSpoolmanConfig } from '@/lib/spools'
@@ -42,7 +44,16 @@ import {
   setPandaBreathFirmware,
   setPandaBreathHost,
 } from '@/lib/pandabreath'
-import { cameraUrlSetting, health, nav, openSettings, type SettingsTab, refreshHealth, refreshSetup } from '@/lib/state'
+import {
+  cameraUrlSetting,
+  health,
+  nav,
+  openAppearance,
+  openSettings,
+  type SettingsTab,
+  refreshHealth,
+  refreshSetup,
+} from '@/lib/state'
 import { RememberLan } from '@/components/remember-lan'
 import { forgetLanCode } from '@/lib/lan-code'
 import { Updates } from './Updates'
@@ -515,6 +526,7 @@ const Appearance = () => {
   const lang = i18n.get().lang,
     mode = theme.use().mode
   const [cameraRevision, setCameraRevision] = useState(0)
+  const customThemes = appearance.use().doc.themes
   const restore = async () => {
     if (!(await ask(t('settings.restore_interface_preferences'), true))) return
     try {
@@ -527,6 +539,7 @@ const Appearance = () => {
     cameraUrlSetting.save('')
     setCameraRevision(value => value + 1)
     ;['cc2-language', 'cc2-theme'].forEach(ls.del)
+    selectTheme('dark')
     setTheme('dark', true)
     await setLanguage(detectLanguage(), true)
     notify(t('settings.interface_preferences_restored'))
@@ -549,10 +562,23 @@ const Appearance = () => {
           </label>
           <label class={lab}>
             {t('settings.theme')}
-            <Select class="mt-1.5" value={mode} onChange={e => setTheme(e.currentTarget.value, true)}>
-              {THEMES.map(x => (
+            <Select
+              class="mt-1.5"
+              value={mode}
+              onChange={e => {
+                const value = e.currentTarget.value
+                selectTheme(value)
+                setTheme(value, true)
+              }}
+            >
+              {THEME_CHOICES.map(x => (
                 <option key={x.id} value={x.id}>
                   {x.key ? t(x.key) : x.label}
+                </option>
+              ))}
+              {customThemes.map(x => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
                 </option>
               ))}
             </Select>
@@ -565,6 +591,13 @@ const Appearance = () => {
         )}
         <PrinterName />
         <CameraUrl key={cameraRevision} />
+        <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-edge pt-3">
+          <p class="mr-auto text-xs text-muted">{t('settings.appearance_studio_hint')}</p>
+          <Button onClick={() => openAppearance('overview')}>
+            <Palette {...G} />
+            {t('settings.open_appearance_studio')}
+          </Button>
+        </div>
       </Card>
       <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-edge pt-3">
         <div class="mr-auto">
@@ -651,8 +684,9 @@ export const Settings = () => {
             <Card>
               <CardHead icon="info" title="settings.about" />
               <p class="mb-4 max-w-2xl text-[13px] leading-relaxed">{t('settings.cc2_control_is_the_local_control')}</p>
-              <div class="grid max-w-2xl grid-cols-[190px_1fr] gap-2 text-xs">
+              <div class="grid min-w-0 max-w-2xl grid-cols-1 gap-2 text-xs cc2-sm:grid-cols-[190px_minmax(0,1fr)]">
                 <Kv k="settings.version" v={h?.version || '—'} />
+                <FirmwareVersionRows />
                 <Kv
                   text="GitHub"
                   v={

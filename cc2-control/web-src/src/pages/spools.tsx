@@ -19,7 +19,6 @@ import { printer, view } from '@/lib/state'
 import {
   adjustSpool,
   assignSpool,
-  colourWord,
   deleteSpool,
   EXTERNAL,
   findSpool,
@@ -46,6 +45,7 @@ import {
   slotOf,
   spoolHierarchy,
   spoolLabel,
+  stackLabel,
   spoolmanLine,
   spoolmanSlotLine,
   spoolmanCreateLine,
@@ -684,7 +684,7 @@ const StackRow = ({
         onClick={() => setOpen(!open)}
       >
         <Swatch color={stack.color} class="size-5" />
-        <b class="min-w-0 text-[13px] [overflow-wrap:anywhere]">{stack.label || t(colourWord(stack.color))}</b>
+        <b class="min-w-0 text-[13px] [overflow-wrap:anywhere]">{stackLabel(stack)}</b>
         {stack.spools.length > 1 && <span class="text-xs text-muted">×{stack.spools.length}</span>}
         <span class="flex h-4 items-end gap-0.5" aria-hidden="true">
           {bars.map(s => (
@@ -764,9 +764,10 @@ const SpoolForm = ({
       notify(t('spools.saved_toast'))
       close()
     })
+  const title = t(spool ? 'spools.edit_spool' : 'spools.new_spool')
   return (
-    <Dialog onClose={close} locked={busy} width={680}>
-      <DialogTitle class="mb-4">{t(spool ? 'spools.edit_spool' : 'spools.new_spool')}</DialogTitle>
+    <Dialog onClose={close} locked={busy} width={680} label={title}>
+      <DialogTitle class="mb-4">{title}</DialogTitle>
       <SpoolEditor draft={draft} set={setDraft} create={!spool} />
       {!spool && <p class="mt-3 text-xs text-muted">{t('spools.new_spool_storage')}</p>}
       <div class="mt-5 flex flex-wrap justify-end gap-2.5">

@@ -12,6 +12,7 @@ export type Spool = {
   brand: string
   material: string
   color: string
+  optical?: 'opaque' | 'translucent' | 'transparent'
   diameter: number
   density: number
   net: number
@@ -44,6 +45,7 @@ export type SpoolEvent = {
   grams: number
   mm: number
   job: string
+  job_uuid?: string
   result: string
 }
 export type SpoolLibrary = {
@@ -54,7 +56,13 @@ export type SpoolLibrary = {
   canvas: boolean
   active_tray: number
   slots: SpoolSlot[]
-  job: { active: boolean; file: string; started: number; slots: { mm: number; grams: number; spool: string }[] }
+  job: {
+    active: boolean
+    file: string
+    job_uuid?: string
+    started: number
+    slots: { mm: number; grams: number; spool: string }[]
+  }
   spools: Spool[]
   log: SpoolEvent[]
   spoolman_enabled: boolean
@@ -161,7 +169,13 @@ export const spoolGrams = (s: Spool, mm: number) => gramsFor(mm, s.diameter, s.d
 export const g = (v: number) => (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v).toString())
 export const percent = (s: Spool) => Math.max(0, Math.min(100, (s.remaining / Math.max(1, s.net)) * 100))
 export const isLow = (s: Spool) => s.remaining <= Math.max(0, s.low)
-export const spoolLabel = (s: Spool) => s.name || [s.brand, s.material].filter(Boolean).join(' ')
+// The optical label distinguishes inventory entries only. Canvas still receives RGB.
+const opticalLabel = (s: Spool) =>
+  s.optical === 'transparent' ? t('spools.transparent') : s.optical === 'translucent' ? t('spools.translucent') : ''
+export const spoolLabel = (s: Spool) =>
+  [s.name || [s.brand, s.material].filter(Boolean).join(' '), opticalLabel(s)].filter(Boolean).join(' · ')
+export const stackLabel = (s: SpoolStack) =>
+  [s.label || t(colourWord(s.color)), opticalLabel(s.spools[0])].filter(Boolean).join(' · ')
 export const spoolmanLabel = (s: Pick<Spool, 'spoolman_id'>) =>
   s.spoolman_id ? tpl('spools.spoolman_id_value', { id: s.spoolman_id }) : ''
 export const spoolChoiceLabel = (s: Spool) => [spoolLabel(s), spoolmanLabel(s)].filter(Boolean).join(' · ')
@@ -241,7 +255,7 @@ export const isSealed = (s: Spool) => s.remaining >= s.net - 1
 // One colour row: the same brand, material and colour name, and colours that read alike. Colour values picked
 // by hand for one colour differ a little; a name without a colour word ("PLA Matte" with material PLA) does
 // not put red and blue spools on one row.
-const colourKey = (s: Spool) => `${norm(colourName(s))}|${colourWord(s.color)}`
+const colourKey = (s: Spool) => `${norm(colourName(s))}|${colourWord(s.color)}|${s.optical || 'opaque'}`
 // Linked physical spools remain distinct even when their product, colour and size match.
 export const twinKey = (s: Spool) =>
   `${norm(s.brand)}|${norm(s.material)}|${colourKey(s)}|${s.color.toUpperCase()}|${s.net}|${s.spoolman_id || ''}`

@@ -319,7 +319,7 @@ static int bk_spool_item(const char *o,const char *end,void *opaque) {
     bk_spool_context *ctx=opaque;
     spool_store *s=ctx->store;
     if(ctx->kind==0) {
-        if(s->count>=SPOOLS_MAX || !bk_keys(o,end,",id,name,brand,material,color,diameter,density,net,remaining,tare,low,price,note,created,used,archived,spoolman_id,spoolman_unsent,spoolman_inflight,spoolman_base,"))return 0;
+        if(s->count>=SPOOLS_MAX || !bk_keys(o,end,",id,name,brand,material,color,optical,diameter,density,net,remaining,tare,low,price,note,created,used,archived,spoolman_id,spoolman_unsent,spoolman_inflight,spoolman_base,"))return 0;
         spool_entry *p=&s->spools[s->count];
         if(!spools_parse_entry(o,end,p))return 0;
         /* The sync accounting belongs to the link to one Spoolman server; a restore starts with sync off. */
@@ -330,7 +330,7 @@ static int bk_spool_item(const char *o,const char *end,void *opaque) {
         return 1;
     }
     if(ctx->kind==1) {
-        if(ctx->slot>=SPOOL_SLOTS || !bk_keys(o,end,",spool,last,question,question_since,question_mm,question_job,seen,") ||
+        if(ctx->slot>=SPOOL_SLOTS || !bk_keys(o,end,",spool,last,question,question_since,question_mm,question_job,question_uuid,seen,") ||
             !bk_int(o,end,"question",0,2,NULL))return 0;
         const char *seen=json_member(o,end,"seen"),*se;
         if(seen&&*seen=='{') {
@@ -339,7 +339,7 @@ static int bk_spool_item(const char *o,const char *end,void *opaque) {
         }
         return spools_parse_slot(o,end,&s->slots[ctx->slot++]);
     }
-    if(s->log_count>=SPOOL_LOG_MAX || !bk_keys(o,end,",time,spool,slot,kind,grams,mm,job,result,") ||
+    if(s->log_count>=SPOOL_LOG_MAX || !bk_keys(o,end,",time,spool,slot,kind,grams,mm,job,job_uuid,result,") ||
         !bk_int(o,end,"slot",-1,SPOOL_SLOTS-1,NULL))return 0;
     if(!spools_parse_event(o,end,&s->log[s->log_count]))return 0;
     s->log_count++;
@@ -448,7 +448,10 @@ static int bk_parse(const char *text,size_t length,backup_data *out) {
     snprintf(actual,sizeof(actual),"%08x",bk_crc(data,(size_t)(de-data)));
     if(strcmp(checksum,actual) || !bk_keys(data,de,",model,firmware,version,created,sections,") ||
        !bk_text(data,de,"model",model,sizeof(model)) || strcmp(model,"CC2") ||
-       !bk_text(data,de,"firmware",firmware,sizeof(firmware)) || strcmp(firmware,CC2_COMMUNITY_FIRMWARE_VERSION) ||
+       /* The firmware label is provenance; schema and typed sections determine
+     * application-data compatibility. No native firmware is restored. */
+    !bk_text(data,de,"firmware",firmware,sizeof(firmware)) || !*firmware ||
+    strspn(firmware,"0123456789.-abcdefghijklmnopqrstuvwxyz")!=strlen(firmware) ||
        !bk_text(data,de,"version",out->version,sizeof(out->version)) ||
        !*out->version || strspn(out->version,"0123456789.-abcdefghijklmnopqrstuvwxyz")!=strlen(out->version) ||
        !spools_time_member(data,de,"created",&out->created))return 0;

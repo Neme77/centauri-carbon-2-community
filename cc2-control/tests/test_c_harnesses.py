@@ -9,6 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 FLAGS = ["-O2", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-D_POSIX_C_SOURCE=200809L", "-pthread", *os.environ.get("CC2_TEST_CFLAGS", "").split()]
 BACKEND = [ROOT / "src/mqtt.c", ROOT / "src/console.c", ROOT / "src/control.c", ROOT / "src/panda.c", ROOT / "src/uds.c", ROOT / "src/network_status.c"]
 HARNESSES = {
+    "test_firmware_versions.c": [],
     "test_panda_metadata.c": [],
     "test_maintenance_barrier.c": [],
     "test_maintenance_api.c": BACKEND,
@@ -16,6 +17,7 @@ HARNESSES = {
     "test_rfid_runtime_abi.c": [],
     "test_rfid_lifecycle.c": [],
     "test_backup.c": BACKEND,
+    "test_backup_compatibility.c": BACKEND,
     "test_external_filament.c": [ROOT / "src/control.c"],
     "test_canvas_state.c": [ROOT / "src/control.c"],
     "test_canvas_recovery_load.c": [ROOT / "src/control.c"],
@@ -25,10 +27,13 @@ HARNESSES = {
     "test_gcode_layer_index.c": [],
     "test_gcode_layer_index_store.c": [],
     "test_crc32.c": BACKEND,
+    "test_clock_sync.c": BACKEND,
     "test_layer_index_size_limit.c": [],
     "test_layer_store_entries.c": BACKEND,
     "test_object_query.c": BACKEND,
     "test_exclude_objects.c": BACKEND,
+    "test_exclude_job_identity.c": BACKEND,
+    "test_exclude_dispatch.c": BACKEND,
     # test_file_ops.c, test_orca_upload.c and test_index_validator.c include src/main.c themselves.
     "test_file_ops.c": BACKEND,
     "test_file_analysis.c": BACKEND,

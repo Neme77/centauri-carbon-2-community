@@ -214,3 +214,15 @@ compatibility qualification and final physical install/reboot/full-rollback
 cycle. Individual PR authors retain credit for their designs, implementations
 and documented testing. Thanks to every reviewer and tester, including those
 not named publicly, and to **Ryzehosting** for supporting the project.
+
+## CC2 Control 1.2.31
+
+Original authorship is retained. Thanks to lpgamerzockt-ops (#427, #432, #433,
+#435, #438, #442, #448, #449), AJIADb9 (#460), efiten (#445), pezso92 for Hungarian
+review, and all prior contributors. Remaining-filament feedback: dallenk (#459),
+integration #462 by Neme77. Object-exclusion report and proposed correction:
+**@jcswearingin0515-glitch**, issue #468, integrated through #469 by Neme77.
+Thanks to Surfoo, beanbo, tharje, the translators and patient field testers.
+Neme77 maintains integration, packaging and physical qualification. Existing
+ELEGOO, OpenRFID/DnG-Crafts and other third-party acknowledgements remain in the
+README and contributor history; vendor code/artwork retains its ownership.

@@ -1,0 +1,21 @@
+{
+  "base_version": "02.02.00.03",
+  "input_sha256": "a33cba04b21663c955b2efb34bcc228c24495bdccc44f457efa1cea663954971",
+  "output_sha256": "a8a4e19c7ff2e593d95a7ec78e009203711dd38d403c8f8914739b2a8ee62cd0",
+  "patches": [
+    {
+      "offset": 136564,
+      "before": "3830a0e30010a0e31310c7e71314cfe70020a0e31318d7e70400a0e1ff1481e3",
+      "after": "291e01e3171f4fe30020a0e30400a0e100f020e300f020e300f020e300f020e3"
+    }
+  ],
+  "library_binding": {
+    "before_sha256": "75975c30f3e0fdc5119247c9fa6f8d0a87bfa836e8d4f90f2bc16302507a96c6",
+    "after_sha256": "120fb94bcdb08685435f3d6df4ab41ce6fa067b3cf9d11abf9ec8791cfebf4d3",
+    "fixed_binding_offsets": [
+      91912
+    ],
+    "machine_instructions_and_other_bytes_identical": true
+  },
+  "machine_instructions_of_library_unchanged": true
+}
