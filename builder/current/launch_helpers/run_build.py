@@ -14,7 +14,7 @@ SOURCE = Path(__file__).resolve().parents[1] / 'components/cc2-control/source/so
 with zipfile.ZipFile(SOURCE) as snapshot:
     FIRMWARE_VERSION = snapshot.read('FIRMWARE_VERSION').decode().strip()
 
-BUILDER_SHA256='0724a7fa05090fec04a647fd162f8726d3dd7d7f7345c1c96a71030b5361f4c6'
+BUILDER_SHA256='c414c8c73b5dfcc4366c7fc09129705e89d7385bd59bb38f8eddb29193c6c465'
 
 def sha256(path):
     h = hashlib.sha256()
