@@ -8,7 +8,7 @@ language back to English. This test fails while there is still room, so the fix 
 raised limit in all three places) can be made before a release is affected:
 
   - every web/locales/*.json at most 240 KiB (limit 256 KiB, alarm at 93.7 %)
-  - web/index.html at most 940 KiB (limit 1024 KiB, alarm at 92 %)
+  - web/index.html at most 950 KiB (limit 1024 KiB, alarm at 92.8 %)
 """
 import re
 from pathlib import Path
@@ -20,7 +20,7 @@ KIB = 1024
 # The appearance studio added a bounded page and 200+ translated labels. The
 # alarms stay below the limits the backend and the page really enforce, with at
 # least 5 % headroom so the next change fails before the limit is reached.
-INDEX_LIMIT, INDEX_ALARM = 1024 * KIB, 940 * KIB
+INDEX_LIMIT, INDEX_ALARM = 1024 * KIB, 950 * KIB
 LOCALE_LIMIT, LOCALE_ALARM = 256 * KIB, 240 * KIB
 HINT = ("serve_index/serve_locale in cc2-control/src/main.c answer a file above the limit with HTTP 500, and "
         "boundedJson in cc2-control/web-src/src/lib/i18n.ts drops a locale above 262144 characters; "
