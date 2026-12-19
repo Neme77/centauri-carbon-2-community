@@ -20,6 +20,7 @@ from final_bindings import verify_runtime_bindings
 
 BASE = Path(__file__).resolve().parents[1]
 PROFILE = BASE / 'profiles/stock2203.json'
+QUALIFIED_PANEL_VERSION = '1.2.32'
 
 
 def digest(path):
@@ -78,10 +79,12 @@ def snapshot_versions():
 
 
 def validate_profile(profile):
-    firmware, panel = snapshot_versions()
+    firmware, _ = snapshot_versions()
+    # Assembly consumes the qualified signed slot. The source snapshot can
+    # advance for separate panel builds while the qualified slot stays pinned.
     if (profile.get('schema') != 1 or profile.get('firmware') != firmware
             or profile.get('vendor_version') != '02.02.00.03'
-            or profile.get('panel_version') != panel):
+            or profile.get('panel_version') != QUALIFIED_PANEL_VERSION):
         raise ValueError('Unsupported assembly profile')
     for name, row in profile['inputs'].items():
         relative(name)

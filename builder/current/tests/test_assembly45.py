@@ -41,15 +41,16 @@ class Assembly45Tests(unittest.TestCase):
         self.assertEqual(release['links']['etc/rc.d/S24cc2-exhaust-prepare'], '../init.d/cc2-exhaust-prepare')
         self.assertIn('etc/init.d/cc2-fw45-bootstrap', release['generated'])
 
-    def test_profile_requires_the_pinned_snapshot_and_both_versions(self):
+    def test_profile_requires_the_pinned_snapshot_and_qualified_panel(self):
         release = profile()
-        self.assertEqual(assembly.snapshot_versions(), (release['firmware'], release['panel_version']))
+        self.assertEqual(assembly.snapshot_versions()[0], release['firmware'])
         with patch.object(assembly.fw, 'CC2_CONTROL_SOURCE_SHA256', '0' * 64):
             with self.assertRaisesRegex(ValueError, 'snapshot digest'):
                 assembly.validate_profile(release)
         with patch.object(assembly, 'snapshot_versions', return_value=('4.5', '1.2.33')):
+            assembly.validate_profile(release)
             with self.assertRaisesRegex(ValueError, 'Unsupported'):
-                assembly.validate_profile(release)
+                assembly.validate_profile({**release, 'panel_version': '1.2.33'})
         with patch.object(assembly, 'snapshot_versions', return_value=('4.6', '1.2.32')):
             with self.assertRaisesRegex(ValueError, 'Unsupported'):
                 assembly.validate_profile(release)
