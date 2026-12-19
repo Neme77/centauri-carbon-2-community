@@ -63,7 +63,7 @@ class AssemblySources(unittest.TestCase):
 
     def test_classic_manual_canvas_publication(self):
         base = 'opt/inst/cc2-rfid-base-migration/'
-        self.assertEqual(len(PROFILE['required_files']), 24)
+        self.assertEqual(len(PROFILE['required_files']), 25)
         for key, expected in PROFILE['required_files'].items():
             if key in PROFILE['expected_delta']:
                 self.assertEqual(PROFILE['expected_delta'][key][1], expected, key)
@@ -74,6 +74,7 @@ class AssemblySources(unittest.TestCase):
         active = base + 'libcc2-rfid-418.so'
         path = '/rom/' + active
         module = installed(active)
+        self.assertEqual(PROFILE['required_files'][active], module)
         self.assertNotEqual(module, installed(base + 'payload/libcc2-rfid.so'))
         self.assertIn('matches ' + path + ' ' + module, selector)
         self.assertIn('preloads=$baseline:' + path, selector)
