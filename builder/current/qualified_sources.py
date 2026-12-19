@@ -58,7 +58,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path, help='new output directory outside the source tree')
     parser.add_argument('--manual-canvas', action='store_true',
-                        help='bind the 4.5 coordinator to the verified manual ROM worker')
+                        help='bind the coordinator to the verified manual ROM worker')
     args = parser.parse_args()
     if args.directory.resolve().is_relative_to(ROOT):
         parser.error('Choose an output directory outside the checkout')
