@@ -4,7 +4,7 @@
 #include <assert.h>
 static mqtt_client machine;
 static void readback(char *out,size_t capacity){
-    int pair[2];assert(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));printer_response(pair[0],&machine);
+    int pair[2];assert(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));printer_response(pair[0],&machine, 0);
     close(pair[0]);ssize_t n=read(pair[1],out,capacity-1);assert(n>0);out[n]=0;close(pair[1]);
 }
 int main(void){

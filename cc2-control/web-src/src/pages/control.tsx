@@ -4,7 +4,7 @@ import { ExhaustGrille } from './exhaust-grille'
 import { CavityFanFloor } from './cavity-fan-floor'
 import { CalibrationTools } from './calibration-tools'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { ArrowBigDown, ArrowBigLeft, ArrowBigRight, ArrowBigUp } from 'lucide-preact'
+import { ArrowBigDown, ArrowBigLeft, ArrowBigRight, ArrowBigUp, RefreshCw } from 'lucide-preact'
 import { Card, CardHead, Page } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Dot, Pip, Tag } from '@/components/ui/badge'
@@ -515,7 +515,18 @@ type DumpStatus = {
   awaiting_completion?: boolean
 }
 
-const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
+const Extruder = ({ d, v, link }: { d: any; v: ReturnType<typeof view>; link: ReturnType<typeof printer.use> }) => {
+  const [checkingHead, setCheckingHead] = useState(false)
+  const head = link.ok ? d?.extruder?.head_filament : null
+  const headTime = new Date(link.headReadAt)
+  const checkHead = async () => {
+    setCheckingHead(true)
+    try {
+      await refreshPrinter(true)
+    } finally {
+      setCheckingHead(false)
+    }
+  }
   const [len, setLen] = useState('10')
   const [dump, setDump] = useState<DumpStatus>()
   const [changing, setChanging] = useState(false)
@@ -624,7 +635,7 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
           </span>
         </Notice>
       )}
-      <div class="my-4 flex items-center gap-2 text-xs">
+      <div class="my-4 flex flex-wrap items-center gap-2 text-xs">
         {t('control.length')}{' '}
         <Select
           class="w-16"
@@ -637,6 +648,29 @@ const Extruder = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
           ))}
         </Select>{' '}
         mm
+        <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0 sm:ml-2">
+          <span>
+            {t('control.head_sensor')}{' '}
+            <strong aria-live="polite">
+              {t(head === true ? 'control.head_present' : head === false ? 'control.head_clear' : 'state.unknown')}
+            </strong>
+          </span>
+          <Button
+            class="size-7 min-h-0! px-0! py-0!"
+            variant="ghost"
+            aria-label={t('control.head_check')}
+            title={t('control.head_check')}
+            disabled={checkingHead}
+            onClick={checkHead}
+          >
+            <RefreshCw class="size-3.5 shrink-0" aria-hidden="true" />
+          </Button>
+          {link.headReadAt > 0 && (
+            <time class="text-muted whitespace-nowrap" dateTime={headTime.toISOString()}>
+              {tpl('control.head_read_at', { time: headTime.toLocaleTimeString() })}
+            </time>
+          )}
+        </div>
       </div>
       <div class="flex flex-wrap items-stretch gap-2">
         <Button class="min-h-14 flex-1 min-w-fit px-1.5!" disabled={!ok} onClick={() => control(`extrude:${len}`)}>
@@ -950,7 +984,7 @@ export const Control = () => {
         </div>
       </div>
       <div class="cc2-control-calibrations mt-3.5 grid items-stretch gap-3.5 cc2-xl:grid-cols-3">
-        <Extruder d={d} v={v} />
+        <Extruder d={d} v={v} link={link} />
         <PidCalibration d={d} />
         <Card class="cc2-machine">
           <CardHead icon="settings" title="control.machine" />

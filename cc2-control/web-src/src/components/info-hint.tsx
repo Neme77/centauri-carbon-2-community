@@ -48,14 +48,18 @@ export const InfoHint = ({
       setFocused(false)
     }
     document.addEventListener('pointerdown', away)
-    document.addEventListener('keydown', onEscape)
+    document.addEventListener('keydown', onEscape, true)
     return () => {
       document.removeEventListener('pointerdown', away)
-      document.removeEventListener('keydown', onEscape)
+      document.removeEventListener('keydown', onEscape, true)
     }
   }, [open])
   return (
-    <span ref={box} class={`relative inline-flex ${action ? 'min-w-fit flex-1 items-center gap-1.5' : ''}`} {...rest}>
+    <span
+      ref={box}
+      class={`relative inline-flex ${action ? 'min-w-fit flex-1 basis-3.5 items-center gap-1.5' : ''}`}
+      {...rest}
+    >
       {action?.({
         'aria-describedby': id,
         onPointerEnter: pointerEnter,
@@ -80,7 +84,7 @@ export const InfoHint = ({
           id={id}
           role="tooltip"
           hidden={!open}
-          class={`absolute ${action ? 'right-0 bottom-full mb-1 w-96' : `top-full mt-1 w-64 ${align === 'right' ? 'right-0' : 'left-0'}`} z-30 max-w-[calc(100vw-2rem)] rounded-md border border-edge bg-panel p-2 text-left text-xs font-normal whitespace-pre-line text-fg shadow-pop`}
+          class={`absolute ${action ? 'right-0 bottom-full mb-1 w-96 max-w-[calc(100vw-3rem)]' : `top-full mt-1 w-64 max-w-[calc(100vw-2rem)] ${align === 'right' ? 'right-0' : 'left-0'}`} z-30 rounded-md border border-edge bg-panel p-2 text-left text-xs font-normal whitespace-pre-line text-fg shadow-pop`}
           data-hint-text
         >
           {text}

@@ -93,7 +93,7 @@ export const toggleMenu = () => {
 }
 
 // `at`: performance.now() when the request behind `data` was sent, so a reply predating a change can be told apart.
-export const printer = store({ data: null as any, rev: 0, ok: true, at: 0 })
+export const printer = store({ data: null as any, rev: 0, ok: true, at: 0, headReadAt: 0 })
 export const health = store({ data: null as any, setup: null as any })
 export const consoleLog = store({ text: null as string | null }) // null: nothing received yet, the page shows its own placeholder
 export const screwText = store({ text: '', minGeneration: 0 })
@@ -120,10 +120,15 @@ export const screwSession = store({
 export const thermalTimes = { nozzle: [] as number[], bed: [] as number[], chamber: [] as number[] }
 export const thermalHistory = { nozzle: [] as number[], bed: [] as number[], chamber: [] as number[] }
 
-export async function refreshPrinter() {
+let printerRequestSettledAt = 0
+
+export async function refreshPrinter(checkHeadSensor = false) {
   const sent = performance.now()
   try {
-    const data = await request('/api/printer', { headers: { 'X-CC2-Motion': '1' } })
+    const headers: Record<string, string> = checkHeadSensor ? { 'X-CC2-Head-Sensor': '1' } : { 'X-CC2-Motion': '1' }
+    const data = await request('/api/printer', { headers })
+    if (sent < printerRequestSettledAt) return
+    printerRequestSettledAt = sent
     for (const [key, v] of [
       ['nozzle', data.extruder?.temperature],
       ['bed', data.heater_bed?.temperature],
@@ -146,8 +151,16 @@ export async function refreshPrinter() {
       timedOut: Boolean(data.z_offset?.timed_out),
       reference: typeof data.z_offset?.reference === 'number' ? data.z_offset.reference : null,
     })
-    printer.set(s => ({ data, rev: s.rev + 1, ok: true, at: sent }))
+    printer.set(s => ({
+      data,
+      rev: s.rev + 1,
+      ok: true,
+      at: sent,
+      headReadAt: typeof data.extruder?.head_filament === 'boolean' ? Date.now() : s.headReadAt,
+    }))
   } catch {
+    if (sent < printerRequestSettledAt) return
+    printerRequestSettledAt = sent
     zoffset.set({ v: null })
     printer.set({ ok: false })
   } // keep the last data, flag the link as down

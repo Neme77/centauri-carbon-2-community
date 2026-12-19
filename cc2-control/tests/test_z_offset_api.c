@@ -16,7 +16,7 @@ static int command(mqtt_client *mqtt,const char *action){
 }
 static void check_z_json(mqtt_client *mqtt,const char *expected){
     int pair[2];assert(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));
-    printer_response(pair[0],mqtt);
+    printer_response(pair[0],mqtt, 0);
     char response[5000];ssize_t n=recv(pair[1],response,sizeof(response)-1,0);
     assert(n>0);response[n]=0;assert(strstr(response,expected));
     close(pair[0]);close(pair[1]);
@@ -77,7 +77,7 @@ int main(void){
     const char *bad_fourth="{\"method\":\"cc2_status\",\"params\":{\"eventtime\":3,\"status\":{\"gcode_move\":{\"homing_origin\":[0,0,0.2,\"bad\"]}}}}";
     assert(uds_message(&parsed,bad_fourth,strlen(bad_fourth)));assert(!uds_value(&parsed,U_Z_OFFSET,&value));
     int pair[2];assert(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));
-    z_offset_pending=0;uds_init(&telemetry);printer_response(pair[0],&mqtt);
+    z_offset_pending=0;uds_init(&telemetry);printer_response(pair[0],&mqtt, 0);
     char response[5000];ssize_t n=recv(pair[1],response,sizeof(response)-1,0);assert(n>0);response[n]=0;
     assert(strstr(response,"\"z_offset\":{\"value\":null,\"pending\":false,\"timed_out\":false,\"reference\":null,\"adjustment\":null}"));
     close(pair[0]);close(pair[1]);

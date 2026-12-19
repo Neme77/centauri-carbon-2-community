@@ -3911,7 +3911,9 @@ static void printer_report_json(char *out,size_t size,unsigned long sequence,int
 
 /* GET /api/printer: the hold time before a screw measurement (screws_soak below). */
 static void screws_soak_json(char *out, size_t cap);
-static void printer_response(int fd, const mqtt_client *mqtt) {
+static const char *printer_head_filament(int read_now);
+
+static void printer_response(int fd, const mqtt_client *mqtt, int read_head_sensor) {
     /* Render from the two caches without copying MQTT transport/history buffers. */
     double live;
     int progress=mqtt->progress,current_layer=mqtt->current_layer;
@@ -4010,7 +4012,7 @@ static void printer_response(int fd, const mqtt_client *mqtt) {
     spools_summary(spool_state,sizeof(spool_state));
     int length=snprintf(body,sizeof(body),
         "{\"connected\":%s,\"messages\":%lu,\"last_message_age\":%ld,"
-        "\"extruder\":{\"temperature\":%s,\"target\":%s},"
+        "\"extruder\":{\"temperature\":%s,\"target\":%s,\"head_filament\":%s},"
         "\"heater_bed\":{\"temperature\":%s,\"target\":%s},"
         "\"chamber\":{\"temperature\":%s},"
         "\"fans\":{\"controller\":%s,\"heater\":%s,\"part\":%s,\"aux\":%.1f,\"box\":%.1f},"
@@ -4022,7 +4024,7 @@ static void printer_response(int fd, const mqtt_client *mqtt) {
         "\"recovery\":{\"available\":%s,\"dump\":%s,\"reboot_pending\":%s,\"error\":\"%s\"},"
         "\"hardware\":{\"camera\":%s,\"usb\":%s,\"light\":%d,\"filament_detection\":%s,\"filament_detected\":%s},"
         "\"spools\":%s,\"printer_report\":%s,\"printer_alert\":%s,\"printer_error\":%s,\"print_watch\":%s,\"usb_stall\":%s,\"camera_viewer\":%s,\"motor_mode\":%s,\"experiments\":{\"quiet_motors\":%s,\"canvas_uds\":%s,\"bed_drying\":%s},\"bed_drying\":%s,\"screws_session\":{\"active\":%s,\"xy_homed\":%s,\"bed\":%s},\"screws_soak\":%s,\"screws_after_mesh\":%s}\n",
-        mqtt->connected?"true":"false",mqtt->messages,age,et,eg,bt,bg,ct,cf,hf,pf,
+        mqtt->connected?"true":"false",mqtt->messages,age,et,eg,printer_head_filament(read_head_sensor),bt,bg,ct,cf,hf,pf,
         mqtt->aux_fan,mqtt->box_fan,mqtt_effective_status(mqtt),machine_status_name(mqtt_effective_status(mqtt)),mqtt_effective_sub_status(mqtt),mqtt->sub_status_reason,progress,
         mqtt->print_enabled?"true":"false",filename,state,uuid,current_layer,total_layers,duration,remaining,remaining_source,mqtt->total_duration,native_job,
         mqtt->x,mqtt->y,mqtt->z,mqtt->move_speed,mqtt->speed_mode,axes,speed_percent,flow_percent,live_velocity,pressure_advance,zoffset,z_offset_pending?"true":"false",z_offset_timed_out?"true":"false",zreference,zadjustment,recovery_available()?"true":"false",dump_recovery_required?"true":"false",reboot_pending?"true":"false",reboot_error,mqtt->camera?"true":"false",mqtt->u_disk?"true":"false",mqtt->led_status,
@@ -6450,6 +6452,28 @@ static const char *printer_change_blocked(void) {
 #include "experiments.h"
 #include "backup.h"
 #include "dump_filament.h"
+
+static const char *printer_head_filament(int read_now) {
+    int detected = telemetry.head_filament;
+    if (!read_now)
+        return uds_fresh(&telemetry) && telemetry.have_head_filament ? (detected ? "true" : "false") : "null";
+
+    static const char query[] =
+        "{\"id\":208,\"method\":\"objects/query\",\"params\":{\"objects\":{"
+        "\"filament_switch_sensor filament_sensor\":[\"filament_detected\"]}}}\003";
+    char *reply = NULL;
+    size_t length = 0;
+    ng_json json;
+    int known = 0;
+    if (uds_query_json(query, &reply, &length) == 0 && reply &&
+        ng_json_parse(&json, reply, length) && ng_member(&json, 0, "error") < 0) {
+        int status = ng_member(&json, ng_member(&json, 0, "result"), "status");
+        int sensor = ng_member(&json, status, "filament_switch_sensor filament_sensor");
+        known = ng_bool(&json, sensor, "filament_detected", &detected);
+    }
+    free(reply);
+    return known ? (detected ? "true" : "false") : "null";
+}
 #include "network_status_http.h"
 #include "connections_http.h"
 
@@ -6790,7 +6814,10 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         if(http_header(request,"X-CC2-Motion",motion,sizeof(motion))==1&&!strcmp(motion,"1")&&
            (!mqtt_motion_fresh(mqtt)||time(NULL)-mqtt->motion_snapshot_at>=10))
             mqtt_refresh_motion_snapshot(mqtt);
-        printer_response(fd, mqtt);
+        char head_sensor[8];
+        int read_head_sensor = http_header(request, "X-CC2-Head-Sensor", head_sensor, sizeof(head_sensor)) == 1 &&
+            !strcmp(head_sensor, "1");
+        printer_response(fd, mqtt, read_head_sensor);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/camera/claim")==0) {
         camera_claim_response(fd, body, body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/snapshot")==0) {

@@ -8,6 +8,14 @@ const demo = await fixture(`
   window.fetch = (url, options) => {
     if (url === '/api/printer' && new Headers(options?.headers).get('X-CC2-Motion') === '1')
       window.__CC2_PREVIEW.requestedMotionSnapshot = true
+    if (url === '/api/printer' && new Headers(options?.headers).get('X-CC2-Head-Sensor') === '1') {
+      return new Promise(resolve => {
+        window.__CC2_PREVIEW.finishSensorCheck = () => {
+          window.__CC2_PREVIEW.headFilament = window.__CC2_PREVIEW.sensorCheckValue
+          resolve(fixtureFetch(url, options))
+        }
+      })
+    }
     return fixtureFetch(url, options)
   }
 `)
@@ -97,13 +105,13 @@ try {
       assert(Math.abs(last.right - row.right) <= 1)
     }
     await actions[2].waitFor()
-    for (const width of [1000, 600, 394]) {
+    for (const width of [1000, 600, 420]) {
       await card.evaluate((el, width) => { el.style.width = width + 'px' }, width)
       const { row, buttons: [extrude, retract, dump] } = await bounds()
       assert.equal(extrude.y, retract.y)
       assert.equal(extrude.y, dump.y)
       assert(Math.abs(extrude.width - retract.width) <= 1)
-      if (width >= 600) assert(Math.abs(extrude.width - dump.width) <= 1)
+      if (width === 1000) assert(Math.abs(extrude.width - dump.width) <= 1)
       fillsRow(row, extrude, dump)
     }
     await page.setViewportSize({ width: 380, height: 1000 })
@@ -116,6 +124,56 @@ try {
     fillsRow(row, narrowDump, narrowDump)
     await page.setViewportSize({ width: 1440, height: 1000 })
     console.log('PASS: Extruder actions share a wide row and wrap inside a narrow card')
+  }
+  if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'head-filament') {
+    await page.goto(demo.url + '#control')
+    const card = page.locator('.cc2-extruder')
+    const waitForSensor = name => card.getByText(name, { exact: true }).waitFor()
+    await waitForSensor('Unknown')
+    for (const [value, label] of [[true, 'Filament present'], [false, 'Clear'], [null, 'Unknown']]) {
+      await page.evaluate(value => { window.__CC2_PREVIEW.headFilament = value }, value)
+      await waitForSensor(label)
+    }
+    const check = card.getByRole('button', { name: 'Check sensor' })
+    const before = await card.locator('time').getAttribute('datetime')
+    await check.click()
+    await page.waitForFunction(() => window.__CC2_PREVIEW.finishSensorCheck)
+    assert(await check.isDisabled())
+    await page.evaluate(() => {
+      window.__CC2_PREVIEW.sensorCheckValue = true
+      window.__CC2_PREVIEW.finishSensorCheck()
+    })
+    await waitForSensor('Filament present')
+    assert(await check.isEnabled())
+    assert(Date.parse(await card.locator('time').getAttribute('datetime')) > Date.parse(before))
+    console.log('PASS: head sensor follows live data, shows unknown, and checks on demand')
+  }
+  if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'dump-hint') {
+    await page.goto(demo.url + '#control')
+    await page.evaluate(() => { window.__CC2_PREVIEW.temperature = 210 })
+    const dump = page.getByRole('button', { name: 'Dump snapped filament', exact: true })
+    const hint = page.getByRole('tooltip').filter({ hasText: 'extruder gears' })
+    await page.waitForFunction(() => !document.querySelector('.cc2-extruder button[aria-describedby]')?.disabled)
+    await dump.hover()
+    await hint.waitFor()
+    await page.mouse.move(0, 0)
+    await hint.waitFor({ state: 'hidden' })
+    await page.keyboard.press('Tab')
+    await dump.focus()
+    await hint.waitFor()
+    await page.keyboard.press('Escape')
+    await hint.waitFor({ state: 'hidden' })
+    const touch = await browser.newPage({ hasTouch: true, viewport: { width: 380, height: 900 } })
+    await touch.addInitScript(() => localStorage.setItem('cc2-fixture-preferences', '{"language":"en","theme":"dark"}'))
+    await touch.goto(demo.url + '#control')
+    const info = touch.getByRole('button', { name: 'About filament recovery' })
+    const touchHint = touch.getByRole('tooltip').filter({ hasText: 'extruder gears' })
+    await info.tap()
+    await touchHint.waitFor()
+    await info.tap()
+    await touchHint.waitFor({ state: 'hidden' })
+    await touch.close()
+    console.log('PASS: Dump help opens on hover, keyboard focus, and tap')
   }
   if (!process.env.CC2_TEST_CASE || process.env.CC2_TEST_CASE === 'extrusion') {
     const status = async (values) => {

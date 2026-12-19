@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Control shows the live head filament sensor state and can query the sensor on demand. By **AJIADb9** (AJIADb9/centauri-carbon-2-community#8).
+
 - Control explains when Dump can clear snapped filament. By **AJIADb9** (AJIADb9/centauri-carbon-2-community#8).
 
 - Console has a Custom card for shared G-code buttons saved on the printer. Saved multiline buttons wait for each command to finish. By **AJIADb9**.

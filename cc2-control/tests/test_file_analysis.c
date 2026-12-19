@@ -19,7 +19,7 @@ int main(void){
  mqtt_client m;memset(&m,0,sizeof(m));strcpy(m.filename,"large.gcode");
  for(int i=0;i<60000;i++) {
   int peers[2];assert(!socketpair(AF_UNIX,SOCK_STREAM,0,peers));
-  clock_gettime(CLOCK_MONOTONIC,&begin);printer_response(peers[0],&m);clock_gettime(CLOCK_MONOTONIC,&end);
+  clock_gettime(CLOCK_MONOTONIC,&begin);printer_response(peers[0],&m, 0);clock_gettime(CLOCK_MONOTONIC,&end);
   assert((end.tv_sec-begin.tv_sec)+(end.tv_nsec-begin.tv_nsec)/1e9<0.5);
   close(peers[0]);char response[8192];read_reply(peers[1],response,sizeof(response));close(peers[1]);
   if(strstr(response,"\"total_layers\":227"))break;

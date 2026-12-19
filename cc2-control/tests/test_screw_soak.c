@@ -88,7 +88,7 @@ static int calibrate(const char *body) {
 }
 static const char *printer(void) {
     int pair[2]; assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
-    printer_response(pair[0], &mqtt);
+    printer_response(pair[0], &mqtt, 0);
     assert(read_reply(pair) == 200);
     return reply;
 }

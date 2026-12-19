@@ -22,7 +22,7 @@ static void sample(const char *state,const char *pressure){
 }
 static void read_status(mqtt_client *m,char *out,size_t cap,int diagnostic){
     int peers[2];assert(!socketpair(AF_UNIX,SOCK_STREAM,0,peers));
-    if(diagnostic)uds_response(peers[0]);else printer_response(peers[0],m);
+    if(diagnostic)uds_response(peers[0]);else printer_response(peers[0],m, 0);
     ssize_t n=recv(peers[1],out,cap-1,0);assert(n>0);out[n]=0;
     close(peers[0]);close(peers[1]);
 }

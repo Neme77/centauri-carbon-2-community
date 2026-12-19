@@ -45,7 +45,7 @@ static void ud_raw(const char *json_with_time_hole, const char *members) {
 static char reply[8000];
 static void read_printer(mqtt_client *m) {
     int pair[2]; assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
-    printer_response(pair[0], m);
+    printer_response(pair[0], m, 0);
     ssize_t n = recv(pair[1], reply, sizeof(reply) - 1, 0); assert(n > 0); reply[n] = 0;
     close(pair[0]); close(pair[1]);
 }
