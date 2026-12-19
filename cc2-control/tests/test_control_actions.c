@@ -128,6 +128,7 @@ static void test_ordered_home(void){
     m.have_machine_status=m.machine_status=m.connected=m.registered=1;
     m.snapshot_len=1;
     m.last_message=time(NULL);
+    m.motion_snapshot_at=m.motion_status_at=m.motion_target_at=m.last_message;
     m.have_extruder_target=1;m.extruder_target=190;
     home_reply="{\"result\":{\"status\":{\"print_stats\":{\"state\":\"standby\",\"machine_status\":1},"
                "\"motion_report\":{\"live_velocity\":0},\"extruder\":{\"target\":205}}}}";
@@ -138,6 +139,15 @@ static void test_ordered_home(void){
            !strcmp(script,"G28 Y\nG28 X\nG28 Z\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=205.0"),
            "one native read, then Y X Z and the native target instead of a cached target");
     expect(!try_home(&m,action,script,12),"reject incomplete axis sequence");
+    int queries=home_queries;
+    m.motion_snapshot_at=m.last_message-30;
+    expect(!try_home(&m,action,script,sizeof(script))&&home_queries==queries,
+           "ordered Home waits for a fresh motion snapshot before querying native state");
+    m.motion_snapshot_at=m.last_message;
+    m.stop_report.status=CC2_STATUS_STOPPING;
+    expect(!try_home(&m,action,script,sizeof(script))&&home_queries==queries,
+           "ordered Home does not query native state while stopping");
+    m.stop_report.status=0;
     /* An own PONG can refresh last_message while the cached machine still says idle. */
     m.last_message=time(NULL);
     home_reply=NULL;
