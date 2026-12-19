@@ -158,7 +158,7 @@ int main(void) {
            "idle again without a job: failed, and an internal file of the operator is never removed");
     {
         int pair[2]; assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
-        printer_response(pair[0], &mqtt, 0); close(pair[0]);
+        printer_response(pair[0], &mqtt); close(pair[0]);
         answer(pair[1]);
         expect(strstr(reply, "\"print_watch\":{\"sequence\":") && strstr(reply, "\"state\":\"failed\"") &&
                strstr(reply, "\"usb_stall\":null"), "the status reports the watch, and no stall yet");

@@ -960,7 +960,8 @@ export function previewPlugin(): Plugin {
       connected: scene !== 'disconnected',
       messages: 100,
       last_message_age: scene === 'disconnected' ? 60 : 0,
-      extruder: { temperature: active ? 210.2 : 28, target: active ? 210 : 0, head_filament: true },
+      head_filament: true,
+      extruder: { temperature: active ? 210.2 : 28, target: active ? 210 : 0 },
       heater_bed:
         tramSession && scene === 'idle'
           ? { temperature: tramBed - 1.25, target: tramBed }

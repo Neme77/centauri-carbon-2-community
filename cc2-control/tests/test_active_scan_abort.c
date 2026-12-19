@@ -74,7 +74,7 @@ int main(void) {
     watch(""); snprintf(printer.filename, sizeof(printer.filename), "job.gcode");
     snprintf(printer.print_state, sizeof(printer.print_state), "complete");
     int pair[2]; assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
-    printer_response(pair[0], &printer, 0); close(pair[0]); close(pair[1]);
+    printer_response(pair[0], &printer); close(pair[0]); close(pair[1]);
     pthread_mutex_lock(&analysis_mutex); int queued = active_analysis_pending || active_analysis_filename[0];
     pthread_mutex_unlock(&analysis_mutex);
     expect(!queued, "/api/printer after a finished print queues no scan of its file");

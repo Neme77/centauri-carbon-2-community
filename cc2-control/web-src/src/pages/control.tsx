@@ -517,7 +517,7 @@ type DumpStatus = {
 
 const Extruder = ({ d, v, link }: { d: any; v: ReturnType<typeof view>; link: ReturnType<typeof printer.use> }) => {
   const [checkingHead, setCheckingHead] = useState(false)
-  const head = link.ok ? d?.extruder?.head_filament : null
+  const head = link.ok ? d?.head_filament : null
   const headTime = new Date(link.headReadAt)
   const checkHead = async () => {
     setCheckingHead(true)

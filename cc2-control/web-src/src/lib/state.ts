@@ -156,7 +156,7 @@ export async function refreshPrinter(checkHeadSensor = false) {
       rev: s.rev + 1,
       ok: true,
       at: sent,
-      headReadAt: typeof data.extruder?.head_filament === 'boolean' ? Date.now() : s.headReadAt,
+      headReadAt: typeof data.head_filament === 'boolean' ? Date.now() : s.headReadAt,
     }))
   } catch {
     if (sent < printerRequestSettledAt) return

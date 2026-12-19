@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 binary = Path(sys.argv[1]).resolve()
@@ -32,8 +33,9 @@ with tempfile.TemporaryDirectory(prefix="cc2-uds-api-") as temporary:
         "--preferences", str(root / "preferences.json"),
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     peer = None
-    def get(route):
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}{route}", timeout=3) as reply:
+    def get(route, headers=None):
+        request = urllib.request.Request(f"http://127.0.0.1:{port}{route}", headers=headers or {})
+        with urllib.request.urlopen(request, timeout=3) as reply:
             return json.load(reply)
     def wait_for(route, predicate):
         for _ in range(80):
@@ -81,6 +83,29 @@ with tempfile.TemporaryDirectory(prefix="cc2-uds-api-") as temporary:
         assert value["values"]["speed_factor"] == 0.8
         printer = get("/api/printer")
         assert printer["extruder"] == {"temperature": 210, "target": 215}
+        assert printer["head_filament"] is None
+        sensor = "filament_switch_sensor filament_sensor"
+        for seq, detected in ((1.2, True), (1.3, False)):
+            send({"method": "cc2_status", "params": {"eventtime": seq, "status": {
+                sensor: {"filament_detected": detected},
+            }}})
+            wait_for("/api/printer", lambda x: x["head_filament"] is detected)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            fresh_read = executor.submit(get, "/api/printer", {"X-CC2-Head-Sensor": "1"})
+            query_peer, _ = listener.accept()
+            with query_peer:
+                query_peer.settimeout(3)
+                query = b""
+                while b"\x03" not in query:
+                    chunk = query_peer.recv(4096)
+                    assert chunk
+                    query += chunk
+                query = json.loads(query.split(b"\x03")[0])
+                assert query["method"] == "objects/query"
+                assert query["params"]["objects"] == {sensor: ["filament_detected"]}
+                answer = {"id": query["id"], "result": {"status": {sensor: {"filament_detected": True}}}}
+                query_peer.sendall(json.dumps(answer).encode() + b"\x03")
+                assert fresh_read.result()["head_filament"] is True
         assert printer["fans"]["part"] == 153
         assert printer["tuning"] == {"speed_percent": 80, "flow_percent": 95, "live_velocity": None, "pressure_advance": None}
         send({"method": "cc2_status", "params": {"eventtime": 2, "status": {
@@ -143,6 +168,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-uds-api-") as temporary:
         value = get("/api/uds")
         assert value["homed_axes"] is None and value["light"] is None
         assert get("/api/printer")["extruder"]["temperature"] is None
+        assert get("/api/printer")["head_filament"] is None
         assert get("/api/printer")["tuning"]["pressure_advance"] is None
         # Accept the automatic reconnection and confirm the old cache is reset.
         peer, _ = listener.accept()
@@ -155,6 +181,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-uds-api-") as temporary:
         assert value["values"]["nozzle_temperature"] == 30
         assert value["values"]["speed_factor"] is None
         assert value["values"]["pressure_advance"] is None
+        assert get("/api/printer")["head_filament"] is None
         assert get("/api/printer")["tuning"]["pressure_advance"] is None
         assert value["homed_axes"] is None and value["light"] is None
         # Passive monitoring uses the SAME connection, even while print state is active.

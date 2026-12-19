@@ -12,7 +12,8 @@
   }
   const printer = () => ({
     connected: state.connected, messages: 42, last_message_age: state.connected ? 0 : 60,
-    extruder: { temperature: state.temperature ?? 27.4, target: 0, head_filament: state.headFilament }, heater_bed: { temperature: 24.1, target: 0 },
+    head_filament: state.headFilament,
+    extruder: { temperature: state.temperature ?? 27.4, target: 0 }, heater_bed: { temperature: 24.1, target: 0 },
     chamber: { temperature: 25 },
     fans: Object.fromEntries(Object.entries(state.fans).map(([key, value]) => [key, value * 2.55])),
     machine: { status: state.status, status_name: state.status === 2 ? 'Printing' : 'Idle', sub_status: state.subStatus ?? 0, reason: 0, progress: 0 },

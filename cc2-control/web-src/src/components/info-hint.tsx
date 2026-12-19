@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact'
-import { useEffect, useId, useRef, useState } from 'preact/hooks'
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '@/components/icons'
 
 type HintTrigger = Pick<
@@ -36,7 +36,7 @@ export const InfoHint = ({
     if (e.pointerType === 'mouse') setHover(true)
   }
   const pointerLeave = () => setHover(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return
     const away = (e: Event) => {
       if (!box.current?.contains(e.target as Node)) setPinned(false)
