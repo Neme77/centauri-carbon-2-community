@@ -8,13 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Control shows the live head filament sensor state and can query the sensor on demand. By **AJIADb9**.
+- Control shows the live head filament sensor state and can query the sensor on demand. By **AJIADb9** (#524).
 
-- Control explains when Dump can clear snapped filament. By **AJIADb9**.
+- Control explains when Dump can clear snapped filament. By **AJIADb9** (#524).
 
-- Console has a Custom card for shared G-code buttons saved on the printer. Saved multiline buttons wait for each command to finish. By **AJIADb9**.
+- Console has a Custom card for shared G-code buttons saved on the printer. Saved multiline buttons wait for each command to finish. By **AJIADb9** (#524).
 
-- Control can dump snapped filament in bounded steps with live progress and cancellation. The run requires current idle telemetry, 100 percent speed and flow, and a connected Control page. If motion completion cannot be confirmed, Control offers a fresh completion check. Heater shutdown and restart during dump recovery are refused when fresh telemetry shows a printing or paused job. By **AJIADb9**.
+- Control can dump snapped filament in bounded steps with live progress and cancellation. The run requires current idle telemetry, 100 percent speed and flow, and a connected Control page. If motion completion cannot be confirmed, Control offers a fresh completion check. Heater shutdown and restart during dump recovery are refused when fresh telemetry shows a printing or paused job. By **AJIADb9** (#524).
 
 - Expose the optional print identifier `job_uuid` on the active job and consumption history in `GET /api/spools`. Older backups remain importable. Suggested by **DooshPastesh** (#517), implemented by **Neme77** with Codex (#518).
 - Select the original homing sequence or Y → X → Z for manual Home All in Controls. Changing the selection sends no movement. Print startup, calibration, individual axes and shortcuts retain their original behaviour. Requested by **Neme77**, implemented with Codex (#509).
@@ -39,7 +39,7 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Changed
 
-- Control groups Extrude, Retract and Dump snapped filament in a row that fills the Extruder card and wraps when it runs out of room. By **AJIADb9**.
+- Control groups Extrude, Retract and Dump snapped filament in a row that fills the Extruder card and wraps when it runs out of room. By **AJIADb9** (#524).
 
 - Files opens in **Internal memory** and highlights the selected storage. Switch to **USB drive** at the top, open folders, navigate with the breadcrumb, and search within the current folder and its subfolders. Implemented by **Andrew McDaniel** with Codex (#478).
 - Files uploads into the folder currently open on Internal memory or USB drive. The upload card and confirmation display the full destination path. Implemented by **Andrew McDaniel** with Codex (#478).
@@ -47,19 +47,19 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
-- CC2 Control accepts idle snapshots from Community Firmware 4.4.4 when the printer reports an empty print state. By **AJIADb9**.
+- CC2 Control accepts idle snapshots from Community Firmware 4.4.4 when the printer reports an empty print state. By **AJIADb9** (#524).
 
-- The filament dump heartbeat continues in hidden tabs and OrcaSlicer's embedded device view. Leaving Control ends ownership. By **AJIADb9**.
+- The filament dump heartbeat continues in hidden tabs and OrcaSlicer's embedded device view. Leaving Control ends ownership. By **AJIADb9** (#524).
 
-- CC2 Control archives unreadable UI preferences, preserves valid settings when only the custom buttons are unreadable and shows the recovery until the next successful save. Application backups include nonempty custom Console button lists. By **AJIADb9**.
+- CC2 Control archives unreadable UI preferences, preserves valid settings when only the custom buttons are unreadable and shows the recovery until the next successful save. Application backups include nonempty custom Console button lists. By **AJIADb9** (#524).
 
-- CC2 Control keeps motion telemetry current while the UI is open. Dashboard homing, jogging, extrusion and live Z adjustment briefly wait for a fresh snapshot if needed. Homing keeps the current nozzle target. Dump recovery preserves its active-job veto through rejected or missing telemetry and waits for queued telemetry to drain before restarting. Pause and Cancel remain available for a fresh active job after a missed stop update. By **AJIADb9**.
+- CC2 Control keeps motion telemetry current while the UI is open. Dashboard homing, jogging, extrusion and live Z adjustment briefly wait for a fresh snapshot if needed. Homing keeps the current nozzle target. Dump recovery preserves its active-job veto through rejected or missing telemetry and waits for queued telemetry to drain before restarting. Pause and Cancel remain available for a fresh active job after a missed stop update. By **AJIADb9** (#524).
 
-- HTTPS pages use /camera/ by default, and Settings accepts a custom camera URL. Direct HTTP pages still default to port 8080. By **AJIADb9**.
+- HTTPS pages use /camera/ by default, and Settings accepts a custom camera URL. Direct HTTP pages still default to port 8080. By **AJIADb9** (#524).
 
-- Control shows Stopping and closes idle and live Z offset motion gates during the native print stop routine, including across dropped telemetry. By **AJIADb9**.
+- Control shows Stopping and closes idle and live Z offset motion gates during the native print stop routine, including across dropped telemetry. By **AJIADb9** (#524).
 
-- Control gives the reason extrusion is disabled, including a paused print or the current nozzle temperature when it is below 170 C. By **AJIADb9**.
+- Control gives the reason extrusion is disabled, including a paused print or the current nozzle temperature when it is below 170 C. By **AJIADb9** (#524).
 
 - Bed PID tuning waits up to 30 minutes for the native result; other console operations retain their existing deadlines and saving PID values remains explicit. Reported and tested by **Neme77** (#504).
 
