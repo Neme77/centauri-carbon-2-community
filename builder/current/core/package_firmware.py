@@ -13,12 +13,38 @@ import zipfile
 from typing import NamedTuple
 
 import firmware_builder as fw
-from resource_update import patch as patch_resources
+from resource_update import STOCK_SHA256, patch as patch_resources
 
 class PackageProfile(NamedTuple):
     stock_swu_sha256: str
     vendor_version: str
     package_stem: str
+    variant: str = 'cc2'
+
+
+CC2L_SWU = '29418a31d037461e01385a6311cb180109f5df20c08bd67565ab4d1e43e1da34'
+CC2L_ROOTFS_LIMIT = 128 * 1024 * 1024
+
+
+def check_variant(profile):
+    if profile.variant not in ('cc2', 'cc2l') or (profile.variant == 'cc2l') != (profile.stock_swu_sha256 == CC2L_SWU):
+        raise ValueError('Variant and SWU do not match')
+    if profile.variant == 'cc2l' and not profile.package_stem.startswith('cc2l_'):
+        raise ValueError('CC2L requires its model-specific package stem')
+
+
+def prepare_description(desc, variant):
+    if variant == 'cc2l':
+        fw.reqhash(desc, STOCK_SHA256, 'unchanged CC2L description')
+    elif variant == 'cc2':
+        desc.write_bytes(patch_resources(desc.read_bytes()))
+    else:
+        raise ValueError('Unknown SWU variant')
+
+
+def check_capacity(image, variant):
+    if variant == 'cc2l' and not 0 < image.stat().st_size <= CC2L_ROOTFS_LIMIT:
+        raise ValueError('CC2L RootFS outside the reported A/B slot capacity')
 
 
 def inventory(root):
@@ -36,9 +62,11 @@ def inventory(root):
     return result
 
 
-def verify_envelope(package, work, swu, inner_name, aes, public, *, vendor_version):
-    outer = fw.validate_eleg(package, 0x04, encrypted=False)
-    fw.verify_signature(package, public)
+def verify_envelope(package, work, swu, inner_name, aes, public, *, vendor_version, variant='cc2'):
+    outer = fw.validate_eleg(package, 0x04, encrypted=False, variant=variant)
+    fw.verify_signature(package, public, variant=variant)
+    if outer['filename'] != package.name[:-4]:
+        raise RuntimeError('Unexpected signed firmware name')
     if outer['data_size'] != len(outer['payload']):
         raise RuntimeError('Unexpected outer payload length')
     with zipfile.ZipFile(io.BytesIO(outer['payload'])) as archive:
@@ -49,8 +77,10 @@ def verify_envelope(package, work, swu, inner_name, aes, public, *, vendor_versi
         for name, kind in zip(names, (0x83, 0x80)):
             path = work / ('verify-' + name)
             path.write_bytes(archive.read(name))
-            info = fw.validate_eleg(path, kind, encrypted=True)
-            fw.verify_signature(path, public)
+            info = fw.validate_eleg(path, kind, encrypted=True, variant=variant)
+            fw.verify_signature(path, public, variant=variant)
+            if info['filename'] != name[:-4]:
+                raise RuntimeError('Unexpected inner firmware name')
             plain = fw.pkcs7_unpad(fw.aes_cbc(info['payload'], aes, info['iv'], decrypt=True))
             if len(plain) != info['data_size']:
                 raise RuntimeError('Unexpected decrypted length: ' + name)
@@ -62,6 +92,7 @@ def verify_envelope(package, work, swu, inner_name, aes, public, *, vendor_versi
 
 
 def package_firmware(root, stock_swu, work, output, private, aes, public, mk, un, *, profile, signing_mode='community'):
+    check_variant(profile)
     if public != fw.signing_public(signing_mode):
         raise RuntimeError('Verification key does not match the selected signing mode')
     fw.reqhash(stock_swu, profile.stock_swu_sha256, 'verified decrypted vendor SWU')
@@ -75,8 +106,7 @@ def package_firmware(root, stock_swu, work, output, private, aes, public, mk, un
         subprocess.run(['cpio', '--quiet', '-idmu', '--no-absolute-filenames'],
                        stdin=data, cwd=cpio, check=True, timeout=120)
     unchanged = {name: fw.sha256(cpio / name) for name in ('resource', 'uboot', 'boot0', 'kernel')}
-    desc = cpio / 'sw-description'
-    desc.write_bytes(patch_resources(desc.read_bytes()))
+    prepare_description(cpio / 'sw-description', profile.variant)
     console = root / 'dev/console'
     if not stat.S_ISCHR(console.lstat().st_mode):
         raise RuntimeError('Full image requires the original console device node')
@@ -85,6 +115,7 @@ def package_firmware(root, stock_swu, work, output, private, aes, public, mk, un
     subprocess.run([mk, root, image, '-comp', 'xz', '-b', '262144', '-noappend',
                     '-no-tailends', '-exports', '-all-root', '-processors', '2'],
                    check=True, timeout=900)
+    check_capacity(image, profile.variant)
     extracted = work / 'verified-rootfs'
     subprocess.run([un, '-processors', '2', '-d', extracted, image], check=True, timeout=240)
     after = inventory(extracted)
@@ -114,19 +145,20 @@ def package_firmware(root, stock_swu, work, output, private, aes, public, mk, un
         raise RuntimeError('Invalid package stem')
     inner_name = stem + '.swu.sig'
     inner = work / inner_name
-    fw.eleg_encrypted(swu.read_bytes(), inner, aes, private, inner_name[:-4], 0x80)
+    fw.eleg_encrypted(swu.read_bytes(), inner, aes, private, inner_name[:-4], 0x80, variant=profile.variant)
     manifest = work / 'ota-package-list.json.sig'
     data = {'packages': [{'file': inner_name, 'hash': fw.sha256(inner)}],
             'version': profile.vendor_version, 'update_class': '00.00.00.00'}
     fw.eleg_encrypted(json.dumps(data, separators=(',', ':')).encode(), manifest, aes,
-                      private, 'ota-package-list.json', 0x83)
+                      private, 'ota-package-list.json', 0x83, variant=profile.variant)
     bundle = work / (stem + '.zip')
     with zipfile.ZipFile(bundle, 'w', compression=zipfile.ZIP_STORED) as archive:
         archive.write(manifest, manifest.name)
         archive.write(inner, inner.name)
     signed = work / (bundle.name + '.sig')
-    fw.eleg_plain(bundle.read_bytes(), signed, private, bundle.name)
-    verify_envelope(signed, work, swu, inner_name, aes, public, vendor_version=profile.vendor_version)
+    fw.eleg_plain(bundle.read_bytes(), signed, private, bundle.name, variant=profile.variant)
+    verify_envelope(signed, work, swu, inner_name, aes, public, vendor_version=profile.vendor_version,
+                    variant=profile.variant)
     with tempfile.NamedTemporaryFile(prefix='.cc2-trial-', dir=output.parent, delete=False) as temp:
         path = Path(temp.name)
         try:

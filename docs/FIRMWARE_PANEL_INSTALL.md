@@ -24,6 +24,12 @@ copies must not select an earlier panel payload.
 
 ## First boot and retained display files
 
+The CC2L L3 variant keeps the ELEGOO touchscreen software and driver.
+Its `S95printer` waits for the firmware handoff and starts the vendor
+service. CC2 Control 1.2.33 is the web panel on both hardware variants.
+
+### Classic CC2 display alignment
+
 The boot entry `S95printer` uses `cc2-migrating-printer`. It waits for the
 firmware handoff, checks the writable display files and then delegates to
 the vendor service. The launcher recognizes three exact older Community

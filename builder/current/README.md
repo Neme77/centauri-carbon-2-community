@@ -2,14 +2,16 @@
 
 ## Explicit 4.5 assembly
 
-The qualified 4.5 / CC2 Control 1.2.33 / SSH image has a public offline assembly
-entry point: `python3 builder/current/assemble.py --inputs /srv/cc2-inputs`.
-Use the [assembly guide](../../docs/FIRMWARE_ASSEMBLY.md) for the read-only input
-check, external component inventory, explicit signing inputs and complete image
-verification. The assembly profile pins 808 external inputs, including the
-signed panel and first-boot display and RFID components. Use the complete
-repository for managed panel sources and the external component bundle for
-assembly.
+Use `python3 builder/current/assemble.py --inputs /srv/cc2-inputs --verify-inputs`
+for the classic CC2. Use `--variant cc2l` with a separate CC2L input directory
+for the L3 image retaining the original ELEGOO display. Both have Control
+1.2.33 and SSH on the 02.02.00.03 base. The classic profile pins 808 external
+inputs and the L profile pins 235.
+
+`assemble_combo.py` packages only the reviewed pair of signed members.
+Use `python3 builder/current/assemble_combo.py --verify PATH` for a read-only
+check. See the [assembly guide](../../docs/FIRMWARE_ASSEMBLY.md) for input
+inventories, signing requirements and complete commands.
 
 ## Legacy builder
 

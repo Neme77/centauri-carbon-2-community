@@ -7,17 +7,25 @@ The legacy builder and its qualified defaults are unchanged.
 
 ## Hardware scope
 
-This release candidate targets the classic CC2 on the 02.02.00.03 recipe.
-CC2L, ST7102 and packages requiring a different model identifier are outside
-the qualification. A Combo sales label or a display part number alone does
-not establish compatibility. Never rename a package to change its target.
+Select the target before preparing the inputs. The builder never detects a
+printer or downloads a package. Both variants use CC2 Control 1.2.33 and SSH.
+
+| Target | `--variant` | Profile in `builder/current/profiles/` | Inputs | Changed entries | ELEG header |
+| --- | --- | --- | ---: | ---: | ---: |
+| Classic CC2 (default) | `cc2` | `stock2203.json` | 808 | 831 | 512 bytes |
+| CC2L L3 (ST7102) | `cc2l` | `stock2203_cc2l.json` | 235 | 267 | 514 bytes |
+
+Each profile requires its own original 02.02.00.03 RootFS and SWU, signed
+application slot and updater bindings. A Combo sales label or a display part
+number alone cannot identify the hardware. Never rename a package to change
+its target. The non-Carbon C2 and C2L use different firmware.
 
 ## Explicit external inputs
 
 The repository supplies the assembly code, runtime templates and the complete
-relative input inventory in `builder/current/profiles/stock2203.json`.
-Supply a directory whose files match that inventory. Its 808 regular files are
-grouped as follows; the profile lists every individual filename and SHA-256:
+relative input inventories. Supply a separate directory for each variant.
+The table describes the classic inputs. Each profile lists the exact paths
+and SHA-256 values for its hardware.
 
 | Directory | Required content |
 | --- | --- |
@@ -33,6 +41,23 @@ grouped as follows; the profile lists every individual filename and SHA-256:
 | `r418/` | The active host decoder for the classic board. It runs from ROM. |
 | `migration45/` | RFID migration worker, lifecycle components, pinned recovery profile, launch hook and API metadata. |
 | `r4/` | Automatic migration helper and display-aware printer boot script. |
+
+### CC2L input differences
+
+For the L, use `builder/current/components/printer/cc2l/` in the component
+staging area. Its `migrating-printer.init` and `ota-handoff.sh` correspond
+to `r4/printer.init` and `handoff45/launch.sh`. Its `trusted-base.h` goes
+beside `updater/verify.c` when preparing the L update worker. Leave the
+canonical classic sources untouched. The CC2L supervisor, slot admission,
+signed slot, update worker, coordinator, capture and API metadata must
+match the L profile even when the Control executable is shared.
+
+The L keeps the original ELEGOO GUI, display driver, fonts, images, daemon
+and SWU description. Omit the classic `images/` tree and display module.
+The L launcher waits for the firmware handoff and delegates to ELEGOO.
+It does not align classic Home resources. The L image limit of 128 MiB
+per RootFS slot comes from the partition report in [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522).
+The reviewed L3 image used 122,572,800 bytes, leaving 11,644,928 bytes.
 
 The builder uses **prepared component inputs**. Component compilation/qualification is a separate step. The accepted
 components can be reused without running their previous matrices. Missing,
@@ -89,7 +114,7 @@ all prepared inputs to match the original signed profile.
   `/opt/inst/cc2-connections/native-set_lan.sh`. Its two installed copies
   have the same digest. The template retains the standalone delegate.
 - `builder/current/components/connections/runtime/` carries the firmware
-  launch and profile scripts. `components/printer/runtime/migrating-printer.init`
+  launch and profile scripts. On classic CC2, `components/printer/runtime/migrating-printer.init`
   matches `r4/printer.init`. The other printer runtime sources match
   `handoff45/launch.sh` and `migration45/launch.sh`. Keep vendor executables
   and the vendor-derived service input in the private bundle.
@@ -144,7 +169,7 @@ all prepared inputs to match the original signed profile.
   Verify both digests against `app-integration.json`. The Wi-Fi manager and
   the panel backend have their own distinct hashes.
 - The two native Home menu profiles live under `experimental/native-popups/`.
-  Only the Community pair ships in the complete firmware. See the
+  The Community pair ships only in the classic image. See the
   [panel installation boundaries](FIRMWARE_PANEL_INSTALL.md).
 
 ```sh
@@ -164,14 +189,16 @@ A later source export has its own commit and hash.
 Run with Python 3.11 or newer, on Windows or Linux:
 
 ```sh
+# Choose the command for your prepared directory.
 python3 builder/current/assemble.py --inputs /srv/cc2-inputs --verify-inputs
+python3 builder/current/assemble.py --variant cc2l --inputs /srv/cc2l-inputs --verify-inputs
 ```
 
 This verifies the input closure, all pins, panel payload/binding closure, runtime
 templates and the complete output recipe. It also checks the network
 manager, native launchers, RFID recovery profile and API bindings. It regenerates the 28 bootstrap files
 in memory and compares their exact bytes and modes with the qualified candidate.
-The recipe accounts for all 831 changed inventory entries, including directories
+Each recipe accounts for its complete inventory delta, including directories
 and boot links. The image audit also requires exactly one removal. Before
 removing the Canvas OTA image in the private extraction, assembly checks
 both original .44 copies against the same size and digest and rejects
@@ -196,6 +223,10 @@ sudo python3 builder/current/assemble.py \
   --aes-key /secure/vendor-aes.bin
 ```
 
+For CC2L, add `--variant cc2l`, use `/srv/cc2l-inputs` and choose separate
+work and output paths with the `cc2l_` model prefix on the package.
+The variant applies to the inner SWU, manifest and outer ELEG envelope.
+
 Use `--signing-mode stock` with the matching original RSA key when preparing an
 authorized original-trust bootstrap package. No signing key is selected from a
 default private-key path. Public verification keys remain pinned in the builder.
@@ -205,7 +236,7 @@ RootFS, places only the enumerated components, sets the qualified directory/file
 modes and boot links, and audits the result against the complete accepted delta.
 It checks the console device, mount point, service entries, SSH dependencies and
 retained Canvas payload before packaging. The official bootloader and kernel remain
-unchanged. The profile includes the qualified display and animation resources.
+unchanged in the SWU. Only the classic recipe replaces display and animation resources.
 It does not request a user-data reset or Canvas flash.
 
 The existing packager then compresses and re-extracts the whole RootFS, comparing
@@ -222,6 +253,40 @@ Reproducibility here means the same qualified filesystem contents, permissions,
 links, native bindings and package semantics. Encrypted package bytes and their
 SHA-256 can differ because each build uses fresh encryption IVs and container
 timestamps. IVs are not fixed or reused to force identical encrypted artifacts.
+
+## Assemble or verify the reviewed Combo
+
+Run `builder/current/assemble_combo.py` with Python 3.11+ on a PC. It uses
+the exact pair of previously verified signed files. It writes a 64-byte ELEL
+header followed by the unchanged classic and L3 packages in that order.
+The container has no separate outer signature. Its two members retain their
+own signatures. The offline check compares complete file digests, model
+names, ELEG geometry, both lengths and the container digest. It does not
+perform a fresh signing operation or verify arbitrary third-party signatures.
+
+~~~sh
+python3 builder/current/assemble_combo.py \
+  --classic /srv/signed/CC2_4_5_Control_1_2_33_SSH_R4_19_REVIEW.zip.sig \
+  --cc2l /srv/signed/cc2l_4_5_Control_1_2_33_SSH_R4_19_L3_REVIEW.zip.sig \
+  --output-dir /srv/cc2-output
+python3 builder/current/assemble_combo.py --verify \
+  /srv/cc2-output/cc2_02.02.00.03_Community_4_5_R4_19_L3_REVIEW.combo.zip.sig
+~~~
+
+Use an existing local output directory with room for 238,623,882 bytes.
+On POSIX the filesystem must support hard links. Assembly verifies the
+temporary file before publishing it and refuses an existing destination.
+`--verify` only reads the existing container and requires no separate inputs.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| CC2 | 110,642,206 | `4296f2791ee36cdff0bdb72965f382c8c30b47e58b29dedefc55e8b713cd8118` |
+| CC2L L3 | 127,981,612 | `7c8d6549a59d5a95390bc661f6de29c8dccb7aeba083e3ac141dfa78a1c06530` |
+| Combo | 238,623,882 | `bb2bb3002810e24618e703cb17bb971e074b5dcc25ac5c7fbb803dff781adb95` |
+
+Freshly signed packages have different bytes. They require separate review
+and a new pair of pins before the Combo builder can accept them. No CLI
+option overrides these checks.
 
 ## Validation scope
 

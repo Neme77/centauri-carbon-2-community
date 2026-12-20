@@ -212,17 +212,38 @@ def aes_cbc(data,key,iv,decrypt=False):
  if r.returncode: raise RuntimeError(r.stderr.decode(errors='replace'))
  return r.stdout
 
-def eleg_encrypted(plain,out,aes_key,priv,filename,eleg_type):
+# Only the CC2L wire format has two reserved bytes after the ELEG subtype.
+# Keep the signed payload and all offsets relative to the original header.
+def eleg_header_size(variant):
+ if variant == 'cc2': return HEADER_SIZE
+ if variant == 'cc2l': return HEADER_SIZE+2
+ raise ValueError('Unknown ELEG variant')
+
+
+def encode_eleg_header(header, variant):
+ width=eleg_header_size(variant)
+ if len(header)!=HEADER_SIZE: raise ValueError('Invalid ELEG header size')
+ return header[:8]+bytes(width-HEADER_SIZE)+header[8:]
+
+
+def decode_eleg_header(data, variant):
+ width=eleg_header_size(variant)
+ if len(data)<width or data[:4]!=b'ELEG' or data[8:8+width-HEADER_SIZE]!=bytes(width-HEADER_SIZE):
+  raise RuntimeError('Invalid ELEG header for '+variant)
+ return data[:8]+data[8+width-HEADER_SIZE:width]
+
+
+def eleg_encrypted(plain,out,aes_key,priv,filename,eleg_type,*,variant='cc2'):
  if eleg_type not in (0x80,0x83): raise RuntimeError("Encrypted ELEG must be 0x80 or 0x83")
  pad=16-(len(plain)%16); padded=plain+bytes([pad])*pad; iv=os.urandom(16); cipher=aes_cbc(padded,aes_key,iv)
  d=hashlib.sha256(cipher).digest(); sig=sign_digest(priv,d); h=bytearray(HEADER_SIZE); name=filename.encode()
  h[:4]=b'ELEG'; h[OFF_FLAGS]=eleg_type; h[OFF_VERSION]=1; struct.pack_into('<H',h,OFF_SUBTYPE,2); struct.pack_into('<Q',h,OFF_DATA_SIZE,len(plain))
  h[OFF_FILENAME:OFF_FILENAME+len(name)]=name; struct.pack_into('<Q',h,OFF_CRYPT_START,0); struct.pack_into('<Q',h,OFF_CRYPT_SPAN,len(cipher)); h[OFF_IV:OFF_IV+16]=iv; struct.pack_into('<Q',h,OFF_PAYLOAD_SIZE,len(cipher)); h[OFF_SHA256:OFF_SHA256+32]=d; h[OFF_RSA:OFF_RSA+256]=sig
- Path(out).write_bytes(h+cipher)
+ Path(out).write_bytes(encode_eleg_header(h,variant)+cipher)
 
-def eleg_plain(payload,out,priv,filename):
+def eleg_plain(payload,out,priv,filename,*,variant='cc2'):
  d=hashlib.sha256(payload).digest(); sig=sign_digest(priv,d); h=bytearray(HEADER_SIZE); name=filename.encode()
- h[:4]=b'ELEG'; h[OFF_FLAGS]=0x04; h[OFF_VERSION]=1; struct.pack_into('<H',h,OFF_SUBTYPE,2); struct.pack_into('<Q',h,OFF_DATA_SIZE,len(payload)); h[OFF_FILENAME:OFF_FILENAME+len(name)]=name; struct.pack_into('<Q',h,OFF_PAYLOAD_SIZE,len(payload)); h[OFF_SHA256:OFF_SHA256+32]=d; h[OFF_RSA:OFF_RSA+256]=sig; Path(out).write_bytes(h+payload)
+ h[:4]=b'ELEG'; h[OFF_FLAGS]=0x04; h[OFF_VERSION]=1; struct.pack_into('<H',h,OFF_SUBTYPE,2); struct.pack_into('<Q',h,OFF_DATA_SIZE,len(payload)); h[OFF_FILENAME:OFF_FILENAME+len(name)]=name; struct.pack_into('<Q',h,OFF_PAYLOAD_SIZE,len(payload)); h[OFF_SHA256:OFF_SHA256+32]=d; h[OFF_RSA:OFF_RSA+256]=sig; Path(out).write_bytes(encode_eleg_header(h,variant)+payload)
 
 def check_eleg(path,want):
  b=Path(path).read_bytes();
@@ -233,18 +254,18 @@ def check_eleg(path,want):
  if hashlib.sha256(payload).digest()!=b[OFF_SHA256:OFF_SHA256+32]: raise RuntimeError("ELEG payload SHA mismatch")
  print(f"[OK] {Path(path).name}: ELEG {want:#04x}")
 
-def eleg_info(path):
- b=Path(path).read_bytes()
- if len(b)<HEADER_SIZE or b[:4]!=b'ELEG': raise RuntimeError(f"Invalid ELEG: {path}")
+def eleg_info(path,*,variant='cc2'):
+ data=Path(path).read_bytes()
+ b=decode_eleg_header(data,variant)
  def u64(o): return struct.unpack_from('<Q',b,o)[0]
  name=b[OFF_FILENAME:OFF_CRYPT_START].split(b'\0',1)[0].decode('utf-8',errors='replace')
  return {"type":b[OFF_FLAGS],"version":b[OFF_VERSION],"subtype":struct.unpack_from('<H',b,OFF_SUBTYPE)[0],
          "data_size":u64(OFF_DATA_SIZE),"filename":name,"crypt_start":u64(OFF_CRYPT_START),
          "crypt_span":u64(OFF_CRYPT_SPAN),"iv":b[OFF_IV:OFF_IV+16],"payload_size":u64(OFF_PAYLOAD_SIZE),
-         "sha":b[OFF_SHA256:OFF_SHA256+32],"payload":b[HEADER_SIZE:]}
+         "sha":b[OFF_SHA256:OFF_SHA256+32],"payload":data[eleg_header_size(variant):]}
 
-def validate_eleg(path,want,encrypted=None):
- x=eleg_info(path); payload=x['payload']
+def validate_eleg(path,want,encrypted=None,*,variant='cc2'):
+ x=eleg_info(path,variant=variant); payload=x['payload']
  if x['type']!=want or x['version']!=1 or x['subtype']!=2: raise RuntimeError(f"Unexpected ELEG identity in {path}: type={x['type']:#x} version={x['version']} subtype={x['subtype']}")
  if x['payload_size']!=len(payload): raise RuntimeError(f"ELEG payload size mismatch: {path}")
  if hashlib.sha256(payload).digest()!=x['sha']: raise RuntimeError(f"ELEG payload SHA mismatch: {path}")
@@ -381,14 +402,16 @@ def verify_signing_key(private,mode='community',*,dual_payload=None):
  print('[OK] '+mode+' RSA-2048 key match and signing/verification self-test')
  return public
 
-def verify_signature(path,public):
+def verify_signature(path,public,*,variant='cc2'):
  if Path(public)==STOCK_PUBLIC: mode='stock'
  elif Path(public)==COMMUNITY_PUBLIC: mode='community'
  else: raise RuntimeError('Unknown verification public key')
  signing_public(mode)
  b=Path(path).read_bytes()
- if len(b)<512 or b[:4]!=b'ELEG' or hashlib.sha256(b[512:]).digest()!=b[224:256]: raise RuntimeError('ELEG digest mismatch')
- verify_digest(public,b[224:256],b[256:512])
+ header=decode_eleg_header(b,variant)
+ digest=hashlib.sha256(memoryview(b)[eleg_header_size(variant):]).digest()
+ if digest!=header[OFF_SHA256:OFF_RSA]: raise RuntimeError('ELEG digest mismatch')
+ verify_digest(public,digest,header[OFF_RSA:HEADER_SIZE])
  print('[OK] '+mode+' RSA signature: '+Path(path).name)
 
 

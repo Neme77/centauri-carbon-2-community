@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Add the CC2L firmware profile with the original ELEGOO touchscreen and an offline builder and verifier for the signed CC2 and CC2L pair in the R4.19 Combo. **Neme77** with Codex (#514). CC2L installation and first boot reported by **wannabe1st** (#522).
+
 - Expose the optional print identifier `job_uuid` on the active job and consumption history in `GET /api/spools`. Older backups remain importable. Suggested by **DooshPastesh** (#517), implemented by **Neme77** with Codex (#518).
 - Arm the optional restart control in the top bar for an idle printer. The server checks availability again before accepting the request. Suggested by **DamiBFryta**, implemented by **Neme77** with Codex (#514).
 - Review eligible RFID leftovers in Settings → Integrations and confirm archiving a verified marker. The journal and original Canvas backup stay intact. **Neme77** with Codex (#514).

@@ -20,6 +20,36 @@ from final_bindings import verify_runtime_bindings
 
 BASE = Path(__file__).resolve().parents[1]
 PROFILE = BASE / 'profiles/stock2203.json'
+CC2L_PROFILE = BASE / 'profiles/stock2203_cc2l.json'
+CC2L_PROFILE_SHA256 = '31a23eca2c0db9d3e7b2fa200f7838bbf8af140a6479219172c75bf4a7b68880'
+
+
+def load_profile(variant):
+    if variant == 'cc2':
+        profile = json.loads(PROFILE.read_bytes())
+    elif variant == 'cc2l':
+        raw = CC2L_PROFILE.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != CC2L_PROFILE_SHA256:
+            raise ValueError('CC2L profile differs from the signed assembly record')
+        profile = json.loads(raw)
+    else:
+        raise ValueError('Unknown assembly variant')
+    if profile.get('variant', 'cc2') != variant:
+        raise ValueError('Wrong assembly profile for selected model')
+    return profile
+
+
+def check_cc2l(profile):
+    if (profile['inputs'][profile['stock_swu']]['sha256'] != package.CC2L_SWU
+            or profile['inputs'][profile['stock_rootfs']]['sha256'] !=
+            '8f34b96fcf8fd15b0451b38e8124afe82f7b64ece4a10a166994d164afc61e17'
+            or profile['daemon_sha256'] != '3463d2920c01d094a4d9985b6c887802d43acf1b158da8f5cea34c35f6918e8d'):
+        raise ValueError('Unexpected CC2L base or daemon')
+    protected = ('opt/inst/images/', 'opt/inst/fonts/', 'opt/inst/cc2-native-display',
+                 'opt/bin/ec-eeb001-gui', 'lib/modules/5.4.61/disp.ko',
+                 'opt/inst/daemon-000/', 'opt/inst/firmware_version/', 'sbin/swupdate')
+    if any(path.startswith(protected) for path in set(profile['expected_delta']) | set(profile['removed'])):
+        raise ValueError('CC2L requires the original display and updater')
 
 
 def digest(path):
@@ -78,6 +108,10 @@ def snapshot_versions():
 
 
 def validate_profile(profile):
+    if profile.get('variant') == 'cc2l':
+        check_cc2l(profile)
+    elif profile.get('variant', 'cc2') != 'cc2':
+        raise ValueError('Unknown assembly variant')
     firmware, panel = snapshot_versions()
     if (profile.get('schema') != 1 or profile.get('firmware') != firmware
             or profile.get('vendor_version') != '02.02.00.03'
@@ -326,10 +360,11 @@ def assemble(directory, work, output, private_key, aes_path, signing_mode, profi
                              tools['mksquashfs'], tools['unsquashfs'],
                              profile=package.PackageProfile(
                                  profile['inputs'][profile['stock_swu']]['sha256'],
-                                 profile['vendor_version'], profile['package_stem']),
+                                 profile['vendor_version'], profile['package_stem'],
+                                 profile.get('variant', 'cc2')),
                              signing_mode=signing_mode)
     result = dict(status='SIGNED_45_ASSEMBLY_AND_FULL_IMAGE_READBACK_VERIFIED',
-                  firmware=profile['firmware'], panel=profile['panel_version'],
+                  variant=profile.get('variant', 'cc2'), firmware=profile['firmware'], panel=profile['panel_version'],
                   package_sha256=digest(output), package_bytes=output.stat().st_size,
                   inventory_delta_files=len(delta), printer_accessed=False,
                   old_test_matrices_repeated=False, Canvas_flashed=False, automatic_reboot=False)
@@ -339,6 +374,8 @@ def assemble(directory, work, output, private_key, aes_path, signing_mode, profi
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--variant', choices=('cc2', 'cc2l'), default='cc2',
+                        help='Select the hardware profile explicitly. The default is classic CC2.')
     parser.add_argument('--inputs', required=True, type=Path, help='External qualified inputs directory; see docs/FIRMWARE_ASSEMBLY.md')
     parser.add_argument('--verify-inputs', action='store_true', help='Read-only pins, signed slot closure and bootstrap equivalence; no image build')
     parser.add_argument('--work', type=Path, help='New Linux scratch directory; retained on failure')
@@ -347,11 +384,11 @@ def main(argv=None):
     parser.add_argument('--aes-key', type=Path, help='Explicit vendor AES key, never included in the input bundle')
     parser.add_argument('--signing-mode', choices=('stock', 'community'), default='community')
     args = parser.parse_args(argv)
-    profile = json.loads(PROFILE.read_bytes())
+    profile = load_profile(args.variant)
     if args.verify_inputs:
         verify_inputs(args.inputs, profile)
         print(json.dumps(dict(status='PINNED_45_INPUTS_SLOT_AND_BOOTSTRAP_VERIFIED',
-                              inputs=len(profile['inputs']), generated=len(profile['generated']),
+                              variant=args.variant, inputs=len(profile['inputs']), generated=len(profile['generated']),
                               inventory_entries=len(profile['expected_delta']),
                               printer_accessed=False, image_built=False, automatic_reboot=False)))
         return 0
