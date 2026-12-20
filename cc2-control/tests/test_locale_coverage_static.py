@@ -25,12 +25,12 @@ state_texts = set(re.findall(r'"([^"]+)"', names)) | {"Offline", "Unknown"}
 missing_states = sorted(s for s in state_texts if s not in {v for k, v in en.items() if k.startswith("state.")})
 assert not missing_states, f"backend machine states without a state.* entry: {missing_states}"
 
-# The signed 1.2.32 catalogues still contain the former emergency-only hint.
+# The unchanged 1.2.33 catalogues still contain the former emergency-only hint.
 # Require the new idle controls and reject any new orphan or reuse of the old
-# hint. Remove it from all catalogues when preparing the next panel version.
+# hint. Remove it from all catalogues when rebuilding the web assets.
 version = (LOCALES.parents[2] / "VERSION").read_text(encoding="ascii").strip()
 retained = set()
-if version == "1.2.32":
+if version == "1.2.33":
     retained = {"recovery.requires_emergency"}
     assert {"recovery.idle_blocked", "recovery.idle_arm", "recovery.idle_armed"} <= used
 unused = {k for k in en if k not in used and not k.startswith("state.")}

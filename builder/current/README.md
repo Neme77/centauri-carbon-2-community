@@ -2,11 +2,11 @@
 
 ## Explicit 4.5 assembly
 
-The qualified 4.5 / CC2 Control 1.2.32 / SSH image has a public offline assembly
+The qualified 4.5 / CC2 Control 1.2.33 / SSH image has a public offline assembly
 entry point: `python3 builder/current/assemble.py --inputs /srv/cc2-inputs`.
 Use the [assembly guide](../../docs/FIRMWARE_ASSEMBLY.md) for the read-only input
 check, external component inventory, explicit signing inputs and complete image
-verification. The assembly profile pins 798 external inputs, including the
+verification. The assembly profile pins 808 external inputs, including the
 signed panel and first-boot display and RFID components. Use the complete
 repository for managed panel sources and the external component bundle for
 assembly.

@@ -16,14 +16,15 @@ accepted = {
     'PREVIEW_HELPER': '3f9e8ca97fcb668c694bc93aa08dc1753ddf50d1cddc17567acb274c91dbaaf4',
     'STOCK13_HELPER': 'c0e34d034c48d1bb3b81f5bb67b1b051292ebc27a72f0009802933788447df87',
     'PUBLISHED13_HELPER': '136ac6f5081b733596cbf9e1518920e1e6a64612d35f2e3547cda9ec36289a65',
-    'HANDOFF45_HELPER': 'ce8bb4842a03bf4c4b945f88e1b3a3328ebc631bee2fc705d089975186d3386f',
+    'HANDOFF45_HELPER': 'bc40e062d768d9b77fe9e0b32ea83a8e4771c3b25dac183bc70159cc3e38cce9',
 }
 # Compare every name and value, including any unexpected or duplicate definitions.
 declared = re.findall(r'^[ \t]*#[ \t]*define[ \t]+CC2_CONNECTIONS_(\w+)_SHA\b(.*)$', pins, re.M)
 expected = sorted((name, f'"{value}"') for name, value in accepted.items())
 assert sorted((name, value.strip()) for name, value in declared) == expected, declared
 tests = [f'assert(connections_helper_digest("{value}") == 1);' for value in accepted.values()]
-rejected = ['', '0' * 64]
+# The previous 4.5 manager lacks static link recovery.
+rejected = ['', '0' * 64, 'ce8bb4842a03bf4c4b945f88e1b3a3328ebc631bee2fc705d089975186d3386f']
 for value in accepted.values():
     rejected.extend([value.upper(), value + '0', value[:-1]])
     for i, char in enumerate(value):

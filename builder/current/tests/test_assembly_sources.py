@@ -127,7 +127,7 @@ class AssemblySources(unittest.TestCase):
                 self.assertNotIn(other_library, launcher)
 
     def test_frozen_sources_keep_exact_component_bytes(self):
-        self.assertEqual(len(qualified_sources.SHA256), 12)
+        self.assertEqual(len(qualified_sources.SHA256), 13)
         for name in qualified_sources.SHA256:
             with self.subTest(source=name):
                 self.assertEqual(qualified_sources.source_bytes(name).replace(b'\n', b'\r\n'),
@@ -135,12 +135,18 @@ class AssemblySources(unittest.TestCase):
 
     def test_connections_sources_match_the_embedded_copy(self):
         prefix = 'opt/inst/cc2-connections/'
-        for name in ('manager.c', 'boot.h', 'static_wifi.h', 'cli.h', 'native-lease.sh'):
+        for name in ('manager.c', 'boot.h', 'bootstrap.h', 'static_wifi.h', 'static_links.h',
+                     'wifi_first.h', 'cli.h', 'native-lease.sh'):
             with self.subTest(name=name):
                 path = 'experimental/network-connections/' + name
                 data = (qualified_sources.source_bytes(path) if path in qualified_sources.SHA256
                         else (ROOT / path).read_bytes())
                 self.assertEqual(hashlib.sha256(data).hexdigest(), installed(prefix + 'source/connections/' + name))
+        self.assertEqual(installed(prefix + 'init.sh'), installed('etc/init.d/cc2-network-manager'))
+        for name in ('init.sh', 'native-preload.sh'):
+            source = 'network-manager.init' if name == 'init.sh' else name
+            launcher = (BASE / 'components/connections/runtime' / source).read_text('utf-8')
+            self.assertIn(installed(prefix + 'control'), launcher)
         # The installed hook delegates to the immutable vendor copy.
         template = (ROOT / 'experimental/network-connections/native-lease.sh').read_bytes()
         delegate = b'"$ROOT/native-set_lan.sh"'

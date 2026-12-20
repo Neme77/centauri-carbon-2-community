@@ -8,8 +8,8 @@ enum {
 };
 static inline int sw_selected(const ng_config *c) {
   return c->managed && c->selected == NG_WIFI &&
-         c->link[NG_WIFI].enabled && !c->link[NG_ETHERNET].enabled &&
-         c->link[NG_WIFI].method == NG_STATIC && c->link[NG_WIFI].ssid[0];
+         c->link[NG_WIFI].enabled && c->link[NG_WIFI].method == NG_STATIC &&
+         c->link[NG_WIFI].ssid[0] && ng_static_wifi_alone(c);
 }
 /* Read only the managed priorities and table. Unexpected ownership, duplicate
  * entries, a staged selection or extra selectors prohibit all repairs. */
@@ -24,8 +24,8 @@ static inline int sw_words(char *p, char **words) {
   }
   return n;
 }
-static inline int sw_parse(char *text, int rules, const ng_iface *w,
-                           const char *subnet, const char *address) {
+static inline int sw_parse_dev(char *text, int rules, const ng_iface *w,
+                           const char *subnet, const char *address, const char *dev) {
   int bits = 0;
   while (*text) {
     char *end = strchr(text, '\n'), *v[16];
@@ -46,13 +46,13 @@ static inline int sw_parse(char *text, int rules, const ng_iface *w,
       if (flag == SW_SOURCE ? (strcmp(v[2], w->ip) && strcmp(v[2], address))
                             : strcmp(v[2], "all")) return SW_CONFLICT;
     } else if (n == 7 && !strcmp(v[0], subnet) && !strcmp(v[1], "dev") &&
-               !strcmp(v[2], "wlan0") && !strcmp(v[3], "scope") &&
+               !strcmp(v[2], dev) && !strcmp(v[3], "scope") &&
                !strcmp(v[4], "link") && !strcmp(v[5], "src") &&
                !strcmp(v[6], w->ip)) {
       flag = SW_LINK;
     } else if (w->gateway[0] && n == 7 && !strcmp(v[0], "default") &&
                !strcmp(v[1], "via") && !strcmp(v[2], w->gateway) &&
-               !strcmp(v[3], "dev") && !strcmp(v[4], "wlan0") &&
+               !strcmp(v[3], "dev") && !strcmp(v[4], dev) &&
                !strcmp(v[5], "src") && !strcmp(v[6], w->ip)) {
       flag = SW_GATE;
     } else if (!w->gateway[0] && n == 2 && !strcmp(v[0], "unreachable") &&
@@ -62,6 +62,10 @@ static inline int sw_parse(char *text, int rules, const ng_iface *w,
     bits |= flag;
   }
   return bits;
+}
+static inline int sw_parse(char *text, int rules, const ng_iface *w,
+                           const char *subnet, const char *address) {
+  return sw_parse_dev(text,rules,w,subnet,address,"wlan0");
 }
 static inline int sw_read(const ng_iface *w, const char *subnet, const char *address) {
   char data[8192], owner[4];
@@ -124,6 +128,7 @@ static inline int sw_reconcile(const ng_config *c, int add_ip) {
     /* Require two empty observations and reconfirm association. */
     poll(NULL,0,200);
     if (!sw_associated(w) || sw_addr(w) != 0) return SW_RETRY;
+    if (!ng_static_wifi_alone(c)) return SW_RETRY;
     if (!ng_command("ip",NULL,0,2,"-4","addr","add",address,"dev","wlan0",NULL) ||
         sw_addr(w) != 1) return SW_RETRY;
     have = sw_read(w,subnet,address);
@@ -131,6 +136,7 @@ static inline int sw_reconcile(const ng_config *c, int add_ip) {
   }
   if (addr && have == SW_EXACT) return 0;
   if (!sw_associated(w) || sw_addr(w) != 1) return SW_RETRY;
+  if (!ng_static_wifi_alone(c)) return SW_RETRY;
   if (!(have & SW_LINK) &&
       !ng_command("ip",NULL,0,2,"-4","route","add",subnet,"dev","wlan0",
                   "scope","link","src",w->ip,"table",NG_WIFI_TABLE,NULL))

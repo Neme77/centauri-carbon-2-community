@@ -10,6 +10,7 @@
 #ifndef NG_MODULE_SYSFS
 #define NG_MODULE_SYSFS "/sys/module"
 #endif
+#include "wifi_first.h"
 static inline int ng_profile_execute(const char *kind) {
   char *args[] = {"sh", NG_COMPONENT "/profile.sh", (char *)kind, NULL};
   char diagnostic[1024] = {0};
@@ -232,6 +233,11 @@ static inline int ng_apply_config(const ng_config *config, const ng_journal *j,
     int iface = order ? 1 - primary : primary;
     int required = iface == primary || (j && j->proof_interface == iface &&
                                         config->link[iface].enabled);
+    if (boot && !j && iface == NG_ETHERNET &&
+        ng_defer_secondary_lan(config)) {
+      ng_event("boot_secondary_usb_absent");
+      continue;
+    }
     if (!ng_prepare_link(iface, &config->link[iface],
                          iface == NG_WIFI && restart_wifi, required)) {
       if (required)

@@ -1,9 +1,9 @@
 ## Qualified 4.5 assembly
 
 The explicit entry point is `builder/current/assemble.py`. It assembles the
-qualified 02.02.00.03 base with CC2 Control 1.2.32 and SSH from pinned prepared
+qualified 02.02.00.03 base with CC2 Control 1.2.33 and SSH from pinned prepared
 components. See [the complete assembly guide](FIRMWARE_ASSEMBLY.md). The current source
-snapshot tracks panel 1.2.32. Use the corresponding historical checkout for
+snapshot tracks panel 1.2.33. Use the corresponding historical checkout for
 the older standalone builder and its original app snapshot.
 
 ## Community 4.4 firmware base

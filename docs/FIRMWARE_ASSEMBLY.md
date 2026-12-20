@@ -1,6 +1,6 @@
 # Assemble the qualified complete firmware
 
-`builder/current/assemble.py` assembles Community **4.5**, CC2 Control **1.2.32**,
+`builder/current/assemble.py` assembles Community **4.5**, CC2 Control **1.2.33**,
 and SSH on the exact vendor **02.02.00.03** base. It is an offline image builder;
 it does not connect to a printer, install firmware or reboot anything.
 The legacy builder and its qualified defaults are unchanged.
@@ -16,7 +16,7 @@ not establish compatibility. Never rename a package to change its target.
 
 The repository supplies the assembly code, runtime templates and the complete
 relative input inventory in `builder/current/profiles/stock2203.json`.
-Supply a directory whose files match that inventory. Its 806 regular files are
+Supply a directory whose files match that inventory. Its 808 regular files are
 grouped as follows; the profile lists every individual filename and SHA-256:
 
 | Directory | Required content |
@@ -51,7 +51,7 @@ Community outer signing modes require an explicit matching RSA key.
 
 ## Exact source bytes for preparing components
 
-The repository retains CRLF in twelve existing C files and headers. The qualified
+The repository retains CRLF in thirteen existing C files and headers. The qualified
 component build used LF copies of those files. In a separate staging area for
 component compilation, overlay the following export onto a copy of the
 checkout, preserving its relative paths.
@@ -60,7 +60,7 @@ checkout, preserving its relative paths.
 python3 builder/current/qualified_sources.py --manual-canvas /tmp/cc2-45-lf
 ~~~
 
-Choose a new directory outside the checkout. The exporter checks the twelve
+Choose a new directory outside the checkout. The exporter checks the thirteen
 SHA-256 digests before writing. It leaves the canonical Control archive and
 the checkout unchanged. Use these bytes for the embedded Connections source
 copies too. Other files stay byte-exact. The assembly step still requires
@@ -75,7 +75,17 @@ all prepared inputs to match the original signed profile.
   The standalone panel snapshot is useful for source review. It does not
   contain the external RFID headers or a signed application slot.
 - `experimental/network-connections/` contains the manager and the Wi-Fi
-  lease hook template. The installed hook delegates to the immutable
+  lease hook template. Use the exported LF versions of both boot headers.
+  Include `wifi_first.h`, `static_wifi.h` and `static_links.h` in the
+  manager source directory. Build the manager first and verify its digest
+  against the profile and the Control header `src/connections/pin.h`.
+  The same manager digest is required in both copies of the startup
+  script and in `native-preload.sh`. Control uses `static_wifi_events.h`
+  and `static_events.h` to schedule checks on managed static links.
+  Use the matching Control executable, signed slot, update worker and
+  migration API metadata together. A standalone panel upgrade leaves
+  the installed network manager unchanged.
+  The installed hook delegates to the immutable
   `/opt/inst/cc2-connections/native-set_lan.sh`. Its two installed copies
   have the same digest. The template retains the standalone delegate.
 - `builder/current/components/connections/runtime/` carries the firmware
@@ -161,7 +171,7 @@ This verifies the input closure, all pins, panel payload/binding closure, runtim
 templates and the complete output recipe. It also checks the network
 manager, native launchers, RFID recovery profile and API bindings. It regenerates the 28 bootstrap files
 in memory and compares their exact bytes and modes with the qualified candidate.
-The recipe accounts for all 829 changed inventory entries, including directories
+The recipe accounts for all 831 changed inventory entries, including directories
 and boot links. The image audit also requires exactly one removal. Before
 removing the Canvas OTA image in the private extraction, assembly checks
 both original .44 copies against the same size and digest and rejects
@@ -180,7 +190,7 @@ their parents must exist. Work, output, inputs and keys are separate locations.
 sudo python3 builder/current/assemble.py \
   --inputs /srv/cc2-inputs \
   --work /var/tmp/cc2-assembly \
-  --output /srv/cc2-output/CC2_4.5_1.2.32_SSH.zip.sig \
+  --output /srv/cc2-output/CC2_4.5_1.2.33_SSH.zip.sig \
   --signing-mode community \
   --private-key /secure/community-rsa.pem \
   --aes-key /secure/vendor-aes.bin

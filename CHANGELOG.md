@@ -18,7 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Identify translucent and transparent spools in CC2 Control with a local optical property. Inventory, spool copies and backups preserve the label. Canvas and material matching keep using RGB. Requested by **Sceletor** in #503, implemented by **Neme77** with Codex (#508).
 
-- Public offline assembly of Community 4.5 / CC2 Control 1.2.32 / SSH on vendor base 02.02.00.03, using an explicit pinned component inventory, reproducible panel publication, a complete output audit and verified signed packaging. Legacy builder defaults remain unchanged. Ported and tested by **Neme77**, preserving the display contributions in #497, #499 and #501 (#505).
+- Public offline assembly of Community 4.5 / CC2 Control 1.2.33 / SSH on vendor base 02.02.00.03, using an explicit pinned component inventory, reproducible panel publication, a complete output audit and verified signed packaging. Legacy builder defaults remain unchanged. Ported and tested by **Neme77**, preserving the display contributions in #497, #499 and #501 (#505).
 
 - Settings > About shows the firmware the printer runs as its own display shows it: every entry of the display's `versions.json` (base firmware, MCU and the other parts), next to the CC2 Community firmware version; `GET /api/firmware/versions` serves it read-only. Requested by **Neme77**, implemented with Claude Code (#502). Update requirements follow the reported firmware family, preserving the legacy base minimum.
 
@@ -42,6 +42,8 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
+- Skip secondary Ethernet setup and the camera link wait when Wi-Fi is selected and the USB Ethernet adapter is confirmed absent. A connected adapter with no carrier still follows the normal checks. **Neme77** with Codex (#514).
+- Recover missing IPv4 addresses, routes and rules on a verified static Wi-Fi or USB Ethernet link. A failed ARP lookup alone leaves a complete configuration untouched. **Neme77** with Codex (#514).
 - Keep the native printer controller running when the optional RFID scan channel fails to start or publish results. Control reports a channel fault and disables capture without rewriting the Canvas journal or flashing the module.
 - A restored Canvas journal could retain an activation marker that interfered with native startup. Recognize the verified disabled state and use a separate passive filter for uncertain RFID data. Keep the original .44 for manual recovery and outside automatic OTA discovery. **Neme77** with Codex, with reports in #491 (#514).
 

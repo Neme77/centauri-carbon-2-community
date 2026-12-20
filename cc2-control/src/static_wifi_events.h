@@ -17,37 +17,13 @@ static inline void sw_retry(sw_schedule *s, long long now) {
   if (!s->next && s->attempts < sizeof(ms)/sizeof(ms[0]))
     s->next = now + ms[s->attempts++];
 }
-static inline int sw_relevant(struct nlmsghdr *h, unsigned int bytes, unsigned int wlan) {
-  while (NLMSG_OK(h,bytes)) {
-    if (h->nlmsg_type == NLMSG_OVERRUN) return 1;
-    if ((h->nlmsg_type == RTM_NEWADDR || h->nlmsg_type == RTM_DELADDR) &&
-        h->nlmsg_len >= NLMSG_LENGTH(sizeof(struct ifaddrmsg))) {
-      struct ifaddrmsg *a = NLMSG_DATA(h);
-      if (a->ifa_family == AF_INET && a->ifa_index == wlan) return 1;
-    }
-    if (h->nlmsg_type == RTM_NEWLINK &&
-        h->nlmsg_len >= NLMSG_LENGTH(sizeof(struct ifinfomsg))) {
-      struct ifinfomsg *l = NLMSG_DATA(h);
-      if ((unsigned)l->ifi_index == wlan && (l->ifi_flags & IFF_RUNNING))
-        return 1;
-    }
-    if (h->nlmsg_type == RTM_DELROUTE &&
-        h->nlmsg_len >= NLMSG_LENGTH(sizeof(struct rtmsg))) {
-      struct rtmsg *r = NLMSG_DATA(h);
-      if (r->rtm_family == AF_INET && r->rtm_table == 202) return 1;
-    }
-    if (h->nlmsg_type == RTM_DELRULE) return 1;
-    if (NLMSG_ALIGN(h->nlmsg_len) > bytes) break;
-    h = NLMSG_NEXT(h,bytes);
-  }
-  return 0;
-}
+#include "static_events.h"
 static int sw_subscribe(void) {
   int fd = socket(AF_NETLINK,SOCK_RAW | SOCK_CLOEXEC | SOCK_NONBLOCK,NETLINK_ROUTE);
   if (fd < 0) return -1;
   struct sockaddr_nl address = {0};
   address.nl_family = AF_NETLINK;
-  address.nl_groups = RTMGRP_LINK | RTMGRP_IPV4_IFADDR | RTMGRP_IPV4_ROUTE;
+  address.nl_groups = RTMGRP_LINK | RTMGRP_IPV4_IFADDR | RTMGRP_IPV4_ROUTE | RTMGRP_NEIGH;
 #ifdef RTMGRP_IPV4_RULE
   address.nl_groups |= RTMGRP_IPV4_RULE;
 #endif
@@ -61,9 +37,9 @@ static pid_t sw_start_check(void) {
   ng_config config;
   int present;
   if (!ng_config_load(&config,&present) || !present || !config.managed ||
-      config.selected != NG_WIFI || !config.link[NG_WIFI].enabled ||
-      config.link[NG_ETHERNET].enabled || config.link[NG_WIFI].method != NG_STATIC ||
-      !*config.link[NG_WIFI].ssid) return 0;
+      !ng_config_valid(&config) || config.link[config.selected].method != NG_STATIC ||
+      (config.selected == NG_WIFI && !*config.link[NG_WIFI].ssid) ||
+      !if_nametoindex(config.selected == NG_WIFI ? "wlan0" : "cc2lan0")) return 0;
   int helper = connections_program();
   if (helper < 3) {
     if (helper >= 0) close(helper);
@@ -87,15 +63,18 @@ static pid_t sw_start_check(void) {
 }
 static void sw_tick(long long now) {
   static int fd = -2;
-  static long long sample;
+  static long long sample, arp_due, reopen;
   static pid_t worker;
   static sw_schedule plan;
   if (now < sample) return;
   sample = now + 400;
-  if (fd == -2) {
+  if (fd == -2 || (fd == -1 && now >= reopen)) {
     fd = sw_subscribe();
-    sw_notice(&plan,now);
-    if (fd < 0) fprintf(stderr,"Static Wi-Fi event socket unavailable\n");
+    if (fd >= 0 || !reopen) sw_notice(&plan,now);
+    if (fd < 0) {
+      if (!reopen) fprintf(stderr,"Static IPv4 event socket unavailable\n");
+      reopen = now + 60000;
+    }
   }
   if (fd >= 0) {
     for (int i=0;i<8;i++) {
@@ -106,11 +85,17 @@ static void sw_tick(long long now) {
                            (struct sockaddr *)&sender,&slen);
       if (n < 0) {
         if (errno == ENOBUFS) sw_notice(&plan,now);
+        else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+          close(fd);
+          fd = -1;
+          reopen = now + 60000;
+        }
         break;
       }
       if (slen != sizeof(sender) || sender.nl_family!=AF_NETLINK || sender.nl_pid) continue;
       if ((size_t)n > sizeof(buf.data) ||
-          sw_relevant(&buf.hdr,(unsigned int)n,if_nametoindex("wlan0")))
+          sl_relevant(&buf.hdr,(unsigned int)n,if_nametoindex("wlan0"),
+                      if_nametoindex("cc2lan0"),now,&arp_due))
         sw_notice(&plan,now);
     }
   }

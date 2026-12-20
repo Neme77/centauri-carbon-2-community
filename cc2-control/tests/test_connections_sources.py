@@ -18,7 +18,7 @@ else:
     assert profile['schema'] == 2 and profile['base'] == '02.02.00.03'
     variants = profile['variants']
     helper_only = profile['helper_only']
-    assert set(helper_only) == {'static_wifi.h'}
+    assert set(helper_only) == {'static_wifi.h', 'static_links.h', 'wifi_first.h'}
     assert set(helper_only).isdisjoint(variants)
     assert '#include "static_wifi.h"' in (component / 'boot.h').read_text()
     observed = set()

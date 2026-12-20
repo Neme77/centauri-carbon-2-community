@@ -169,6 +169,10 @@ static inline int ng_wait_camera_link(void) {
   if (!ng_effective_config(&c) || !c.managed || !c.ethernet_support ||
       !c.link[NG_ETHERNET].enabled)
     return 1;
+  if (ng_defer_secondary_lan(&c)) {
+    ng_event("camera_wifi_usb_absent");
+    return 1;
+  }
   long long deadline = ng_now() + 35000;
   while (!ng_carrier(NG_ETHERNET) && ng_now() < deadline)
     poll(NULL, 0, 250);
@@ -178,6 +182,7 @@ static inline int ng_wait_camera_link(void) {
   return ready;
 }
 #include "static_wifi.h"
+#include "static_links.h"
 /* Called only for a managed Wi-Fi profile. Do not assign a static IP to a
  * different network that deliberately fell back to automatic configuration. */
 static inline int sw_boot_confirm(const ng_config *c, const char *boot) {
@@ -213,9 +218,11 @@ static inline int sw_late_check(void) {
   char boot[40], marker[40];
   size_t used;
   if (!ng_read_journal_required(&j,&exists) || (exists && j.phase != NG_IDLE) ||
-      !ng_config_load(&saved,&configured) || !configured || !sw_selected(&saved) ||
-      !ng_effective_config(&live) || !sw_selected(&live) ||
-      memcmp(&saved.link[NG_WIFI],&live.link[NG_WIFI],sizeof(ng_iface)))
+      !ng_config_load(&saved,&configured) || !configured || !sl_static(&saved) ||
+      !ng_effective_config(&live) || !sl_static(&live) ||
+      saved.selected != live.selected ||
+      saved.ethernet_support != live.ethernet_support ||
+      memcmp(saved.link,live.link,sizeof(saved.link)))
     goto done;
   code = 75;
   if (!ng_boot_id(boot) || !ng_qualified_this_boot()) goto done;
@@ -225,7 +232,9 @@ static inline int sw_late_check(void) {
                      used == 36 && !memcmp(marker,boot,36))) goto done;
   int lease = ng_lock("lease.lock",0);
   if (lease < 0) goto done;
-  int checked = sw_reconcile(&live,1);
+  /* Never complete a pending boot using the expanded policy. */
+  int checked = complete ? sl_reconcile(&live) :
+                sw_selected(&live) ? sw_reconcile(&live,1) : SW_CONFLICT;
   close(lease);
   if (checked >= 0) {
     if (!complete) {
@@ -342,6 +351,7 @@ static inline int ng_boot_run(void) {
      * Bring up the qualified link first; addresses and routes still follow
      * native service verification. */
     if (config.link[NG_ETHERNET].enabled &&
+        !ng_defer_secondary_lan(&config) &&
         (!ng_load_drivers() ||
          !ng_sysctl_iface(NG_ETHERNET, "ipv6", "disable_ipv6", "1\n") ||
          !ng_command("ip", NULL, 0, 2, "link", "set", "dev",

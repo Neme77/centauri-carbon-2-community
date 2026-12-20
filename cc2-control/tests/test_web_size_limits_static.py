@@ -43,13 +43,13 @@ assert index_max == INDEX_LIMIT, f"WEB_INDEX_MAX_BYTES changed: update INDEX_LIM
 assert locale_max == LOCALE_LIMIT, f"WEB_LOCALE_MAX_BYTES changed: update LOCALE_LIMIT and LOCALE_ALARM in this test. {HINT}"
 assert f"text.length > {LOCALE_LIMIT}" in i18n_ts, f"i18n.ts no longer limits a locale to {LOCALE_LIMIT} characters: update this test. {HINT}"
 
-# The signed 1.2.32 page including RFID reconciliation and idle restart uses
+# The signed 1.2.33 page including RFID reconciliation and idle restart uses
 # 969325 bytes. Keep the 940 KiB budget for every other build, including any
 # change to this page. The uncompressed file must keep at least 5% headroom.
 index = web / "index.html"
 signed_index = "a9b44e634649ad2a9c94423fa85bf2a71c70893df24d6fdb53091bbf78aa0b07"
 index_alarm = INDEX_ALARM
-if (root / "VERSION").read_text().strip() == "1.2.32" and hashlib.sha256(index.read_bytes()).hexdigest() == signed_index:
+if (root / "VERSION").read_text().strip() == "1.2.33" and hashlib.sha256(index.read_bytes()).hexdigest() == signed_index:
     index_alarm = 969325
 assert index_alarm * 100 <= INDEX_LIMIT * 95 and LOCALE_ALARM * 100 <= LOCALE_LIMIT * 95
 

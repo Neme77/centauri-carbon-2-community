@@ -1,4 +1,4 @@
-"""Export the twelve CRLF sources as pinned LF inputs for the qualified component builds."""
+"""Export the thirteen CRLF sources as pinned LF inputs for the qualified component builds."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # SHA-256 of the LF copies used in the qualified component build.
 SHA256 = {
     "cc2-control/src/connections/cli.h": "e1d47aaac5da5d6225d1ab567990034ead30238fa49cdb6e4af1804efebeea2c",
-    "cc2-control/src/connections/pin.h": "824fb05ed45c5dca20635240b1f75657820f005ce973e220c38c280a3b101d6d",
+    "cc2-control/src/connections/pin.h": "2eac165c02885e9aa669f17d0b7424eedffed8697cb828a5b9775d65699feb42",
     "cc2-control/src/connections_http.h": "7e84619bf5c96b5749b145172aa64fb743bda18ecca3f05e19a286a33096db6f",
     "cc2-control/src/experiments.h": "402a9d35c9a725afbcc5fe0e8de25338a228acbde00a18460f87d5b979d057ef",
     "experimental/canvas-rfid/lifecycle/app_binding_tx.h": "7daeab7dcb80366b855a53eb4ae41df8f0bbfb46e43f83ab02c2f1cbddf2cc6b",
@@ -15,7 +15,8 @@ SHA256 = {
     "experimental/canvas-rfid/lifecycle/coordinator.c": "758325719266a9c91d201cf187dd69840c40121890e15e227f9057bac3d07f21",
     "experimental/canvas-rfid/lifecycle/normal_flow.h": "6696f5cfc6caa53a3088fab1b5c781b2dffb18bec4152e66e035d569a8072677",
     "experimental/canvas-rfid/lifecycle/stage_worker.c": "3bae4775ad24aecb39347b0dc468d79e729d98917a07716c2cf4ada1714dd3f5",
-    "experimental/network-connections/boot.h": "3544f6c47071e094f68aaf42c502ab765627b79b36d63e2953573b6a1f3bbdc6",
+    "experimental/network-connections/boot.h": "2162ec3b9bdcb9ed7e76cb6c4f1abb24955d74615ed60b94b3738e5cdb4d3c7a",
+    "experimental/network-connections/bootstrap.h": "f6d32c91006bc398c7645c9de612d01c7e4b4667bd50ba23744509de87e7c9dc",
     "experimental/network-connections/cli.h": "83280cb8cd045bde956ca9b316cb440d7cdf832993a48791c7c59e46401ff874",
     "experimental/network-connections/manager.c": "a645ff21c36735b66549949a9a3fd853ee3bf059fed6b26b068bdae0916c0f9e"
 }
