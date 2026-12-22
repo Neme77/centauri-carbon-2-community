@@ -1,6 +1,6 @@
 # Assemble the qualified complete firmware
 
-`builder/current/assemble.py` assembles Community **4.5**, CC2 Control **1.2.35**,
+`builder/current/assemble.py` assembles Community **4.5**, CC2 Control **1.2.36**,
 and SSH on the exact vendor **02.02.00.03** base. It is an offline image builder;
 it does not connect to a printer, install firmware or reboot anything.
 The legacy builder and its qualified defaults are unchanged.
@@ -17,12 +17,12 @@ Runtime qualification of these candidates is pending.
 ## Hardware scope
 
 Select the target before preparing the inputs. The builder never detects a
-printer or downloads a package. Both variants use CC2 Control 1.2.35 and SSH.
+printer or downloads a package. Both variants use CC2 Control 1.2.36 and SSH.
 
 | Target | `--variant` | Profile in `builder/current/profiles/` | Inputs | Changed entries | ELEG header |
 | --- | --- | --- | ---: | ---: | ---: |
 | Classic CC2 (default) | `cc2` | `stock2203.json` | 808 | 831 | 512 bytes |
-| CC2L L7 (ST7102) | `cc2l` | `stock2203_cc2l.json` | 235 | 267 | 514 bytes |
+| CC2L L8 (ST7102) | `cc2l` | `stock2203_cc2l.json` | 235 | 267 | 514 bytes |
 
 Each profile requires its own original 02.02.00.03 RootFS and SWU, signed
 application slot and updater bindings. A Combo sales label or a display part
@@ -66,7 +66,7 @@ and SWU description. Omit the classic `images/` tree and display module.
 The L launcher waits for the firmware handoff and delegates to ELEGOO.
 It does not align classic Home resources. The L image limit of 128 MiB
 per RootFS slot comes from the partition report in [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522).
-The reviewed L7 image used 122,675,200 bytes, leaving 11,542,528 bytes.
+The reviewed L8 image used 122,671,104 bytes, leaving 11,546,624 bytes.
 
 The builder uses **prepared component inputs**. Component compilation/qualification is a separate step. The accepted
 components can be reused without running their previous matrices. Missing,
@@ -197,28 +197,14 @@ profile. The signed slot binds the executable and web assets together.
 Changing any of those bytes requires a new signed slot and a new profile.
 ### Source identity of the signed slots
 
-The reviewed Combo retains the original Control 1.2.35 executable and the
-source digest recorded in each signed slot. The original source archive
-is available at [the firmware build revision](https://github.com/Neme77/centauri-carbon-2-community/blob/8da5359d433c205c2c7de856da770bbff50c12ea/builder/current/components/cc2-control/source/source.zip).
+Both signed slots record the same [Control source archive](../builder/current/components/cc2-control/source/source.zip).
+Use the matching [migration profile](../experimental/canvas-rfid/lifecycle/migration_profile.h)
+from this checkout with the component sources.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| Source archive recorded by the signed slots | `25a10a8869e177fbd24d106cdd63083efdd6e95190134bc6b5e0f9f9bd0dccfc` |
-| Source archive after restoring CRLF | `c602bbda4dcaf94d22cdeb531450b31a18cffd7944ded8a8387254091019f58f` |
-| Source archive with updated CI tests | `b5b35862c3ec46782a854edae7cda1e421c2a1733f018d491a7e4dc77fd4d7eb` |
-| Control executable in both images | `20df6e2b4c69dad8fe12f7b97271b5b8b61f1cb77b3464b24dba53024fbaca86` |
-
-The [CRLF snapshot](https://github.com/Neme77/centauri-carbon-2-community/tree/4c5b91a18d9c411653899737b90fbd66077c6825/cc2-control)
-restores the original CRLF line endings of `src/uds.c` and `src/uds.h`.
-All other 759 entries have the same content as in the original archive.
-
-The [current Control snapshot](https://github.com/Neme77/centauri-carbon-2-community/tree/d5e0b5ae03bee71daa4cbcc9ac8311545c523095/cc2-control)
-changes only `tests/locale_shared_terms.json`, `tests/test_breath_display.py`
-and `tests/test_web_size_limits_static.py`
-relative to the CRLF snapshot. Executable sources and web assets are
-identical to that snapshot. Use the original archive
-to check the signed metadata. Use the current archive to check the
-repository source. Never edit the signed metadata to change its digest.
+| Source archive recorded by both slots | `27aab29df0f8b0916c4d92496e3248d89ce24b63585ed24c2ae9a52a482fdd60` |
+| Control executable in both images | `104bc04f5d061563bb21b3c1f465540874489f23e046a6e153facec812813f71` |
 
 ## Read-only composition check
 
@@ -253,7 +239,7 @@ their parents must exist. Work, output, inputs and keys are separate locations.
 sudo python3 builder/current/assemble.py \
   --inputs /srv/cc2-inputs \
   --work /var/tmp/cc2-assembly \
-  --output /srv/cc2-output/CC2_4.5_1.2.35_SSH.zip.sig \
+  --output /srv/cc2-output/CC2_4.5_1.2.36_SSH.zip.sig \
   --signing-mode community \
   --private-key /secure/community-rsa.pem \
   --aes-key /secure/vendor-aes.bin
@@ -294,7 +280,7 @@ timestamps. IVs are not fixed or reused to force identical encrypted artifacts.
 
 Run `builder/current/assemble_combo.py` with Python 3.11+ on a PC. It uses
 the exact pair of previously verified signed files. It writes a 64-byte ELEL
-header followed by the unchanged classic and L7 packages in that order.
+header followed by the unchanged classic and L8 packages in that order.
 The container has no separate outer signature. Its two members retain their
 own signatures. The offline check compares complete file digests, model
 names, ELEG geometry, both lengths and the container digest. It does not
@@ -302,23 +288,23 @@ perform a fresh signing operation or verify arbitrary third-party signatures.
 
 ~~~sh
 python3 builder/current/assemble_combo.py \
-  --classic /srv/signed/CC2_4_5_Control_1_2_35_SSH_R4_24_RC.zip.sig \
-  --cc2l /srv/signed/cc2l_4_5_Control_1_2_35_SSH_R4_24_L7_RC.zip.sig \
+  --classic /srv/signed/CC2_4_5_Control_1_2_36_SSH_R4_25_RC.zip.sig \
+  --cc2l /srv/signed/cc2l_4_5_Control_1_2_36_SSH_R4_25_L8_RC.zip.sig \
   --output-dir /srv/cc2-output
 python3 builder/current/assemble_combo.py --verify \
-  /srv/cc2-output/cc2_02.02.00.03_Community_4_5_R4_24_L7_RC.combo.zip.sig
+  /srv/cc2-output/cc2_02.02.00.03_Community_4_5_R4_25_L8_RC.combo.zip.sig
 ~~~
 
-Use an existing local output directory with room for 238,828,666 bytes.
+Use an existing local output directory with room for 238,820,474 bytes.
 On POSIX the filesystem must support hard links. Assembly verifies the
 temporary file before publishing it and refuses an existing destination.
 `--verify` only reads the existing container and requires no separate inputs.
 
 | File | Bytes | SHA-256 |
 | --- | ---: | --- |
-| CC2 | 110,744,598 | `c818f1a9214c7786b9862354988ca4741e21d1ff285f29210527ed76a5009fc2` |
-| CC2L L7 | 128,084,004 | `18c7e54fe29a9a9a8e738f49d1e88983583903a56581fb25264074e634c510bd` |
-| Combo | 238,828,666 | `62e971034784f78ba860d0fbe2fb877dc51b9810f8e9d1e2cc9fc8591e856899` |
+| CC2 | 110,740,502 | `e5697fd8da7e7afdac29c94487c52df8a265eceb58c505b01a150df87c56d111` |
+| CC2L L8 | 128,079,908 | `d093eeecf85b6d9cdcf41678dc2e5b86d3409c533e25c6c6461990785f10cf32` |
+| Combo | 238,820,474 | `1eaed869984657392e25bbc0bc68fa4dd3f6d1aeda5c644280433a2c30ed72ff` |
 
 Freshly signed packages have different bytes. They require separate review
 and a new pair of pins before the Combo builder can accept them. No CLI
@@ -326,14 +312,16 @@ option overrides these checks.
 
 ## Validation scope
 
-The unchanged components retain their prior evidence. Both signed members
-passed full offline image readback. The maintainer reported a successful
-R4.24 installation and restart on classic CC2, with a retained static IP,
-access to Control and live video. These observations do not measure startup
-time. R4.23 provided the classic time-lapse download result for Control
-1.2.35. Display kit installation and restoration were reported on R4.22.
-CC2L L7 installation, Ethernet under RFID isolation and the optional chamber
-accessory still need hardware confirmation on this revision.
+Both R4.25 members passed offline image readback. The maintainer installed
+Control 1.2.36 as a separate panel update on a classic R4.24 machine and
+successfully read two Anycubic tags after reactivation. The host record
+does not identify the firmware currently installed on the Canvas.
+
+The full R4.25 Combo still needs hardware confirmation on both models.
+Earlier classic reports covered static Wi-Fi and live video on R4.24,
+time-lapse download on R4.23, and display installation and restoration
+on R4.22. Ethernet under RFID isolation and the optional chamber accessory
+also remain unverified on this revision.
 
 The assembly checks include the public launcher mirrors, the compiled
 migration targets, the display file pairs and the rendered lease hook.

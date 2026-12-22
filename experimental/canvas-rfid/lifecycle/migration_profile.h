@@ -25,8 +25,8 @@ static inline void cl_plan_hex(const struct cl_record *record,char out[65]) {
     }
     out[64]=0;
 }
-static inline int cl_migrated_profile(struct cl_store *store,const struct cl_record *record,
-                                      const char *target) {
+static inline int cl_migrated_profile_generation(struct cl_store *store,const struct cl_record *record,
+                                                 const char *target,uint64_t *generation) {
     unsigned char raw[CL_RECORD_SIZE],profile[8192],receipt[256],pinned[65];
     size_t nr=0,np=0,nt=0,nc=0;char digest[65],origin[65],source[65],expected[256];
     struct cl_record anchor;sha256_state hash;
@@ -57,7 +57,13 @@ static inline int cl_migrated_profile(struct cl_store *store,const struct cl_rec
     int n=snprintf(expected,sizeof(expected),"CC2_BASE45_PROFILE_BRIDGE_V1\n%s\n%s\n%s\n",origin,source,target);
     if(n<=0||(size_t)n>=sizeof(expected))return 0;
     nc=(size_t)n;
-    return nt==nc&&!memcmp(receipt,expected,nc);
+    if(nt!=nc||memcmp(receipt,expected,nc))return 0;
+    if(generation)*generation=anchor.generation;
+    return 1;
+}
+static inline int cl_migrated_profile(struct cl_store *store,const struct cl_record *record,
+                                      const char *target) {
+    return cl_migrated_profile_generation(store,record,target,NULL);
 }
 static inline int cl_record_profile_matches(struct cl_store *store,const struct cl_record *record,
                                             const char *target) {

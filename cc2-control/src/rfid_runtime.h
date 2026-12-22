@@ -66,6 +66,20 @@ static int rr_activation(int root,const rfid_runtime *mode){
     int okay=rr_private(fd,size)&&rr_read(fd,(unsigned char*)actual,(size_t)size)&&!memcmp(expected,actual,(size_t)size);
     close(fd);return okay;
 }
+#ifdef CC2_PANEL_ABI2
+/* A restored ACTIVE migration can be staged again. Each committed transition
+ * advances the generation and preserves the original transaction and plan.
+ * This only recognises a journal. The coordinator still owns all actions. */
+static int rr_migration_progress(const struct cl_record *record,uint64_t anchor){
+    if(!anchor||!cl_valid(record->phase)||record->generation<anchor)return 0;
+    if(record->phase>=CL_ACTIVE)return 1;
+    if(record->phase<CL_HOST_STAGED||record->phase>CL_FILTER_ACKED)return 0;
+    /* ACTIVE -> DISABLED takes five commits. HOST_STAGED is the next one.
+     * A restage can add extra generations, so require a lower bound. */
+    uint64_t minimum=(uint64_t)(CL_DISABLED-CL_ACTIVE)+record->phase;
+    return record->generation-anchor>=minimum;
+}
+#endif
 static int rr_journal(int root,rfid_runtime *out){
     unsigned char bytes[192];int fd=openat(root,"lifecycle",O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
     if(fd<0)return 0;
@@ -93,10 +107,12 @@ static int rr_journal(int root,rfid_runtime *out){
          * the same committed proof accepted by the coordinator qualifies. */
         struct cl_store view={.directory=root,.lock=-1};
         struct cl_record record;
+        uint64_t anchor=0;
         struct stat pending;
         if(!fstatat(root,"lifecycle.next",&pending,AT_SYMLINK_NOFOLLOW)||errno!=ENOENT||
-           out->metadata_protocol!=2||!cl_decode(bytes,&record)||record.phase<CL_ACTIVE||
-           !cl_migrated_profile(&view,&record,out->profile))return 0;
+           out->metadata_protocol!=2||!cl_decode(bytes,&record)||
+           !cl_migrated_profile_generation(&view,&record,out->profile,&anchor)||
+           !rr_migration_progress(&record,anchor))return 0;
 #else
         return 0;
 #endif

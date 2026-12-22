@@ -4,8 +4,8 @@
 
 Use `python3 builder/current/assemble.py --inputs /srv/cc2-inputs --verify-inputs`
 for the classic CC2. Use `--variant cc2l` with a separate CC2L input directory
-for the L7 image retaining the original ELEGOO display. Both have Control
-1.2.35 and SSH on the 02.02.00.03 base. The classic profile pins 808 external
+for the L8 image retaining the original ELEGOO display. Both have Control
+1.2.36 and SSH on the 02.02.00.03 base. The classic profile pins 808 external
 inputs and the L profile pins 235.
 
 `assemble_combo.py` packages only the reviewed pair of signed members.

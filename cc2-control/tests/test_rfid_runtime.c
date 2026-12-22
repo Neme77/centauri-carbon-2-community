@@ -45,7 +45,34 @@ static void journal(unsigned phase,int corrupt){
     if(corrupt)bytes[128]^=1;
     put("lifecycle",bytes,sizeof(bytes));
 }
+#ifdef CC2_PANEL_ABI2
+static void test_reactivation_progress(void){
+    struct cl_record r={.phase=CL_DISABLED,.generation=10};
+    assert(rr_migration_progress(&r,5));
+    for(unsigned phase=CL_HOST_STAGED;phase<=CL_FILTER_ACKED;phase++){
+        r.phase=phase;
+        r.generation=10+phase;
+        assert(rr_migration_progress(&r,5));
+        r.generation--;
+        assert(!rr_migration_progress(&r,5));
+    }
+    r.phase=CL_HOST_STAGED;
+    r.generation=21;
+    assert(rr_migration_progress(&r,5));
+    assert(!rr_migration_progress(&r,0));
+    assert(!rr_migration_progress(&r,UINT64_MAX));
+    r.generation=UINT64_MAX;
+    assert(!rr_migration_progress(&r,UINT64_MAX-5));
+    r.phase=CL_STOCK;
+    assert(!rr_migration_progress(&r,5));
+    r.phase=CL_PHASE_COUNT;
+    assert(!rr_migration_progress(&r,5));
+}
+#endif
 int main(void){
+#ifdef CC2_PANEL_ABI2
+    test_reactivation_progress();
+#endif
     char parent[]="/tmp/cc2-rfid-runtime-XXXXXX";assert(mkdtemp(parent));
     assert(snprintf(runtime_root,sizeof(runtime_root),"%s/native",parent)>0);
     assert(snprintf(api_root,sizeof(api_root),"%s/api",parent)>0);

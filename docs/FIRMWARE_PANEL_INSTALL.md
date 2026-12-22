@@ -24,9 +24,9 @@ copies must not select an earlier panel payload.
 
 ## First boot and retained display files
 
-The CC2L L7 variant keeps the ELEGOO touchscreen software and driver.
+The CC2L L8 variant keeps the ELEGOO touchscreen software and driver.
 Its `S95printer` waits for the firmware handoff and starts the vendor
-service. CC2 Control 1.2.35 is the web panel on both hardware variants.
+service. CC2 Control 1.2.36 is the web panel on both hardware variants.
 The L image has no classic touchscreen hooks. The two signed slots use different
 native bindings even though their Control executable and web assets match.
 

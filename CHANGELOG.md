@@ -55,6 +55,7 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
+- Recognize a valid Canvas RFID reactivation after a migrated configuration was restored and disabled. Control 1.2.36 checks the original transaction and generation before offering the next step. **Neme77** with Codex (#514).
 - Keep USB Ethernet available on CC2 and CC2L when the controller loads the verified passive RFID filter. **Neme77** with Codex (#514).
 
 - Download ready time-lapse videos directly from local storage when the printer reports their exact path and size. This avoids the HTTP 504 seen on the #514 RC. **Neme77** with Codex.

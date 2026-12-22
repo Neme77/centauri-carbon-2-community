@@ -25,7 +25,7 @@ class CC2L(unittest.TestCase):
         for member in combo.MEMBERS:
             p = assembly.load_profile(member.variant)
             self.assertEqual(p['package_stem'] + '.zip', member.embedded_name)
-            self.assertEqual(p['panel_version'], '1.2.35')
+            self.assertEqual(p['panel_version'], '1.2.36')
             self.assertEqual(p['vendor_version'], '02.02.00.03')
         p = assembly.load_profile('cc2l')
         assembly.validate_profile(p)
@@ -89,8 +89,8 @@ class CC2L(unittest.TestCase):
 
     def test_published_geometry(self):
         self.assertEqual(len(combo.header()), 64)
-        self.assertEqual(digest(combo.header()), '2df24c04575d099f8981a27266a834ddaad264a99a48ac38708668aaa1354855')
-        self.assertEqual(64 + sum(m.size for m in combo.MEMBERS), 238828666)
+        self.assertEqual(digest(combo.header()), '1f4d56563b5edc7aac08f4a8591ed11d66ebef24d3fcd28a2bb3c1f74fcf5879')
+        self.assertEqual(64 + sum(m.size for m in combo.MEMBERS), 238820474)
 
 
 class Container(unittest.TestCase):
