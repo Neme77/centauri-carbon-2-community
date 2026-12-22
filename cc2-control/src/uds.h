@@ -38,6 +38,7 @@ typedef struct {
  int canvas_enabled; /* Explicit experimental opt-in; preserved across reconnects. */
  uds_canvas canvas;
  int fd, ready;
+ struct print_events *events;
  size_t used, sent;
  char input[16384];
  double values[U_FIELDS], eventtime;

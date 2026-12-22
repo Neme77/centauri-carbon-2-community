@@ -85,6 +85,8 @@ HARNESSES = {
     "test_load_cell_guide_core.c": [],
     "test_calibration_tools.c": BACKEND,
     "test_history_api.c": BACKEND,
+    "test_timelapse_local.c": BACKEND,
+    "test_print_events.c": BACKEND,
     "test_print_completion.c": BACKEND,
     "test_uds.c": [ROOT / "src/uds.c", ROOT / "src/mqtt.c"],
     "test_canvas_uds.c": BACKEND,

@@ -1,5 +1,56 @@
 # CC2 Control Discovery API v1
 
+### GET /api/v1/events
+
+Local, read-only print events for Home Assistant clients and other integrations.
+Check `capabilities.print_events` and `endpoints.events` in
+`GET /api/v1/system/info`. Use the Control HTTP port (normally 8081).
+The Panda and Moonraker compatibility socket on 7125 is unchanged.
+
+1. GET without a query returns a cursor with `initial: true` and an empty array.
+   Save the cursor before fetching the current snapshot at `/api/printer`.
+2. Send both cursor fields on the next GET. For example, a consumer with
+   sequence 41 can request
+   `/api/v1/events?session_id=1234567890abcdef1234567890abcdef&after=41`.
+   Both parameters are required for replay. Malformed queries return 400.
+3. Process events in order. Deduplicate by the response session and each
+   event sequence. Advance the saved cursor only after handling the event.
+   Drain pages while `more` is true. Otherwise wait between requests.
+   On a timeout, incomplete JSON or HTTP failure, keep the old cursor.
+4. On `gap: true`, save the returned cursor and refresh the snapshot as in
+   step 1. Reconcile overlapping observations. A gap does not say which
+   transitions occurred while the data was unavailable.
+
+```json
+{"session_id":"1234567890abcdef1234567890abcdef","seq":44,"more":false,"initial":false,"gap":false,"events":[
+  {"seq":42,"type":"print_paused","job_uuid":"J1","data":{}},
+  {"seq":43,"type":"canvas_lane_changed","job_uuid":"J1","data":{"active_tray_id":2}},
+  {"seq":44,"type":"print_resumed","job_uuid":"J1","data":{}}
+]}
+```
+
+The response `seq` is the last event delivered on this page or the baseline
+on initial connection or a gap. A service restart creates a random session.
+The ring holds 128 entries in RAM, with up to 8 per page. Gap reasons are
+`session_changed`, `expired`, `future_cursor` and `telemetry_lost`. Disconnects
+of a tracked source or more than 30 seconds without its telemetry break
+continuity. If event initialization fails, discovery reports false and the
+endpoint responds with 503.
+
+Control observes the existing native and MQTT feeds in order. For each of
+print state and lane, the first usable source remains authoritative until a
+gap, so a delayed mirror cannot replay a transition. Initial samples establish
+a baseline. A return to idle alone does not establish a successful print.
+Only explicit outcomes emit `print_completed`, `print_cancelled` or
+`print_error`. Other events include `print_started`, `print_paused`,
+`print_resumed`, `canvas_lane_changed` (0-based tray 0–3) and `native_warning`
+(numeric `error_code` and `error_level` 1 or 2 after native deduplication).
+A disconnected feeder resets the lane baseline. The optional `job_uuid`
+requires a usable identifier from the active job source. Never derive it
+from the filename. Use `/api/spools` for consumption, `/api/preferences`
+for settings and `/api/printer` for live state. This is a pull API for
+integration authors. There is no Home Assistant add-on or print command here.
+
 ### GET /api/filament-source
 
 Read-only sample of the last observed job. The identity requires a matching live
@@ -418,10 +469,13 @@ relative to `fix_ref_temperature`) is read from the printer configuration; a mea
   (`generating`). The printer acknowledges immediately, then renders in machine state 12. CC2 Control
   requests the history again when it leaves that state. A bounded fallback handles missing state updates.
 - `GET /api/history/timelapse?task=<task_id>` streams a ready MP4 (`video/mp4`, attachment). CC2 Control
-  fetches it from the printer's own HTTP service on loopback with the LAN access code, which never reaches
-  the browser, and shares the two-transfer limit of G-code downloads. That service sends `Content-Length`
-  together with chunked framing and keeps the connection open after the response; CC2 Control relays the
-  chunked framing and ends the transfer at the last chunk.
+  reads a completed or stopped job's exact `video/<name>.mp4` from `/opt/usr/video` when the
+  printer reports its size. This requires a registered connection, a configured LAN code, fresh
+  idle telemetry and no pending history or render operation. The browser supplies only a task ID.
+  The worker rejects links, special files, size mismatches and invalid outer MP4 boxes. It streams
+  from the same open file with a fixed `Content-Length`. A failed local check ends the request.
+  Older entries without a declared size or with a legacy name still use the loopback HTTP service.
+  Both paths keep the LAN code private and share the two-transfer limit with G-code downloads.
   The History page enables the download when the printer is idle. The browser checks the
   response status and video type, waits for the full Blob, then checks the lengths of its
   top-level MP4 boxes and the presence of ftyp, moov and mdat. A failure shows a message

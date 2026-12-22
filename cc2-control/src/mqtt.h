@@ -16,6 +16,7 @@ typedef struct {
 
 typedef struct {
     int fd;
+    struct print_events *events;
     unsigned char input[16384+1]; /* One terminator for bounded text readers. */
     size_t input_len;
     size_t discard_remaining;

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Expose local, read-only print events with bounded replay and explicit gaps for Home Assistant clients in CC2 Control 1.2.35. Suggested by @k69sknk (#529). **Neme77** with Codex (#514).
 - Match the optional classic semi-original display to CC2 Control and send the completed-print flag to the time-lapse service. **Neme77** with Codex (#514).
 - Add a confirmed idle restart in Settings on the classic Community touchscreen. Holding the chamber temperature opens an optional Panda Breath or Dragon Breath control when paired. CC2L keeps its original ELEGOO screen and driver. **Neme77** with Codex (#514).
 - Apply the saved static Wi-Fi profile before native DHCP and handle verified inactive migration receipts on classic CC2. **Neme77** with Codex (#514).
@@ -53,6 +54,10 @@ This experimental development feature is excluded from the published 1.2.31 pack
 - Print dialog: each tool now starts on the one Canvas slot that holds the G-code's filament (same material and colour, slot not reported empty), so an exact match no longer has to be clicked. No match or two matching slots leave the tool unset as before; the operator still confirms the start and can choose another slot or, for a queued job, another filament. Requested and implemented by **AJIADb9** (#475).
 
 ### Fixed
+
+- Keep USB Ethernet available on CC2 and CC2L when the controller loads the verified passive RFID filter. **Neme77** with Codex (#514).
+
+- Download ready time-lapse videos directly from local storage when the printer reports their exact path and size. This avoids the HTTP 504 seen on the #514 RC. **Neme77** with Codex.
 
 - Skip secondary Ethernet setup and the camera link wait when Wi-Fi is selected and the USB Ethernet adapter is confirmed absent. A connected adapter with no carrier still follows the normal checks. **Neme77** with Codex (#514).
 - Recover missing IPv4 addresses, routes and rules on a verified static Wi-Fi or USB Ethernet link. A failed ARP lookup alone leaves a complete configuration untouched. **Neme77** with Codex (#514).

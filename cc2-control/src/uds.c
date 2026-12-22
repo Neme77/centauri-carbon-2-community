@@ -1,4 +1,5 @@
 #include "uds.h"
+#include "print_events.h"
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -285,6 +286,7 @@ static int vendor_report(uds_client *c,const char *root,const char *end){
  clock_gettime(CLOCK_REALTIME,&c->report_identity);
  memcpy(c->report_message,text,sizeof(text));
  if(level==1||level==2){
+  pe_warning(c->events,c->report_code,c->report_level);
   c->alert.sequence=c->report_sequence;c->alert.code=c->report_code;c->alert.level=c->report_level;
   c->alert.received=c->report_received;c->alert.identity=c->report_identity;
   memcpy(c->alert.message,c->report_message,sizeof(c->alert.message));
@@ -329,7 +331,9 @@ int uds_message(uds_client *c,const char *json,size_t length){
   if(!m||end-m<12||memcmp(m,"\"cc2_status\"",12)){
    if(id==12){
     if(json_member(root,end,"error")){c->parse_error="heartbeat_error";return 0;}
-    if(json_member_object(root,end,"result",'{',&ce)){c->last_rx=now_mono();return 1;}
+    if(json_member_object(root,end,"result",'{',&ce)){
+     c->last_rx=now_mono();pe_observe(c->events,PE_NATIVE,NULL,NULL,-2);return 1;
+    }
     c->parse_error="invalid_heartbeat";return 0;
    }
    /* Vendor reports and unrelated replies may share this socket. Ignore them
@@ -473,9 +477,15 @@ int uds_message(uds_client *c,const char *json,size_t length){
   const char *de,*le2;
   const char *dev=json_member_object(status,se,"canvas_dev",'{',&de);
   const char *lite=dev?json_member_object(dev,de,"canvas_lite",'{',&le2):NULL;
-  int link;
+  int link=-1;
   if(lite&&canvas_int(lite,le2,"connected",0,1,&link)){
    c->feed_link=link;c->feed_link_sample++;
+  }
+  if(c->events){
+   int tray=-2;
+   if(dev&&json_member(dev,de,"active_cid")&&!canvas_int(dev,de,"active_cid",-1,3,&tray))tray=-1;
+   if(link==0||(c->feed_link_sample&&!c->feed_link))tray=-1;
+   pe_observe(c->events,PE_NATIVE,explicit_state?state:NULL,NULL,tray);
   }
  }
  if(!older)c->eventtime=event;
@@ -484,6 +494,7 @@ int uds_message(uds_client *c,const char *json,size_t length){
 }
 void uds_init(uds_client *c){memset(c,0,sizeof(*c));c->fd=-1;}
 void uds_close(uds_client *c){
+ pe_disconnect(c->events,PE_NATIVE);
  if(c->fd>=0)close(c->fd);
  memset(&c->canvas,0,sizeof(c->canvas));
  c->fd=-1;c->ready=0;c->present=0;c->used=c->sent=0;c->have_filename=c->have_print_state=c->have_mesh_profile=0;

@@ -49,6 +49,7 @@ static int drying_active(void);
 static int nx_active(void);
 static int drying_status_json(char *out,size_t capacity,const mqtt_client *mqtt);
 
+#include "print_events_api.h"
 static uds_client telemetry;
 /* Build-plate measurement and nozzle chosen for a print (plates.h). */
 static const char *plates_print_prepare(const mqtt_client *mqtt, char side, int saved_mesh, const char *measure,
@@ -311,6 +312,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
             "\"moonraker_compat\":%d"
         "},"
         "\"capabilities\":{"
+            "\"print_events\":%s,"
             "\"mqtt\":true,"
             "\"camera\":true,"
             "\"canvas\":true,"
@@ -332,6 +334,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
         "},"
         "\"endpoints\":{"
             "\"printer\":\"/api/printer\","
+            "\"events\":\"/api/v1/events\","
             "\"health\":\"/api/health\","
             "\"canvas\":\"/api/canvas\","
             "\"files\":\"/api/gcode-files\","
@@ -357,6 +360,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
         printer_name_get(),   /* plain ASCII by printer_name_valid(): nothing to escape */
         service_http_port,
         service_panda_port,
+        event_feed.session[0] ? "true" : "false",
         service_panda_port > 0 ? "true" : "false",
         mqtt && mqtt->connected ? "true" : "false",
         mqtt && mqtt->registered ? "true" : "false");
@@ -6948,6 +6952,8 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
         firmware_versions_response(fd);
     } else if (strcmp(method,"GET")==0 && (strcmp(path,"/api/v1/system/info")==0 || strcmp(path,"/api/system/capabilities")==0)) {
         system_info_response(fd, mqtt);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/v1/events")==0) {
+        pe_respond(fd,&event_feed,query);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/setup")==0) {
         setup_status_response(fd, mqtt);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/setup")==0) {
@@ -7392,6 +7398,7 @@ int main(int argc, char **argv) {
     (void)gcode_usb_part_cleanup();
     if (!spools_available) fprintf(stderr, "Spool library disabled: %s (%s)\n", spools_error, spools_path);
     mqtt_init(&mqtt);
+    if(pe_init(&event_feed))mqtt.events=telemetry.events=&event_feed;
     if (mqtt_load_config(&mqtt, mqtt_config_path) != 0) {
         setup_mode = 1;
         fprintf(stderr, "MQTT disabled: missing or incomplete config %s\n", mqtt_config_path);

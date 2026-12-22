@@ -1,4 +1,5 @@
 #include "mqtt.h"
+#include "print_events.h"
 #include "connections/json.h"
 
 #include <arpa/inet.h>
@@ -122,6 +123,7 @@ static void invalidate_motion(mqtt_client *c) {
 }
 
 void mqtt_close(mqtt_client *c) {
+    pe_disconnect(c->events,PE_MQTT);
     invalidate_motion(c);
     if(c->fd>=0)close(c->fd);
     c->fd=-1; c->connected=0; c->registered=0; c->register_sent=0;
@@ -896,6 +898,15 @@ static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json
         if(number_in(o,n,"active_tray_id",&v)){c->canvas_active_tray_id=(int)v;c->have_canvas_active_tray=1;}
         int refill;if(boolean_in(o,n,"auto_refill",&refill)){c->auto_refill=refill;c->have_auto_refill=1;}
     }
+    if(c->events){
+        int tray=-2;
+        int canvas=ng_member(doc,scope,"canvas_info");
+        if(canvas>=0&&doc->v[canvas].type=='{'&&ng_member(doc,canvas,"active_tray_id")>=0&&
+           (!state_int(doc,canvas,"active_tray_id",&tray)||tray<0||tray>3))tray=-1;
+        const char *observed=state;
+        if(snapshot&&status==1&&(!state||!*state)&&!c->job_state_current)observed="standby";
+        pe_observe(c->events,PE_MQTT,observed,ng_string(doc,print,"uuid"),tray);
+    }
     c->last_message=now; c->messages++;
     if(snapshot){
         capture_snapshot(c,json,len);
@@ -1026,7 +1037,10 @@ static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned cha
         }
     }
     int state_valid=parsed&&update_state(c,payload,payload_len,&doc,own_reply?1002:api_status?6000:0,flags&1);
-    if(!state_valid&&(own_reply||api_status))invalidate_motion(c);
+    if(!state_valid&&(own_reply||api_status)){
+        invalidate_motion(c);
+        if(api_status&&!(flags&1))pe_disconnect(c->events,PE_MQTT);
+    }
     if(own_reply&&handle_own_reply(c,payload,payload_len)){
         free(normalized);
         return;
@@ -1084,6 +1098,8 @@ static void consume_packets(mqtt_client *c) {
             if(have<2+topic_len||!reply_topic((const char*)body+2,topic_len)||
                own_reply_topic(c,(const char*)body+2,topic_len))
                 invalidate_motion(c);
+            if(have<2+topic_len||!reply_topic((const char*)body+2,topic_len))
+                pe_disconnect(c->events,PE_MQTT);
             c->discard_remaining=total-(c->input_len-offset);
             c->oversized_packets++;offset=c->input_len;break;
         }
