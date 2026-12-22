@@ -79,8 +79,8 @@ def reqhash(p,h,label):
  if a!=h: raise RuntimeError(f"{label} SHA256 mismatch\n expected {h}\n actual   {a}")
  print(f"[OK] {label}: {a[:16]}...")
 
-CC2_CONTROL_SOURCE_COMMIT='4c5b91a18d9c411653899737b90fbd66077c6825'
-CC2_CONTROL_SOURCE_SHA256='c602bbda4dcaf94d22cdeb531450b31a18cffd7944ded8a8387254091019f58f'
+CC2_CONTROL_SOURCE_COMMIT='572cb8e8396a9c164e07ab8a10b6fa35b56f8adb'
+CC2_CONTROL_SOURCE_SHA256='6205b10d70499f165dcdceecc432933eb79ee93d060d2c105c1521485f0e9eb5'
 CC2_CONTROL_FILES=('cc2-control','web/index.html','defaults/material-presets.json','start.sh','launch.sh','cc2-control.init','cc2-configure')
 CC2_UPDATE_FILES=('cc2-update-worker', 'cc2-https-download', 'update-runner.sh', 'ca-bundle.pem', 'updater-trusted-key.json', 'THIRD_PARTY_NOTICES.txt')
 # Translation files are optional and open-ended (one per language), unlike the
@@ -486,7 +486,7 @@ INTEGRATION_INPUTS = {
  'experimental/native-display/manage.sh': '7aa5b31a4c8d2077a0ed0952e05abcaaa8e4d080fe2da05ea98339d374b12188',
  'experimental/native-display/thermal.awk': '1cb4534a5c6b447cfd8dd963c125614115effeb4d469b61e0eb0f50469f2d749',
  'experimental/native-display/LICENSE-LUCIDE.txt': '6fc5b7332939dd5c61af3a5f97450f7bc05d4a396dd0bc21ac341716b3b05096',
- 'builder/current/components/connections/firmware-seed.sh': 'fe9f93e04145fdfb9b656a8316d36eb38102cfcf0dfb51c18d6136c4515e38b0',
+ 'builder/current/components/connections/firmware-seed.sh': '9f12c9c491fae04512275682531a03ef0af714ca1ea60927b739df221339cf25',
  'builder/current/components/connections/firmware.init': '0023ae212221603e3012b5afa67ef3a07598c36d756dfb32a7a95ef73579d168',
  'experimental/native-display/patch_thumbnail.py': 'cb2764c1c5a574497bae73749dcc9ce310d1720c7af0f63a469fed917f4af46e',
  'experimental/native-display/thumbnail.c': 'f82d820535c491e84a31ae9a7610890f92bb3de616d13d5d6b1dbac5b5e4dc9b',
