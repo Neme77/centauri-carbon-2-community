@@ -116,15 +116,27 @@ class AssemblySources(unittest.TestCase):
         library = installed('opt/inst/cc2-native-display/libcc2-native-display.so')
         source = (ROOT / 'cc2-control/src/native_popups.h').read_text('utf-8')
         pairs = re.findall(r'\{\s*"([0-9a-f]{64})",\s*"([0-9a-f]{64})"\s*\}', source)
-        self.assertIn((gui, library), pairs)
-        self.assertEqual(len(set(pairs)), 2)
+        candidates = (ROOT / 'cc2-control/src/popup_candidates.h').read_text('utf-8')
+        extra = re.findall(r'\{\s*"([0-9a-f]{64})",\s*"([0-9a-f]{64})"\s*\}', candidates)
+        self.assertEqual(len(pairs), 2)
+        self.assertEqual(len(extra), 5)
+        self.assertEqual(len({x for x, _ in pairs + extra}), 7)
+        self.assertEqual(len({y for _, y in pairs + extra}), 7)
+        self.assertEqual((gui, library), extra[0])
         launcher = (BASE / 'components/printer/runtime/migrating-printer.init').read_text('utf-8')
-        self.assertIn(gui, launcher)
-        self.assertIn(library, launcher)
-        for other_gui, other_library in pairs:
-            if other_gui != gui:
-                self.assertNotIn(other_gui, launcher)
-                self.assertNotIn(other_library, launcher)
+        self.assertIn('    ng=' + gui + '\n', launcher)
+        self.assertIn('    nl=' + library + '\n', launcher)
+        for g, lib in pairs + extra:
+            for other_g, other_lib in pairs + extra:
+                if g != other_g:
+                    self.assertNotIn(g + '.' + other_lib, launcher)
+        self.assertIn('.'.join(pairs[0]) + ') return 0 ;;', launcher)
+        l_profile = json.loads((BASE / 'profiles/stock2203_cc2l.json').read_bytes())
+        self.assertNotIn('opt/bin/ec-eeb001-gui', l_profile['expected_delta'])
+        self.assertNotIn('opt/inst/cc2-native-display/libcc2-native-display.so', l_profile['expected_delta'])
+        template = 'components/cc2-control/runtime/bootstrap-cc2l.sh.in'
+        self.assertEqual(digest(BASE / template), l_profile['runtime_sources'][template])
+        self.assertNotIn(template, PROFILE['runtime_sources'])
 
     def test_frozen_sources_keep_exact_component_bytes(self):
         self.assertEqual(len(qualified_sources.SHA256), 13)
@@ -132,6 +144,28 @@ class AssemblySources(unittest.TestCase):
             with self.subTest(source=name):
                 self.assertEqual(qualified_sources.source_bytes(name).replace(b'\n', b'\r\n'),
                                  (ROOT / name).read_bytes())
+
+    def test_shared_control_and_distinct_signed_slots(self):
+        large = json.loads((BASE / 'profiles/stock2203_cc2l.json').read_bytes())
+
+        def slot(profile, name):
+            key = profile['panel']['slot'][name]
+            return profile['inputs'][key]['sha256']
+
+        self.assertEqual(PROFILE['panel_version'], large['panel_version'])
+        self.assertNotEqual(PROFILE['daemon_sha256'], large['daemon_sha256'])
+        self.assertNotEqual(slot(PROFILE, '.release.cc2abi'), slot(large, '.release.cc2abi'))
+        self.assertEqual(slot(PROFILE, 'cc2-control'), slot(large, 'cc2-control'))
+        web = ROOT / 'cc2-control/web'
+        names = {path.relative_to(web.parent).as_posix() for path in web.rglob('*') if path.is_file()}
+        self.assertIn('web/index.html', names)
+        for profile in (PROFILE, large):
+            self.assertEqual({name for name in profile['panel']['slot'] if name.startswith('web/')}, names)
+            with self.subTest(model=profile.get('variant', 'cc2')):
+                for name in names:
+                    self.assertEqual(slot(profile, name), digest(web.parent / name), name)
+                key = profile['rootfs_files']['opt/inst/cc2-control/cc2-control']['input']
+                self.assertEqual(profile['inputs'][key]['sha256'], slot(profile, 'cc2-control'))
 
     def test_connections_sources_match_the_embedded_copy(self):
         prefix = 'opt/inst/cc2-connections/'

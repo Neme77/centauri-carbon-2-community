@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check or reproduce the reviewed R4.19 ELEL container from its two signed members."""
+"""Check or reproduce the reviewed R4.22 ELEL container from its two signed members."""
 
 import argparse
 import hashlib
@@ -25,13 +25,13 @@ class Member(NamedTuple):
 
 # Pins cover the entire signed files, including all ELEG headers and signatures.
 MEMBERS = (
-    Member('cc2', 'CC2_4_5_Control_1_2_33_SSH_R4_19_REVIEW.zip', 110642206,
-           '4296f2791ee36cdff0bdb72965f382c8c30b47e58b29dedefc55e8b713cd8118'),
-    Member('cc2l', 'cc2l_4_5_Control_1_2_33_SSH_R4_19_L3_REVIEW.zip', 127981612,
-           '7c8d6549a59d5a95390bc661f6de29c8dccb7aeba083e3ac141dfa78a1c06530'),
+    Member('cc2', 'CC2_4_5_Control_1_2_34_SSH_R4_22_RC.zip', 110728214,
+           '528c5cce257445f4253668a989cf8e00cf4a813d91fbeb1f9b3d1984cbedf5b4'),
+    Member('cc2l', 'cc2l_4_5_Control_1_2_34_SSH_R4_22_L5_RC.zip', 128063524,
+           '8764119fd8d54d3c606b3e007773afe42398a4a58d847523afe4e0ce636d3f74'),
 )
-OUTPUT_NAME = 'cc2_02.02.00.03_Community_4_5_R4_19_L3_REVIEW.combo.zip.sig'
-COMBO_SHA256 = 'bb2bb3002810e24618e703cb17bb971e074b5dcc25ac5c7fbb803dff781adb95'
+OUTPUT_NAME = 'cc2_02.02.00.03_Community_4_5_R4_22_L5_RC.combo.zip.sig'
+COMBO_SHA256 = '3fc5181e24c33684c9dcedaec911f6a3ae5cec5ec4870fec9300054b4a491fbc'
 HEADER = struct.Struct('<4sBB32s12sBII5x')
 
 
@@ -116,7 +116,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--verify', type=Path, help='Read an existing Combo without writing output')
     parser.add_argument('--classic', type=Path, help='Reviewed classic CC2 signed package')
-    parser.add_argument('--cc2l', type=Path, help='Reviewed CC2L L3 signed package')
+    parser.add_argument('--cc2l', type=Path, help='Reviewed CC2L L5 signed package')
     parser.add_argument('--output-dir', type=Path, help='Existing local directory (hard links required on POSIX)')
     args = parser.parse_args(argv)
     paths = (args.classic, args.cc2l, args.output_dir)

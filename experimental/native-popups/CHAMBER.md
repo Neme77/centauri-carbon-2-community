@@ -1,6 +1,6 @@
 # Chamber control on a classic CC2
 
-The opt-in chamber shortcut is available on the two matching 532 × 300 display pairs in this branch. Existing displays keep their current menus. The ST7102 on CC2L is outside this review.
+The opt-in chamber shortcut is available on the matched 532 × 300 chamber-enabled display pairs. Existing displays keep their current menus. The ST7102 on CC2L is outside this review.
 
 1. In CC2 Control, open **Settings → Integrations**. Enable display pop-ups and the Panda Breath page. Choose Dragon Breath firmware if applicable.
 2. Save the accessory's private IPv4 address without a port. Use a reserved address on a trusted LAN. The browser-only page still supports hostnames. The touchscreen uses port 80.

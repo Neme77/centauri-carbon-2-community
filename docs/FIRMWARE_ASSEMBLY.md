@@ -1,19 +1,28 @@
 # Assemble the qualified complete firmware
 
-`builder/current/assemble.py` assembles Community **4.5**, CC2 Control **1.2.33**,
+`builder/current/assemble.py` assembles Community **4.5**, CC2 Control **1.2.34**,
 and SSH on the exact vendor **02.02.00.03** base. It is an offline image builder;
 it does not connect to a printer, install firmware or reboot anything.
 The legacy builder and its qualified defaults are unchanged.
 
+## Candidate status
+
+Both variants use the same Control backend and separate model-bound signed slots.
+Only the classic Community display includes confirmed restart, optional chamber
+control and the completed-print time-lapse notification. Its GUI, language
+library and startup checks must match as a set. See the [touchscreen source](../experimental/native-popups/README.md).
+The native external-spool cleanup adapter remains outside both image inventories.
+Runtime qualification of these candidates is pending.
+
 ## Hardware scope
 
 Select the target before preparing the inputs. The builder never detects a
-printer or downloads a package. Both variants use CC2 Control 1.2.33 and SSH.
+printer or downloads a package. Both variants use CC2 Control 1.2.34 and SSH.
 
 | Target | `--variant` | Profile in `builder/current/profiles/` | Inputs | Changed entries | ELEG header |
 | --- | --- | --- | ---: | ---: | ---: |
 | Classic CC2 (default) | `cc2` | `stock2203.json` | 808 | 831 | 512 bytes |
-| CC2L L3 (ST7102) | `cc2l` | `stock2203_cc2l.json` | 235 | 267 | 514 bytes |
+| CC2L L5 (ST7102) | `cc2l` | `stock2203_cc2l.json` | 235 | 267 | 514 bytes |
 
 Each profile requires its own original 02.02.00.03 RootFS and SWU, signed
 application slot and updater bindings. A Combo sales label or a display part
@@ -57,7 +66,7 @@ and SWU description. Omit the classic `images/` tree and display module.
 The L launcher waits for the firmware handoff and delegates to ELEGOO.
 It does not align classic Home resources. The L image limit of 128 MiB
 per RootFS slot comes from the partition report in [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522).
-The reviewed L3 image used 122,572,800 bytes, leaving 11,644,928 bytes.
+The reviewed L5 image used 122,654,720 bytes, leaving 11,563,008 bytes.
 
 The builder uses **prepared component inputs**. Component compilation/qualification is a separate step. The accepted
 components can be reused without running their previous matrices. Missing,
@@ -181,8 +190,9 @@ make -C cc2-control build/cc2-control CROSS="$CROSS" CC="${CROSS}gcc" \
 Compare the resulting executable with `panel/slot/cc2-control` in the
 profile. The signed slot binds the executable and web assets together.
 Changing any of those bytes requires a new signed slot and a new profile.
-The current assembly keeps the original signed build metadata intact.
-A later source export has its own commit and hash.
+Both signed slots record the SHA-256 of the Control source archive.
+The archive is exported from the pinned Control source commit. The builder
+commit adds the release manifests after full readback.
 
 ## Read-only composition check
 
@@ -217,7 +227,7 @@ their parents must exist. Work, output, inputs and keys are separate locations.
 sudo python3 builder/current/assemble.py \
   --inputs /srv/cc2-inputs \
   --work /var/tmp/cc2-assembly \
-  --output /srv/cc2-output/CC2_4.5_1.2.33_SSH.zip.sig \
+  --output /srv/cc2-output/CC2_4.5_1.2.34_SSH.zip.sig \
   --signing-mode community \
   --private-key /secure/community-rsa.pem \
   --aes-key /secure/vendor-aes.bin
@@ -258,7 +268,7 @@ timestamps. IVs are not fixed or reused to force identical encrypted artifacts.
 
 Run `builder/current/assemble_combo.py` with Python 3.11+ on a PC. It uses
 the exact pair of previously verified signed files. It writes a 64-byte ELEL
-header followed by the unchanged classic and L3 packages in that order.
+header followed by the unchanged classic and L5 packages in that order.
 The container has no separate outer signature. Its two members retain their
 own signatures. The offline check compares complete file digests, model
 names, ELEG geometry, both lengths and the container digest. It does not
@@ -266,23 +276,23 @@ perform a fresh signing operation or verify arbitrary third-party signatures.
 
 ~~~sh
 python3 builder/current/assemble_combo.py \
-  --classic /srv/signed/CC2_4_5_Control_1_2_33_SSH_R4_19_REVIEW.zip.sig \
-  --cc2l /srv/signed/cc2l_4_5_Control_1_2_33_SSH_R4_19_L3_REVIEW.zip.sig \
+  --classic /srv/signed/CC2_4_5_Control_1_2_34_SSH_R4_22_RC.zip.sig \
+  --cc2l /srv/signed/cc2l_4_5_Control_1_2_34_SSH_R4_22_L5_RC.zip.sig \
   --output-dir /srv/cc2-output
 python3 builder/current/assemble_combo.py --verify \
-  /srv/cc2-output/cc2_02.02.00.03_Community_4_5_R4_19_L3_REVIEW.combo.zip.sig
+  /srv/cc2-output/cc2_02.02.00.03_Community_4_5_R4_22_L5_RC.combo.zip.sig
 ~~~
 
-Use an existing local output directory with room for 238,623,882 bytes.
+Use an existing local output directory with room for 238,791,802 bytes.
 On POSIX the filesystem must support hard links. Assembly verifies the
 temporary file before publishing it and refuses an existing destination.
 `--verify` only reads the existing container and requires no separate inputs.
 
 | File | Bytes | SHA-256 |
 | --- | ---: | --- |
-| CC2 | 110,642,206 | `4296f2791ee36cdff0bdb72965f382c8c30b47e58b29dedefc55e8b713cd8118` |
-| CC2L L3 | 127,981,612 | `7c8d6549a59d5a95390bc661f6de29c8dccb7aeba083e3ac141dfa78a1c06530` |
-| Combo | 238,623,882 | `bb2bb3002810e24618e703cb17bb971e074b5dcc25ac5c7fbb803dff781adb95` |
+| CC2 | 110,728,214 | `528c5cce257445f4253668a989cf8e00cf4a813d91fbeb1f9b3d1984cbedf5b4` |
+| CC2L L5 | 128,063,524 | `8764119fd8d54d3c606b3e007773afe42398a4a58d847523afe4e0ce636d3f74` |
+| Combo | 238,791,802 | `3fc5181e24c33684c9dcedaec911f6a3ae5cec5ec4870fec9300054b4a491fbc` |
 
 Freshly signed packages have different bytes. They require separate review
 and a new pair of pins before the Combo builder can accept them. No CLI
@@ -290,8 +300,9 @@ option overrides these checks.
 
 ## Validation scope
 
-The previous native, display, startup, RFID, panel and signing qualifications are
-reused. The assembly checks include the public launcher mirrors, the compiled
+The unchanged components retain their prior evidence. Both signed members
+passed full offline image readback. The new touchscreen functions and video
+recording still require physical testing. The assembly checks include the public launcher mirrors, the compiled
 migration targets, the display file pairs and the rendered lease hook.
 The offline recipe check uses the supplied component bytes. It does not
 simulate printer installation, power-loss recovery or a Canvas flash.

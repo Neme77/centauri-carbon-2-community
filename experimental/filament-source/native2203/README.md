@@ -1,6 +1,10 @@
 # External spool in the native end routine
 
-Experimental opt-in component for [#528](https://github.com/Neme77/centauri-carbon-2-community/issues/528), reported by **matefon**. This private source targets the Community 02.02.00.03 controller shared by the R4.21 classic and L4 profiles. Build inputs are pinned in `prepare.py`. No signed release or default builder is changed.
+Experimental opt-in component for [#528](https://github.com/Neme77/centauri-carbon-2-community/issues/528), reported by **matefon**. This review source targets the Community 02.02.00.03 controller shared by the R4.21 classic and L4 profiles. Build inputs are pinned in `prepare.py`. The candidate includes the panel observations only. The signed images keep
+the current cleanup implementation. The launcher checks the reactor digest
+and the RFID recovery profile checks the launcher digest. Requalify the
+entire chain and migration from previously active profiles before enabling
+the native module.
 
 ## What qualifies
 

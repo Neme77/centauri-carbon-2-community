@@ -24,15 +24,39 @@ copies must not select an earlier panel payload.
 
 ## First boot and retained display files
 
-The CC2L L3 variant keeps the ELEGOO touchscreen software and driver.
+The CC2L L5 variant keeps the ELEGOO touchscreen software and driver.
 Its `S95printer` waits for the firmware handoff and starts the vendor
-service. CC2 Control 1.2.33 is the web panel on both hardware variants.
+service. CC2 Control 1.2.34 is the web panel on both hardware variants.
+The L image has no classic touchscreen hooks. The two signed slots use different
+native bindings even though their Control executable and web assets match.
+
+### Classic CC2 controls
+
+The matched Community display adds **Restart printer** at the end of Settings.
+Review and confirm the request while the printer is idle and cool. Confirmation
+expires after 25 seconds. See [restart behaviour](../experimental/native-popups/SETTINGS.md).
+The [chamber shortcut](../experimental/native-popups/CHAMBER.md) requires
+display pop-ups and an explicit accessory association. Hold the chamber
+temperature on Home to open it. Normal taps are unchanged.
+
+The classic Community Home screen sends a completed-print notification to the
+camera when time-lapse is enabled. Cancellation and camera updates retain
+the vendor path. On both variants, Control checks the response and MP4
+structure before offering a download. This cannot recover missing frames.
+
+### Classic migration from a previously used system
+
+A system may retain an older 4.5 installation receipt after a return to the
+Hungarian firmware. A narrowly matched inactive host can archive and replace
+its optional host files. The check requires the expected receipts, a known
+backup, no pending installation or transfer, and a cold boot. It does not
+request a Canvas flash. Preserve unexpected state for review.
 
 ### Classic CC2 display alignment
 
 The boot entry `S95printer` uses `cc2-migrating-printer`. It waits for the
 firmware handoff, checks the writable display files and then delegates to
-the vendor service. The launcher recognizes three exact older Community
+the vendor service. The launcher recognizes four exact older Community
 GUI and library pairs, including the pair distributed with 1.2.30.
 The GUI and library must match each other and the expected source hashes.
 The script verifies the target against ROM, saves the old pair and records
