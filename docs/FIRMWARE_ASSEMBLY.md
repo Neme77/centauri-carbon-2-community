@@ -195,9 +195,23 @@ make -C cc2-control build/cc2-control CROSS="$CROSS" CC="${CROSS}gcc" \
 Compare the resulting executable with `panel/slot/cc2-control` in the
 profile. The signed slot binds the executable and web assets together.
 Changing any of those bytes requires a new signed slot and a new profile.
-Both signed slots record the SHA-256 of the Control source archive.
-The archive is exported from the pinned Control source commit. The builder
-commit adds the release manifests after full readback.
+### Source identity of the signed slots
+
+The reviewed Combo retains the original Control 1.2.35 executable and the
+source digest recorded in each signed slot. The original source archive
+is available at [the firmware build revision](https://github.com/Neme77/centauri-carbon-2-community/blob/8da5359d433c205c2c7de856da770bbff50c12ea/builder/current/components/cc2-control/source/source.zip).
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Source archive recorded by the signed slots | `25a10a8869e177fbd24d106cdd63083efdd6e95190134bc6b5e0f9f9bd0dccfc` |
+| Source archive after restoring CRLF | `c602bbda4dcaf94d22cdeb531450b31a18cffd7944ded8a8387254091019f58f` |
+| Control executable in both images | `20df6e2b4c69dad8fe12f7b97271b5b8b61f1cb77b3464b24dba53024fbaca86` |
+
+The [current Control snapshot](https://github.com/Neme77/centauri-carbon-2-community/tree/4c5b91a18d9c411653899737b90fbd66077c6825/cc2-control)
+restores the original CRLF line endings of `src/uds.c` and `src/uds.h`.
+All other 759 entries have the same content. Use the original archive
+to check the signed metadata. Use the current archive to check the
+repository source. Never edit the signed metadata to change its digest.
 
 ## Read-only composition check
 
