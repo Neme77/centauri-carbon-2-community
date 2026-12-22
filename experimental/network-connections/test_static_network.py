@@ -21,14 +21,16 @@ def startup(net, app, work):
     sw = net / "static_wifi.h"
     body = [
         between(boot, *camera),
-        between(net / "bootstrap.h", "static inline int ng_apply_config(",
+        between(net / "bootstrap.h", "static inline int ng_boot_absent_lan(",
                 "static inline int ng_release_owned_routes("),
         between(sw, "enum {", "/* Read only"),
         between(sw, "static inline int sw_reconcile(", "#endif"),
         between(boot, "static inline int sw_boot_confirm(", "/* Exit 75"),
+        between(boot, "static inline int sw_boot_static(", "static inline int sw_early_profile("),
+        between(boot, "static inline int sw_boot_dhcp_fallback(", "static inline int ng_boot_run("),
         between(boot, "static inline int ng_boot_run(", "static inline int ng_ensure_boot("),
         between(app / "static_wifi_events.h", "static pid_t sw_start_check(",
-                "  int helper = connections_program()") + "  return 1;\n}\n",
+                "  int helper = connections_program()") + "  (void)audit; return 1;\n}\n",
     ]
     (work / "branches.inc").write_text("\n".join(body), encoding="utf-8")
     return [line.split("// ", 1)[1] for line in
@@ -48,7 +50,7 @@ def links(net, app, work):
     (work / "types.inc").write_text("\n".join(pieces), encoding="utf-8")
     def gate(path, name):
         return between(path, "static pid_t sw_start_check(", "  int helper = connections_program()").replace(
-            "static pid_t sw_start_check", "static int "+name) + "  return 1;\n}\n"
+            "static pid_t sw_start_check", "static int "+name) + "  (void)audit; return 1;\n}\n"
     body = [
         between(net / "core.h", "static inline int ng_config_valid(", "static inline void ng_defaults("),
         between(net / "wifi_first.h", "static inline int ng_static_wifi_alone(", "#endif"),
@@ -71,7 +73,7 @@ def main():
             cases = prepare(NET, APP, work)
             source = NET / ("test_static_" + group + ".c")
             binary = work / group
-            assert len(cases) == (15 if group == "startup" else 22)
+            assert len(cases) == (16 if group == "startup" else 23)
             subprocess.run(["cc", "-std=gnu11", "-Wall", "-Wextra", "-I", work,
                             "-I", NET, "-I", APP, source, "-o", binary], check=True)
             for i, case in enumerate(cases):

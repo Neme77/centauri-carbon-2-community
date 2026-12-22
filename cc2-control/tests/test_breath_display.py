@@ -116,11 +116,15 @@ static int query(const char *s){
 }
 static void loopback_cases(void){
     assert(query("read")==403);
-    loopback=1;pair=3;enabled=1;
-    assert(query("read")==404);
-    pair=1;enabled=0;
-    assert(query("read")==404&&!start_count);
-    enabled=1;
+    loopback=1;enabled=1;
+    pair=0;assert(query("read")==404&&!start_count);
+    pair=5;assert(query("read")==404&&!start_count);
+    /* Both completion pairs and both earlier chamber pairs are supported. */
+    for(pair=1;pair<=4;pair++){
+        enabled=0;assert(query("read")==404&&!start_count);
+        enabled=1;assert(breath_supported());
+    }
+    pair=3;
     assert(query("set:1234567890abcdef:50")==409);
     assert(query("read")==202&&!strcmp(response,"1234567890abcdef"));
     breath_busy=1;

@@ -65,7 +65,12 @@ static int ng_command(const char *s,...){(void)s;updates++;return 1;}
 static int ng_wifi_ssid(char *v){strcpy(v,"lab");return 1;}
 static int ng_boot_id(char *b){memset(b,'a',36);b[36]=0;return 1;}
 static int ng_load_drivers(void){loads++;return 1;}
-static int ng_runtime_ready(void){if(hot)usb=1;return 1;}
+static int ng_runtime_ready(void){return 1;}
+static int ng_read_file(const char *p,char *out,size_t cap,size_t *len,int secret){
+ assert(!strcmp(p,NG_RUN "/boot.complete") && cap>=37 && secret);
+ if(!complete)return 0;
+ *len=36;return ng_boot_id(out);
+}
 static int sw_associated(const ng_iface *c){(void)c;return 1;}
 static int sw_read(const ng_iface *c,const char *s,const char *a){
  (void)c;(void)s;(void)a;if(clock_error)usb=1;return updates?15:routes;
@@ -95,7 +100,7 @@ static int sw_read(const ng_iface *c,const char *s,const char *a){
 #define ng_sysctl_iface(i,k,f,v) 1
 #define ng_name(i) "cc2lan0"
 #define ng_raw_runtime_markers() 1
-#define ng_mark_qualified() 1
+static int ng_mark_qualified(void){if(hot)usb=1;return 1;}
 #define ng_blob_write(...) 1
 #define if_nametoindex(n) (!strcmp((n),"wlan0") ? wlan : lan)
 #define pid_t int
@@ -118,7 +123,7 @@ int main(int argc,char **argv){
     partial=0;root=0;assert(!ng_defer_secondary_lan(&cfg));
     root=1;denied=1;assert(!ng_defer_secondary_lan(&cfg));break;
   case 4: // bound interface and filesystem errors keep normal checks
-    lan=1;assert(!ng_defer_secondary_lan(&cfg)&&sw_start_check());
+    lan=1;assert(!ng_defer_secondary_lan(&cfg)&&sw_start_check(0));
     lan=0;err=1;assert(!ng_defer_secondary_lan(&cfg));
     err=0;wlan=0;assert(!ng_defer_secondary_lan(&cfg));break;
   case 5: // duplicate RTL8153 never qualifies as missing
@@ -129,13 +134,13 @@ int main(int argc,char **argv){
     lease=1;assert(!sw_selected(&cfg));lease=0;lease_error=1;
     assert(!sw_selected(&cfg)&&!updates);break;
   case 8: // Wi-Fi only route repair is allowed when Ethernet is absent
-    routes=7;assert(sw_start_check()&&sw_reconcile(&cfg,1)==1&&updates==1);break;
+    routes=7;assert(sw_start_check(0)&&sw_reconcile(&cfg,1)==1&&updates==1);break;
   case 9: // concurrent insertion before route mutation
     routes=7;clock_error=1;assert(sw_reconcile(&cfg,1)==SW_RETRY&&!updates);break;
   case 10: // ambiguous routes never repaired
     routes=SW_CONFLICT;assert(sw_reconcile(&cfg,1)==SW_CONFLICT&&!updates);break;
   case 11: // DHCP skips the static event path
-    cfg.link[0].method=NG_DHCP;assert(!sw_start_check()&&ng_boot_run()&&complete&&!updates);break;
+    cfg.link[0].method=NG_DHCP;assert(!sw_start_check(0)&&ng_boot_run()&&complete&&!updates);break;
   case 12: // no driver bypass in manual transactions
     { ng_journal j={0};assert(ng_apply_config(&cfg,&j,1,0)&&prep[1]); } break;
   case 13: // invalid compatibility profile remains blocking
@@ -143,6 +148,9 @@ int main(int argc,char **argv){
   case 14: // support switched off and unmanaged settings stay untouched
     cfg.ethernet_support=0;assert(!ng_defer_secondary_lan(&cfg));
     cfg.ethernet_support=1;cfg.managed=0;assert(!ng_defer_secondary_lan(&cfg));break;
+  case 15: // a second worker in this boot must not apply Wi-Fi again
+    assert(sw_start_check(1)&&ng_boot_run()&&complete==1&&prep[0]==1);
+    assert(ng_boot_run()&&complete==1&&prep[0]==1&&profile_checks==1);break;
   default:return 1;
   }
   return 0;

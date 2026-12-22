@@ -68,7 +68,17 @@ static ng_usb_profile ng_usb_observe(void){assert(lan);return (ng_usb_profile){1
 #define ng_usb_bound(p) (fault!=UNBOUND)
 #define ng_carrier(i) (fault!=NO_LINK)
 static void ng_subnet(char *p,const char *ip,int prefix){assert(EQ(ip,TEST_IP)&&prefix==24);strcpy(p,NET);}
-static void ng_event(const char *event){assert(EQ(event,lan && c.selected?"static_lan_recovered":"static_wifi_recovered"));logged++;}
+static int audits,missing;
+static void ng_event(const char *event){
+  if(EQ(event,"static_audit_verified")||EQ(event,"static_audit_repaired")){audits++;return;}
+  if(!strncmp(event,"static_audit_",13)){
+    char expected[64];
+    snprintf(expected,sizeof(expected),"static_audit_%s_missing_%02x",c.selected?"lan":"wifi",
+             (unsigned)(31 & ~(bits|(assigned?16:0))));
+    assert(EQ(event,expected));missing++;return;
+  }
+  assert(EQ(event,c.selected?"static_lan_recovered":"static_wifi_recovered"));logged++;
+}
 static int ng_read_file(const char *path,char *p,size_t cap,size_t *size,int secret) {
   const char *s = "1\n";
   if (EQ(path,NG_RUN "/boot.complete")) { if(fault==NOT_BOOTED)return 0; s=BOOT; }
@@ -158,7 +168,7 @@ static int ng_command(const char *cmd,char *out,size_t cap,int timeout,...) {
   return change(2);
 }
 static int sw_subscribe(void){return ++socket_count==1 && fault==OUTAGE ? -1 : 7;}
-static int sw_start_check(void);
+static int sw_start_check(int audit);
 static ssize_t fake_receive(void *p,struct sockaddr *from) {
   if(!queued){errno=EAGAIN;return -1;}
   struct sockaddr_nl *nl=(struct sockaddr_nl*)from;
@@ -173,10 +183,10 @@ static ssize_t fake_receive(void *p,struct sockaddr *from) {
 #define app_update_active() (busy)
 #define connections_busy() (0)
 #include "links.inc"
-static int sw_start_check(void){
-  if(!check_selected())return 0;
+static int sw_start_check(int audit){
+  if(!check_selected(audit))return 0;
   launches++;
-  return sw_late_check()==75?-1:0;
+  return sw_late_check(audit)==75?-1:0;
 }
 static void notice(unsigned type, unsigned index,int state) {
   memset(&msg,0,sizeof(msg));
@@ -211,9 +221,9 @@ static void config(int wired,int dual) {
   }
 }
 static void restored(int expected){
-  assert(check_selected() && sl_static(&c));
-  assert(sw_late_check()==0 && bits==15 && assigned && logged==1 && edits==expected);
-  assert(sw_late_check()==0 && logged==1 && edits==expected);
+  assert(check_selected(0) && sl_static(&c));
+  assert(sw_late_check(0)==0 && bits==15 && assigned && logged==1 && edits==expected);
+  assert(sw_late_check(0)==0 && logged==1 && edits==expected);
 }
 static void advance(int ms) {
   ticks+=ms;
@@ -246,20 +256,20 @@ int run_case(int n) {
     config(1,1);bits=12;
     for(int f=UNBOUND;f<=SHORT;f++) {
       if(f==CHANGE || f==TORN || f==PRELOCAL || f==STALE || f==OUTAGE)continue;
-      fault=f;sw_late_check();assert(!edits && !logged);
+      fault=f;sw_late_check(0);assert(!edits && !logged);
     }
-    fault=LOCK_LEASE;assert(sw_late_check()==75 && !edits);break;
+    fault=LOCK_LEASE;assert(sw_late_check(0)==75 && !edits);break;
   case 7: // Dual LAN unplug and re-enumeration between two empty address reads
     config(1,1);assigned=0;fault=CHANGE;
-    assert(sw_late_check()==75 && waits==1 && !edits);break;
+    assert(sw_late_check(0)==75 && waits==1 && !edits);break;
   case 8: // Foreign SSID or changed static lease during a dual Wi-Fi session
     config(0,1);bits=7;fault=WRONG_SSID;
-    assert(sw_late_check()==75 && !edits);fault=0;leases[0].prefix=16;
-    assert(sw_late_check()==1 && !edits);break;
+    assert(sw_late_check(0)==75 && !edits);fault=0;leases[0].prefix=16;
+    assert(sw_late_check(0)==1 && !edits);break;
   case 9: // Failed readback and failed addition never report recovery
     config(1,1);bits=0;lose=1;
-    assert(sw_late_check()==75 && edits==1 && !logged);
-    fault=TORN;assert(sw_late_check()==75 && edits==2 && !logged);break;
+    assert(sw_late_check(0)==75 && edits==1 && !logged);
+    fault=TORN;assert(sw_late_check(0)==75 && edits==2 && !logged);break;
   case 10: // No recovery on invalid, stale, incomplete, IPv6 or unrelated neighbour messages
     config(1,0);
     for(int i=0;i<5;i++){
@@ -278,7 +288,8 @@ int run_case(int n) {
     advance(400);advance(800);
     assert(edits==1 && bits==15 && launches==3);break;
   case 12: // Wi-Fi print timeline, ignore non-kernel events, defer repair during an update
-    config(0,0);advance(1);advance(800);advance(6600000);
+    config(0,0);advance(1);advance(800);advance(6600000);advance(800);
+    assert(audits==1&&!edits); /* Finish the overdue startup audit first. */
     assigned=0;notice(RTM_DELADDR,5,0);queued=2;advance(400);advance(800);
     assert(!assigned && !edits);
     notice(RTM_DELADDR,5,0);busy=1;advance(400);advance(800);
@@ -290,7 +301,7 @@ int run_case(int n) {
     assert(socket_count==2 && edits==2 && logged==1);break;
   case 14: // Same address found on Wi-Fi stops a selected LAN recovery
     config(1,1);assigned=0;fault=CLAIMED;
-    assert(sw_late_check()==1 && !edits);break;
+    assert(sw_late_check(0)==1 && !edits);break;
   case 15: // Stale wired lease after unplug and Wi-Fi ARP event
     config(0,0);leases[1].present=1;bits=3;notice(RTM_NEWNEIGH,5,NUD_FAILED);
     advance(1);advance(800);assert(launches==1 && !edits && !logged);break;
@@ -298,9 +309,12 @@ int run_case(int n) {
     config(1,1);c.link[1]=(ng_iface){.enabled=1};notice(RTM_NEWNEIGH,9,NUD_FAILED);
     advance(1);advance(800);assert(!launches && !edits);break;
   case 17: // LAN scheduling after carrier loss stops after bounded retries
-    config(1,0);bits=7;fault=NO_LINK;advance(1);advance(800);
+    config(1,0);advance(1);advance(800);
+    advance(120000);advance(800);
+    assert(audits==1 && launches==2 && !edits);
+    bits=7;fault=NO_LINK;notice(RTM_DELRULE,0,0);advance(400);advance(800);
     for(int i=0;i<9;i++)advance(30000);
-    assert(launches==6 && !edits);break;
+    assert(launches==2+6 && !edits);break;
   case 18: // No adapter, IP still assigned, neighbour failure reveals both missing routes
     config(0,0);advance(1);advance(800);advance(6600000);
     bits=12;notice(RTM_NEWNEIGH,5,NUD_FAILED);advance(400);advance(800);
@@ -329,6 +343,17 @@ int run_case(int n) {
     fault=0;notice(RTM_NEWLINK,9,0);advance(400);advance(1600);
     assert(launches==2 && bits==15 && edits==1 && logged==1);
     break;
+  case 22: // all three timed audits, one verified repair and no further polling
+    config(0,0);advance(1);advance(800);
+    assert(!audits && launches==1);
+    for(int sec=30;sec<=120;sec*=2){
+      advance(sec*1000-ticks);
+      if(sec==60)bits=13;
+      advance(800);
+    }
+    assert(audits==3 && launches==4 && edits==1 && missing==1 && logged==1 && bits==15);
+    advance(120000);
+    assert(launches==4 && audits==3 && edits==1);break;
   default: assert(0);
   }
   return 0;
