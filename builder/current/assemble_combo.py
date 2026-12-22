@@ -26,12 +26,12 @@ class Member(NamedTuple):
 # Pins cover the entire signed files, including all ELEG headers and signatures.
 MEMBERS = (
     Member('cc2', 'CC2_4_5_Control_1_2_34_SSH_R4_22_RC.zip', 110728214,
-           '528c5cce257445f4253668a989cf8e00cf4a813d91fbeb1f9b3d1984cbedf5b4'),
+           '5af43a3b4b253e1738d084150928afb03c39822a73a83de0fc3ea669adcdfa3f'),
     Member('cc2l', 'cc2l_4_5_Control_1_2_34_SSH_R4_22_L5_RC.zip', 128063524,
-           '8764119fd8d54d3c606b3e007773afe42398a4a58d847523afe4e0ce636d3f74'),
+           'cf34a9dcea3f1265877dd26b7ca974841c05b7530f5df6aec940fed8a04a7573'),
 )
 OUTPUT_NAME = 'cc2_02.02.00.03_Community_4_5_R4_22_L5_RC.combo.zip.sig'
-COMBO_SHA256 = '3fc5181e24c33684c9dcedaec911f6a3ae5cec5ec4870fec9300054b4a491fbc'
+COMBO_SHA256 = '129bdb0274461ddc957c4b816f41b5cc7f83877ba2bda7a2d0ca1396ff8863f3'
 HEADER = struct.Struct('<4sBB32s12sBII5x')
 
 

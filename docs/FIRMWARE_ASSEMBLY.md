@@ -8,8 +8,8 @@ The legacy builder and its qualified defaults are unchanged.
 ## Candidate status
 
 Both variants use the same Control backend and separate model-bound signed slots.
-Only the classic Community display includes confirmed restart, optional chamber
-control and the completed-print time-lapse notification. Its GUI, language
+The classic Community display and its optional semi-original kit include
+confirmed restart, optional chamber control and the completed-print time-lapse notification. Its GUI, language
 library and startup checks must match as a set. See the [touchscreen source](../experimental/native-popups/README.md).
 The native external-spool cleanup adapter remains outside both image inventories.
 Runtime qualification of these candidates is pending.
@@ -290,9 +290,9 @@ temporary file before publishing it and refuses an existing destination.
 
 | File | Bytes | SHA-256 |
 | --- | ---: | --- |
-| CC2 | 110,728,214 | `528c5cce257445f4253668a989cf8e00cf4a813d91fbeb1f9b3d1984cbedf5b4` |
-| CC2L L5 | 128,063,524 | `8764119fd8d54d3c606b3e007773afe42398a4a58d847523afe4e0ce636d3f74` |
-| Combo | 238,791,802 | `3fc5181e24c33684c9dcedaec911f6a3ae5cec5ec4870fec9300054b4a491fbc` |
+| CC2 | 110,728,214 | `5af43a3b4b253e1738d084150928afb03c39822a73a83de0fc3ea669adcdfa3f` |
+| CC2L L5 | 128,063,524 | `cf34a9dcea3f1265877dd26b7ca974841c05b7530f5df6aec940fed8a04a7573` |
+| Combo | 238,791,802 | `129bdb0274461ddc957c4b816f41b5cc7f83877ba2bda7a2d0ca1396ff8863f3` |
 
 Freshly signed packages have different bytes. They require separate review
 and a new pair of pins before the Combo builder can accept them. No CLI
