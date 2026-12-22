@@ -63,6 +63,7 @@ int console_cancel(console_state *state);
 /* Whether the job of `generation` ended by a cancel. */
 int console_cancelled(console_state *state, unsigned long generation);
 int console_emergency_stop(console_state *state, char *reason, size_t reason_cap);
+int console_escape_json(char *out, size_t cap, const char *in);
 void console_json(console_state *state, char *out, size_t capacity);
 /* Same reply as console_json(). A query string with since=<generation>:<output_len>:<instance> (the generation,
  * the stored output length and the instance the caller already holds, the instance as the reply gave it) shortens

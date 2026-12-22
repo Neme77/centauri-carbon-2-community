@@ -32,6 +32,8 @@ export type Key = keyof typeof en
 const source: Record<string, string> = en
 const sourceKeys = new Set(Object.keys(source))
 
+export const preferencesRecovery = store({ recovered: false })
+
 export const i18n = store({ lang: ls.get('cc2-language') || detectLanguage(), dict: {} as Record<string, string> })
 // Palettes are defined in index.css; the backend only stores the identifier (see preferences_theme in main.c).
 export const THEMES: { id: string; key?: Key; label?: string }[] = [
@@ -84,6 +86,7 @@ export async function savePrinterName(name: string) {
     headers: { 'Content-Type': 'application/json', 'X-CC2-Request': '1' },
     body: JSON.stringify({ printer_name: name }),
   })
+  preferencesRecovery.set({ recovered: false })
   printerName.set({ name })
 }
 export async function setPersistentCamera(persistent: boolean) {
@@ -92,6 +95,7 @@ export async function setPersistentCamera(persistent: boolean) {
     headers: { 'Content-Type': 'application/json', 'X-CC2-Request': '1' },
     body: JSON.stringify({ camera_persistent: persistent }),
   })
+  preferencesRecovery.set({ recovered: false })
   cameraPreferences.set({ persistent })
 }
 
@@ -142,7 +146,8 @@ export const t = (key: Key) => i18n.get().dict[key] ?? source[key]
 const STATE_KEYS: Record<string, Key> = Object.fromEntries(
   (Object.keys(en) as Key[]).filter(k => k.startsWith('state.')).map(k => [source[k], k])
 )
-export const tState = (name: string) => (STATE_KEYS[name] ? t(STATE_KEYS[name]) : name)
+export const tState = (name: string) =>
+  name === 'Stopping' ? t('substate.stopping') : STATE_KEYS[name] ? t(STATE_KEYS[name]) : name
 export const tpl = (key: Key, vars: Record<string, string | number>) => {
   let s = t(key)
   for (const k in vars) s = s.split(`{${k}}`).join(String(vars[k]))
@@ -157,10 +162,12 @@ function persist(prefs: { language?: string; theme?: string }) {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(prefs),
-  }).catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error)
-    notify(tpl('dashboard.save_failed_error', { error: message }), 'error')
   })
+    .then(() => preferencesRecovery.set({ recovered: false }))
+    .catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error)
+      notify(tpl('dashboard.save_failed_error', { error: message }), 'error')
+    })
 }
 
 export async function setLanguage(code: string, save = false) {
@@ -197,6 +204,7 @@ export function setTheme(mode: string, save = false) {
 export async function loadUiPreferences() {
   try {
     const p = await boundedJson('/api/preferences')
+    preferencesRecovery.set({ recovered: p.preferences_recovered === true })
     cameraPreferences.set({ persistent: p.camera_persistent === true })
     printerName.set({
       name: typeof p.printer_name === 'string' && p.printer_name ? p.printer_name : PRINTER_NAME_DEFAULT,

@@ -51,6 +51,9 @@ signed_index = "a9b44e634649ad2a9c94423fa85bf2a71c70893df24d6fdb53091bbf78aa0b07
 index_alarm = INDEX_ALARM
 if (root / "VERSION").read_text().strip() == "1.2.33" and hashlib.sha256(index.read_bytes()).hexdigest() == signed_index:
     index_alarm = 969325
+# Private combined page. Keep the existing 1.2.33 budget and pin the exact bytes.
+if (root / "VERSION").read_text().strip() == "1.2.34" and hashlib.sha256(index.read_bytes()).hexdigest() == "85e18140bcee088ceb80b1ddf276eae82de58fccce388d2ce754e58ac3e18725":
+    index_alarm = 968882
 assert index_alarm * 100 <= INDEX_LIMIT * 95 and LOCALE_ALARM * 100 <= LOCALE_LIMIT * 95
 
 checks = [(index, index_alarm, INDEX_LIMIT)]

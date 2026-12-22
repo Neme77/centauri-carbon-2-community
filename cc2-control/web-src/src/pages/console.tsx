@@ -9,10 +9,10 @@ import { Button } from '@/components/ui/button'
 import { Pip } from '@/components/ui/badge'
 import { Input, Switch } from '@/components/ui/field'
 import { Icon } from '@/components/icons'
-import { errText, notify, post } from '@/lib/api'
+import { errText, notify, post, request } from '@/lib/api'
 import { type Key, t, tpl } from '@/lib/i18n'
 import { statusTitle } from '@/lib/machine'
-import { usePoll } from '@/lib/poll'
+import { poll, usePoll } from '@/lib/poll'
 import { consoleLog, consoleStatus, printer, refreshConsole, view } from '@/lib/state'
 
 const I = { size: 16, strokeWidth: 1 }
@@ -44,19 +44,216 @@ const refreshConsolePage = () => {
 }
 const history: string[] = [] // commands sent in this session, for the arrow-key recall
 
-export async function sendConsole(command: string) {
+async function submitConsole(command: string, strict: boolean) {
   command = command.trim()
-  if (!command) return false
+  if (!command) return null
   try {
-    await post('/api/console/command', command)
+    const submitted = await post(strict ? '/api/console/command?strict=1' : '/api/console/command', command)
     await refreshConsole()
-    return true
+    return submitted
   } catch (e) {
     const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
     consoleLog.set(s => ({ text: `${s.text ?? ''}\n[${stamp}]  CC2 Control: command rejected — ${errText(e)}`.trim() }))
     notify(tpl('console.command_rejected_error', { error: errText(e) }), 'error')
-    return false
+    return null
   }
+}
+
+export async function sendConsole(command: string) {
+  return Boolean(await submitConsole(command, false))
+}
+
+type CustomButton = { label: string; gcode: string }
+type CustomButtons = { revision: number; buttons: CustomButton[]; preferences_recovered?: boolean }
+type ConsoleJob = { generation: number; instance: string }
+
+const customPath = '/api/console/custom-buttons'
+const linesOf = (code: string) =>
+  code
+    .split(/\r\n|\n|\r/)
+    .map(line => line.trim())
+    .filter(line => line && !line.startsWith(';'))
+
+const byteLength = (value: string) => new TextEncoder().encode(value).length
+
+// Match the exact job. A console command from another tab or a restart must
+// never be taken as confirmation that a saved line finished.
+function waitForCustomLine(job: ConsoleJob, signal: AbortSignal) {
+  return new Promise<boolean>(resolve => {
+    const finish = (ok: boolean) => {
+      stop()
+      clearTimeout(timeout)
+      signal.removeEventListener('abort', cancel)
+      resolve(ok)
+    }
+    const cancel = () => finish(false)
+    const stop = poll(async () => {
+      try {
+        const status = await request(`/api/console?since=${job.generation}:0`, { signal })
+        if (status.instance !== job.instance || status.generation > job.generation) finish(false)
+        else if (status.generation === job.generation && status.completed) finish(Boolean(status.success))
+      } catch {
+        finish(false)
+      }
+    }, 1000)
+    const timeout = window.setTimeout(cancel, 905_000)
+    if (signal.aborted) cancel()
+    else signal.addEventListener('abort', cancel, { once: true })
+  })
+}
+
+const CustomConsoleButtons = ({ unlocked, idle }: { unlocked: boolean; idle: boolean }) => {
+  const [data, setData] = useState<CustomButtons>()
+  const [draft, setDraft] = useState<CustomButton & { index: number }>()
+  const [saving, setSaving] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const run = useRef<AbortController | null>(null)
+  const job = consoleStatus.use()
+  const load = async () => {
+    try {
+      setData(await request(customPath))
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    }
+  }
+  useEffect(() => {
+    void load()
+    return () => run.current?.abort()
+  }, [])
+
+  const save = async (buttons: CustomButton[]) => {
+    if (!data || saving) return
+    setSaving(true)
+    try {
+      const result = await request(customPath, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision: data.revision, custom_buttons: buttons }),
+      })
+      setData(result)
+      setDraft(undefined)
+    } catch (e) {
+      notify(errText(e), 'error')
+      if ((e as { status?: number }).status === 409) {
+        setDraft(undefined)
+        await load()
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const send = async ({ label, gcode }: CustomButton) => {
+    if (run.current || !expert.get().on) return
+    const active = new AbortController()
+    run.current = active
+    setSending(true)
+    try {
+      if (
+        !(await ask(tpl('console.custom_confirm', { label }), true, { label: t('console.custom_gcode'), text: gcode }))
+      )
+        return
+      for (const line of linesOf(gcode)) {
+        if (active.signal.aborted || !expert.get().on) break
+        const submitted = await submitConsole(line, true)
+        if (!submitted) break
+        // An accepted emergency stop is intentionally untracked. End the sequence here.
+        if (!submitted.generation) break
+        if (!(await waitForCustomLine(submitted, active.signal))) {
+          if (!active.signal.aborted) notify(t('console.custom_stopped'), 'error')
+          break
+        }
+      }
+    } finally {
+      run.current = null
+      setSending(false)
+    }
+  }
+
+  const canSave =
+    Boolean(draft?.label.trim() && linesOf(draft.gcode).length) &&
+    byteLength(draft?.label.trim() || '') <= 48 &&
+    byteLength(draft?.gcode.trim() || '') <= 511
+  return (
+    <Card class="cc2-console-custom">
+      <CardHead icon="file" title="console.custom" />
+      {failed && <Button onClick={load}>{t('console.custom_retry')}</Button>}
+      {data && (
+        <div class="grid gap-2">
+          {data.preferences_recovered && (
+            <p role="status" class="text-sm text-amber">
+              {t('settings.preferences_recovered')}
+            </p>
+          )}
+          {!unlocked && <small class="text-muted">{t('console.unlock_console_to_send_g_code')}</small>}
+          {data.buttons.map((button, index) => (
+            <div class="grid gap-1.5 rounded-md border border-edge p-2" key={index}>
+              <Button disabled={!unlocked || !idle || job.busy || sending} onClick={() => send(button)}>
+                <Send {...I} />
+                <span class="break-all">{button.label}</span>
+              </Button>
+              <div class="flex flex-wrap gap-2">
+                <Button disabled={saving || !!draft} onClick={() => setDraft({ ...button, index })}>
+                  {t('console.custom_edit')}
+                </Button>
+                <Button disabled={saving || !!draft} onClick={() => save(data.buttons.filter((_, i) => i !== index))}>
+                  {t('console.custom_remove')}
+                </Button>
+              </div>
+            </div>
+          ))}
+          {draft ? (
+            <form
+              class="grid gap-3"
+              onSubmit={event => {
+                event.preventDefault()
+                if (!canSave) return
+                const buttons = [...data.buttons]
+                buttons[draft.index] = { label: draft.label.trim(), gcode: draft.gcode.trim() }
+                void save(buttons)
+              }}
+            >
+              <label class="grid gap-1.5">
+                {t('console.custom_label')}
+                <Input
+                  maxLength={48}
+                  value={draft.label}
+                  onInput={e => setDraft({ ...draft, label: e.currentTarget.value })}
+                />
+              </label>
+              <label class="grid gap-1.5">
+                {t('console.custom_gcode')}
+                <textarea
+                  class="min-h-24 w-full rounded-md border border-edge bg-field px-2.5 py-1.5 font-mono"
+                  maxLength={511}
+                  spellcheck={false}
+                  value={draft.gcode}
+                  onInput={e => setDraft({ ...draft, gcode: e.currentTarget.value })}
+                />
+              </label>
+              <div class="flex gap-2">
+                <Button variant="primary" type="submit" disabled={!canSave || saving}>
+                  {t('console.custom_save')}
+                </Button>
+                <Button disabled={saving} onClick={() => setDraft(undefined)}>
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <Button
+              disabled={saving || data.buttons.length >= 8}
+              onClick={() => setDraft({ index: data.buttons.length, label: '', gcode: '' })}
+            >
+              {t('console.custom_add')}
+            </Button>
+          )}
+        </div>
+      )}
+    </Card>
+  )
 }
 
 const Check = ({ children }: { children: Key }) => (
@@ -269,6 +466,7 @@ export const Console = () => {
               ))}
             </div>
           </Card>
+          <CustomConsoleButtons unlocked={on} idle={v.idle} />
         </div>
       </div>
       <div class="mt-3.5 flex justify-between border-t border-edge px-1 pt-3 text-xs text-muted">

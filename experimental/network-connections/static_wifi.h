@@ -137,6 +137,10 @@ static inline int sw_reconcile(const ng_config *c, int add_ip) {
   if (addr && have == SW_EXACT) return 0;
   if (!sw_associated(w) || sw_addr(w) != 1) return SW_RETRY;
   if (!ng_static_wifi_alone(c)) return SW_RETRY;
+  char detail[64];
+  snprintf(detail,sizeof(detail),"static_wifi_%s_missing_%02x",
+           add_ip ? "confirm" : "reconnect",(unsigned)(SW_EXACT & ~have));
+  ng_event(detail);
   if (!(have & SW_LINK) &&
       !ng_command("ip",NULL,0,2,"-4","route","add",subnet,"dev","wlan0",
                   "scope","link","src",w->ip,"table",NG_WIFI_TABLE,NULL))

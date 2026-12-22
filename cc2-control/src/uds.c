@@ -11,9 +11,9 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-static const char subscription[] = "{\"id\":11,\"method\":\"objects/subscribe\",\"params\":{\"objects\":{\"extruder\":[\"temperature\",\"target\",\"pressure_advance\"],\"heater_bed\":[\"temperature\",\"target\"],\"gcode_move\":[\"speed_factor\",\"extrude_factor\",\"homing_origin\"],\"motion_report\":[\"live_velocity\"],\"toolhead\":[\"homed_axes\"],\"filament_switch_sensor filament_sensor\":[\"filament_detected\"],\"output_pin led_pin\":[\"value\"],\"print_stats\":[\"filename\",\"state\",\"info\",\"print_duration\",\"total_duration\",\"filament_used\",\"cavity_temperature_mode\"],\"canvas_dev\":[\"active_cid\"],\"bed_mesh\":[\"profile_name\"],\"virtual_sdcard\":[\"progress\"],\"exclude_object\":[\"excluded_objects\",\"current_object\"],\"fan\":[\"speed\",\"rpm\"],\"fan_generic fan1\":[\"speed\",\"rpm\"],\"controller_fan board_cooling_fan\":[\"speed\",\"rpm\"],\"heater_fan heatbreak_cooling_fan\":[\"speed\",\"rpm\"]},\"response_template\":{\"method\":\"cc2_status\"}}}\003"
+static const char subscription[] = "{\"id\":11,\"method\":\"objects/subscribe\",\"params\":{\"objects\":{\"extruder\":[\"temperature\",\"target\",\"pressure_advance\"],\"heater_bed\":[\"temperature\",\"target\"],\"gcode_move\":[\"speed_factor\",\"extrude_factor\",\"homing_origin\"],\"motion_report\":[\"live_velocity\"],\"toolhead\":[\"homed_axes\"],\"filament_switch_sensor filament_sensor\":[\"filament_detected\"],\"output_pin led_pin\":[\"value\"],\"print_stats\":[\"filename\",\"state\",\"info\",\"print_duration\",\"total_duration\",\"filament_used\",\"cavity_temperature_mode\",\"machine_sub_status\",\"print_progress\"],\"canvas_dev\":[\"active_cid\"],\"bed_mesh\":[\"profile_name\"],\"virtual_sdcard\":[\"progress\"],\"exclude_object\":[\"excluded_objects\",\"current_object\"],\"fan\":[\"speed\",\"rpm\"],\"fan_generic fan1\":[\"speed\",\"rpm\"],\"controller_fan board_cooling_fan\":[\"speed\",\"rpm\"],\"heater_fan heatbreak_cooling_fan\":[\"speed\",\"rpm\"]},\"response_template\":{\"method\":\"cc2_status\"}}}\003"
  "{\"id\":13,\"method\":\"gcode/subscribe_report\",\"params\":{\"response_template\":{\"method\":\"cc2_report\"}}}\003";
-static const char canvas_subscription[] = "{\"id\":11,\"method\":\"objects/subscribe\",\"params\":{\"objects\":{\"extruder\":[\"temperature\",\"target\",\"pressure_advance\"],\"heater_bed\":[\"temperature\",\"target\"],\"gcode_move\":[\"speed_factor\",\"extrude_factor\",\"homing_origin\"],\"motion_report\":[\"live_velocity\"],\"toolhead\":[\"homed_axes\"],\"filament_switch_sensor filament_sensor\":[\"filament_detected\"],\"output_pin led_pin\":[\"value\"],\"print_stats\":[\"filename\",\"state\",\"info\",\"print_duration\",\"total_duration\",\"filament_used\",\"cavity_temperature_mode\"],\"canvas_dev\":[\"type\",\"active_did\",\"active_cid\",\"auto_plug_in_enable\",\"canvas_lite\"],\"bed_mesh\":[\"profile_name\"],\"virtual_sdcard\":[\"progress\"],\"exclude_object\":[\"excluded_objects\",\"current_object\"],\"fan\":[\"speed\",\"rpm\"],\"fan_generic fan1\":[\"speed\",\"rpm\"],\"controller_fan board_cooling_fan\":[\"speed\",\"rpm\"],\"heater_fan heatbreak_cooling_fan\":[\"speed\",\"rpm\"]},\"response_template\":{\"method\":\"cc2_status\"}}}\003"
+static const char canvas_subscription[] = "{\"id\":11,\"method\":\"objects/subscribe\",\"params\":{\"objects\":{\"extruder\":[\"temperature\",\"target\",\"pressure_advance\"],\"heater_bed\":[\"temperature\",\"target\"],\"gcode_move\":[\"speed_factor\",\"extrude_factor\",\"homing_origin\"],\"motion_report\":[\"live_velocity\"],\"toolhead\":[\"homed_axes\"],\"filament_switch_sensor filament_sensor\":[\"filament_detected\"],\"output_pin led_pin\":[\"value\"],\"print_stats\":[\"filename\",\"state\",\"info\",\"print_duration\",\"total_duration\",\"filament_used\",\"cavity_temperature_mode\",\"machine_sub_status\",\"print_progress\"],\"canvas_dev\":[\"type\",\"active_did\",\"active_cid\",\"auto_plug_in_enable\",\"canvas_lite\"],\"bed_mesh\":[\"profile_name\"],\"virtual_sdcard\":[\"progress\"],\"exclude_object\":[\"excluded_objects\",\"current_object\"],\"fan\":[\"speed\",\"rpm\"],\"fan_generic fan1\":[\"speed\",\"rpm\"],\"controller_fan board_cooling_fan\":[\"speed\",\"rpm\"],\"heater_fan heatbreak_cooling_fan\":[\"speed\",\"rpm\"]},\"response_template\":{\"method\":\"cc2_status\"}}}\003"
  "{\"id\":13,\"method\":\"gcode/subscribe_report\",\"params\":{\"response_template\":{\"method\":\"cc2_report\"}}}\003";
 static const char heartbeat[]="{\"id\":12,\"method\":\"info\",\"params\":{}}\003";
 static double elapsed(struct timespec a,struct timespec b){return (double)(a.tv_sec-b.tv_sec)+(a.tv_nsec-b.tv_nsec)/1e9;}
@@ -248,6 +248,7 @@ static const struct {const char *object,*key;enum uds_field field;double min,max
  {"canvas_dev","active_cid",U_CANVAS_CHANNEL,-1,31},
  /* Exhaust grille: 0 open, 1 closed (chamber hold); absent without the grille servo. */
  {"print_stats","cavity_temperature_mode",U_CAVITY_MODE,0,1},
+ {"print_stats","machine_sub_status",U_MACHINE_SUB_STATUS,0,INT_MAX},
  {"extruder","pressure_advance",U_PRESSURE_ADVANCE,0,100}
 };
 /* Preserve a bounded JSON string without decoding Unicode. Reject invalid escapes
@@ -305,7 +306,7 @@ static void console_report(uds_client *c,const char *json,size_t length) {
 /* What the printer reports about the running print. A new print, or another file, starts without it. */
 static void uds_forget_job(uds_client *c){
  c->job_resets++;
- c->present&=~((UINT32_C(1)<<U_PROGRESS)|(UINT32_C(1)<<U_LAYER)|
+ c->present&=~((UINT32_C(1)<<U_PRINT_PERCENT)|(UINT32_C(1)<<U_PROGRESS)|(UINT32_C(1)<<U_LAYER)|
      (UINT32_C(1)<<U_DURATION)|(UINT32_C(1)<<U_TOTAL_DURATION)|(UINT32_C(1)<<U_FILAMENT_USED));
 }
 /* The states Klipper keeps between two prints. Anything else, "paused" included, is not one. */
@@ -343,6 +344,7 @@ int uds_message(uds_client *c,const char *json,size_t length){
  if(!status||!numeric(container,ce,"eventtime",&event)||event<0)return 0;
  int older=c->messages&&event<c->eventtime;
  if(older&&!initial){c->parse_error="out_of_order_event";return 0;}
+ struct timespec received=now_mono();
  /* Initial snapshots can follow an earlier notification with the same time. */
  const char *pe=NULL;const char *ps=json_member_object(status,se,"print_stats",'{',&pe);
  if(ps&&(!older||!c->have_filename)&&json_member(ps,pe,"filename")){
@@ -385,13 +387,26 @@ int uds_message(uds_client *c,const char *json,size_t length){
  if(lamp&&(!older||!c->have_light)&&numeric(lamp,le,"value",&lamp_value)&&
     lamp_value>=0&&lamp_value<=1){c->light=lamp_value>0;c->have_light=1;}
  char state[sizeof(c->print_state)];
- if(ps&&(!older||!c->have_print_state)&&word_read(ps,pe,"state",state,sizeof(state))){
+ int explicit_state=ps&&word_read(ps,pe,"state",state,sizeof(state));
+ if(explicit_state&&(!older||!c->have_print_state)){
   /* A print starts when an idle state turns into "printing", also with the same file name: the layer,
    * times, progress and filament use of the print before must not be shown for it. The first state seen
    * after a (re)connection only tells where the print is; resuming from "paused" starts nothing. The
    * values this very message carries are read below and stay. */
   if(c->have_print_state&&!strcmp(state,"printing")&&uds_idle_state(c->print_state))uds_forget_job(c);
-  strcpy(c->print_state,state);c->have_print_state=1;
+  strcpy(c->print_state,state);c->have_print_state=1;c->print_state_at=received;
+ }
+ /* print_progress is 0 after PrintStats::reset, even without M73.
+  * Invalidate explicit resets, malformed fields and sentinels. An omitted
+  * field in a delta leaves the last event for this job in place. */
+ if(!older&&ps&&json_member(ps,pe,"print_progress")){
+  double percent;
+  c->present&=~(UINT32_C(1)<<U_PRINT_PERCENT);
+  if(numeric(ps,pe,"print_progress",&percent)&&percent>0&&percent<=100&&percent==floor(percent)){
+   c->values[U_PRINT_PERCENT]=percent;
+   c->present|=UINT32_C(1)<<U_PRINT_PERCENT;
+   c->motion_value_at[U_PRINT_PERCENT]=received;
+  }
  }
  const char *be;const char *bm=json_member_object(status,se,"bed_mesh",'{',&be);
  char profile[sizeof(c->mesh_profile)];
@@ -401,7 +416,22 @@ int uds_message(uds_client *c,const char *json,size_t length){
  for(size_t i=0;i<sizeof(fields)/sizeof(fields[0]);i++){
   const char *oe;const char *o=json_member_object(status,se,fields[i].object,'{',&oe);double v;
   if((!older||!(c->present&(UINT32_C(1)<<fields[i].field)))&&o&&numeric(o,oe,fields[i].key,&v)&&v>=fields[i].min&&v<=fields[i].max){
+   if(fields[i].field==U_MACHINE_SUB_STATUS){
+    if(v!=floor(v))continue;
+    unsigned long connection=c->connections+1;
+    int state_resolves_stop=explicit_state&&(!strcmp(state,"printing")||
+        !strcmp(state,"paused")||!strcmp(state,"standby"));
+    if(v==CC2_STATUS_STOPPING ||
+       ((cc2_stop_settled(v)||state_resolves_stop)&&
+        (!older||c->stop_report.status!=CC2_STATUS_STOPPING||c->stop_report.native_connection!=connection))){
+     cc2_note_stop_report(&c->stop_report,v,received);
+     c->stop_report.native_connection=connection;
+     c->stop_report_older=older;
+    }
+   }
    c->values[fields[i].field]=v;c->present|=UINT32_C(1)<<fields[i].field;
+   c->motion_value_at[fields[i].field]=received;
+   if(!older&&fields[i].field==U_CANVAS_CHANNEL)c->feed_channel_sample++;
   }
  }
  const char *ge;const char *g=json_member_object(status,se,"gcode_move",'{',&ge);
@@ -439,8 +469,17 @@ int uds_message(uds_client *c,const char *json,size_t length){
   exclude_value(x,xe,"current_object",'"',c->current_object,sizeof(c->current_object),&c->have_current_object,older);
  }
  canvas_merge(c,status,se,older);
+ if(!older){
+  const char *de,*le2;
+  const char *dev=json_member_object(status,se,"canvas_dev",'{',&de);
+  const char *lite=dev?json_member_object(dev,de,"canvas_lite",'{',&le2):NULL;
+  int link;
+  if(lite&&canvas_int(lite,le2,"connected",0,1,&link)){
+   c->feed_link=link;c->feed_link_sample++;
+  }
+ }
  if(!older)c->eventtime=event;
- c->messages++;c->last_rx=now_mono();if(initial)c->ready=1;
+ c->messages++;c->last_rx=received;if(initial)c->ready=1;
  return 1;
 }
 void uds_init(uds_client *c){memset(c,0,sizeof(*c));c->fd=-1;}
@@ -458,6 +497,9 @@ int uds_fresh(const uds_client *c){return c->fd>=0&&c->ready&&elapsed(now_mono()
 int uds_value(const uds_client *c,enum uds_field field,double *out){
  if(!uds_fresh(c)||field<0||field>=U_FIELDS||!(c->present&(UINT32_C(1)<<field)))return 0;
  *out=c->values[field];return 1;
+}
+const char *uds_recent_print_state(const uds_client *c){
+ return c->fd>=0&&c->have_print_state&&elapsed(now_mono(),c->print_state_at)<=5?c->print_state:NULL;
 }
 const char *uds_print_state(const uds_client *c){return uds_fresh(c)&&c->have_print_state?c->print_state:NULL;}
 const char *uds_mesh_profile(const uds_client *c){return uds_fresh(c)&&c->have_mesh_profile?c->mesh_profile:NULL;}
@@ -501,31 +543,54 @@ void uds_tick(uds_client *c,const char *path){
   c->last_ping=now;
  }
 }
-void uds_process(uds_client *c){
+int uds_process(uds_client *c){
  /* Bound each turn so telemetry cannot starve HTTP/MQTT processing. */
  char buffer[4096];
  for(int turn=0;turn<4&&c->fd>=0;turn++){
   ssize_t n=recv(c->fd,buffer,sizeof(buffer),MSG_DONTWAIT);
-  if(n<0){if(errno==EINTR)continue;if(errno==EAGAIN||errno==EWOULDBLOCK)return;uds_disconnect(c,"receive_error",errno);return;}
-  if(!n){uds_disconnect(c,"peer_closed",0);return;}
+  if(n<0){if(errno==EINTR)continue;if(errno==EAGAIN||errno==EWOULDBLOCK)return c->used==0;uds_disconnect(c,"receive_error",errno);return -1;}
+  if(!n){uds_disconnect(c,"peer_closed",0);return -1;}
   for(ssize_t i=0;i<n;i++){
    if((unsigned char)buffer[i]==3){
     c->input[c->used]=0;
-    if(!uds_message(c,c->input,c->used)){uds_disconnect(c,c->parse_error,0);return;}
+    if(!uds_message(c,c->input,c->used)){uds_disconnect(c,c->parse_error,0);return -1;}
     c->used=0;
    }else{
-    if(c->used+1>=sizeof(c->input)){uds_disconnect(c,"frame_too_large",0);return;}
+    if(c->used+1>=sizeof(c->input)){uds_disconnect(c,"frame_too_large",0);return -1;}
     c->input[c->used++]=buffer[i];
    }
   }
  }
+ if(c->fd<0)return 1;
+ /* Peek without consuming any more of this turn's budget. */
+ ssize_t pending=recv(c->fd,buffer,1,MSG_DONTWAIT|MSG_PEEK);
+ return !c->used&&pending<0&&(errno==EAGAIN||errno==EWOULDBLOCK);
 }
 int uds_job_matches(const uds_client *c,const char *filename){
  const char *file=c->filename;
  if(!strncmp(file,"local/",6))file+=6;
  return c->have_filename&&*file&&filename&&!strcmp(file,filename);
 }
+/* Match the live ELEGOO Home event (M73 P, already in percent). The
+ * virtual SD fraction is a byte offset. Never use either to infer completion. */
+int uds_job_progress(const uds_client *c,const char *filename,int fallback){
+ double v;
+ if(!uds_job_matches(c,filename))return fallback;
+ const char *state=uds_print_state(c);
+ if(state&&(!strcmp(state,"printing")||!strcmp(state,"paused"))&&
+    uds_value(c,U_PRINT_PERCENT,&v)&&v>0&&v<=100&&v==floor(v))return (int)v;
+ if(uds_value(c,U_PROGRESS,&v))return (int)(v*100);
+ return fallback;
+}
 void uds_motion_light(const uds_client *c,mqtt_client *v){
+ /* Receive order across both transports takes precedence over cached MQTT state. */
+ /* An older subscription snapshot can establish a stop when it fills a
+  * missing field. It can clear a stop from an earlier native connection,
+  * while an MQTT stop or a stop from this connection needs a newer event. */
+ if(cc2_report_after(c->stop_report.received,v->stop_report.received)&&
+    (!c->stop_report_older||!mqtt_stopping(v)||c->stop_report.status==CC2_STATUS_STOPPING||
+     (v->stop_report.native_connection&&v->stop_report.native_connection<c->stop_report.native_connection)))
+  v->stop_report=c->stop_report;
  int canvas_length=uds_canvas_status(c,v->canvas_uds_snapshot,sizeof(v->canvas_uds_snapshot));
  v->canvas_uds_ready=canvas_length>0;
  v->canvas_uds_snapshot_len=canvas_length>0?(size_t)canvas_length:0;
@@ -557,7 +622,7 @@ void uds_overlay(const uds_client *c,mqtt_client *v){
   * Overlay job counters only when both sources agree on the active file. */
  if(uds_job_matches(c,v->filename)){
   if(uds_value(c,U_LAYER,&n))v->current_layer=(int)n;
-  if(uds_value(c,U_PROGRESS,&n))v->progress=(int)(n*100);
+  v->progress=uds_job_progress(c,v->filename,v->progress);
   if(uds_value(c,U_DURATION,&n))v->print_duration=(long)n;
  }
 }

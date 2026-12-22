@@ -17,6 +17,14 @@ static inline void sw_retry(sw_schedule *s, long long now) {
   if (!s->next && s->attempts < sizeof(ms)/sizeof(ms[0]))
     s->next = now + ms[s->attempts++];
 }
+/* CC2_R420_AUDIT_SCHEDULE */
+static inline int sw_audit_due(unsigned *step, long long now) {
+  static const int due[] = {30000,60000,120000};
+  unsigned previous = *step;
+  while (*step < sizeof(due)/sizeof(due[0]) && now >= due[*step]) ++*step;
+  return previous != *step;
+}
+/* CC2_R420_AUDIT_END */
 #include "static_events.h"
 static int sw_subscribe(void) {
   int fd = socket(AF_NETLINK,SOCK_RAW | SOCK_CLOEXEC | SOCK_NONBLOCK,NETLINK_ROUTE);
@@ -33,7 +41,7 @@ static int sw_subscribe(void) {
   }
   return fd;
 }
-static pid_t sw_start_check(void) {
+static pid_t sw_start_check(int audit) {
   ng_config config;
   int present;
   if (!ng_config_load(&config,&present) || !present || !config.managed ||
@@ -53,7 +61,7 @@ static pid_t sw_start_check(void) {
     if (empty < 0 || dup2(empty,0)<0 || dup2(empty,1)<0 || dup2(empty,2)<0)
       _exit(126);
     for (int i=3;i<max;i++) if (i!=helper) close(i);
-    char *args[] = {"control","--static-event",NULL};
+    char *args[] = {"control",audit ? "--static-audit" : "--static-event",NULL};
     char *env[] = {"PATH=/usr/sbin:/usr/bin:/sbin:/bin",NULL};
     fexecve(helper,args,env);
     _exit(127);
@@ -68,6 +76,18 @@ static void sw_tick(long long now) {
   static sw_schedule plan;
   if (now < sample) return;
   sample = now + 400;
+  static unsigned audit_step;
+  static int announced;
+  if (!announced) {
+    announced = 1;
+    fprintf(stderr,"CC2_R420_CONTROL_LOOP uptime_ms=%lld\n",now);
+  }
+  static int audit_pending;
+  if (sw_audit_due(&audit_step,now)) {
+    audit_pending = 1;
+    plan.attempts = 0;
+    sw_notice(&plan,now);
+  }
   if (fd == -2 || (fd == -1 && now >= reopen)) {
     fd = sw_subscribe();
     if (fd >= 0 || !reopen) sw_notice(&plan,now);
@@ -114,7 +134,8 @@ static void sw_tick(long long now) {
     sw_retry(&plan,now);
     return;
   }
-  worker = sw_start_check();
+  worker = sw_start_check(audit_pending);
+  if (worker >= 0) audit_pending = 0;
   if (worker < 0) sw_retry(&plan,now);
 }
 #else

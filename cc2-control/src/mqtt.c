@@ -1,9 +1,11 @@
 #include "mqtt.h"
+#include "connections/json.h"
 
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <netinet/in.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,6 +17,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+#define MQTT_INPUT_MAX (sizeof(((mqtt_client *)0)->input)-1)
 #define DISCOVERY_LIMIT 9U
 #define DISCOVERY_SETTLE_SECONDS 15
 #define APPLICATION_REPLY_TIMEOUT 30
@@ -110,7 +113,16 @@ int mqtt_load_config(mqtt_client *c, const char *path) {
     return c->password[0] ? 0 : -1;
 }
 
+static void invalidate_motion(mqtt_client *c) {
+    c->motion_snapshot_at = 0;
+    c->motion_status_at = c->motion_temperature_at = c->motion_target_at = 0;
+    memset(c->motion_position_at,0,sizeof(c->motion_position_at));
+    c->job_telemetry_at=0;
+    c->job_state_current=0;
+}
+
 void mqtt_close(mqtt_client *c) {
+    invalidate_motion(c);
     if(c->fd>=0)close(c->fd);
     c->fd=-1; c->connected=0; c->registered=0; c->register_sent=0;
     c->snapshot_sent=0; c->input_len=0;c->discard_remaining=0;
@@ -165,6 +177,17 @@ static int send_snapshot_request(mqtt_client *c) {
     return 0;
 }
 
+int mqtt_refresh_motion_snapshot(mqtt_client *c) {
+    if(c->fd<0||!c->connected||!c->registered||!c->serial[0])return 0;
+    time_t now=time(NULL);
+    if(now<c->discovery_ready_at)return 0;
+    if(!c->last_snapshot_request||now-c->last_snapshot_request>=10){
+        c->last_snapshot_request=now;
+        if(send_snapshot_request(c)<0)return 0;
+    }
+    return 1;
+}
+
 int mqtt_request_canvas(mqtt_client *c) {
     char topic[256];
     if(!c||c->fd<0||!c->connected||!c->registered||!c->serial[0])return -1;
@@ -196,6 +219,7 @@ static int discovery_due(unsigned int attempts,time_t last,time_t now) {
  * any printer action. Each recovery has the normal bounded discovery budget. */
 static void recover_registration(mqtt_client *c) {
     if(!c->connected || !c->registered)return;
+    invalidate_motion(c);
     c->registered=0;c->register_sent=0;c->snapshot_sent=0;
     c->last_registration_request=0;
     /* Snapshot budget survives automatic registration recovery. */
@@ -604,12 +628,201 @@ static void update_pair(const char *object,size_t len,
     double v; if(object&&number_in(object,len,field,&v)){*value=v;*have=1;}
 }
 
-static void update_state(mqtt_client *c,const char *json,size_t len) {
+static int state_int(const ng_json *doc,int object,const char *key,int *out) {
+    double value;
+    if(!ng_number(doc,object,key,&value)||value<0||value>INT_MAX||value!=(int)value)return 0;
+    *out=(int)value;
+    return 1;
+}
+
+static size_t utf8_width(const unsigned char *p,size_t size) {
+    unsigned first=p[0];
+    size_t width;
+    if(first>=0xc2&&first<=0xdf)width=2;
+    else if(first>=0xe0&&first<=0xef)width=3;
+    else if(first>=0xf0&&first<=0xf4)width=4;
+    else return 0;
+    if(size<width)return 0;
+    if((first==0xe0&&p[1]<0xa0)||(first==0xed&&p[1]>=0xa0)||
+       (first==0xf0&&p[1]<0x90)||(first==0xf4&&p[1]>=0x90))return 0;
+    for(size_t i=1;i<width;i++)if((p[i]&0xc0)!=0x80)return 0;
+    return width;
+}
+
+/* Firmware may copy raw FAT filenames into JSON. Repair only string values
+ * written after a literal "filename" key and re-run the full strict parser.
+ * Latin-1 bytes and raw controls become JSON escapes. */
+static char *normalize_legacy_filenames(const char *json,size_t len,size_t *normalized_len) {
+    enum { LIMIT=32768 };
+    if(len>LIMIT)return NULL;
+    char *out=malloc(LIMIT+1);
+    if(!out)return NULL;
+    size_t used=0,start=0,filename_at=len;
+    int quoted=0,changed=0;
+    for(size_t i=0;i<len;){
+        unsigned ch=(unsigned char)json[i];
+        size_t width=1;
+        if(ch=='"'){
+            if(!quoted)start=i;
+            else if(i-start==sizeof("\"filename\"")-2&&!memcmp(json+start,"\"filename\"",i-start+1)){
+                size_t at=i+1;
+                while(at<len&&strchr(" \t\r\n",json[at])&&json[at])at++;
+                if(at<len&&json[at++]==':'){
+                    while(at<len&&strchr(" \t\r\n",json[at])&&json[at])at++;
+                    filename_at=at;
+                }
+            }
+            quoted=!quoted;
+        }else if(quoted&&ch=='\\'){
+            if(i+1==len)break;
+            width=2;
+        }else if(quoted&&start==filename_at){
+            if(ch>=128)width=utf8_width((const unsigned char *)json+i,len-i);
+            if(ch!=0&&(ch<32||!width)){
+                if(LIMIT-used<6)break;
+                snprintf(out+used,7,"\\u%04x",ch);
+                used+=6;
+                i++;
+                changed=1;
+                continue;
+            }
+        }
+        if(LIMIT-used<width)break;
+        memcpy(out+used,json+i,width);
+        used+=width;
+        i+=width;
+        if(i==len&&changed){
+            out[used]='\0';
+            *normalized_len=used;
+            return out;
+        }
+    }
+    free(out);
+    return NULL;
+}
+
+static void capture_snapshot(mqtt_client *c,const char *json,size_t len) {
+    if(len>=sizeof(c->snapshot)){
+        c->oversized_snapshots++;
+        return;
+    }
+    memcpy(c->snapshot,json,len);
+    c->snapshot[len]='\0';
+    c->snapshot_len=len;
+    c->info_responses++;
+}
+
+/* A positive result allows diagnostic Canvas capture. Motion state and
+ * general discovery are only updated here after checking the envelope. */
+static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json *doc,int envelope_method,int retained) {
+    if(doc->v[0].type!='{')return 0;
+    int result=ng_member(doc,0,"result");
+    int machine=ng_member(doc,0,"machine_status");
+    int wrapped=ng_member(doc,result,"machine_status");
+    double method=0,error;
+    int have_method=ng_member(doc,0,"method")>=0;
+    if(have_method&&!ng_number(doc,0,"method",&method))return 0;
+    int scope=0;
+    int state_frame=envelope_method>0&&(!have_method||method==envelope_method);
+    if(state_frame&&result>=0){
+        if(doc->v[result].type!='{'||!have_method||machine>=0||
+           ng_member(doc,0,"print_status")>=0||ng_member(doc,0,"extruder")>=0||
+           ng_member(doc,0,"gcode_move")>=0)return 0;
+        scope=result;
+        machine=wrapped;
+    }else if(wrapped>=0||(!state_frame&&
+             (machine>=0||ng_member(doc,0,"print_status")>=0||ng_member(doc,result,"print_status")>=0||
+              ng_member(doc,0,"extruder")>=0||ng_member(doc,result,"extruder")>=0||
+              ng_member(doc,0,"gcode_move")>=0||ng_member(doc,result,"gcode_move")>=0))){
+        return 0;
+    }
+    /* Passive Canvas readbacks still feed discovery. Foreign replies and
+     * non-status methods never supply printer state. */
+    if(!state_frame)return 1;
+    if(retained)return 0;
+    if(machine>=0&&doc->v[machine].type!='{')return 0;
+    if((ng_member(doc,0,"error_code")>=0&&
+        (!ng_number(doc,0,"error_code",&error)||error!=0))||
+       (scope&&ng_member(doc,scope,"error_code")>=0&&
+        (!ng_number(doc,scope,"error_code",&error)||error!=0)))return 0;
+    int status,sub;
+    int have_status=state_int(doc,machine,"status",&status);
+    int have_sub=state_int(doc,machine,"sub_status",&sub);
+    int snapshot=envelope_method==1002&&method==1002;
+    if(snapshot){
+        double id;
+        if(!have_status||(ng_member(doc,0,"id")>=0&&(!ng_number(doc,0,"id",&id)||id!=1002)))return 0;
+    }
+    if((ng_member(doc,machine,"status")>=0&&!have_status)||
+       (ng_member(doc,machine,"sub_status")>=0&&!have_sub))return 0;
+    int print=ng_member(doc,scope,"print_status");
+    int nozzle=ng_member(doc,scope,"extruder");
+    if((print>=0&&doc->v[print].type!='{')||(nozzle>=0&&doc->v[nozzle].type!='{'))return 0;
+    const char *state=ng_string(doc,print,"state");
+    /* Idle CC2 snapshots use an empty string when no print state is reported. */
+    if(ng_member(doc,print,"state")>=0&&
+       (!state||strlen(state)>=sizeof(c->print_state)||(!*state&&!(snapshot&&status==1))))return 0;
+    int temperature_present=ng_member(doc,nozzle,"temperature")>=0;
+    int target_present=ng_member(doc,nozzle,"target")>=0;
+    double measured=0,target=0;
+    if(temperature_present&&
+       (!ng_number(doc,nozzle,"temperature",&measured)||measured < -100||measured > 500))return 0;
+    if(target_present&&(!ng_number(doc,nozzle,"target",&target)||target<0||target>500))return 0;
+    int move=ng_member(doc,scope,"gcode_move");
+    if(move>=0&&doc->v[move].type!='{')return 0;
+    const char *axes[]={"x","y","z"};
+    double positions[3];
+    int have_position[3];
+    for(int i=0;i<3;i++){
+        have_position[i]=ng_member(doc,move,axes[i])>=0;
+        if(have_position[i]&&!ng_number(doc,move,axes[i],&positions[i]))return 0;
+    }
+    time_t now=time(NULL);
+    if(temperature_present){
+        c->extruder_temp=measured;
+        c->have_extruder_temp=1;
+        c->motion_temperature_at=now;
+    }
+    if(target_present){
+        c->extruder_target=target;
+        c->have_extruder_target=1;
+        c->motion_target_at=now;
+    }
+    double *position_fields[]={&c->x,&c->y,&c->z};
+    for(int i=0;i<3;i++){
+        if(!have_position[i])continue;
+        *position_fields[i]=positions[i];
+        c->motion_position_at[i]=now;
+        c->have_position=1;
+    }
+    if(have_status){
+        c->machine_status=status;
+        c->have_machine_status=1;
+        c->motion_status_at=now;
+        c->job_status_active=status==2;
+        c->job_status_at=now;
+    }
+    if(state&&*state){
+        snprintf(c->print_state,sizeof(c->print_state),"%s",state);
+        c->job_state_active=!strcmp(state,"printing")||!strcmp(state,"paused");
+        c->job_state_at=now;
+        c->job_state_current=1;
+    }else if(snapshot&&status==1&&!mqtt_job_session_live(c,now)&&!mqtt_recent(c->job_state_at,now)){
+        /* An idle snapshot replaces expired print-state evidence after a gap. */
+        if(state)c->print_state[0]='\0';
+        c->job_state_active=0;
+        c->job_state_current=0;
+    }
+    const char *filename=ng_string(doc,print,"filename");
+    if(filename){
+        size_t length=strnlen(filename,sizeof(c->filename)-1);
+        while(length&&((unsigned char)filename[length]&0xc0)==0x80)length--;
+        memcpy(c->filename,filename,length);
+        c->filename[length]='\0';
+    }
     size_t temperature_len=0;double temperature;
     const char *extruder=object_for(json,len,"extruder",&temperature_len);
     if(extruder){
-        update_pair(extruder,temperature_len,"temperature",&c->extruder_temp,&c->have_extruder_temp);
-        update_pair(extruder,temperature_len,"target",&c->extruder_target,&c->have_extruder_target);
         if(number_in(extruder,temperature_len,"filament_detect_enable",&temperature))c->filament_detect_enabled=(int)temperature;
         if(number_in(extruder,temperature_len,"filament_detected",&temperature))c->filament_detected=(int)temperature;
     }
@@ -650,14 +863,20 @@ static void update_state(mqtt_client *c,const char *json,size_t len) {
             strcpy(c->last_job_uuid,uuid);
         }
     }
-    o=object_for(json,len,"machine_status",&n);
-    if(o){if(number_in(o,n,"status",&v)){c->machine_status=(int)v;c->have_machine_status=1;}
-        if(number_in(o,n,"progress",&v)){c->progress=(int)v;c->have_progress=1;}
-        if(number_in(o,n,"sub_status",&v)){c->sub_status=(int)v;c->have_sub_status=1;}
-        if(number_in(o,n,"sub_status_reason_code",&v))c->sub_status_reason=(int)v;}
+    if(ng_number(doc,machine,"progress",&v)&&v>=INT_MIN&&v<=INT_MAX){
+        c->progress=(int)v;c->have_progress=1;
+    }
+    if(ng_number(doc,machine,"sub_status_reason_code",&v)&&v>=INT_MIN&&v<=INT_MAX)c->sub_status_reason=(int)v;
+    if(have_sub){
+        c->sub_status=sub;
+        c->have_sub_status=1;
+        struct timespec received;
+        clock_gettime(CLOCK_MONOTONIC,&received);
+        if(sub==CC2_STATUS_STOPPING||cc2_stop_settled(sub)||(have_status&&status==2))
+            cc2_note_stop_report(&c->stop_report,sub,received);
+    }
     o=object_for(json,len,"print_status",&n);
-    if(o){boolean_in(o,n,"enable",&c->print_enabled);string_in(o,n,"filename",c->filename,sizeof(c->filename));
-        string_in(o,n,"state",c->print_state,sizeof(c->print_state));string_in(o,n,"uuid",c->uuid,sizeof(c->uuid));
+    if(o){boolean_in(o,n,"enable",&c->print_enabled);string_in(o,n,"uuid",c->uuid,sizeof(c->uuid));
         if(number_in(o,n,"current_layer",&v))c->current_layer=(int)v;
         if(number_in(o,n,"total_layer",&v)||number_in(o,n,"total_layers",&v)||
            number_in(o,n,"total_layer_count",&v)){
@@ -667,8 +886,7 @@ static void update_state(mqtt_client *c,const char *json,size_t len) {
         if(number_in(o,n,"remaining_time_sec",&v)||number_in(o,n,"remaining_time",&v)||number_in(o,n,"time_remaining",&v))c->remaining_time=(long)v;
         if(number_in(o,n,"total_duration",&v)||number_in(o,n,"estimated_total_time",&v))c->total_duration=(long)v;}
     o=object_for(json,len,"gcode_move",&n);
-    if(o){int found=0;if(number_in(o,n,"x",&c->x))found=1;if(number_in(o,n,"y",&c->y))found=1;if(number_in(o,n,"z",&c->z))found=1;if(found)c->have_position=1;
-        if(number_in(o,n,"speed",&c->move_speed))c->have_speed=1;
+    if(o){if(number_in(o,n,"speed",&c->move_speed))c->have_speed=1;
         if(number_in(o,n,"speed_mode",&v)){c->speed_mode=(int)v;c->have_speed_mode=1;}}
     o=object_for(json,len,"tool_head",&n);if(o)string_in(o,n,"homed_axes",c->homed_axes,sizeof(c->homed_axes));
     o=object_for(json,len,"external_device",&n);if(o){boolean_in(o,n,"camera",&c->camera);boolean_in(o,n,"u_disk",&c->u_disk);}
@@ -678,7 +896,14 @@ static void update_state(mqtt_client *c,const char *json,size_t len) {
         if(number_in(o,n,"active_tray_id",&v)){c->canvas_active_tray_id=(int)v;c->have_canvas_active_tray=1;}
         int refill;if(boolean_in(o,n,"auto_refill",&refill)){c->auto_refill=refill;c->have_auto_refill=1;}
     }
-    c->last_message=time(NULL); c->messages++;
+    c->last_message=now; c->messages++;
+    if(snapshot){
+        capture_snapshot(c,json,len);
+        c->motion_snapshot_at=c->job_telemetry_at=now;
+    }else if(envelope_method==6000&&c->job_telemetry_at){
+        c->job_telemetry_at=now;
+    }
+    return 1;
 }
 
 static void serial_from_topic(mqtt_client *c,const char *topic,size_t len) {
@@ -736,9 +961,9 @@ static int own_reply_topic(const mqtt_client *c,const char *topic,size_t len) {
  * keeps the 1036 print history. Returns 1 when the reply carries no live state. */
 static int handle_own_reply(mqtt_client *c,const char *payload,size_t len) {
     double v;size_t n;int method=0,code=-1;
-    if(number_in(payload,len,"method",&v))method=(int)v;
+    if(number_in(payload,len,"method",&v)&&v>=1&&v<=INT_MAX&&v==(int)v)method=(int)v;
     const char *result=object_for(payload,len,"result",&n);
-    if(result&&number_in(result,n,"error_code",&v))code=(int)v;
+    if(result&&number_in(result,n,"error_code",&v)&&v>=0&&v<=INT_MAX&&v==(int)v)code=(int)v;
     if(!method||code<0)return 0;
     time_t now=time(NULL);
     if(code){c->reply_error_method=method;c->reply_error_code=code;c->reply_error_time=now;c->reply_errors++;}
@@ -758,13 +983,19 @@ static int handle_own_reply(mqtt_client *c,const char *payload,size_t len) {
     return 1;
 }
 
+static int reply_topic(const char *topic,size_t len) {
+    static const char suffix[]="/api_response";
+    size_t n=sizeof(suffix)-1;
+    return len>=n&&!memcmp(topic+len-n,suffix,n);
+}
+
 static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned char *body,size_t remain) {
-    if(remain<2)return;
+    if(remain<2){invalidate_motion(c);return;}
     size_t topic_len=((size_t)body[0]<<8)|body[1],pos=2+topic_len;
     int qos=(flags>>1)&3; if(qos&&pos+2<=remain)pos+=2;
     const char *topic=(const char*)body+2;
     if(2+topic_len<=remain)serial_from_topic(c,topic,topic_len);
-    if(pos>remain)return;
+    if(pos>remain){invalidate_motion(c);return;}
     const char *payload=(const char*)body+pos;size_t payload_len=remain-pos;
     c->received_publishes++;
     /* Wildcard subscriptions echo our requests and other clients'
@@ -774,29 +1005,48 @@ static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned cha
         c->skipped_request_bytes+=(unsigned long)payload_len;
         return;
     }
-    char type[16];
-    if(string_in(payload,payload_len,"type",type,sizeof(type))&&!strcmp(type,"PONG")) {
-        if(!own_reply_topic(c,topic,topic_len))return;
-        c->app_ping_pending_since=0;
-        /* The dashboard uses last_message for three missed 10 s
-         * heartbeats. Preserve the pre-watchdog freshness update;
-         * a PONG contains no state fields to overwrite telemetry. */
-        capture_diagnostic(c,payload,payload_len);
-        update_state(c,payload,payload_len);
+    int own_reply=own_reply_topic(c,topic,topic_len);
+    char status_topic[256];
+    int status_len=snprintf(status_topic,sizeof(status_topic),"elegoo/%s/api_status",c->serial);
+    int api_status=status_len>0&&(size_t)status_len<sizeof(status_topic)&&
+        topic_len==(size_t)status_len&&!memcmp(topic,status_topic,topic_len);
+    int reply=reply_topic(topic,topic_len);
+    const char *raw_payload=payload;
+    size_t raw_length=payload_len;
+    ng_json doc;
+    int parsed=ng_json_parse(&doc,payload,payload_len);
+    char *normalized=NULL;
+    if(!parsed&&(own_reply||api_status)){
+        size_t normalized_len;
+        normalized=normalize_legacy_filenames(payload,payload_len,&normalized_len);
+        if(normalized&&ng_json_parse(&doc,normalized,normalized_len)){
+            payload=normalized;
+            payload_len=normalized_len;
+            parsed=1;
+        }
+    }
+    int state_valid=parsed&&update_state(c,payload,payload_len,&doc,own_reply?1002:api_status?6000:0,flags&1);
+    if(!state_valid&&(own_reply||api_status))invalidate_motion(c);
+    if(own_reply&&handle_own_reply(c,payload,payload_len)){
+        free(normalized);
         return;
     }
-    if(own_reply_topic(c,topic,topic_len)&&handle_own_reply(c,payload,payload_len))return;
-    capture_diagnostic(c,payload,payload_len);
+    capture_diagnostic(c,raw_payload,raw_length);
+    if(own_reply&&state_valid){
+        char type[16];
+        if(string_in(payload,payload_len,"type",type,sizeof(type))&&!strcmp(type,"PONG"))
+            c->app_ping_pending_since=0;
+    }
     if(contains_text(payload,payload_len,"\"canvas_info\"")&&
        contains_text(payload,payload_len,"\"canvas_list\"")) {
-        if(payload_len<sizeof(c->canvas_snapshot)){
+        if(payload_len>=sizeof(c->canvas_snapshot))c->oversized_snapshots++;
+        else if(state_valid){
             memcpy(c->canvas_snapshot,payload,payload_len);
             c->canvas_snapshot[payload_len]='\0';c->canvas_snapshot_len=payload_len;
             c->canvas_discovery_complete=1;c->canvas_revision++;
-        }else c->oversized_snapshots++;
+        }
     }
-    update_state(c,payload,payload_len);
-    if(contains_text(topic,topic_len,"/register_response")) {
+    if(!(flags&1)&&contains_text(topic,topic_len,"/register_response")) {
         char expected[256],client[64];
         int n=snprintf(expected,sizeof(expected),"elegoo/%s/%s/register_response",c->serial,c->client_id);
         if(n>0&&(size_t)n<sizeof(expected)&&topic_len==(size_t)n&&
@@ -806,12 +1056,8 @@ static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned cha
            (contains_text(payload,payload_len,"\"error\":\"ok\"")||
             contains_text(payload,payload_len,"already registered")))c->registered=1;
     }
-    if(contains_text(topic,topic_len,"/api_response")&&
-       contains_text(payload,payload_len,"\"method\":1002")) {
-        if(payload_len<sizeof(c->snapshot)){
-            memcpy(c->snapshot,payload,payload_len);c->snapshot[payload_len]='\0';c->snapshot_len=payload_len;c->info_responses++;
-        }else c->oversized_snapshots++;
-    }
+    if(reply&&(!own_reply||!state_valid)&&payload_len>=sizeof(c->snapshot))c->oversized_snapshots++;
+    free(normalized);
 }
 
 static void consume_packets(mqtt_client *c) {
@@ -819,14 +1065,14 @@ static void consume_packets(mqtt_client *c) {
     while(c->input_len-offset>=2) {
         size_t remain,rn; if(!remaining_length(c->input+offset+1,c->input_len-offset-1,&remain,&rn))break;
         size_t header=1+rn,total=header+remain;
-        if(total>sizeof(c->input)){
+        if(total>MQTT_INPUT_MAX){
             /* Our subscription requests QoS 0. Drain large publishes in-place
              * without retaining their payload or reconnecting. */
             if((c->input[offset]&0xf6)!=0x30){mqtt_close(c);return;}
             /* Except a reply to our own request (the print history), kept up to MQTT_REPLY_MAX. */
             const unsigned char *body=c->input+offset+header;
             size_t have=c->input_len-offset-header,topic_len=have>=2?((size_t)body[0]<<8)|body[1]:0;
-            if(have<2+topic_len&&header+2+topic_len<=sizeof(c->input))break; /* topic still arriving */
+            if(have<2+topic_len&&header+2+topic_len<=MQTT_INPUT_MAX)break; /* topic still arriving */
             if(have>=2+topic_len&&own_reply_topic(c,(const char*)body+2,topic_len)){
                 if(remain<=MQTT_REPLY_MAX&&(c->large=malloc(remain+1))){
                     memcpy(c->large,body,have);c->large_len=have;c->large_need=remain;c->large_flags=c->input[offset];
@@ -835,6 +1081,9 @@ static void consume_packets(mqtt_client *c) {
                 c->oversized_replies++;
                 if(c->history_requested){c->history_requested=0;c->history_error=-2;c->history_received=time(NULL);}
             }
+            if(have<2+topic_len||!reply_topic((const char*)body+2,topic_len)||
+               own_reply_topic(c,(const char*)body+2,topic_len))
+                invalidate_motion(c);
             c->discard_remaining=total-(c->input_len-offset);
             c->oversized_packets++;offset=c->input_len;break;
         }
@@ -860,17 +1109,20 @@ int mqtt_process(mqtt_client *c) {
         return 0;
     }
     if(c->discard_remaining){
-        size_t want=c->discard_remaining<sizeof(c->input)?c->discard_remaining:sizeof(c->input);
+        size_t want=c->discard_remaining<MQTT_INPUT_MAX?c->discard_remaining:MQTT_INPUT_MAX;
         ssize_t n=recv(c->fd,c->input,want,0);
         if(n>0){c->discard_remaining-=(size_t)n;return 0;}
         if(n<0&&(errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR))return 0;
         mqtt_close(c);return -1;
     }
-    if(c->input_len==sizeof(c->input)){mqtt_close(c);return -1;}
-    ssize_t n=recv(c->fd,c->input+c->input_len,sizeof(c->input)-c->input_len,0);
+    if(c->input_len==MQTT_INPUT_MAX){mqtt_close(c);return -1;}
+    ssize_t n=recv(c->fd,c->input+c->input_len,MQTT_INPUT_MAX-c->input_len,0);
     if(n==0){mqtt_close(c);return -1;}
     if(n<0){if(errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR)return 0;mqtt_close(c);return -1;}
-    c->input_len+=(size_t)n; consume_packets(c); return 0;
+    c->input_len+=(size_t)n;
+    c->input[c->input_len]=0;
+    consume_packets(c);
+    return 0;
 }
 
 void mqtt_tick(mqtt_client *c) {

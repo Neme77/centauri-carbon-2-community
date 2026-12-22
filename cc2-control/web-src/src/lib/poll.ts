@@ -61,8 +61,8 @@ export function poll(fn: () => unknown, every: number, opts: { hidden?: boolean 
 }
 
 // Component helper: poll while the component is mounted.
-export const usePoll = (fn: () => unknown, every: number) => {
-  useEffect(() => poll(fn, every), [every])
+export const usePoll = (fn: () => unknown, every: number, { hidden = false } = {}) => {
+  useEffect(() => poll(fn, every, { hidden }), [every, hidden])
 }
 
 // Coming back to a hidden tab refreshes everything straight away.

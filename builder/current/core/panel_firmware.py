@@ -91,7 +91,7 @@ def compose(read, profile):
                           else (stat.S_IFREG | files[n][1])) + ' ' + n + '\n' for n in names))
     put(source + 'refs.sh', (RUNTIME / 'software-refs.sh').read_bytes())
     put(source + 'rfid-base-admission', read(config['admission']), 0o700)
-    template = (RUNTIME / 'bootstrap.sh.in').read_bytes()
+    template = (RUNTIME / ('bootstrap-cc2l.sh.in' if profile.get('variant') == 'cc2l' else 'bootstrap.sh.in')).read_bytes()
     put(source + 'template.sha256', sha(template) + '\n')
     put(source + 'refresh-panel.sh', (RUNTIME / 'refresh-panel.sh').read_bytes(), 0o700)
     put(source + 'slot-admission', read(config['slot_admission']), 0o700)

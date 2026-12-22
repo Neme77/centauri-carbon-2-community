@@ -14,7 +14,7 @@ cc2_apply(){
     local manager
     manager=/opt/usr/cc2-network-manager/control
     [ -f "$manager" ] && [ ! -L "$manager" ] &&
-      printf '%s  %s\n' bc40e062d768d9b77fe9e0b32ea83a8e4771c3b25dac183bc70159cc3e38cce9 "$manager" |
+      printf '%s  %s\n' 58d8b2aa16bc31175bd0e86d5bed70a29ecbb705800b37c00e7351f4975742b2 "$manager" |
         /bin/busybox sha256sum -c - >/dev/null || return 125
     "$manager" --ensure
 }

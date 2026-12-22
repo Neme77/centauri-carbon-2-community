@@ -5,6 +5,11 @@
 #include "test_nui.c"
 #undef main
 
+/* The combined payload also links the Settings view in the host fixture. */
+void ui_view_set_set_show(void *a,void *b,void *c,void *d) {
+    (void)a; (void)b; (void)c; (void)d;
+}
+
 static const char *data45 =
     "{\"available\":true,\"nozzle\":\"1111111111111111\","
     "\"nozzles\":[{\"id\":\"1111111111111111\",\"name\":\"Brass\"},{\"id\":\"2222222222222222\",\"name\":\"Hardened\"}],"

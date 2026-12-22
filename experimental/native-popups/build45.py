@@ -44,14 +44,18 @@ def qualify(gui, lib, style):
     need(image['e_machine'] == 'EM_ARM' and image['e_type'] == 'ET_EXEC', 'expected ARM executable')
     syms = image.get_section_by_name('.symtab')
     for name, addr, size in (('ui_view_home_home_show', SHOW, 36), ('home_menu', HOME, 4),
-                             ('btn', BTNS, 32), ('font_info', 0x1331444, 132)):
+                             ('btn', BTNS, 32), ('setting_set_menu', 0x25faa8, 4),
+                             ('tileview_set_tile', 0x25fb34, 4), ('ui_view_set_set_show', 0x739f4, 44),
+                             ('font_info', 0x1331444, 132)):
         need(sum(s['st_value'] == addr and s['st_size'] == size for s in syms.get_symbol_by_name(name)) == 1, name)
     def unpack(fmt, va):
         return struct.unpack_from(fmt, gui, patch.file_offset(gui, va))
     need(unpack('<5I', VIEW - 12) == (0x5deec, 0x5e3dc, 0x5c8d4, SHOW, 0x5c178), 'wrong Home row')
     need(unpack('<I', SHOW)[0] == insn, 'original Home entry changed')
+    need(unpack('<5I', 0x197ed8) == (0x74d30, 0x74ef0, 0x73a20, 0x739f4, 0x74f2c), 'Settings view')
     need(unpack('<II', 0x5decc) == (BTNS-4, 0x255fd4), 'button table mismatch')
     need([unpack('<hh', 0x255e98 + i*40) for i in (3, 4)] == pos, 'unexpected card layout')
+    need(unpack('<hh', 0x255e98 + 7*40) == ((332,199) if style=='community' else (273,220)), 'chamber card')
     return {'input_sha256': g, 'home_show': SHOW, 'view_entry': VIEW}
 
 def symbols(gui, needed):
@@ -113,15 +117,29 @@ def build(gui, lib, style, out, zig, reuse=None):
         need(names == symbols(gui, set(names)), 'symbol drift')
         (out/'nui.elf').write_bytes(payload)
     screen = patch.apply(gui, payload, profile)
+    # Redirect only the verified Settings show pointer, preserving its original code.
+    point = patch.file_offset(gui, 0x197ee4)
+    hook, = ELFFile(io.BytesIO(payload)).get_section_by_name('.symtab').get_symbol_by_name('nui_settings_show')
+    address = hook['st_value']
+    start, body, *_ = patch.payload_segments(payload)
+    need(start <= address < start + len(body) and not address % 4, 'invalid Settings entry')
+    need(screen[point:point+4] == struct.pack('<I',0x739f4), 'Settings changed')
+    screen = screen[:point] + struct.pack('<I', address) + screen[point+4:]
     language = lib.replace(digest(gui).encode(), digest(screen).encode())
     need(language.replace(digest(screen).encode(), digest(gui).encode()) == lib, 'language binding')
     need(screen[SHOW-65536:SHOW-65536+36] == gui[SHOW-65536:SHOW-65536+36], 'Home show changed')
+    if style == 'community':
+        from completion import combine
+        screen, language, _ = combine(screen, language, zig)
+        need(digest(screen) == 'b1358357b9a6a5f4a076145ee660fb20bf5d63f8fbfdd9ec6cc12ed4e07e3afc'
+             and digest(language) == 'e0ca5e08a19a111045cb4c190ac86c03e0d75658945411c9df07b2f8293a2223',
+             'unqualified completion build')
     (out/'ec-eeb001-gui').write_bytes(screen)
     (out/'libcc2-native-display.so').write_bytes(language)
     t,code,b,sz,entry = patch.payload_segments(payload)
     report = dict(style=style, original_gui=digest(gui), original_language=digest(lib),
                   gui=digest(screen), library=digest(language), code_bytes=len(code), bss_bytes=sz,
-                  entry=entry, symbols=names, view=VIEW, show=SHOW, payload=digest(payload),
+                  entry=entry, settings_entry=address, symbols=names, view=VIEW, show=SHOW, payload=digest(payload),
                   text=t, bss=b, default_enabled=False, physical_trial_pending=True)
     (out/'pair.json').write_bytes((json.dumps(report,indent=2,sort_keys=True)+'\n').encode())
     return payload, names

@@ -48,7 +48,7 @@
 #define CARD_X 332
 static const lv_coord_t card_y[] = {79, 139}; /* Nozzle, Build plate */
 #endif
-enum { NOZZLE, PLATE };
+enum { NOZZLE, PLATE, RESTART, CHAMBER };
 
 void ui_view_home_home_show(void *a, void *b, void *c, void *d);
 
@@ -263,10 +263,26 @@ static struct {
     lv_obj_t *backdrop, *panel, *status, *list;
     lv_timer_t *close_timer;
     int kind, confirm;
+#ifdef NUI_45
+    lv_obj_t *action;
+    char restart_request[45];
+    struct {
+        char ticket[17];
+        int type, polls, target, max, request;
+        lv_obj_t *number;
+        lv_timer_t *poll;
+    } chamber;
+#endif
     row rows[MAX_ROWS]; int nrows;
 } pop;
 
 static void pop_close(void) {
+#ifdef NUI_45
+    memset(pop.restart_request, 0, sizeof(pop.restart_request));
+    pop.action = NULL;
+    if(pop.chamber.poll)lv_timer_del(pop.chamber.poll);
+    memset(&pop.chamber,0,sizeof(pop.chamber));
+#endif
     if (pop.close_timer) { lv_timer_del(pop.close_timer); pop.close_timer = NULL; }
     if (pop.backdrop) lv_obj_del_async(pop.backdrop);
     pop.backdrop = pop.panel = pop.status = pop.list = NULL;
@@ -479,7 +495,7 @@ static void confirm_cb(lv_event_t *e) {
     render();
 }
 
-static void pop_open(int kind) {
+static void pop_shell(int kind, const char *heading, const char *hint) {
     if (pop.backdrop) return;
     pop.kind = kind; pop.confirm = -1;
     lv_obj_t *top = lv_disp_get_layer_top(lv_disp_get_default());
@@ -496,9 +512,9 @@ static void pop_open(int kind) {
     lv_obj_set_pos(panel, 24, 12);
     lv_obj_set_size(panel, 484, 276);
 
-    lv_obj_t *title = label(panel, kind == NOZZLE ? "Nozzle" : "Build plate", 22, ACCENT);
+    lv_obj_t *title = label(panel, heading, 22, ACCENT);
     lv_obj_set_pos(title, 22, 14);
-    pop.status = label(panel, kind == NOZZLE ? "Choose the installed nozzle" : "Choose the plate and bed mesh", 15, DIM);
+    pop.status = label(panel, hint, 15, DIM);
     lv_label_set_long_mode(pop.status, LV_LABEL_LONG_DOT);
     lv_obj_set_width(pop.status, 360);
     lv_obj_set_pos(pop.status, 22, 44);
@@ -507,6 +523,12 @@ static void pop_open(int kind) {
     lv_obj_set_pos(close, 392, 12);
     lv_obj_add_event_cb(close, close_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_align(label(close, "Close", 16, TEXT), LV_ALIGN_CENTER, 0, 0);
+}
+
+static void pop_open(int kind) {
+    if (pop.backdrop) return;
+    pop_shell(kind, kind == NOZZLE ? "Nozzle" : "Build plate",
+              kind == NOZZLE ? "Choose the installed nozzle" : "Choose the plate and bed mesh");
 
     const char *err = load_rows();
     if (err) status(err, WARN);

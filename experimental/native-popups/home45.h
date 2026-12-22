@@ -21,6 +21,8 @@ static lv_obj_t *live_home(lv_obj_t *o, lv_obj_t *wanted, int depth) {
     }
     return NULL;
 }
+#include "restart45.h"
+#include "chamber45.h"
 static int attach(void) {
     lv_disp_t *disp = lv_disp_get_default();
     if (!disp) return 0;
@@ -34,6 +36,12 @@ static int attach(void) {
         for (int k=0;k<2;k++) if (child == cards[k]) found |= 1U << k;
     }
     if (found != 3) return 0;
+    lv_obj_t *chamber = live_home(home,CHAMBER_WIDGET,1);
+    if (chamber && chamber!=home && chamber!=cards[0] && chamber!=cards[1] &&
+        !lv_obj_has_flag(chamber,LV_OBJ_FLAG_USER_4)) {
+        lv_obj_add_flag(chamber,LV_OBJ_FLAG_USER_4);
+        lv_obj_add_event_cb(chamber,chamber_hold,LV_EVENT_LONG_PRESSED,NULL);
+    }
     for (int k=0;k<2;k++) {
         lv_obj_t *o = cards[k];
         if (!lv_obj_has_flag(o, LV_OBJ_FLAG_USER_4)) {

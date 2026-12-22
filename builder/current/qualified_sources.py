@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # SHA-256 of the LF copies used in the qualified component build.
 SHA256 = {
     "cc2-control/src/connections/cli.h": "e1d47aaac5da5d6225d1ab567990034ead30238fa49cdb6e4af1804efebeea2c",
-    "cc2-control/src/connections/pin.h": "2eac165c02885e9aa669f17d0b7424eedffed8697cb828a5b9775d65699feb42",
+    "cc2-control/src/connections/pin.h": "e47985665aff4f48e1c2ca74a375115439dd8ee21c4764f83e358eb2afeb2149",
     "cc2-control/src/connections_http.h": "7e84619bf5c96b5749b145172aa64fb743bda18ecca3f05e19a286a33096db6f",
     "cc2-control/src/experiments.h": "402a9d35c9a725afbcc5fe0e8de25338a228acbde00a18460f87d5b979d057ef",
     "experimental/canvas-rfid/lifecycle/app_binding_tx.h": "7daeab7dcb80366b855a53eb4ae41df8f0bbfb46e43f83ab02c2f1cbddf2cc6b",
@@ -15,10 +15,10 @@ SHA256 = {
     "experimental/canvas-rfid/lifecycle/coordinator.c": "758325719266a9c91d201cf187dd69840c40121890e15e227f9057bac3d07f21",
     "experimental/canvas-rfid/lifecycle/normal_flow.h": "6696f5cfc6caa53a3088fab1b5c781b2dffb18bec4152e66e035d569a8072677",
     "experimental/canvas-rfid/lifecycle/stage_worker.c": "3bae4775ad24aecb39347b0dc468d79e729d98917a07716c2cf4ada1714dd3f5",
-    "experimental/network-connections/boot.h": "2162ec3b9bdcb9ed7e76cb6c4f1abb24955d74615ed60b94b3738e5cdb4d3c7a",
-    "experimental/network-connections/bootstrap.h": "f6d32c91006bc398c7645c9de612d01c7e4b4667bd50ba23744509de87e7c9dc",
+    "experimental/network-connections/boot.h": "15265cc58b3ffdd158e94e8bcf1700aa03237fa5b8c9d996508081bad0fe4a9b",
+    "experimental/network-connections/bootstrap.h": "e878c8967fc0a89bf8ef4085114e4b7859492b0718bcad19277855a916fd15d8",
     "experimental/network-connections/cli.h": "83280cb8cd045bde956ca9b316cb440d7cdf832993a48791c7c59e46401ff874",
-    "experimental/network-connections/manager.c": "a645ff21c36735b66549949a9a3fd853ee3bf059fed6b26b068bdae0916c0f9e"
+    "experimental/network-connections/manager.c": "a26e08e23df569232bed80cabfa99097b6eded48708a93456008d65ed33e7d83"
 }
 
 

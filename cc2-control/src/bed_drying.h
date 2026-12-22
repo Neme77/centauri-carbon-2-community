@@ -120,7 +120,7 @@ static int drying_sample(const mqtt_client *mqtt, double *bed, double *target) {
     double nozzle,velocity;
     const char *state=uds_print_state(&telemetry);
     time_t age=time(NULL)-mqtt->last_message;
-    return mqtt->connected&&mqtt->registered&&mqtt->have_machine_status&&mqtt->machine_status==1&&
+    return mqtt->connected&&mqtt->registered&&mqtt->have_machine_status&&mqtt_effective_status(mqtt)==1&&
         age>=0&&age<=15&&state&&
         (!strcmp(state,"standby")||!strcmp(state,"complete")||!strcmp(state,"cancelled"))&&
         uds_value(&telemetry,U_BT,bed)&&uds_value(&telemetry,U_BG,target)&&
@@ -201,7 +201,7 @@ static void drying_tick(const mqtt_client *mqtt) {
     if(drying.stage==DRY_STOPPING||drying.stage==DRY_RESTORE) {
         const char *print=uds_print_state(&telemetry);
         time_t age=time(NULL)-mqtt->last_message;
-        int foreign=(mqtt->connected&&mqtt->have_machine_status&&mqtt->machine_status!=1&&age>=0&&age<=15)||
+        int foreign=(mqtt->connected&&mqtt->have_machine_status&&mqtt_effective_status(mqtt)!=1&&age>=0&&age<=15)||
             (print&&(!strcmp(print,"printing")||!strcmp(print,"paused")));
         if(foreign) {
             drying.restore_only=1;
@@ -222,14 +222,14 @@ static void drying_tick(const mqtt_client *mqtt) {
         return;
     }
     if(drying.stage<DRY_STOPPING&&(!fresh||telemetry.connections!=drying.connection)) {
-        int foreign=mqtt->have_machine_status&&mqtt->machine_status!=1;
+        int foreign=mqtt->have_machine_status&&mqtt_effective_status(mqtt)!=1;
         /* For preheat a print starting is the hand-off it waits for; its heating is left alone. */
         drying_stop(foreign?(drying.preheat&&drying.stage>=DRY_HEATING?"print":"busy"):"telemetry",foreign);
     }
     if(drying.stage>=DRY_CHECK&&drying.stage<=DRY_HEAT&&fresh&&target!=0&&
        !(drying.stage==DRY_HEAT&&drying.exchange.sent>0&&fabs(target-drying.temp)<=0.5))
         drying_stop("changed",1);
-    if(drying.stage==DRY_STOPPING&&mqtt->have_machine_status&&mqtt->machine_status!=1)
+    if(drying.stage==DRY_STOPPING&&mqtt->have_machine_status&&mqtt_effective_status(mqtt)!=1)
         drying.restore_only=1;
     if(drying.stage==DRY_HEATING||drying.stage==DRY_HOLDING) {
         if(!drying.target_seen&&fabs(target-drying.temp)<=0.5)drying.target_seen=1;

@@ -5,6 +5,35 @@ import preact from '@preact/preset-vite'
 import tailwindcss from '@tailwindcss/vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
+// Keep the entire English fallback in the offline page. Store repeated key prefixes
+// once in the production bundle, then restore the flat dictionary in the browser.
+const bundledEnglish = (): Plugin => ({
+  name: 'cc2-bundled-english',
+  apply: 'build',
+  enforce: 'pre',
+  resolveId(id) {
+    if (id === '../../public/locales/en.json') return '\0cc2-english'
+  },
+  load(id) {
+    if (id !== '\0cc2-english') return
+    const file = fileURLToPath(new URL('./public/locales/en.json', import.meta.url))
+    this.addWatchFile(file)
+    const source: Record<string, string> = JSON.parse(readFileSync(file, 'utf8'))
+    const groups: Record<string, Record<string, string>> = Object.create(null)
+    for (const [key, value] of Object.entries(source)) {
+      const split = key.indexOf('.') + 1
+      const prefix = key.slice(0, split)
+      groups[prefix] ??= Object.create(null)
+      groups[prefix][key.slice(split)] = value
+    }
+    return `const en = Object.create(null)
+      for (const [prefix, group] of Object.entries(${JSON.stringify(groups)})) {
+        for (const [suffix, text] of Object.entries(group)) en[prefix + suffix] = text
+      }
+      export default en`
+  },
+})
+
 /* The localisation files are served whole to a memory-constrained device, so
  * the shipped copy is compact JSON. The source files stay readable and remain
  * the single source of truth; test_web_sync_static.py compares the parsed
@@ -31,7 +60,14 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
   const demo = mode === 'demo'
   const preview = demo ? (await import('./preview/plugin.ts')).previewPlugin() : null
   return {
-    plugins: [...(preview ? [preview] : []), preact(), tailwindcss(), viteSingleFile(), compactLocales()],
+    plugins: [
+      ...(preview ? [preview] : []),
+      bundledEnglish(),
+      preact(),
+      tailwindcss(),
+      viteSingleFile(),
+      compactLocales(),
+    ],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     server: demo ? { host: '127.0.0.1' } : { proxy: { '/api': backend, '/i18n': backend } },
     build: { outDir: '../web', emptyOutDir: false, target: 'esnext', modulePreload: false, cssMinify: 'lightningcss' },

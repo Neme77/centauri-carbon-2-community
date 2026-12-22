@@ -2,6 +2,9 @@
 
 ## Community 4.5
 
+See [Restart in Settings](SETTINGS.md) for the private classic display revision.
+The [chamber control](CHAMBER.md) also requires an explicit accessory binding.
+
 The 4.5 port of #465 requires a matching display executable, language library
 and CC2 Control backend. **Leave the 4.4.4 installer below on 4.4.4.**
 The 4.5 firmware carries the Community pair. A semi-original pair must be
@@ -35,7 +38,7 @@ For the semi-original pair use the semi style and its own matched inputs.
 The tool checks both input hashes and the Home binding, chains the original
 Home callback and changes the paired GUI digest in the display library.
 Keep the pair together and confirm the two resulting digests in
-cc2-control/src/native_popups.h. The builder does not install anything.
+cc2-control/src/native_popups.h and its popup_candidates.h include. The builder does not install anything.
 
 Run the touchscreen simulation in this directory with a host C compiler.
 

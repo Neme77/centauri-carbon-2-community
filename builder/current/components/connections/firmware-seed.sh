@@ -69,7 +69,7 @@ fi
 regular "$DHCP" || fail persistent_dhcp_type
 actual=$(sha "$DHCP")
 case "$actual" in
-    b76f68e345f1221d835d1a0d6279827c5df4823c2e7fadfe0298cd49ec7bb7df|18d530dca2e9139434a9e9ff614353b7ffed5137f59271b9712da5f91c1a1608) ;;
+    b76f68e345f1221d835d1a0d6279827c5df4823c2e7fadfe0298cd49ec7bb7df|18d530dca2e9139434a9e9ff614353b7ffed5137f59271b9712da5f91c1a1608|8061ab23e446c3cee49b6148b01eee098e04cfb4e70c271306f16832dd4cb56f) ;;
     *) [ "$actual" = "$(sha "$SOURCE/wifi-client.sh")" ] || fail foreign_persistent_dhcp;;
 esac
 if [ -e "$ROOT" ] || [ -L "$ROOT" ];then

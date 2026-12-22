@@ -6,7 +6,171 @@
 #include <sys/socket.h>
 #include <unistd.h>
 static void message(uds_client *c,const char *s){assert(uds_message(c,s,strlen(s)));}
-int main(void){
+static void stop_frame_eof(void){
+ uds_client c;uds_init(&c);
+ mqtt_client view={.machine_status=1};
+ int pair[2];assert(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));c.fd=pair[0];
+ assert(!fcntl(c.fd,F_SETFL,O_NONBLOCK));
+ const char *frame="{\"id\":11,\"result\":{\"eventtime\":1,\"status\":{\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2503}}}}\003";
+ assert(write(pair[1],frame,strlen(frame))==(ssize_t)strlen(frame));
+ close(pair[1]);
+ uds_process(&c);
+ assert(c.messages==1&&c.fd==-1&&!strcmp(c.last_disconnect,"peer_closed"));
+ uds_motion_light(&c,&view);
+ assert(mqtt_effective_status(&view)==2503);
+}
+static void mqtt_report(mqtt_client *view,int peer,const char *json){
+ const char topic[]="elegoo/test/api_status";
+ const size_t size=2+sizeof(topic)-1+strlen(json);
+ assert(size<128);
+ unsigned char header[]={0x30,(unsigned char)size,0,sizeof(topic)-1};
+ assert(write(peer,header,sizeof(header))==(ssize_t)sizeof(header));
+ assert(write(peer,topic,sizeof(topic)-1)==(ssize_t)sizeof(topic)-1);
+ assert(write(peer,json,strlen(json))==(ssize_t)strlen(json));
+ assert(!mqtt_process(view));
+}
+
+static void stop_report_order(void){
+ uds_client c;uds_init(&c);
+ mqtt_client view; mqtt_init(&view);
+ int native[2], mqtt[2];
+ assert(!socketpair(AF_UNIX,SOCK_STREAM,0,native));
+ assert(!socketpair(AF_UNIX,SOCK_STREAM,0,mqtt));
+ c.fd=native[0];view.fd=mqtt[0];
+ strcpy(view.serial,"test");
+ assert(!fcntl(c.fd,F_SETFL,O_NONBLOCK));
+ assert(!fcntl(view.fd,F_SETFL,O_NONBLOCK));
+ const char *idle="{\"id\":11,\"result\":{\"eventtime\":1,\"status\":{\"print_stats\":{\"state\":\"standby\",\"machine_sub_status\":0}}}}\003";
+ const char *complete="{\"method\":\"cc2_status\",\"params\":{\"eventtime\":2,\"status\":{\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2504}}}}\003";
+ assert(write(native[1],idle,strlen(idle))==(ssize_t)strlen(idle));uds_process(&c);
+ mqtt_report(&view,mqtt[1],"{\"machine_status\":{\"status\":1,\"sub_status\":2503}}");
+ uds_motion_light(&c,&view);
+ assert(mqtt_effective_status(&view)==2503);
+ mqtt_report(&view,mqtt[1],"{\"machine_status\":{\"status\":1}}");
+ uds_motion_light(&c,&view);
+ assert(mqtt_effective_status(&view)==2503);
+ assert(write(native[1],complete,strlen(complete))==(ssize_t)strlen(complete));uds_process(&c);
+ uds_motion_light(&c,&view);
+ assert(mqtt_effective_status(&view)==1);
+ mqtt_report(&view,mqtt[1],"{\"machine_status\":{\"status\":1,\"sub_status\":2503}}");
+ uds_motion_light(&c,&view);
+ assert(mqtt_effective_status(&view)==2503);
+ close(native[1]);uds_process(&c);close(mqtt[1]);mqtt_close(&view);
+}
+
+
+static void native_report(uds_client *native,int peer,const char *frame){
+ assert(write(peer,frame,strlen(frame))==(ssize_t)strlen(frame));
+ uds_process(native);
+}
+
+static void initial_stop_snapshot(void){
+ const char *temperature="{\"method\":\"cc2_status\",\"params\":{\"eventtime\":2,\"status\":{\"extruder\":{\"temperature\":190}}}}\003";
+ const char *initial="{\"id\":11,\"result\":{\"eventtime\":1,\"status\":{\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2503},\"toolhead\":{\"homed_axes\":\"xyz\"}}}}\003";
+ const char *new_stop="{\"method\":\"cc2_status\",\"params\":{\"eventtime\":2,\"status\":{\"print_stats\":{\"machine_sub_status\":2503}}}}\003";
+ const char *old_idle="{\"id\":11,\"result\":{\"eventtime\":1,\"status\":{\"print_stats\":{\"machine_sub_status\":0}}}}\003";
+ for(int order=0;order<4;order++){
+  uds_client c;uds_init(&c);
+  mqtt_client view={.machine_status=1};
+  int pair[2];assert(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));c.fd=pair[0];
+  if(order==0){
+   native_report(&c,pair[1],temperature);
+   native_report(&c,pair[1],initial);
+  }else if(order==1){
+   native_report(&c,pair[1],initial);
+   native_report(&c,pair[1],temperature);
+  }else if(order==2){
+   native_report(&c,pair[1],new_stop);
+   native_report(&c,pair[1],old_idle);
+  }else{
+   native_report(&c,pair[1],temperature);
+   view.stop_report.status=2503;
+   clock_gettime(CLOCK_MONOTONIC,&view.stop_report.received);
+   native_report(&c,pair[1],old_idle);
+  }
+  double sub_status;
+  assert(uds_value(&c,U_MACHINE_SUB_STATUS,&sub_status)&&sub_status==(order==3?0:2503));
+  uds_motion_light(&c,&view);
+  assert(mqtt_effective_status(&view)==2503);
+  close(pair[1]);uds_close(&c);
+ }
+}
+
+static void strict_mqtt_stop_report(void){
+ uds_client c;uds_init(&c);
+ mqtt_client view;mqtt_init(&view);
+ int pair[2],mqtt[2];
+ assert(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));c.fd=pair[0];
+ assert(!socketpair(AF_UNIX,SOCK_STREAM|SOCK_NONBLOCK,0,mqtt));view.fd=mqtt[0];
+ strcpy(view.serial,"test");
+ native_report(&c,pair[1],"{\"id\":11,\"result\":{\"eventtime\":1,\"status\":{\"print_stats\":{\"machine_sub_status\":2503}}}}\003");
+ uds_motion_light(&c,&view);
+ const char *bad[]={
+  "{\"machine_status\":{\"status\":1,\"extra\":{\"sub_status\":%s}}}",
+  "{\"extra\":{\"machine_status\":{\"status\":1,\"sub_status\":%s}}}",
+  "{\"machine_status\":{\"status\":1,\"sub_status\":%soops}}",
+  "{\"machine_status\":{\"status\":1,\"sub_status\":%s.5}}",
+  "{\"machine_status\":{\"status\":1,\"sub_status\":\"%s\"}}",
+  "{\"machine_status\":{\"status\":1,\"sub_status\":%s}}junk",
+ };
+ for(int stopping=1;stopping>=0;stopping--){
+  for(size_t i=0;i<sizeof(bad)/sizeof(bad[0]);i++){
+   char json[100];snprintf(json,sizeof(json),bad[i],stopping?"0":"2503");
+   mqtt_report(&view,mqtt[1],json);
+   assert(mqtt_effective_status(&view)==(stopping?2503:1));
+  }
+  mqtt_report(&view,mqtt[1],stopping?"{\"machine_status\":{\"status\":1,\"sub_status\":0}}":
+                                    "{\"machine_status\":{\"status\":1,\"sub_status\":2503}}");
+  assert(mqtt_effective_status(&view)==(stopping?1:2503));
+ }
+ close(pair[1]);uds_close(&c);close(mqtt[1]);mqtt_close(&view);
+}
+
+static void reconnect_terminal_snapshot(void) {
+ const char *stop="{\"id\":11,\"result\":{\"eventtime\":1,\"status\":{\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2503}}}}\003";
+ const char *temperature="{\"method\":\"cc2_status\",\"params\":{\"eventtime\":2,\"status\":{\"extruder\":{\"temperature\":190}}}}\003";
+ const char *idle="{\"id\":11,\"result\":{\"eventtime\":1,\"status\":{\"print_stats\":{\"state\":\"standby\",\"machine_sub_status\":0}}}}\003";
+ for(int competing=0;competing<2;competing++){
+  uds_client c;uds_init(&c);
+  mqtt_client view;mqtt_init(&view);view.machine_status=1;
+  strcpy(view.serial,"test");
+  int native[2],mqtt[2];
+  assert(!socketpair(AF_UNIX,SOCK_STREAM,0,native));c.fd=native[0];c.connections++;
+  assert(write(native[1],stop,strlen(stop))==(ssize_t)strlen(stop));close(native[1]);
+  uds_process(&c);assert(c.fd==-1);
+  uds_motion_light(&c,&view);assert(mqtt_stopping(&view));
+
+  assert(!socketpair(AF_UNIX,SOCK_STREAM,0,native));c.fd=native[0];
+  c.connections++;c.messages=0;c.eventtime=0; /* Same connection counters as uds_tick. */
+  native_report(&c,native[1],temperature);
+  if(competing){
+   assert(!socketpair(AF_UNIX,SOCK_STREAM|SOCK_NONBLOCK,0,mqtt));view.fd=mqtt[0];
+   mqtt_report(&view,mqtt[1],"{\"machine_status\":{\"status\":1,\"sub_status\":2503}}");
+  }
+  native_report(&c,native[1],idle);
+  double sub_status;
+  assert(uds_value(&c,U_MACHINE_SUB_STATUS,&sub_status)&&sub_status==0);
+  uds_motion_light(&c,&view);
+  assert(mqtt_effective_status(&view)==(competing?2503:1));
+  native_report(&c,native[1],temperature);
+  uds_motion_light(&c,&view);
+  assert(mqtt_effective_status(&view)==(competing?2503:1));
+  close(native[1]);uds_close(&c);
+  if(competing){close(mqtt[1]);mqtt_close(&view);}
+ }
+}
+
+int main(int argc,char **argv){
+ if(argc>1&&!strcmp(argv[1],"initial-stop-snapshot")){initial_stop_snapshot();return 0;}
+ if(argc>1&&!strcmp(argv[1],"strict-mqtt-stop-report")){strict_mqtt_stop_report();return 0;}
+ if(argc>1&&!strcmp(argv[1],"reconnect-terminal-snapshot")){reconnect_terminal_snapshot();return 0;}
+ reconnect_terminal_snapshot();
+ initial_stop_snapshot();
+ strict_mqtt_stop_report();
+ if(argc>1&&!strcmp(argv[1],"stop-report-order")){stop_report_order();return 0;}
+ if(argc>1&&!strcmp(argv[1],"stop-frame-eof")){stop_frame_eof();return 0;}
+ stop_frame_eof();
+ stop_report_order();
  uds_client c;uds_init(&c);int pair[2];assert(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));c.fd=pair[0];
  message(&c,"{\"method\":\"cc2_status\",\"params\":{\"eventtime\":2,\"status\":{\"gcode_move\":{\"speed_factor\":0.5}}}}");
  assert(!uds_fresh(&c));
@@ -91,6 +255,16 @@ int main(void){
  assert(!strcmp(uds_mesh_profile(&c),"cc2_0123456789abcdef"));
  message(&c,"{\"method\":\"cc2_status\",\"params\":{\"eventtime\":12,\"status\":{\"bed_mesh\":{\"profile_name\":\"\"}}}}");
  assert(!strcmp(uds_mesh_profile(&c),""));
+ /* Cancelled print state arrives before the stop macros finish. */
+ view.machine_status=1;
+ message(&c,"{\"method\":\"cc2_status\",\"params\":{\"eventtime\":13,\"status\":{\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2503}}}}");
+ uds_motion_light(&c,&view);
+ assert(mqtt_effective_status(&view)==CC2_STATUS_STOPPING&&view.machine_status==1);
+ c.last_rx.tv_sec-=10;uds_motion_light(&c,&view);
+ assert(mqtt_effective_status(&view)==CC2_STATUS_STOPPING);
+ message(&c,"{\"method\":\"cc2_status\",\"params\":{\"eventtime\":14,\"status\":{\"print_stats\":{\"state\":\"cancelled\",\"machine_sub_status\":2504}}}}");
+ uds_motion_light(&c,&view);
+ assert(mqtt_effective_status(&view)==1);
  close(pair[1]);uds_process(&c);assert(c.fd==-1&&!c.ready&&!c.present&&!uds_print_state(&c)&&!uds_mesh_profile(&c));
  assert(c.disconnects==1&&!strcmp(c.last_disconnect,"peer_closed"));
  assert(c.report_sequence==4&&!strcmp(c.report_message,"\"Resume\""));

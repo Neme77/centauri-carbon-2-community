@@ -8,7 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Add the CC2L firmware profile with the original ELEGOO touchscreen and an offline builder and verifier for the signed CC2 and CC2L pair in the R4.19 Combo. **Neme77** with Codex (#514). CC2L installation and first boot reported by **wannabe1st** (#522).
+- Add a confirmed idle restart in Settings on the classic Community touchscreen. Holding the chamber temperature opens an optional Panda Breath or Dragon Breath control when paired. CC2L keeps its original ELEGOO screen and driver. **Neme77** with Codex (#514).
+- Apply the saved static Wi-Fi profile before native DHCP and handle verified inactive migration receipts on classic CC2. **Neme77** with Codex (#514).
+- Prefer fresh per-job print progress from the printer. Check video responses before downloading and send the completed-print flag on the classic Community Home screen. End-to-end video capture still needs verification. **Neme77** with Codex (#514).
+- Gate manual motion using fresh telemetry, show the printhead sensor, add cancellable snapped-filament recovery and shared Console buttons. Adapted from @AJIADb9's #524 for the private 1.2.34 build.
+
+- Report per-job filament evidence without changing extrusion or spool accounting (#528, reported by @matefon). The native cleanup change remains experimental pending migration checks.
+
+- Add independent Canvas purge settings for the pre-purge fan command (`I`) and maximum segment length (`K`). Both inherit the printer configuration until enabled. Reported by **Miguelgamito1** (#526), implemented by **Neme77** with Codex.
+
+- Add the CC2L firmware profile with the original ELEGOO touchscreen and an offline builder and verifier for the signed CC2 and CC2L pair in the Combo. **Neme77** with Codex (#514). CC2L installation and first boot reported by **wannabe1st** (#522).
 
 - Expose the optional print identifier `job_uuid` on the active job and consumption history in `GET /api/spools`. Older backups remain importable. Suggested by **DooshPastesh** (#517), implemented by **Neme77** with Codex (#518).
 - Arm the optional restart control in the top bar for an idle printer. The server checks availability again before accepting the request. Suggested by **DamiBFryta**, implemented by **Neme77** with Codex (#514).

@@ -10,6 +10,7 @@ int main(void) {
     mqtt_client m={0}; char action[128],script[1024],reason[256];
     m.connected=m.registered=m.have_machine_status=1;
     m.machine_status=1; m.last_message=time(NULL);
+    m.snapshot_len=1;m.motion_snapshot_at=m.motion_status_at=m.motion_target_at=m.last_message;
     const int temperatures[]={300,301,320,350};
     for(size_t i=0;i<sizeof(temperatures)/sizeof(temperatures[0]);i++) {
         int target=temperatures[i];

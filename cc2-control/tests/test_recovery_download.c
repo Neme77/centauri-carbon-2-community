@@ -4,7 +4,7 @@
 #include <assert.h>
 static int recovery_request(const char *body) {
     int pair[2];char reply[512];assert(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));
-    recovery_reboot_response(pair[0],body,strlen(body));
+    recovery_reboot_response(pair[0],body,strlen(body),NULL);
     ssize_t n=recv(pair[1],reply,sizeof(reply)-1,0);assert(n>0);reply[n]=0;
     int status=atoi(strchr(reply,' ')+1);close(pair[0]);close(pair[1]);return status;
 }

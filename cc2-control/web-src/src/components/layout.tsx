@@ -228,7 +228,12 @@ const RestartPrinter = () => {
     lock.current = true
     setBusy(true)
     try {
-      if (!(await ask(t(emergency ? 'recovery.confirm' : 'recovery.idle_confirm'), true))) return
+      const confirmation = emergency
+        ? data?.recovery?.dump
+          ? 'recovery.dump_confirm'
+          : 'recovery.confirm'
+        : 'recovery.idle_confirm'
+      if (!(await ask(t(confirmation), true))) return
       if (emergency) {
         const p = printer.get()
         if (!p.ok || !p.data?.recovery?.available || p.data.recovery.reboot_pending) return

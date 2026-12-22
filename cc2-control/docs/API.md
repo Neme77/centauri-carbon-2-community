@@ -1,5 +1,18 @@
 # CC2 Control Discovery API v1
 
+### GET /api/filament-source
+
+Read-only sample of the last observed job. The identity requires a matching live
+filename and print state from UDS and MQTT and a non-empty MQTT job UUID.
+An accepted panel intent can be associated with a matching new UUID for up to
+30 seconds. This is diagnostic correlation only. The native start is asynchronous.
+Fresh in-job tray evidence during extrusion can also identify Canvas jobs started
+on the touchscreen or in a slicer. Missing tray data leaves the source unknown.
+Fields include `job_uuid`, `active`, `source` (unknown, external, canvas or conflict),
+`last_observed_tray`, `panel_intent_matched`, `link_loss_seen` and `diagnostic_only`.
+The last record can outlive a network interruption. A service restart discards
+the record. No polling, persistent job data or authority to control S9 is added.
+
 Canonical endpoint:
 
     GET /api/v1/system/info
@@ -188,6 +201,9 @@ code returned to CC2 Control's own requests, or `null`:
 `sequence` grows with every refusal and `age` is in seconds. Code meanings follow ELEGOO's elegoo-link SDK
 (see `NOTICE.md`), for example 1009 printer busy, 1021 print file not found, 1026 bed levelling data missing.
 `machine.sub_status` in the same response is the vendor sub-state; its meaning depends on `machine.status`.
+During the native print stop routine, the response reports `machine.status` and `machine.sub_status` as
+`2503` with `status_name: "Stopping"`. Idle-only actions stay blocked through that routine even when
+`print.state` already says `cancelled`. The native stopped or idle report restores the ordinary machine state.
 
 ## Files of 2 GiB or more
 
@@ -216,6 +232,19 @@ or the printer is idle again 30 s after the start without a job, `code` 0). A fa
 internal `CC2_USB_` copy it was given, where the file list's delete guard allows it and no queued job
 names it; a queued copy goes back to `pending` with `last_result` `not_opened`. The print dialog stays
 open until the watch is decided.
+
+## Canvas load and unload readback
+
+`GET /api/canvas` reports the allowed actions and their reasons for each slot. When idle,
+an empty head and a present tray allow `load`. Once the firmware identifies the active
+channel and reports that tray as loaded, that tray allows `unload`.
+
+`unassigned_head` means the direct filament sensor detects filament while the native
+`canvas_dev.active_cid` is `-1`. This can follow a restart with filament still in the head or
+indicate filament from the external holder. The sensor alone cannot identify a Canvas slot.
+The separate recovery Load button uses a deliberate tray selection and is offered only when
+all tray statuses are known and none reports loaded. If the head contains external filament,
+clear it via the appropriate printer unload procedure before attempting ordinary Canvas Load.
 
 ## Canvas auto refill
 
@@ -294,6 +323,47 @@ edits the vendor configuration. The firmware's SAVE_CONFIG keeps that section.
   guarded like a build-plate mount: the reboot is cancelled if the printer is no longer idle when it would
   start.
 
+## Canvas purge defaults
+
+`GET /api/canvas/purge` reads the base configuration, the saved overrides and a local record of the last panel request.
+The three pairs use the order `[I, K]`. A reading from an unchanged ELEGOO .03 configuration looks like this
+
+```json
+{
+  "base": [15, 70],
+  "saved": [-1, -1],
+  "expected": [-1, -1],
+  "editable": true,
+  "pending": false,
+  "conflict": false,
+  "revision": "57b8d15008c670c3689a34af27bff6bf84400c13e5bcf75b71f2789bd649db29"
+}
+```
+
+The revision above is illustrative. Use the actual revision returned by the printer. In each pair, `-1` denotes
+an absent override. `I=0` is a valid fan command. A missing or ambiguous configuration returns
+`{"editable":false,"reason":"layout"}`. Unsupported layouts and externally supplied overrides are read only.
+
+`POST /api/canvas/purge` accepts a plain text body `<revision>:<I>:<K>` without a trailing newline.
+Each field accepts `keep`, `default` or an unsigned decimal integer without leading zeros.
+I accepts 0–255 and sets the part fan command before purging. K accepts 10–300 mm and caps one purge segment.
+For example, `<revision>:0:keep` overrides I and leaves K alone. `<revision>:default:default` clears both panel
+overrides. Explicit arguments to M6211 take priority individually during print startup and filament changes.
+These settings leave J, the slicer's total purge length and pull-back after the cut alone.
+
+The normal LAN and maintenance checks apply. The printer must be idle with fresh telemetry.
+The panel checks the revision again, saves the previous file as `autosave_backup.cfg`, replaces
+`autosave.cfg` atomically and reads it back. The separate record in `/opt/usr/cc2-control-canvas-purge`
+stores the boot ID and the two expected overrides. A no-op on a consistent pair creates no files.
+The response uses the GET format. Malformed input returns 400, a conflict or busy printer returns 409 and a
+failed write returns 500. Read the current state again after any error.
+
+`pending` means the request was saved during this boot. Restart manually before saving calibrations.
+A native SAVE_CONFIG can replace the pending keys using older values in memory. `conflict` flags a mismatch
+with the panel record, including after a later boot. A missing override requires an explicit new value or
+`default`. A different value on disk remains protected. The panel never replays requests automatically.
+These fields describe files. They cannot confirm which values the running controller or an individual print used.
+
 ## Nozzle thermal expansion
 
 The firmware's `[z_compensation]` table (`nozzle_calibrate_start`, `nozzle_calibrate_diff`, `nozzle_calibrate_datas`,
@@ -352,11 +422,22 @@ relative to `fix_ref_temperature`) is read from the printer configuration; a mea
   the browser, and shares the two-transfer limit of G-code downloads. That service sends `Content-Length`
   together with chunked framing and keeps the connection open after the response; CC2 Control relays the
   chunked framing and ends the transfer at the last chunk.
+  The History page enables the download when the printer is idle. The browser checks the
+  response status and video type, waits for the full Blob, then checks the lengths of its
+  top-level MP4 boxes and the presence of ftyp, moov and mdat. A failure shows a message
+  and saves nothing. This check does not decode video. The printer still streams the file.
 
 The printer lists its last 50 jobs (`result.total` was 50 on the tested printer) and ignores
 `offset`/`limit` parameters.
 
 ## Live camera viewer
+An HTTP panel uses the printer's camera on port 8080 by default. An HTTPS panel uses
+the same origin at `/camera/`. A reverse proxy can forward that path to the root of the
+printer camera on port 8080 with response buffering disabled for the MJPEG stream.
+Settings > Appearance > Camera URL lets this browser use a different path or URL.
+On HTTPS, an absolute camera URL must also use HTTPS. Clear the setting to restore
+the default. Both the live stream and snapshot button use this setting.
+
 
 The web UI coordinates live camera viewing between CC2 Control pages. A new viewer takes over;
 the previous page stops on its next existing printer-state poll. Brief overlap during handover is possible.
@@ -369,6 +450,16 @@ the previous page stops on its next existing printer-state poll. Brief overlap d
 
 A page streaming live view stops when `camera_viewer` names another page, and offers to take the camera back. The
 camera service itself is unchanged: other clients connected directly to port 8080 are not affected.
+
+## Print progress
+
+For an active print or pause, `machine.progress` prefers the native Home percentage
+(`print_stats.print_progress`, typically from M73 P). It must be an integer from 1 to 100
+on the fresh direct stream with a matching file. Zero is also the printer's reset value.
+Until a usable percentage arrives, the panel uses the fraction of the file read when
+available, then the MQTT value. The raw fraction remains available in `/api/uds` as
+`progress`. The native percentage is exposed separately as `print_progress`.
+The layer counter, remaining time and print state are independent of this preference.
 
 ## A new print starts clean
 
@@ -1864,6 +1955,44 @@ Screw pitch and alignment settings: `POST /api/experiments` accepts `mesh-align-
 
 `GET /api/spoolman` additionally returns `busy`: true while a sync/send worker or its main-thread results are pending, false after those results have been applied. Reading status never starts a sync. Existing `result` and `last_sync` keep their meaning; clients should not report completion while `busy` is true.
 
+### Manual motion telemetry
+
+Homing, jogging, extrusion and live Z offset require a validated snapshot from
+Control's own MQTT session. Rejected telemetry invalidates that snapshot for
+motion. If the snapshot is stale, `POST /api/control` requests a fresh one and
+waits up to one second before checking the motion gates. If the refresh is
+still pending, it returns HTTP 409 with code `motion_refreshing`. Every UI page
+sends `X-CC2-Motion: 1` on its normal `GET /api/printer` poll. That poll requests
+a refresh once the snapshot reaches 10 seconds old or motion freshness is lost.
+These requests are limited to one per 10 seconds. Homing restores the nozzle
+target observed in the same validated session.
+
+### Dump snapped filament
+
+- POST /api/control with body dump_filament to start one run and receive its owner token. POST dump_filament:heartbeat:<owner> to the same endpoint before the first step, then at least every 4.5 seconds while the browser owns the run. The backend checks live Idle, a settled native sub-status, at least 170 C and 100 percent speed and flow before each step.
+- GET /api/dump-filament returns running, pushed_mm, reason and awaiting_completion. Confirmed moves count toward pushed_mm. The backend waits for a 10 mm move at 300 mm/min to finish before reading the head sensor again. After it clears, up to 3 mm more can be pushed within the total 300 mm limit. An initially empty sensor needs no push.
+- The owner stops heartbeats on Cancel or page exit and posts dump_filament:cancel:<owner> to /api/control. An observer can still post dump_filament:cancel to stop the current run. A submitted step can finish. Heartbeat expiry covers a lost cancellation request.
+- If a step may have started and completion is uncertain, the backend tries a fresh M400 up to three times. Exhaustion returns running=false and reason=recovery, and keeps motion gated across CC2 Control restarts on the same printer boot. In dump-only recovery, a printing or paused job blocks `system:heaters_off` and the confirmed `/api/recovery/reboot` request. If MQTT job telemetry has expired and the cache still shows a job, recovery requests a fresh snapshot and keeps the veto in place. The backend checks again before launching a delayed reboot. The recovery marker records the kernel boot ID. POST dump_filament:retry_completion to /api/control to try one fresh M400. Only confirmed completion or reboot releases the gate. Emergency stop stays available.
+- Reason codes are none, clear, limit, not_idle, cold, busy, sensor, rejected, cancelled, emergency and recovery. A rejected or unanswered movement is excluded from the reported total.
+
+### Custom console buttons
+
+GET /api/console/custom-buttons returns a revision and an ordered buttons array.
+Each button has a label (up to 48 UTF-8 bytes) and gcode (up to 511 UTF-8 bytes).
+PUT the revision and a custom_buttons array (up to eight entries) to replace the
+list atomically. A stale revision returns 409. The list is stored in the
+printer's UI preferences. Backups include a nonempty button list. A backup
+without the member preserves the target list. An explicit list replaces the
+target list, including an explicit empty list from an earlier version. If stored preferences are unreadable, Control keeps the original
+as `ui-preferences.json.corrupt` (with a unique suffix for subsequent copies)
+and starts with defaults. The Preferences and Custom Buttons responses expose
+`preferences_recovered`.
+
+In the Console, Unlock console and confirmation apply to custom buttons. Each
+nonblank command is sent using POST /api/console/command?strict=1 and the same
+command safety rules as typed commands. The browser waits for a successful
+completion of the returned console generation and instance before sending the
+next line. Closing the Console page stops submission of further lines.
 
 ## Browser appearance
 

@@ -209,7 +209,7 @@ static inline int sw_boot_confirm(const ng_config *c, const char *boot) {
 }
 /* Exit 75 requests a bounded delayed observation by the panel. Never
  * acknowledge a boot which did not complete the original configuration. */
-static inline int sw_late_check(void) {
+static inline int sw_late_check(int audit) {
   int op = ng_lock("operation.lock",0);
   if (op < 0) return 75;
   int code = 0, exists = 0, configured = 0;
@@ -222,8 +222,10 @@ static inline int sw_late_check(void) {
       !ng_effective_config(&live) || !sl_static(&live) ||
       saved.selected != live.selected ||
       saved.ethernet_support != live.ethernet_support ||
-      memcmp(saved.link,live.link,sizeof(saved.link)))
+      memcmp(saved.link,live.link,sizeof(saved.link))) {
+    if (audit) ng_event("static_audit_skipped");
     goto done;
+  }
   code = 75;
   if (!ng_boot_id(boot) || !ng_qualified_this_boot()) goto done;
   int complete = ng_read_file(NG_RUN "/boot.complete",marker,sizeof(marker),&used,1) &&
@@ -241,6 +243,8 @@ static inline int sw_late_check(void) {
       if (!ng_atomic(NG_RUN,"boot.complete",boot,36)) goto done;
       ng_event("boot_static_wifi_confirmed_late");
     }
+    if (audit) ng_event(checked ? "static_audit_repaired" :
+                                   "static_audit_verified");
     code = 0;
   } else if (checked == SW_CONFLICT) {
     code = 1;
@@ -301,6 +305,107 @@ static inline int sw_native_wifi_lease(void) {
                    "static_wifi_native_lease_fallback");
   return owned;
 }
+/* R4.21. Do not start a second owner. S23 alone verifies the profile,
+ * takes operation.lock, marks qualified and configures the interface.
+ * Exit 0 = existing managed path, 1 = native path, 10 = async decision. */
+#define SW_REQUEST "wifi-start.request"
+static inline int sw_boot_static(const ng_config *c) {
+  return sw_selected(c) && (!c->ethernet_support || ng_boot_absent_lan(c));
+}
+static inline int sw_early_profile(ng_config *c) {
+  int configured, exists;
+  ng_journal j;
+  char boot[40];
+  struct stat st;
+  long long now = ng_now();
+  return now >= 0 && now < 120000 &&
+         ng_config_load(c,&configured) && configured && c->managed &&
+         c->selected == NG_WIFI && c->link[NG_WIFI].enabled &&
+         c->link[NG_WIFI].method == NG_STATIC && c->link[NG_WIFI].ssid[0] &&
+         ng_boot_id(boot) && !sw_boot_observed() &&
+         ng_read_journal_required(&j,&exists) && (!exists || j.phase == NG_IDLE) &&
+         lstat(NG_RUN "/boot-config.bin",&st) < 0 && errno == ENOENT;
+}
+static inline int sw_request_valid(const char *id) {
+  size_t len = strlen(id);
+  return len && len <= 10 && strspn(id,"0123456789") == len;
+}
+static inline int sw_current_request(const char *id) {
+  char b[16];
+  size_t n;
+  return ng_read_file(NG_RUN "/" SW_REQUEST,b,sizeof(b),&n,1) &&
+         n == strlen(id) && !memcmp(id,b,n);
+}
+static inline int sw_wifi_entry(const char *op, const char *id) {
+  int start = !strcmp(op,"start") || !strcmp(op,"boot") ||
+              !strcmp(op,"restart") || !strcmp(op,"reload");
+  if (start || !strcmp(op,"stop")) {
+    /* Cancel an old wait even if the new operation uses native DHCP. */
+    if (unlink(NG_RUN "/" SW_REQUEST) < 0 && errno != ENOENT)
+      return ng_managed() ? 0 : 1;
+  }
+  if (ng_managed()) return 0;
+  ng_config c;
+  if (!start || !sw_request_valid(id) || !sw_early_profile(&c) ||
+      !ng_atomic(NG_RUN,SW_REQUEST,id,strlen(id)))
+    return ng_managed() ? 0 : 1;
+  return 10;
+}
+/* Only called by the background subshell. A single STATUS response must
+ * bind the completed association and the exact decoded SSID. */
+static inline int sw_association(const ng_config *c) {
+  char reply[4096], state[32], escaped[129], ssid[33];
+  if (!ng_wpa("STATUS",reply,sizeof(reply),150) ||
+      !ng_wpa_field(reply,"wpa_state",state,sizeof(state)) ||
+      strcmp(state,"COMPLETED") ||
+      !ng_wpa_field(reply,"ssid",escaped,sizeof(escaped)) ||
+      !ng_wifi_unescape(escaped,ssid)) return -1;
+  return !strcmp(ssid,c->link[NG_WIFI].ssid);
+}
+static inline int sw_wait_wifi(const char *id) {
+  ng_config c;
+  if (!sw_request_valid(id) || !sw_current_request(id)) return 0;
+  if (ng_managed()) {
+    ng_event("static_wifi_pre_dhcp_owned");
+    return 0;
+  }
+  long long start = ng_now();
+  if (start < 0 || !sw_early_profile(&c) || !sw_boot_static(&c)) return 1;
+  ng_event("static_wifi_pre_dhcp_wait");
+  int matched = 0;
+  for (int i = 0; i < 50; i++) {
+    long long now = ng_now();
+    if (now < start || now - start >= 5000) break;
+    if (!sw_current_request(id)) return 0;
+    if (ng_managed()) {
+      ng_event("static_wifi_pre_dhcp_owned");
+      return 0;
+    }
+    if (!matched || i % 5 == 0) {
+      int same = sw_association(&c);
+      if (!same || (same < 0 && (matched || i >= 1))) {
+        ng_event(same ? "static_wifi_pre_dhcp_no_status" :
+                        "static_wifi_pre_dhcp_other_network");
+        break;
+      }
+      matched = same > 0;
+    }
+    if (poll(NULL,0,100) < 0 && errno != EINTR) break;
+  }
+  if (!sw_current_request(id) || ng_managed()) return 0;
+  ng_event("static_wifi_pre_dhcp_native_fallback");
+  return 1;
+}
+/* Only on failure to apply the static boot profile, never on a link
+ * notification, missing peer, incomplete audit or pending route check.
+ * The caller stores this copy in NG_RUN only, leaving config.bin intact. */
+static inline int sw_boot_dhcp_fallback(ng_config *c) {
+  if (!sw_boot_static(c)) return 0;
+  memset(&c->link[NG_WIFI],0,sizeof(c->link[NG_WIFI]));
+  c->link[NG_WIFI].enabled = 1;
+  c->link[NG_WIFI].method = NG_DHCP;
+  return 1;
+}
 static inline int ng_boot_run(void) {
   if (!ng_directory(NG_RUN) || !ng_directory(NG_STATE))
     return 0;
@@ -309,9 +414,17 @@ static inline int ng_boot_run(void) {
     return 1;
   char boot[40];
   int ok = 0;
-  ng_event("boot_worker_started");
   if (!ng_boot_id(boot))
     goto finish;
+  char finished[40];
+  size_t finished_size;
+  if (ng_read_file(NG_RUN "/boot.complete",finished,sizeof(finished),&finished_size,1) &&
+      finished_size == 36 && !memcmp(finished,boot,36)) {
+    ng_event("boot_duplicate_worker_skipped");
+    close(lock);
+    return 1;
+  }
+  ng_event("boot_worker_started");
   ng_journal j;
   int exists;
   if (!ng_read_journal_required(&j, &exists))
@@ -346,7 +459,11 @@ static inline int ng_boot_run(void) {
     goto finish;
   }
   ng_event("boot_profile_check_ready");
-  if (config.ethernet_support) {
+  /* CC2_R420_WIFI_FIRST */
+  int wifi_first = config.ethernet_support && ng_boot_absent_lan(&config) &&
+                   ng_atomic(NG_RUN,"wifi-first",boot,36);
+  if (wifi_first) ng_event("boot_wifi_first_usb_absent");
+  if (config.ethernet_support && !wifi_first) {
     /* The camera may be waiting for carrier before publishing its marker.
      * Bring up the qualified link first; addresses and routes still follow
      * native service verification. */
@@ -366,7 +483,7 @@ static inline int ng_boot_run(void) {
       goto wifi_recovery;
     }
   }
-  ng_event("boot_native_services_ready");
+  ng_event(wifi_first ? "boot_lan_check_deferred" : "boot_native_services_ready");
   if (!ng_mark_qualified())
     goto finish;
   {
@@ -382,6 +499,7 @@ static inline int ng_boot_run(void) {
     goto finish;
   }
 wifi_recovery:
+  if (sw_boot_dhcp_fallback(&config)) ng_event("static_wifi_boot_dhcp_override");
   /* Startup recovery preserves the saved preference but does not switch back
    * later when signal quality or cable state changes. Commuta remains manual.
    */

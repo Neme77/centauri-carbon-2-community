@@ -3,12 +3,12 @@
   "base": "02.02.00.03",
   "variants": {
     "boot.h": {
-      "helper_sha256": "fa07cef8d3eb8e7a4dd28afc8726a133fa353a9c291f17cd262b0ff16469ac82",
+      "helper_sha256": "9785a1458731f0d7ec9b9f49f2aa1cb000e409dc8ddb1e5cf5ed8a73ff21f344",
       "app_sha256": "fc8704176a4a558e553c706379595b3735cf03060d1c3073e3f1f63a4a6bfb43",
       "reason": "The manager defers the camera wait for an absent secondary adapter and checks static IPv4 policies after startup."
     },
     "bootstrap.h": {
-      "helper_sha256": "3470ae6df34262f247e12acfe8d39151e1879a019d2d2ac0f4158f403e70e052",
+      "helper_sha256": "d6d4ed71968a81fe08f572b29e6cf7e68ba20e06a4414176deb401176a5bde38",
       "app_sha256": "7fb0c5cea434af2531f5c17e5a818f9ff96e63ce4fafe0e526af78e159e2165d",
       "reason": "The manager checks for a missing secondary USB adapter during startup. Explicit network changes still use the full setup path."
     },
@@ -45,7 +45,7 @@
   },
   "helper_only": {
     "static_wifi.h": {
-      "helper_sha256": "5bede6665b37bab936ebbe4cfcf11d9afbbc9661aa5b38ac465f6d673dbde4a3",
+      "helper_sha256": "96410789e0040a48f6da52701548719ab6e0b40352f53b996f665a548426fd9b",
       "reason": "The manager verifies static Wi-Fi startup and parses the selected interface routes."
     },
     "wifi_first.h": {
@@ -53,7 +53,7 @@
       "reason": "Only the manager inspects USB devices and the wired lease before deferring Ethernet."
     },
     "static_links.h": {
-      "helper_sha256": "c7aed7a0b27f559a1433b0abc79f9288c61f4f6251b53baefb30ff236b192140",
+      "helper_sha256": "9fa33d54513ace789a1ca5b57498737f94b0f3d6d549aeafc73ae9b8c0d9e81e",
       "reason": "Only the manager can restore missing IPv4 rules, addresses and routes for the selected static link."
     }
   }

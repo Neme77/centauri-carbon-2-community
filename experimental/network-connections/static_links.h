@@ -182,6 +182,14 @@ static inline int sl_reconcile(const ng_config *c) {
       continue;
     }
     if (!sl_link(i,p,index)) return SW_RETRY;
+    if (!required) {
+      /* Record the verified missing bits BEFORE attempting an addition.
+       * No address, MAC, SSID or credentials are recorded. */
+      char message[64];
+      snprintf(message,sizeof(message),"static_audit_%s_missing_%02x",
+               i == NG_WIFI ? "wifi" : "lan", (unsigned)(FULL & ~have));
+      ng_event(message);
+    }
     int ok;
     if (!assigned) {
       ok = ng_command("ip",NULL,0,2,"-4","addr","add",address,"dev",dev,NULL);

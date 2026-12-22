@@ -11,6 +11,7 @@ static const char *popup_lib = "/opt/inst/cc2-native-display/libcc2-native-displ
 static const char popup_on[] = "CC2_POPUPS_V1=1\n";
 static const char popup_off[] = "CC2_POPUPS_V1=0\n";
 static const char *const popup_pairs[][2] = {
+#include "popup_candidates.h"
     {"14036478895cd972804ae6b545d4ef2a9fb9e1f2fbf101f672c1c57e2ff8d972",
      "91787a38a505834d7317bb21dd2071d299d0250c29ac3b34df465cc64e0ffcf6"},
     {"dfd49b8459de06d0cb3c7e019abd2a5b15b462996bbf682bd6d85194b8806d15",
@@ -35,13 +36,14 @@ static int popup_image(const char *path, popup_cache *slot) {
     if (ok) { slot->st=st; slot->valid=1; }
     return ok;
 }
-static int popup_available(void) {
+static int popup_pair_index(void) {
     static popup_cache gui, lib;
     if (!popup_image(popup_gui,&gui) || !popup_image(popup_lib,&lib)) return 0;
     for (size_t i=0;i<sizeof(popup_pairs)/sizeof(popup_pairs[0]);i++)
-        if (!strcmp(gui.digest,popup_pairs[i][0]) && !strcmp(lib.digest,popup_pairs[i][1])) return 1;
+        if (!strcmp(gui.digest,popup_pairs[i][0]) && !strcmp(lib.digest,popup_pairs[i][1])) return (int)i+1;
     return 0;
 }
+static int popup_available(void) { return popup_pair_index()!=0; }
 
 /* -1 means leave unknown data untouched. Missing preference defaults to off. */
 static int popup_read(void) {

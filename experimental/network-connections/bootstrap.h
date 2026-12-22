@@ -171,6 +171,18 @@ static inline int ng_prepare_link(int iface, const ng_iface *config,
                                   int restart, int required) {
   if (!config->enabled)
     return 1;
+  /* First use after a Wi-Fi-only early start, including hotplug:
+   * never operate the late adapter without its native runtime check. */
+  if (iface == NG_ETHERNET) {
+    struct stat guard;
+    if (lstat(NG_RUN "/wifi-first",&guard) == 0) {
+      if (!ng_runtime_ready()) {
+        ng_event("boot_late_lan_runtime_unavailable");
+        return 0;
+      }
+      ng_event("boot_late_lan_runtime_verified");
+    } else if (errno != ENOENT) return 0;
+  }
   if (iface == NG_ETHERNET &&
       (!ng_load_drivers() ||
        !ng_sysctl_iface(iface, "ipv6", "disable_ipv6", "1\n")))
@@ -221,6 +233,17 @@ static inline int ng_disable_link(int iface) {
   memset(&empty, 0, sizeof(empty));
   empty.schema = NG_SCHEMA;
   return ng_boot_id(empty.boot) && ng_lease_save(iface, &empty);
+}
+/* Only eligible on a cold managed Wi-Fi path. No inference from link-down. */
+static inline int ng_boot_absent_lan(const ng_config *c) {
+  if (!c->managed || c->selected != NG_WIFI || !c->link[NG_WIFI].enabled)
+    return 0;
+  struct stat st;
+  const char *files[] = {NG_RUN "/ethernet.generation", NG_RUN "/ethernet.pid",
+                         NG_RUN "/ethernet.lease"};
+  for (size_t i = 0; i < sizeof(files)/sizeof(files[0]); ++i)
+    if (lstat(files[i],&st) == 0 || errno != ENOENT) return 0;
+  return ng_no_ethernet_device();
 }
 static inline int ng_apply_config(const ng_config *config, const ng_journal *j,
                                   int repair, int boot) {
@@ -273,9 +296,14 @@ static inline int ng_apply_config(const ng_config *config, const ng_journal *j,
     return 0;
   /* The working previous interface is disabled only after the replacement has
    * an address, source route and native selection. */
-  for (int i = 0; i < 2; i++)
-    if (!config->link[i].enabled && !ng_disable_link(i))
-      return 0;
+  for (int i = 0; i < 2; i++) {
+    if (config->link[i].enabled) continue;
+    if (boot && !j && i == NG_ETHERNET && ng_boot_absent_lan(config)) {
+      ng_event("boot_disabled_lan_absent");
+      continue;
+    }
+    if (!ng_disable_link(i)) return 0;
+  }
   if (repair && j && !ng_runtime_repair(j))
     return 0;
   return 1;

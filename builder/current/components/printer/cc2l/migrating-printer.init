@@ -5,12 +5,16 @@ DEPEND=boot
 cc2_wait_start(){
     local n
     n=0
-    while [ "$n" -lt 240 ];do
+    while [ "$n" -lt 1200 ];do
         if [ -d /tmp/cc2-r4-native-ready ] && [ ! -L /tmp/cc2-r4-native-ready ];then
             return 0
         fi
-        /bin/busybox sleep 1 || return 125
-        n=$((n+1))
+        if [ "$n" -lt 60 ] && /bin/busybox usleep 200000 2>/dev/null;then
+            n=$((n+1))
+        else
+            /bin/busybox sleep 1 || return 125
+            n=$((n+5))
+        fi
     done
     echo STOP_CC2_R4_NATIVE_HANDOFF_NOT_READY >&2
     return 125

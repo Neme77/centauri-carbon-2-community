@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Pip, Tag } from '@/components/ui/badge'
 import { Row } from '@/components/shared'
 import { CanvasUnload } from './canvas-unload'
+import { CanvasPurge } from './canvas-purge'
 import { control, errText, notify, post, request } from '@/lib/api'
 import { type Key, t, tpl } from '@/lib/i18n'
 import { poll, usePoll } from '@/lib/poll'
@@ -499,6 +500,7 @@ export const Canvas = () => {
           </Button>
         </Card>
       </div>
+      <CanvasPurge idle={idle && ok} />
       {dialog && (
         <MaterialDialog
           slot={slot}

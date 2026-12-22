@@ -109,13 +109,17 @@ while :;do
  data_mount_state || mount_state=$?
  case "$mount_state" in
   0) break;;
-  1) [ "$waited" -lt 60 ] || fail data_mount_timeout;;
+  1) [ "$waited" -lt 300 ] || fail data_mount_timeout;;
   *) fail data_mount_boundary;;
  esac
- wait_tick
- waited=$((waited+1))
+ if [ "$waited" -lt 60 ] && B usleep 200000 2>/dev/null;then
+  waited=$((waited+1))
+ else
+  wait_tick
+  waited=$((waited+5))
+ fi
 done
-printf 'CC2_BOOTSTRAP_DATA_READY waited=%s\n' "$waited"
+printf 'CC2_BOOTSTRAP_DATA_READY waited=%s ticks200ms=%s\n' "$((waited/5))" "$waited"
 # Automatic host-only bridge for a supported active 4.4.4 installation.
 # The authenticated new root owns the target. An old pending record is never reset.
 HANDOFF="$DATA/.cc2-rfid-handoff45"
@@ -188,6 +192,143 @@ if exists "$HANDOFF";then
  fi
 fi
 }
+verify_group(){
+ parent=$1;group=$2
+ safe "$parent/$group" && [ -d "$parent/$group" ] || return 1
+ (cd "$parent" && B sha256sum -c "$SOURCE/manifests/$group.sha256" >/dev/null) || return 1
+ [ ! -L "$STAGE/paths.current" ] || return 1
+ (cd "$parent" && B find "$group" -print | B sort) > "$STAGE/paths.current"
+ [ "$(hash "$STAGE/paths.current")" = "$(hash "$SOURCE/manifests/$group.paths")" ] || return 1
+ while read -r mode path;do
+  safe "$parent/$path" || return 1
+  set -- $(B ls -ldn "$parent/$path")
+  [ "$1" = "$mode" ] && [ "$3" = 0 ] && [ "$4" = 0 ] || return 1
+  case "$mode" in -*) [ "$2" = 1 ] || return 1;;esac
+ done < "$SOURCE/manifests/$group.modes"
+}
+# CC2_R420_HU_BEGIN
+# A previous R4.7 receipt plus a positively identified inactive HU host.
+# The receipt and all MCU data remain untouched. Only swap the optional group.
+HU="$DATA/.cc2-fw45-hu-@SOURCE_ID@"
+hu_dir(){
+ local meta
+ safe "$1" && [ -d "$1" ] || return 1
+ meta=$(B ls -ldn "$1") || return 1
+ set -- $meta
+ [ "$#" -ge 5 ] && [ "$1:$3:$4" = drwx------:0:0 ]
+}
+hu_file(){
+ local file expected mode meta
+ file=$1; expected=$2; mode=$3
+ safe "$file" && [ -f "$file" ] || return 1
+ meta=$(B ls -ldn "$file") || return 1
+ set -- $meta
+ [ "$#" -ge 5 ] && [ "$1:$2:$3:$4" = "$mode:1:0:0" ] &&
+ [ "$5" -le 1048576 ] && [ "$(hash "$file")" = "$expected" ]
+}
+hu_backup(){
+ local base other pending
+ base="$DATA/.cc2-assist-hu-original";other="$DATA/.jiri-07hu-archive"
+ if ! exists "$base";then base=$other;other="$DATA/.cc2-assist-hu-original";fi
+ ! exists "$other" && hu_dir "$base" && hu_dir "$base/cc2-rfid" || return 1
+ for pending in enabled lifecycle lifecycle.next activation-request migration-origin base45-migration;do
+  if exists "$base/cc2-rfid/$pending";then return 1;fi
+ done
+ hu_file "$base/cc2-rfid/recovery-profile" dcbfa9261d69bd25ec0367bdf15ab6adf57670709ea0b5f7d7d8d9b34b930534 -rw------- &&
+ hu_file "$base/cc2-rfid/transfer-worker" 22d561a29c8d9834b416467f07d49589d1f92aba04b11a46f6b5d7a020da4eea -rwx------ &&
+ hu_file "$base/cc2-rfid/libcc2-rfid.so" f8f731bd44550739c8773089df3b15b7e155c298df2737b4b2a12132fa6f6f96 -rw-------
+}
+hu_old(){
+ local d f entry
+ d=$1
+ hu_dir "$d" &&
+ hu_file "$d/recovery-profile" 32354677decfa0bf435e1d3c5d4b1d514d793e387a277cb3b3fe0449b1e2bbdf -rw------- &&
+ hu_file "$d/transfer-worker" 2e14d845ad9f7e93a5cfa9c419068a1ed32778974ff2596f9a4ec8704906eba0 -rwx------ &&
+ hu_file "$d/libcc2-rfid.so" 6c10f97ecdc5c0fedecba458674996e32c1548ad5cf754f07f3d1779bef78d37 -rw------- &&
+ hu_file "$d/app-integration.json" e3ba5b62bd03e98c99125d05574eee93fb4213ffe36f2ce23d8dfff589143afa -rw------- || return 1
+ for f in "$d"/* "$d"/.[!.]* "$d"/..?*;do
+  exists "$f" || continue
+  case "${f##*/}" in
+   recovery-profile|transfer-worker|libcc2-rfid.so|app-integration.json) ;;
+   capture) hu_file "$f" 7d22fadfef4ad485ca8f1cd5c0f39438bd41cf5c1d0a0f50d136d8f5ffb90d11 -rwx------ || return 1;;
+   coordinator) hu_file "$f" 1fbd5317ce2dc921311751f3e642416cb1e3f7a43d0e35c676b2f9bf6622adeb -rwx------ || return 1;;
+   lifecycle.lock) hu_file "$f" e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 -rw------- || return 1;;
+   payload)
+     hu_dir "$f" || return 1
+     for entry in "$f"/* "$f"/.[!.]* "$f"/..?*;do if exists "$entry";then return 1;fi;done;;
+   *) return 1;;
+  esac
+ done
+ return 0
+}
+hu_receipts(){
+ local f
+ hu_file "$READY" dc2cdff0a8591b4148e7ba22ff332697984ad493fb3dcc14e1e974397c8ae125 -rw------- &&
+ hu_file "$DATA/.cc2-fw45-panel-source" b90331377ff84de7ce3cd4291e93569ea819cf59ea89ca0e7f2d6087e555b571 -rw------- || return 1
+ for f in "$HANDOFF" "$DATA/.cc2-rfid-auto45" "$DATA/.cc2-rfid-before45" "$DATA/.cc2-rfid-stage45" "$DATA"/.cc2-rfid-building45-* "$STAGE" "$DATA/.cc2-fw45-panel-@SOURCE_ID@" "$ROOT/tmp/cc2-control-install.lock";do
+  if exists "$f";then return 1;fi
+ done
+ hu_backup
+}
+hu_target(){
+ local d
+ d="$1/cc2-rfid"
+ hu_dir "$d" && hu_dir "$d/payload" &&
+ hu_file "$d/recovery-profile" dcbfa9261d69bd25ec0367bdf15ab6adf57670709ea0b5f7d7d8d9b34b930534 -rw------- &&
+ hu_file "$d/transfer-worker" 22d561a29c8d9834b416467f07d49589d1f92aba04b11a46f6b5d7a020da4eea -rwx------ &&
+ hu_file "$d/libcc2-rfid.so" f8f731bd44550739c8773089df3b15b7e155c298df2737b4b2a12132fa6f6f96 -rw------- &&
+ { ! exists "$STAGE/paths.current" || private "$STAGE/paths.current"; } &&
+ verify_group "$1" cc2-rfid
+}
+hu_publish(){
+ local STAGE ct_paths lock live candidate
+ live="$DATA/cc2-rfid"
+ lock="$ROOT/tmp/cc2-firmware-bootstrap.lock"
+ B mkdir -m 700 "$lock" || return 1
+ trap 'B rmdir "$ROOT/tmp/cc2-firmware-bootstrap.lock" || :' EXIT
+ trap 'exit 125' HUP INT TERM
+ STAGE="$DATA/.cc2-fw45-@SOURCE_ID@"
+ hu_receipts && data_mount_state && cold_boot || return 1
+ safe "$SOURCE" && [ "$(hash "$SOURCE/source.sha256")" = '@SOURCE_SHA@' ] &&
+ (cd "$SOURCE" && B sha256sum -c source.sha256 >/dev/null) || return 1
+ ct_paths='/opt/usr/cc2-rfid'
+ . "$SOURCE/refs.sh"
+ ct_no_users || return 1
+ if exists "$HU";then
+  hu_dir "$HU" && private "$HU/owner" && [ "$(B cat "$HU/owner")" = '@SOURCE_SHA@' ] || return 1
+ else
+  hu_old "$live" && admit_rfid || return 1
+  B mkdir -m 700 "$HU" || return 1
+  printf '%s\n' '@SOURCE_SHA@' > "$HU/owner" || return 1
+ fi
+ candidate="$HU/code"
+ if ! exists "$candidate";then
+  ! exists "$HU/previous" && hu_old "$live" && admit_rfid || return 1
+  B mkdir -m 700 "$candidate" || return 1
+  B tar -xf "$SOURCE/seed.tar" -C "$candidate" cc2-rfid || return 1
+ fi
+ hu_dir "$candidate" || return 1
+ STAGE=$HU
+ hu_target "$candidate" || return 1
+ STAGE="$DATA/.cc2-fw45-@SOURCE_ID@"
+ B sync || return 1
+ hu_receipts && cold_boot && ct_no_users && data_mount_state || return 1
+ if exists "$HU/previous";then
+  ! exists "$live" && hu_old "$HU/previous" || return 1
+ else
+  hu_old "$live" && admit_rfid && ! exists "$HU/previous" || return 1
+  B mv "$live" "$HU/previous" && B sync || return 1
+  publication_point hu_archived
+ fi
+ hu_old "$HU/previous" && ! exists "$live" && cold_boot || return 1
+ STAGE=$HU
+ hu_target "$candidate" && ! exists "$live" || return 1
+ B mv "$candidate/cc2-rfid" "$live" && B sync || return 1
+ hu_target "$DATA" && hu_old "$HU/previous" || return 1
+ echo CC2_HU_INACTIVE_HOST_ALIGNED_NO_CANVAS
+}
+# CC2_R420_HU_END
+
 r413_prepare(){
  r="$DATA/cc2-rfid"
  if exists "$r" && { ! safe "$r" || [ ! -d "$r" ]; };then isolate unsafe_directory;return 0;fi
@@ -198,6 +339,20 @@ r413_prepare(){
     [ "$#" -ge 5 ] && [ "$5" -le 8192 ] || { isolate oversized_profile;return 0; }
  fi
  if exists "$r/lifecycle.next" || exists "$r/activation-request";then isolate unfinished;return 0;fi
+ # Only an unmarked old profile or our interrupted rename is eligible.
+ # Active and pending journals keep the previous policy.
+ if exists "$READY" && ! exists "$r/lifecycle" && ! exists "$r/enabled" &&
+    { { private "$r/recovery-profile" &&
+        [ "$(hash "$r/recovery-profile")" = 32354677decfa0bf435e1d3c5d4b1d514d793e387a277cb3b3fe0449b1e2bbdf ]; } ||
+      { ! exists "$r" && exists "$HU"; }; } &&
+    { exists "$HU" || exists "$DATA/.jiri-07hu-archive" || exists "$DATA/.cc2-assist-hu-original"; };then
+    set +e
+    ( set -e; hu_publish )
+    code=$?
+    set -e
+    if [ "$code" != 0 ];then isolate hu_review;fi
+    return 0
+ fi
  if restored_444;then
     restored_journal=$(hash "$r/lifecycle")
     [ -n "$restored_journal" ] || isolate missing_receipt
@@ -285,20 +440,6 @@ else
  safe "$STAGE" && [ -d "$STAGE" ] && private "$STAGE/owner" &&
  [ "$(B cat "$STAGE/owner")" = '@SOURCE_SHA@' ] || fail foreign_stage
 fi
-verify_group(){
- parent=$1;group=$2
- safe "$parent/$group" && [ -d "$parent/$group" ] || return 1
- (cd "$parent" && B sha256sum -c "$SOURCE/manifests/$group.sha256" >/dev/null) || return 1
- [ ! -L "$STAGE/paths.current" ] || return 1
- (cd "$parent" && B find "$group" -print | B sort) > "$STAGE/paths.current"
- [ "$(hash "$STAGE/paths.current")" = "$(hash "$SOURCE/manifests/$group.paths")" ] || return 1
- while read -r mode path;do
-  safe "$parent/$path" || return 1
-  set -- $(B ls -ldn "$parent/$path")
-  [ "$1" = "$mode" ] && [ "$3" = 0 ] && [ "$4" = 0 ] || return 1
-  case "$mode" in -*) [ "$2" = 1 ] || return 1;;esac
- done < "$SOURCE/manifests/$group.modes"
-}
 if ! exists "$STAGE/extracted";then
  ! exists "$STAGE/code" || fail partial_extraction_retained
  B mkdir -m 700 "$STAGE/code" "$STAGE/previous"

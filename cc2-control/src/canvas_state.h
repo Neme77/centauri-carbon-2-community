@@ -68,7 +68,7 @@ static inline int canvas_reported_status(const mqtt_client *m,int slot) {
  * A lost head/channel association is not an empty head or a completed load. */
 static inline int canvas_recovery_load_allowed(const mqtt_client *m,int slot) {
  time_t now=time(NULL);
- if(!canvas_source_valid(m)||now-m->last_message>15||!m->have_machine_status||m->machine_status!=1||
+ if(!canvas_source_valid(m)||now-m->last_message>15||!m->have_machine_status||mqtt_effective_status(m)!=1||
     !m->canvas_direct_idle||m->canvas_direct_active!=-1||!m->canvas_head_loaded||
     canvas_reported_status(m,slot)!=1)return 0;
  /* An incomplete tray set or a reported loaded channel is another ambiguity. */
@@ -91,7 +91,7 @@ static inline canvas_slot_view canvas_slot_policy(const mqtt_client *m,int slot)
  else if(status==1&&active!=slot)v.state=CV_PRESENT;
  else if(status==2&&active==slot&&head)v.state=CV_LOADED;
  else {v.state=CV_TRANSITION;v.reason_load=v.reason_unload=CR_TRANSITION;return v;}
- if(!m->have_machine_status||m->machine_status!=1||!m->canvas_direct_idle){
+ if(!m->have_machine_status||mqtt_effective_status(m)!=1||!m->canvas_direct_idle){
   v.reason_load=v.reason_unload=CR_BUSY;return v;
  }
  if(v.state==CV_EMPTY){v.reason_load=v.reason_unload=CR_EMPTY;return v;}

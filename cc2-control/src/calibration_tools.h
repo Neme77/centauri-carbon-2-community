@@ -133,7 +133,7 @@ static void tools_tick(const mqtt_client *m){
     if(!tools.phase&&(tools.mode==TOOL_ROTATION_APPLY||tools.mode==TOOL_ROTATION_SAVE)){
         if(fabs(value-tools.expected)>1e-7){tools_finish("Rotation distance changed meanwhile; read it again");return;}
         if(tools.mode==TOOL_ROTATION_SAVE){
-            if(nx_pending()||canvas_unload_pending()||plates.pending[0]||plates_cal.stage||!rotation_save(value)){
+            if(nx_pending()||canvas_unload_pending()||purge_pending()||plates.pending[0]||plates_cal.stage||!rotation_save(value)){
                 tools_finish("Cannot save rotation distance; configuration unchanged or a restart is already pending");return;
             }
         }else{
@@ -193,7 +193,7 @@ static void tools_action(int fd,mqtt_client *m,const char *body,size_t length){
     else if(sscanf(action,"rotation:save:%lf%n",&expected,&end)==1&&end&&action[end]==0&&rd_positive(expected))mode=TOOL_ROTATION_SAVE;
     if(!mode){plates_fail(fd,400,"Invalid calibration tool action");return;}
     if(mode==TOOL_ROTATION_APPLY){reason=pending_autosave_guard();if(reason){plates_fail(fd,409,reason);return;}}
-    if(mode==TOOL_ROTATION_SAVE&&(nx_pending()||canvas_unload_pending()||plates.pending[0]||plates_cal.stage)){
+    if(mode==TOOL_ROTATION_SAVE&&(nx_pending()||canvas_unload_pending()||purge_pending()||plates.pending[0]||plates_cal.stage)){
         plates_fail(fd,409,"Resolve the pending configuration change first");return;
     }
     tools_config_read();tools.mode=mode;tools.phase=0;tools.expected=expected;tools.target=target;

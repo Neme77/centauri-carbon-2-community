@@ -66,6 +66,15 @@ static void base64(const unsigned char *src, size_t len, char *dst, size_t cap) 
     dst[o]='\0';
 }
 
+void panda_ws_keys(const unsigned char nonce[16],char key[25],char accept[29]){
+    unsigned char digest[20];
+    char joined[61];
+    base64(nonce,16,key,25);
+    snprintf(joined,sizeof(joined),"%s258EAFA5-E914-47DA-95CA-C5AB0DC85B11",key);
+    sha1((const unsigned char *)joined,60,digest);
+    base64(digest,sizeof(digest),accept,29);
+}
+
 static int send_all(int fd,const void *data,size_t len){const unsigned char *p=data;while(len){ssize_t n=send(fd,p,len,0);if(n<=0)return -1;p+=n;len-=(size_t)n;}return 0;}
 
 static int local_printer_json(int port,char *body,size_t cap){

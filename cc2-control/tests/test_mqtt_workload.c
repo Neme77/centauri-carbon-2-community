@@ -35,15 +35,16 @@ int main(void){
  assert(c.skipped_request_bytes==strlen(fake)+2);
  assert(c.messages==1&&c.last_message==123&&c.machine_status==2);
  assert(c.diagnostic_len==diagnostic&&!c.canvas_discovery_complete);
- /* Similar names must not be mistaken for command topics. */
+ /* Similar names are neither command topics nor trusted state topics. */
  n=frame(packet,"elegoo/test/client/api_request_extra","{\"machine_status\":{\"status\":1}}");
  assert(send_all(peers[1],packet,n)==0);assert(mqtt_process(&c)==0);
- assert(c.machine_status==1&&c.skipped_requests==2&&c.messages==2);
+ assert(c.machine_status==2&&c.skipped_requests==2&&c.messages==1);
  char registration[192];snprintf(registration,sizeof(registration),"{\"error\":\"ok\",\"client_id\":\"%s\"}",c.client_id);
  char register_topic[192];snprintf(register_topic,sizeof(register_topic),"elegoo/test/%s/register_response",c.client_id);
  n=frame(packet,register_topic,registration);
- n+=frame(packet+n,"elegoo/test/client/api_response",
-  "{\"method\":1002,\"extruder\":{\"temperature\":205},\"canvas_info\":{\"canvas_list\":[]}}");
+ char reply_topic[192];snprintf(reply_topic,sizeof(reply_topic),"elegoo/test/%s/api_response",c.client_id);
+ n+=frame(packet+n,reply_topic,
+  "{\"method\":1002,\"machine_status\":{\"status\":1},\"extruder\":{\"temperature\":205},\"canvas_info\":{\"canvas_list\":[]}}");
  assert(send_all(peers[1],packet,n)==0);assert(mqtt_process(&c)==0);
  assert(c.registered&&c.snapshot_len&&c.info_responses==1);
  /* The reused object lookups keep temperature/target and safety flags independent. */
@@ -55,7 +56,7 @@ int main(void){
  assert(c.bed_temp==60&&c.bed_target==65&&c.chamber_temp==30);
  assert(c.have_bed_temp&&c.have_bed_target&&c.have_chamber_temp);
  assert(c.canvas_discovery_complete&&c.canvas_snapshot_len&&c.extruder_temp==205);
- assert(c.diagnostic_len>diagnostic&&c.messages==5);
+ assert(c.diagnostic_len>diagnostic&&c.messages==3);
  /* Lifetime counters survive reconnect, like UDS diagnostics. */
  mqtt_close(&c);assert(c.received_publishes==7&&c.skipped_requests==2);
  close(peers[1]);return 0;
