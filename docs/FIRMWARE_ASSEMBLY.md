@@ -205,15 +205,16 @@ is available at [the firmware build revision](https://github.com/Neme77/centauri
 | --- | --- |
 | Source archive recorded by the signed slots | `25a10a8869e177fbd24d106cdd63083efdd6e95190134bc6b5e0f9f9bd0dccfc` |
 | Source archive after restoring CRLF | `c602bbda4dcaf94d22cdeb531450b31a18cffd7944ded8a8387254091019f58f` |
-| Source archive with updated CI tests | `6205b10d70499f165dcdceecc432933eb79ee93d060d2c105c1521485f0e9eb5` |
+| Source archive with updated CI tests | `b5b35862c3ec46782a854edae7cda1e421c2a1733f018d491a7e4dc77fd4d7eb` |
 | Control executable in both images | `20df6e2b4c69dad8fe12f7b97271b5b8b61f1cb77b3464b24dba53024fbaca86` |
 
 The [CRLF snapshot](https://github.com/Neme77/centauri-carbon-2-community/tree/4c5b91a18d9c411653899737b90fbd66077c6825/cc2-control)
 restores the original CRLF line endings of `src/uds.c` and `src/uds.h`.
 All other 759 entries have the same content as in the original archive.
 
-The [current Control snapshot](https://github.com/Neme77/centauri-carbon-2-community/tree/572cb8e8396a9c164e07ab8a10b6fa35b56f8adb/cc2-control)
-changes only `tests/locale_shared_terms.json` and `tests/test_breath_display.py`
+The [current Control snapshot](https://github.com/Neme77/centauri-carbon-2-community/tree/d5e0b5ae03bee71daa4cbcc9ac8311545c523095/cc2-control)
+changes only `tests/locale_shared_terms.json`, `tests/test_breath_display.py`
+and `tests/test_web_size_limits_static.py`
 relative to the CRLF snapshot. Executable sources and web assets are
 identical to that snapshot. Use the original archive
 to check the signed metadata. Use the current archive to check the
