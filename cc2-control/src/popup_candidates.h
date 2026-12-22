@@ -1,6 +1,9 @@
 /* Combined classic Home, Settings and camera completion. */
     {"b1358357b9a6a5f4a076145ee660fb20bf5d63f8fbfdd9ec6cc12ed4e07e3afc",
      "e0ca5e08a19a111045cb4c190ac86c03e0d75658945411c9df07b2f8293a2223"},
+/* Semi-original Home with the same completed-print notification. */
+    {"e5e10a54d112bf7ecd68a00dc587c5742e15b5cb801929cb509835ba464882ec",
+     "22092f3cd1f3b84e1aa668d991be058ae79b757bbeba33032706a9fed47bc8db"},
 /* chamber | Community and semi-original, built with build45.py */
     {"616ee5dcf594c5d827658086347ace6802d86743cba54b9451a1568977d9c8d2",
      "86332dddd0278db36ce3b49b21efd43b387d0494a9cf09d6113dbcb8dbb35f50"},

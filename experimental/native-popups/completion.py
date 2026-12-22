@@ -1,4 +1,4 @@
-"""Offline change for one exact Classic GUI. Builds a private delta, never a firmware package."""
+"""Offline change for two exact Classic GUI pairs. Builds a private delta, never a firmware package."""
 from pathlib import Path
 import tempfile,hashlib,io,struct,sys,subprocess,json
 HERE=Path(__file__).resolve().parent
@@ -22,7 +22,7 @@ def assemble(zig):
     return obj.get_section_by_name('.text').data()
 def prepare(raw,payload):
     from elftools.elf.elffile import ELFFile
-    require(sha(raw)==BASE_SHA)
+    require(sha(raw) in PAIRS)
     elf=ELFFile(io.BytesIO(raw))
     blocks=[(i,x) for i,x in enumerate(elf.iter_segments()) if x['p_type']=='PT_LOAD']
     require(len(blocks)==3)
@@ -42,9 +42,13 @@ def prepare(raw,payload):
         changes=[dict(file_offset=off,original=raw[off:off+len(v)].hex(),replacement=v.hex()) for off,v in edits])
 
 LIB_SHA='86332dddd0278db36ce3b49b21efd43b387d0494a9cf09d6113dbcb8dbb35f50'
+SEMI_SHA='d1aab94239a7b492392b934048f711717c230e74ec8c4ebbead9bef6c7026db0'
+SEMI_LIB_SHA='9be134a92e24fda549b456ecf7811e3baa18a211f36378957c43351b3885ec57'
+PAIRS={BASE_SHA:LIB_SHA,SEMI_SHA:SEMI_LIB_SHA}
 def combine(screen,library,zig):
-    require(sha(library)==LIB_SHA and library.count(BASE_SHA.encode())==1)
+    source=sha(screen)
+    require(source in PAIRS and sha(library)==PAIRS[source] and library.count(source.encode())==1)
     result,delta=prepare(screen,assemble(zig))
-    lang=library.replace(BASE_SHA.encode(),sha(result).encode())
-    require(lang.replace(sha(result).encode(),BASE_SHA.encode())==library)
+    lang=library.replace(source.encode(),sha(result).encode())
+    require(lang.count(sha(result).encode())==1 and lang.replace(sha(result).encode(),source.encode())==library)
     return result,lang,delta

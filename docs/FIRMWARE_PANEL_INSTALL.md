@@ -71,7 +71,9 @@ If a rename is interrupted, only known old images still need work.
 On the pinned native service, differing user files at these three paths
 are excluded from the boot image sync. Other themes and fonts retain
 their existing vendor behaviour. A semi-original or custom pair is left
-in place and may require a separate compatible display kit for Home menus.
+in place. The matching optional semi-original kit includes Settings restart,
+chamber controls and the same completed-print notification as Community.
+Use the kit matched to the installed Control binary on a classic CC2 only.
 
 CC2 Control keeps the optional Home menus off by default. When
 the display cannot be verified it shows a disabled switch and a reason.

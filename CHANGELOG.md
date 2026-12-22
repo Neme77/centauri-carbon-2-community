@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Match the optional classic semi-original display to CC2 Control and send the completed-print flag to the time-lapse service. **Neme77** with Codex (#514).
 - Add a confirmed idle restart in Settings on the classic Community touchscreen. Holding the chamber temperature opens an optional Panda Breath or Dragon Breath control when paired. CC2L keeps its original ELEGOO screen and driver. **Neme77** with Codex (#514).
 - Apply the saved static Wi-Fi profile before native DHCP and handle verified inactive migration receipts on classic CC2. **Neme77** with Codex (#514).
 - Prefer fresh per-job print progress from the printer. Check video responses before downloading and send the completed-print flag on the classic Community Home screen. End-to-end video capture still needs verification. **Neme77** with Codex (#514).

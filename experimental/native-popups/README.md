@@ -4,10 +4,10 @@
 
 See [Restart in Settings](SETTINGS.md) for the private classic display revision.
 The [chamber control](CHAMBER.md) also requires an explicit accessory binding.
-The Community build combines the two menus with the completion handler in
+The Community and semi-original builds combine the two menus with the completion handler in
 [complete.S](complete.S). The build verifies the exact intermediate pair, the original
-branch, executable bounds, available padding and final pair. The semi-original
-style retains its own completion behaviour. CC2L uses the stock interface.
+branch, executable bounds, available padding and final pair. On successful completion with the camera enabled, both styles
+send the completed-print flag. Cancellation keeps its previous behaviour. CC2L uses the stock interface.
 
 The 4.5 port of #465 requires a matching display executable, language library
 and CC2 Control backend. **Leave the 4.4.4 installer below on 4.4.4.**

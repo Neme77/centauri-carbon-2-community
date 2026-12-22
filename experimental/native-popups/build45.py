@@ -128,12 +128,15 @@ def build(gui, lib, style, out, zig, reuse=None):
     language = lib.replace(digest(gui).encode(), digest(screen).encode())
     need(language.replace(digest(screen).encode(), digest(gui).encode()) == lib, 'language binding')
     need(screen[SHOW-65536:SHOW-65536+36] == gui[SHOW-65536:SHOW-65536+36], 'Home show changed')
-    if style == 'community':
-        from completion import combine
-        screen, language, _ = combine(screen, language, zig)
-        need(digest(screen) == 'b1358357b9a6a5f4a076145ee660fb20bf5d63f8fbfdd9ec6cc12ed4e07e3afc'
-             and digest(language) == 'e0ca5e08a19a111045cb4c190ac86c03e0d75658945411c9df07b2f8293a2223',
-             'unqualified completion build')
+    from completion import combine
+    screen, language, _ = combine(screen, language, zig)
+    expected = {
+        'community': ('b1358357b9a6a5f4a076145ee660fb20bf5d63f8fbfdd9ec6cc12ed4e07e3afc',
+                      'e0ca5e08a19a111045cb4c190ac86c03e0d75658945411c9df07b2f8293a2223'),
+        'semi': ('e5e10a54d112bf7ecd68a00dc587c5742e15b5cb801929cb509835ba464882ec',
+                 '22092f3cd1f3b84e1aa668d991be058ae79b757bbeba33032706a9fed47bc8db'),
+    }
+    need((digest(screen), digest(language)) == expected[style], 'unqualified completion build')
     (out/'ec-eeb001-gui').write_bytes(screen)
     (out/'libcc2-native-display.so').write_bytes(language)
     t,code,b,sz,entry = patch.payload_segments(payload)
