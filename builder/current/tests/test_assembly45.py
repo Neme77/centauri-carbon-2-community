@@ -21,7 +21,7 @@ def sha(data):
 
 
 def profile():
-    return dict(schema=1, firmware='4.5', vendor_version='02.02.00.03', panel_version='1.2.34',
+    return dict(schema=1, firmware='4.5', vendor_version='02.02.00.03', panel_version='1.2.35',
                 package_stem='CC2_4_5_FIXTURE', inputs={'native/control': {'sha256': sha(b'control')}},
                 rootfs_files={'opt/bin/control': {'input': 'native/control', 'mode': 0o755}},
                 generated={}, links={'etc/rc.d/S98cc2-control': '../init.d/cc2-control'},
@@ -47,10 +47,10 @@ class Assembly45Tests(unittest.TestCase):
         with patch.object(assembly.fw, 'CC2_CONTROL_SOURCE_SHA256', '0' * 64):
             with self.assertRaisesRegex(ValueError, 'snapshot digest'):
                 assembly.validate_profile(release)
-        with patch.object(assembly, 'snapshot_versions', return_value=('4.5', '1.2.33')):
+        with patch.object(assembly, 'snapshot_versions', return_value=('4.5', '1.2.34')):
             with self.assertRaisesRegex(ValueError, 'Unsupported'):
                 assembly.validate_profile(release)
-        with patch.object(assembly, 'snapshot_versions', return_value=('4.6', '1.2.34')):
+        with patch.object(assembly, 'snapshot_versions', return_value=('4.6', '1.2.35')):
             with self.assertRaisesRegex(ValueError, 'Unsupported'):
                 assembly.validate_profile(release)
 
@@ -156,13 +156,13 @@ class Assembly45Tests(unittest.TestCase):
             entry.size = 3
             tar.addfile(entry, io.BytesIO(b'app'))
         data = raw.getvalue()
-        fields = dict(scope='panel-only', panel_api='1', version='1.2.34', firmware='4.5',
+        fields = dict(scope='panel-only', panel_api='1', version='1.2.35', firmware='4.5',
                       printer='a' * 64, daemon='b' * 64, size=str(len(data)),
                       sha512=hashlib.sha512(data).hexdigest())
         manifest = ''.join(key + '=' + value + '\n' for key, value in fields.items()).encode()
         sealed = b'CC2ABI1\n' + struct.pack('>IQ', len(manifest), len(data)) + b'0' * 64 + manifest + data
         release = dict(panel={'slot': {'.release.cc2abi': 'sealed', 'cc2-control': 'app'}},
-                       panel_version='1.2.34', firmware='4.5', printer_sha256='a' * 64, daemon_sha256='b' * 64)
+                       panel_version='1.2.35', firmware='4.5', printer_sha256='a' * 64, daemon_sha256='b' * 64)
         class FixtureInputs:
             blobs = {'sealed': sealed, 'app': b'app'}
             def read(self, key):

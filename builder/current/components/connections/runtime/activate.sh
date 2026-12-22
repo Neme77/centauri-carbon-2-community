@@ -34,12 +34,19 @@ qualify(){
     case "$c" in "$RECOVERY") network_preload=;; "$LIB:$RECOVERY") network_preload=$LIB:;; *) fail camera_preload;;esac
     CAVITY=/opt/inst/cc2-printer-extensions13/libcc2-cavity-floor-r1.so
     RFID=/opt/usr/cc2-rfid/libcc2-rfid.so
+    PASSIVE=/rom/opt/inst/cc2-rfid-base-migration/isolate.so
     MARKER=/opt/usr/cc2-rfid/enabled
     expected_preloads=${network_preload}$REACTOR:$CAVITY
     [ -f "$CAVITY" ] && [ ! -L "$CAVITY" ] || fail exhaust_library
     [ "$(sha256sum "$CAVITY" | awk '{print $1}')" = 44fbb955abc75f45d9680970ad24e013974daa33526db478f01cabe4e6a763a2 ] || fail exhaust_library
-    grep -F "$CAVITY" "/proc/$printer/maps" >/dev/null || fail exhaust_mapping
-    if [ -e "$MARKER" ] || [ -L "$MARKER" ]; then
+    # The launcher can quarantine a broken RFID installation even when
+    # its files still exist. Trust only the exact, verified ROM filter.
+    decoder=
+    if [ "$p" = "$expected_preloads:$PASSIVE" ]; then
+        [ -f "$PASSIVE" ] && [ ! -L "$PASSIVE" ] || fail rfid_filter
+        printf '%s  %s\n' 840feee0f5854c8c59d7dd53cfbbb49ee3cd67dba72f2fc8754311489662e95b "$PASSIVE" | sha256sum -c >/dev/null 2>&1 || fail rfid_filter_hash
+        decoder=$PASSIVE
+    elif [ -e "$MARKER" ] || [ -L "$MARKER" ]; then
         [ -f "$MARKER" ] && [ ! -L "$MARKER" ] || fail rfid_marker
         [ "$(cat "$MARKER")" = CC2-RFID-NATIVE-R2 ] || fail rfid_marker
         [ -f "$RFID" ] && [ ! -L "$RFID" ] || fail rfid_library
@@ -47,10 +54,23 @@ qualify(){
         RFID=/rom/opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so
         [ -f "$RFID" ] && [ ! -L "$RFID" ] || fail rfid_rom_library
         printf '%s  %s\n' 03abdd1f5757fe85d258a778a45d5683e70a50dbef90ccb7b6c302958589381e "$RFID" | sha256sum -c >/dev/null 2>&1 || fail rfid_rom_hash
-        grep -F "$RFID" "/proc/$printer/maps" >/dev/null || fail rfid_mapping
-        expected_preloads=$expected_preloads:$RFID
+        decoder=$RFID
     fi
+    [ -z "$decoder" ] || expected_preloads=$expected_preloads:$decoder
     [ "$p" = "$expected_preloads" ] || fail printer_preload
+    # One maps pass for the cavity library and the selected decoder.
+    # Shared objects have several segments. Reject mixed or deleted files.
+    awk -v cavity="$CAVITY" -v decoder="$decoder" '
+        $6 == cavity && NF == 6 { exhaust=1 }
+        $6 ~ /\/(isolate|libcc2-rfid[^\/]*)\.so$/ {
+            if ($6 != decoder || NF != 6 || !$5) bad=1
+            if (seen && identity != ($4 ":" $5)) bad=1
+            identity=$4 ":" $5
+            seen=1
+            if ($2 == "r-xp") mapped=1
+        }
+        END { exit !(exhaust && !bad && (decoder == "" || mapped)) }
+    ' "/proc/$printer/maps" || fail printer_mappings
     [ "$(env_field "$camera" CC2_CAMERA_RECOVERY_TRIAL)" = 1 ] || fail camera_flags
     [ "$(env_field "$printer" CC2_REACTOR_RUNTIME_V2)" = 1 ] || fail reactor_flag
     grep -F "$RECOVERY" "/proc/$camera/maps" >/dev/null || fail camera_mapping

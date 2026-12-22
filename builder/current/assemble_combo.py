@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check or reproduce the reviewed R4.22 ELEL container from its two signed members."""
+"""Check or reproduce the reviewed R4.24 ELEL container from its two signed members."""
 
 import argparse
 import hashlib
@@ -25,13 +25,13 @@ class Member(NamedTuple):
 
 # Pins cover the entire signed files, including all ELEG headers and signatures.
 MEMBERS = (
-    Member('cc2', 'CC2_4_5_Control_1_2_34_SSH_R4_22_RC.zip', 110728214,
-           '5af43a3b4b253e1738d084150928afb03c39822a73a83de0fc3ea669adcdfa3f'),
-    Member('cc2l', 'cc2l_4_5_Control_1_2_34_SSH_R4_22_L5_RC.zip', 128063524,
-           'cf34a9dcea3f1265877dd26b7ca974841c05b7530f5df6aec940fed8a04a7573'),
+    Member('cc2', 'CC2_4_5_Control_1_2_35_SSH_R4_24_RC.zip', 110744598,
+           'c818f1a9214c7786b9862354988ca4741e21d1ff285f29210527ed76a5009fc2'),
+    Member('cc2l', 'cc2l_4_5_Control_1_2_35_SSH_R4_24_L7_RC.zip', 128084004,
+           '18c7e54fe29a9a9a8e738f49d1e88983583903a56581fb25264074e634c510bd'),
 )
-OUTPUT_NAME = 'cc2_02.02.00.03_Community_4_5_R4_22_L5_RC.combo.zip.sig'
-COMBO_SHA256 = '129bdb0274461ddc957c4b816f41b5cc7f83877ba2bda7a2d0ca1396ff8863f3'
+OUTPUT_NAME = 'cc2_02.02.00.03_Community_4_5_R4_24_L7_RC.combo.zip.sig'
+COMBO_SHA256 = '62e971034784f78ba860d0fbe2fb877dc51b9810f8e9d1e2cc9fc8591e856899'
 HEADER = struct.Struct('<4sBB32s12sBII5x')
 
 
@@ -116,7 +116,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--verify', type=Path, help='Read an existing Combo without writing output')
     parser.add_argument('--classic', type=Path, help='Reviewed classic CC2 signed package')
-    parser.add_argument('--cc2l', type=Path, help='Reviewed CC2L L5 signed package')
+    parser.add_argument('--cc2l', type=Path, help='Reviewed CC2L L7 signed package')
     parser.add_argument('--output-dir', type=Path, help='Existing local directory (hard links required on POSIX)')
     args = parser.parse_args(argv)
     paths = (args.classic, args.cc2l, args.output_dir)
