@@ -26,7 +26,9 @@ static int breath_wait(breath_io *b,short events){
     return left>0 && left<=5000 && poll(&p,1,(int)left)>0 && (p.revents&events);
 }
 static int breath_connect(breath_io *b,const char *ip){
-    struct sockaddr_in a={.sin_family=AF_INET,.sin_port=htons(80)};
+    struct sockaddr_in a={0};
+    a.sin_family=AF_INET;
+    a.sin_port=htons(80);
     struct ifaddrs *list=NULL;
     if(!breath_ip(ip)||inet_pton(AF_INET,ip,&a.sin_addr)!=1||getifaddrs(&list))return 0;
     int local=0;
