@@ -37,7 +37,8 @@ def get(url):
 
 binary = Path(sys.argv[1]).resolve()
 runner = shlex.split(os.environ.get("CC2_TEST_RUNNER", ""))
-web_root = binary.parent / "web" if (binary.parent / "web/index.html").is_file() else ROOT / "web"
+dist_web = binary.parent / "web"
+web_root = dist_web if any((dist_web / name).is_file() for name in ("index.html", "index.html.gz")) else ROOT / "web"
 
 with tempfile.TemporaryDirectory(prefix="cc2-smoke-") as temporary:
     state = Path(temporary)

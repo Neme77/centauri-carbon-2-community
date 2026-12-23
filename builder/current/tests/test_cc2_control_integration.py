@@ -22,10 +22,11 @@ assert 'chmod 755 "$PERSIST"' in runtime_start
 assert '/opt/inst/cc2-control/start.sh' in runtime_init
 assert '/opt/usr/cc2-control/launch.sh' not in runtime_init
 
-def prepare(root,extra=()):
+def prepare(root,extra=(),page='web/index.html'):
     component=root/'prepared';component.mkdir()
     files={}
-    for relative in b.CC2_CONTROL_FILES+b.CC2_UPDATE_FILES+tuple(extra):
+    for name in b.CC2_CONTROL_FILES+b.CC2_UPDATE_FILES+tuple(extra):
+        relative=page if name=='web/index.html' else name
         path=component/relative;path.parent.mkdir(parents=True,exist_ok=True)
         path.write_bytes(('TEST '+relative+'\n').encode())
         path.chmod(0o755 if relative in ('cc2-control','cc2-update-worker','cc2-https-download','update-runner.sh','start.sh','launch.sh','cc2-control.init','cc2-configure') else 0o644)
@@ -57,6 +58,22 @@ with tempfile.TemporaryDirectory() as temporary:
     for relative in locales:
         assert (image/'opt/inst/cc2-control'/relative).is_file(), relative
     assert (image/'opt/inst/cc2-control/web/locales/fr.json').stat().st_mode&0o777==0o644
+
+# A reused rootfs must serve the start page from the current component in both directions.
+with tempfile.TemporaryDirectory() as temporary:
+    root=Path(temporary)
+    old=root/'old';old.mkdir()
+    new=root/'new';new.mkdir()
+    plain=prepare(old)
+    packed=prepare(new,page='web/index.html.gz')
+    image=install(root,*plain)
+    web=image/'opt/inst/cc2-control/web'
+    for component,expected,obsolete in ((packed,'index.html.gz','index.html'),
+                                        (plain,'index.html','index.html.gz')):
+        b.install_cc2_control(image,*component)
+        b.audit_cc2_control(image,*component)
+        assert (web/expected).is_file()
+        assert not (web/obsolete).exists(), obsolete
 
 # Fail closed on locale names outside the pattern or a missing source locale.
 for bad in (('web/locales/en.json','web/locales/EN2.json'),

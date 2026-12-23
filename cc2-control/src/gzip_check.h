@@ -30,8 +30,12 @@ typedef struct {
     uint16_t value[288];
 } cc2_gzc_huffman;
 
+typedef int (*cc2_gzc_sink)(void *, const unsigned char *, size_t);
+
 typedef struct {
     const unsigned char *in;
+    cc2_gzc_sink sink;
+    void *sink_context;
     size_t in_length, position; /* position may run up to 4 bytes past in_length (read as zeros, then refused) */
     uint32_t bits;
     int count;
@@ -119,12 +123,14 @@ static int cc2_gzc_decode(cc2_gzc_state *s, const cc2_gzc_huffman *z) {
     return z->value[at];
 }
 
-static void cc2_gzc_put(cc2_gzc_state *s, unsigned char byte) {
+static int cc2_gzc_put(cc2_gzc_state *s, unsigned char byte) {
     s->window[s->window_at++] = byte;
     if (s->window_at == CC2_GZC_WINDOW) {
         s->crc = cc2_crc32_update(s->crc, s->window, CC2_GZC_WINDOW);
         s->window_at = 0;
+        if (s->sink && !s->sink(s->sink_context, s->window, CC2_GZC_WINDOW)) return 0;
     }
+    return 1;
 }
 
 static int cc2_gzc_codes(cc2_gzc_state *s) {
@@ -142,7 +148,7 @@ static int cc2_gzc_codes(cc2_gzc_state *s) {
         if (symbol < 256) {
             if (s->total >= s->limit) return 0;
             s->total++;
-            cc2_gzc_put(s, (unsigned char)symbol);
+            if (!cc2_gzc_put(s, (unsigned char)symbol)) return 0;
             continue;
         }
         if (symbol == 256) return 1;
@@ -158,7 +164,7 @@ static int cc2_gzc_codes(cc2_gzc_state *s) {
         while (length--) {
             unsigned char byte = s->window[from];
             from = (from + 1) & (CC2_GZC_WINDOW - 1);
-            cc2_gzc_put(s, byte);
+            if (!cc2_gzc_put(s, byte)) return 0;
         }
     }
 }
@@ -174,7 +180,7 @@ static int cc2_gzc_stored(cc2_gzc_state *s) {
     s->count = 0;
     if (length > s->in_length - s->position || length > s->limit - s->total) return 0;
     s->total += length;
-    for (uint32_t i = 0; i < length; i++) cc2_gzc_put(s, s->in[s->position++]);
+    for (uint32_t i = 0; i < length; i++) if (!cc2_gzc_put(s, s->in[s->position++])) return 0;
     return 1;
 }
 
@@ -221,7 +227,9 @@ static int cc2_gzc_dynamic(cc2_gzc_state *s) {
     return cc2_gzc_build(&s->length, lengths, literals) && cc2_gzc_build(&s->distance, lengths + literals, distances);
 }
 
-static int cc2_gzip_unpacks_to(const unsigned char *data, size_t size, uint32_t crc, size_t plain_size) {
+/* An optional sink receives decoded chunks. Validate first with a non-publishing sink before sending an HTTP body. */
+static int cc2_gzip_decode(const unsigned char *data, size_t size, uint32_t crc, size_t plain_size,
+                           cc2_gzc_sink sink, void *context) {
     if (size < 18 || data[0] != 0x1f || data[1] != 0x8b || data[2] != 8 || (data[3] & 0xe0)) return 0;
     size_t end = size - 8, at = 10;
     unsigned flags = data[3];
@@ -250,6 +258,8 @@ static int cc2_gzip_unpacks_to(const unsigned char *data, size_t size, uint32_t 
 
     cc2_gzc_state *s = malloc(sizeof(*s));
     if (!s) return 0;
+    s->sink = sink;
+    s->sink_context = context;
     s->in = data + at;
     s->in_length = end - at;
     s->position = 0;
@@ -272,8 +282,13 @@ static int cc2_gzip_unpacks_to(const unsigned char *data, size_t size, uint32_t 
     /* The stream must end in the last byte before the trailer: whole bytes left in the bit buffer go back. */
     if (ok) ok = s->position <= s->in_length + 4 && s->position - (size_t)s->count / 8 == s->in_length &&
                  s->total == plain_size && cc2_crc32_update(s->crc, s->window, s->window_at) == crc;
+    if (ok && sink && s->window_at) ok = sink(context, s->window, s->window_at);
     free(s);
     return ok;
+}
+
+static int cc2_gzip_unpacks_to(const unsigned char *data, size_t size, uint32_t crc, size_t plain_size) {
+    return cc2_gzip_decode(data, size, crc, plain_size, NULL, NULL);
 }
 
 #endif

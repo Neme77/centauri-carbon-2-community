@@ -75,7 +75,9 @@ def main():
         compiler='/opt/cc2-cross/toolchain-out/bin/arm-cortex_a15-linux-gnueabihf-gcc'
         subprocess.run(['make', 'clean', 'all', 'CROSS='+compiler.removesuffix('gcc'), 'CC='+compiler, 'AR='+compiler.removesuffix('gcc')+'ar', 'EXTRA_CFLAGS=-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard'], cwd=tree, check=True)
         binary = tree / 'dist/cc2-control/cc2-control'
-        web = tree / 'dist/cc2-control/web/index.html'
+        web = tree / 'dist/cc2-control/web/index.html.gz'
+        if not web.is_file():
+            web = web.with_suffix('')
         validate_arm_elf(binary)
         (OUTPUT / 'web').mkdir(parents=True)
         (OUTPUT / 'defaults').mkdir(parents=True)
@@ -89,11 +91,13 @@ def main():
             else:
                 shutil.copy2(helper, OUTPUT / name)
             (OUTPUT / name).chmod(prepared_mode(name))
-        shutil.copy2(web, OUTPUT / 'web/index.html')
+        prepared_index = OUTPUT / 'web' / web.name
+        shutil.copy2(web, prepared_index)
+        prepared_index.chmod(0o644)
         # Older snapshots embed their translations in index.html; newer ones
         # fetch /i18n/<code>.json and must ship web/locales alongside it.
         locales = tree / 'dist/cc2-control/web/locales'
-        if '/i18n/' in web.read_text(encoding='utf-8') and not (locales / 'en.json').is_file():
+        if '/i18n/' in (tree / 'web/index.html').read_text(encoding='utf-8') and not (locales / 'en.json').is_file():
             raise RuntimeError('CC2 Control UI loads /i18n/ but dist has no web/locales/en.json')
         if locales.is_dir():
             (OUTPUT / 'web/locales').mkdir()
@@ -107,7 +111,6 @@ def main():
     for name in ('cc2-control', 'start.sh', 'launch.sh', 'cc2-configure'):
         (OUTPUT / name).chmod(0o755)
     (OUTPUT / 'cc2-control.init').chmod(0o755)
-    (OUTPUT / 'web/index.html').chmod(0o644)
     (OUTPUT / 'defaults/material-presets.json').chmod(0o644)
     files = {}
     for path in sorted(p for p in OUTPUT.rglob('*') if p.is_file()):
