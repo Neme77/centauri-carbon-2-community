@@ -74,6 +74,19 @@
 
 ## What’s new in Community 4.5
 
+### Make the dashboard yours
+
+Open **Appearance** in the sidebar, or choose **Settings → Appearance → Open appearance studio**. The studio changes CC2 Control in the browser. The printer’s touchscreen keeps its own look.
+
+| In the studio | What you can do |
+| --- | --- |
+| **Themes** | Start with a preset such as dark Ember or light Rose. Pick colours or enter hex values, preview the result and check contrast before saving a named palette. |
+| **Layouts and widgets** | Keep Classic or create a custom layout. Choose columns, show or hide widgets, resize them and change their order by dragging or using the arrows. |
+| **Profiles** | Save different setups for different tasks. For example, put the camera and job progress first for print monitoring, then switch to a layout with temperatures and fans for tuning. |
+| **Advanced settings** | Adjust font, text scale, density, spacing, rounded corners and animations. Export a theme or your appearance settings as JSON and import them on another setup. |
+
+Thanks to **PaperCompiler** for the browser customisation work in [#454](https://github.com/Neme77/centauri-carbon-2-community/pull/454) and **Neme77** for integrating it in [#494](https://github.com/Neme77/centauri-carbon-2-community/pull/494).
+
 ### Connections and startup
 
 - Set a static Wi-Fi address before native DHCP starts. Control restores missing addresses, routes and routing rules on verified connections. With Wi-Fi selected, an absent USB Ethernet adapter no longer holds up camera startup.
@@ -99,8 +112,36 @@ Supported migrations retain the journal and original backup. Control recognises 
 
 Use **Settings → Integrations** to opt in. Review the material, colour and temperatures before assigning a tag to a slot. External-spool printing remains available. Thanks to **OpenRFID / DnG-Crafts** for the decoder layouts.
 
+### More everyday improvements in CC2 Control
+
+- **Print setup and filament.** With tracking enabled, each Canvas slot shows grams remaining and a bar that turns amber when stock is low. Selected spools stay visible in Ember. Object exclusion follows the current print even when a file name is reused, and requires fresh MQTT status.
+- **Several printers, one Spoolman library.** Name each printer in Appearance. Its name appears in the browser tab and page header, travels with backups and can identify the slot in Spoolman. Search by spool ID, sync on demand and see what happened in your language. Optional slot labels follow each spool between Canvas, the external holder and storage.
+- **Calibration and diagnostics.** Bed PID tuning can wait up to 30 minutes for the printer to finish. You still choose when to save. The plate menu closes correctly when scrolling. Preheat rejects malformed temperatures. For 35 recognised codes without a native message, Control shows ELEGOO’s explanation and the matching help page.
+- **Responsiveness and recovery.** Compatible browsers receive compressed pages and translations. Network settings persist across restarts. Control checks the network manager before offering a narrowly scoped DHCP repair. Panel updates check the target and show progress. Compatible rollback paths preserve the current RFID journal. CC2 Assist handles native meshes and calibration backups separately from Control preferences.
+
 <details>
-<summary><strong>22 merged pull requests, adapted contributions and credits</strong></summary>
+<summary><strong>20 CC2 Control contributions and credits</strong></summary>
+
+| Pull requests | Contributor | What changed |
+| --- | --- | --- |
+| [#427](https://github.com/Neme77/centauri-carbon-2-community/pull/427), [#449](https://github.com/Neme77/centauri-carbon-2-community/pull/449) | [lpgamerzockt-ops](https://github.com/lpgamerzockt-ops) | Compressed page and language delivery, explicit responses for oversized files and size checks. |
+| [#429](https://github.com/Neme77/centauri-carbon-2-community/pull/429), [#433](https://github.com/Neme77/centauri-carbon-2-community/pull/433), [#448](https://github.com/Neme77/centauri-carbon-2-community/pull/448) | [lpgamerzockt-ops](https://github.com/lpgamerzockt-ops) | Translated Spoolman sync feedback, immediate sync after connection changes, larger spool records, safer reply handling and retries under memory pressure. |
+| [#432](https://github.com/Neme77/centauri-carbon-2-community/pull/432), [#438](https://github.com/Neme77/centauri-carbon-2-community/pull/438), [#442](https://github.com/Neme77/centauri-carbon-2-community/pull/442) | [lpgamerzockt-ops](https://github.com/lpgamerzockt-ops) | Documented 29 API routes, fixed timing issues in mesh previews and expanded CI checks for previews and chamber controls. |
+| [#435](https://github.com/Neme77/centauri-carbon-2-community/pull/435) | [lpgamerzockt-ops](https://github.com/lpgamerzockt-ops) | Stricter manual preheat input and range checks for stored numbers. |
+| [#437](https://github.com/Neme77/centauri-carbon-2-community/pull/437) | [Neme77](https://github.com/Neme77) | Optional ELEGOO-style layout with Community colours, suggested by **fffuffff** in [#428](https://github.com/Neme77/centauri-carbon-2-community/issues/428). |
+| [#439](https://github.com/Neme77/centauri-carbon-2-community/pull/439), [#451](https://github.com/Neme77/centauri-carbon-2-community/pull/451) | [Neme77](https://github.com/Neme77) | Visible and searchable Spoolman IDs for **onezero1010101** ([#430](https://github.com/Neme77/centauri-carbon-2-community/issues/430)) and manual sync for **HeiderakCZ** ([#450](https://github.com/Neme77/centauri-carbon-2-community/issues/450)). |
+| [#444](https://github.com/Neme77/centauri-carbon-2-community/pull/444) | [Neme77](https://github.com/Neme77) | Network manager recognition and DHCP repair restricted to verified mismatches. |
+| [#445](https://github.com/Neme77/centauri-carbon-2-community/pull/445) | [efiten](https://github.com/efiten) | ELEGOO error messages and documentation links, with Hungarian review by **pezso92**. |
+| [#453](https://github.com/Neme77/centauri-carbon-2-community/pull/453), [#455](https://github.com/Neme77/centauri-carbon-2-community/pull/455) | [Neme77](https://github.com/Neme77) | Ember and Rose themes, plate-menu behaviour and selected-spool contrast. |
+| [#456](https://github.com/Neme77/centauri-carbon-2-community/pull/456) | [Neme77](https://github.com/Neme77) | Longer PID wait, panel and startup checks, separate RFID helper identification, retained state and rollback handling, and Assist backup improvements. Thanks to **Headshotxoxo** for [#461](https://github.com/Neme77/centauri-carbon-2-community/issues/461). |
+| [#460](https://github.com/Neme77/centauri-carbon-2-community/pull/460) | [AJIADb9](https://github.com/AJIADb9) | Printer name and backup support, optional per-printer Spoolman slot field creation and updates, and clearer warning contrast. |
+| [#462](https://github.com/Neme77/centauri-carbon-2-community/pull/462) | [Neme77](https://github.com/Neme77) | Remaining grams and low-spool indicators requested by **dallenk** in [#459](https://github.com/Neme77/centauri-carbon-2-community/issues/459). |
+| [#469](https://github.com/Neme77/centauri-carbon-2-community/pull/469) | [Neme77](https://github.com/Neme77) | Object exclusion tied to the active job, with the report and initial reproductions by **jcswearingin0515-glitch** in [#468](https://github.com/Neme77/centauri-carbon-2-community/issues/468). |
+
+</details>
+
+<details>
+<summary><strong>22 further pull requests, adapted contributions and credits</strong></summary>
 
 | Pull request | Contributor | What changed |
 | --- | --- | --- |
@@ -141,7 +182,7 @@ Use **Settings → Integrations** to opt in. Review the material, colour and tem
 | Filament | Canvas slots, external spool/TPU, local spool inventory, Spoolman connection, material profiles and reviewed RFID assignment where supported. |
 | Thermal and fans | Nozzle/bed targets, chamber heating and filament drying, native fans, optional EXHAUST minimum and flap controls. Accessory integrations depend on the connected hardware. |
 | Connections | Wi-Fi profiles, DHCP/static configuration and qualified USB Ethernet with confirmation/recovery. Unsupported adapters are not silently enabled. |
-| Settings and upkeep | Themes and multiple languages, LAN-code configuration, selective app backups, updates with progress/logs, integrations and diagnostics. |
+| Settings and upkeep | Custom themes and 12 languages, LAN-code configuration, selective app backups, updates with progress/logs, integrations and diagnostics. |
 
 Features and controls depend on the hardware and current printer state. The
 presence of an integration does not mean every accessory or combination has
@@ -149,6 +190,15 @@ been physically qualified. See the [changelog](CHANGELOG.md),
 [testing guide](docs/TESTING.md) and [API documentation](cc2-control/docs/API.md).
 
 ## CC2 Control in pictures
+
+<details>
+<summary><strong>Classic touchscreen with the Community theme</strong></summary>
+
+<a href="docs/images/native-display.png"><img src="docs/images/native-display.png" alt="Classic CC2 Home screen with the Community theme" width="532"></a>
+
+The CC2L keeps its own ELEGOO interface. The browser themes below are independent of both touchscreens.
+
+</details>
 
 Real printer screenshots by **Neme77** using the Swamp theme. Click a picture for the full view. The available controls and labels depend on the printer and accessories.
 
@@ -227,7 +277,7 @@ Thanks to **DamiBFryta** for the restart suggestion, **k69sknk** for the local e
 Thanks also to **Foddix** for the recovery report ([#491](https://github.com/Neme77/centauri-carbon-2-community/issues/491)), **lpgamerzockt-ops** for the firmware analysis ([#490](https://github.com/Neme77/centauri-carbon-2-community/pull/490)) and **jcswearingin0515-glitch** for the object-exclusion reproductions ([#468](https://github.com/Neme77/centauri-carbon-2-community/issues/468), [#469](https://github.com/Neme77/centauri-carbon-2-community/pull/469)). The classic Home work builds on contributions from **Noahwhite2014**. **Neme77** maintained and integrated this RC with the community. The [changelog](CHANGELOG.md) records implementation and testing credits.
 
 Thanks to **Surfoo**, **beanbo**, **Noahwhite2014**, **lpgamerzockt-ops**,
-**pezso92**, **Skcycos**, the translators, reviewers and everyone who contributed
+**pezso92**, **Skcycos**, **tharje**, the translators, reviewers and everyone who contributed
 ideas, logs and printer time. Special thanks to the people who reproduced the
 upgrade failures and helped verify the recovery paths.
 Original authorship and the wider project history remain in the
