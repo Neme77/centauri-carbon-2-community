@@ -19,6 +19,7 @@ import {
   type Task,
   timelapseUrl,
 } from '@/lib/history'
+import { downloadVideo } from '@/lib/timelapse'
 import { printerError } from '@/lib/machine'
 import { usePoll } from '@/lib/poll'
 import { printer, view } from '@/lib/state'
@@ -64,23 +65,32 @@ const matchOf = (task: Task, byName: Map<string, FileEntry[]>): Match => {
   return { entry }
 }
 
-// Like G-code downloads: the browser streams the attachment, nothing is buffered in a Blob.
-const download = (task: Task) => {
-  const link = document.createElement('a')
-  link.href = timelapseUrl(task.id)
-  link.download = `${task.name.replace(/\.gcode$/i, '') || 'timelapse'}.mp4`
-  document.body.append(link)
-  link.click()
-  link.remove()
-}
-
 const Video = ({ task, idle, busy }: { task: Task; idle: boolean; busy: boolean }) => {
+  const [downloading, setDownloading] = useState(false)
+  const download = async () => {
+    if (downloading || !idle || busy) return
+    setDownloading(true)
+    try {
+      if (await downloadVideo(timelapseUrl(task.id), task.name)) return
+    } catch {
+      // Network failures and rejected streams also leave the original recording untouched.
+    } finally {
+      setDownloading(false)
+    }
+    notify(t('history.video_unavailable'), 'error')
+    void refreshHistory()
+  }
   if (task.video === 2)
     return (
-      <Button class="h-auto min-w-0 px-2 py-1.5 text-xs" onClick={() => download(task)}>
+      <Button
+        class="h-auto min-w-0 px-2 py-1.5 text-xs"
+        disabled={!idle || busy || downloading}
+        title={idle ? undefined : t('common.available_when_idle')}
+        onClick={download}
+      >
         <Download {...I} />
         {t('history.download_video')}
-        {task.size > 0 && <small class="whitespace-nowrap text-muted">{fileSize(task.size)}</small>}
+        {downloading ? '…' : task.size > 0 && <small class="whitespace-nowrap text-muted">{fileSize(task.size)}</small>}
       </Button>
     )
   if (task.video !== 1 && task.video !== 3) return <small class="text-muted">{t('history.no_time_lapse')}</small>

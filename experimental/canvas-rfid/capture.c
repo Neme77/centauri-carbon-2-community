@@ -67,7 +67,10 @@ static int ct_native(const struct rf_wire *h){
     if(n<1 || (size_t)n>=sizeof(path))return 0;
     FILE *file=fopen(path,"r");if(!file)return 0;
     int mapped=0,bad=0;
-    while(fgets(line,sizeof(line),file))if(strstr(line,CT_MODULE)){mapped=1;if(strstr(line,"(deleted)"))bad=1;}
+    while(fgets(line,sizeof(line),file))if(strstr(line,CT_MODULE)){
+            char *p=strchr(line,'/');
+            if(p&&!strcmp(p,CT_MODULE "\n"))mapped=1;else bad=1;
+        }
     if(ferror(file))bad=1;
     fclose(file);return mapped && !bad;
 }

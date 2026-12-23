@@ -20,7 +20,7 @@ else:
             info=zipfile.ZipInfo(p.relative_to(root/'cc2-control').as_posix(),(2026,1,1,0,0,0))
             info.compress_type=zipfile.ZIP_DEFLATED
             info.external_attr=(0o100755 if p.suffix in ('.sh','.init') else 0o100644)<<16
-            out.writestr(info,canonical.read(name))
+            out.writestr(info,canonical.read(name),compresslevel=9)
     digest=hashlib.sha256(archive.read_bytes()).hexdigest()
     for name,prefix in [('prepare.py','SOURCE'),('core/firmware_builder.py','CC2_CONTROL_SOURCE')]:
         p=root/'builder/current'/name;s=p.read_text()

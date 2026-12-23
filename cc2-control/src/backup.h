@@ -3,7 +3,7 @@
 #include "backup_format.h"
 
 static const char *bk_names[4]={"preferences","materials","plates","spools"};
-static size_t bk_limits[4]={512,8192,PLATES_FILE_MAX,SPOOLS_FILE_MAX};
+static size_t bk_limits[4]={UI_PREFERENCES_MAX,8192,PLATES_FILE_MAX,SPOOLS_FILE_MAX};
 static struct {
     char token[33];
     char *upload;
@@ -105,13 +105,18 @@ static int bk_unlink(const char *path) {
 static int bk_capture(char *data[4],size_t lengths[4]) {
     memset(data,0,sizeof(char *)*4);
     memset(lengths,0,sizeof(size_t)*4);
-    data[0]=malloc(512);
-    if(!data[0])return 0;
-    int n=snprintf(data[0],512,"{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s}\n",
+    char *custom=custom_buttons_load();
+    if(!custom)return 0;
+    char prefs[512];
+    int n=snprintf(prefs,sizeof(prefs),"{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s}\n",
         preferences_language(),preferences_theme(),preferences_quick_action(0),preferences_quick_action(1),
         preferences_quick_action(2),preferences_quick_action(3),preferences_camera_persistent()?"true":"false");
-    if(n<=0||n>=512)return 0;
-    lengths[0]=(size_t)n;
+    const char *array_end=custom+strlen(custom);
+    int empty=*json_skip_space(custom+1,array_end)==']';
+    if(n>0&&(size_t)n<sizeof(prefs))data[0]=preferences_with_custom(prefs,empty?"[]":custom,0);
+    free(custom);
+    if(!data[0])return 0;
+    lengths[0]=strlen(data[0]);
     int missing=0;
     data[1]=bk_read(material_presets_path,8192,&lengths[1],&missing);
     if(!data[1]&&missing){data[1]=strdup(default_material_presets);
@@ -128,7 +133,7 @@ static int bk_sections(char *data[4],size_t lengths[4]) {
     /* Also refuse unreadable current data rather than export a misleading backup. */
     backup_data *check=calloc(1,sizeof(*check));
     if(!check)return 0;
-    int ok=bk_json(data[0],lengths[0])&&bk_preferences(data[0],data[0]+lengths[0],check->preferences)&&
+    int ok=bk_json(data[0],lengths[0])&&bk_preferences(data[0],data[0]+lengths[0],check->preferences,check->custom_buttons)&&
         bk_json(data[1],lengths[1])&&bk_materials(json_skip_space(data[1],data[1]+lengths[1]),
             data[1]+lengths[1],check->materials)&&
         bk_json(data[2],lengths[2])&&bk_plates(data[2],data[2]+lengths[2],&check->plate_data)&&
@@ -452,8 +457,13 @@ static void bk_response(int fd,const char *path,const char *request,const char *
         bk_inert(p);
         char *next[4]={NULL,NULL,NULL,NULL};
         size_t lengths[4]={0,0,0,0};
-        if(mask&BK_PREFS){next[0]=strdup(p->preferences);
-            lengths[0]=strlen(p->preferences);
+        if(mask&BK_PREFS){
+            /* Legacy backups omit the list. An explicit empty list clears it. */
+            char *custom=p->custom_buttons[0]?NULL:custom_buttons_load();
+            const char *list=p->custom_buttons[0]?p->custom_buttons:custom;
+            next[0]=list?preferences_with_custom(p->preferences,list,p->custom_buttons[0]!=0):NULL;
+            free(custom);
+            if(next[0])lengths[0]=strlen(next[0]);
         }
         if(mask&BK_MATERIALS){next[1]=strdup(p->materials);
             lengths[1]=strlen(p->materials);
@@ -483,6 +493,7 @@ static void bk_response(int fd,const char *path,const char *request,const char *
             spools_canvas_seen=0;
         }
         if(mask&BK_PREFS){
+            preferences_recovery_saved();
             /* The restored name is the printer's from now on; what the old name wrote in Spoolman goes. */
             char old_name[PRINTER_NAME_MAX+1];snprintf(old_name,sizeof(old_name),"%s",printer_name_get());
             printer_name_load();

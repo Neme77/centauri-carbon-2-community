@@ -44,6 +44,10 @@ end_of_line = crlf
 [cc2-control/{scripts,web/locales,web-src/public}/**]
 end_of_line = lf
 
+# Preserve the native UDS files byte for byte when editing this mixed tree.
+[cc2-control/src/uds.{c,h}]
+end_of_line = crlf
+
 [cc2-control/web-src/src/**.{ts,tsx,css}]
 end_of_line = lf
 

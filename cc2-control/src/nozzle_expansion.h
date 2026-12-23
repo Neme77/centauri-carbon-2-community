@@ -546,6 +546,7 @@ static void nx_start_response(int fd, const char *request, const char *body, siz
 
 /* Body FACTORY: remove the saved table, so the vendor configuration's applies after a restart. */
 static void nx_factory_response(int fd, const mqtt_client *mqtt, const char *body, size_t length) {
+    if (purge_pending()) { plates_fail(fd, 409, "Restart after changing Canvas purge settings first"); return; }
     if (!experiments_storage_valid || !experiments.nozzle_expansion) { plates_fail(fd,409,"Enable nozzle expansion in Experimental integrations first");return; }
     if (length != 7 || memcmp(body, "FACTORY", 7)) { plates_fail(fd, 400, "Explicit confirmation required"); return; }
     if (nx_active()) { plates_fail(fd, 409, "A nozzle expansion calibration is running"); return; }

@@ -1,4 +1,67 @@
-# Long-press pop-ups on the Home screen
+# Optional nozzle and plate menus on the native Home screen
+
+## Community 4.5
+
+See [Restart in Settings](SETTINGS.md) for the private classic display revision.
+The [chamber control](CHAMBER.md) also requires an explicit accessory binding.
+The Community and semi-original builds combine the two menus with the completion handler in
+[complete.S](complete.S). The build verifies the exact intermediate pair, the original
+branch, executable bounds, available padding and final pair. On successful completion with the camera enabled, both styles
+send the completed-print flag. Cancellation keeps its previous behaviour. CC2L uses the stock interface.
+
+The 4.5 port of #465 requires a matching display executable, language library
+and CC2 Control backend. **Leave the 4.4.4 installer below on 4.4.4.**
+The 4.5 firmware carries the Community pair. A semi-original pair must be
+packaged separately with the matching panel. Keep both pairs private.
+
+After starting the new display, open **Settings → Integrations** in CC2
+Control. The switch is disabled with an explanation if the panel cannot
+verify the display pair. On a recognized display, enable or disable it
+with the LAN code while connected, idle and cold. The default is off.
+Hold the Home nozzle card to choose an installed nozzle, or the plate card
+to choose a saved mesh. Short taps keep their original function. English
+menus display up to 12 entries. An unloaded mesh may require a separate
+restart confirmation. Closing the menu does not submit a choice.
+
+The backend accepts the two exact preference messages on the existing
+authenticated experiments endpoint. It stores a private setting outside
+the application release directory. The GUI checks it at the next long
+press and again before accepting a choice or a restart confirmation.
+A missing preference means off. A deactivated menu cannot submit a new
+choice. Existing operations are not interrupted. The switch itself never
+restarts the display, controller or printer.
+
+### Offline build and checks
+
+Use Zig 0.15.2 and pyelftools on the build host. Pass owner-supplied,
+matching files for the selected style and choose an unused output path.
+
+    python3 build45.py --style community --gui "$GUI" --library "$LIB" --out "$OUT" --zig "$ZIG"
+
+For the semi-original pair use the semi style and its own matched inputs.
+The tool checks both input hashes and the Home binding, chains the original
+Home callback and changes the paired GUI digest in the display library.
+Keep the pair together and confirm the two resulting digests in
+cc2-control/src/native_popups.h and its popup_candidates.h include. The builder does not install anything.
+
+Run the touchscreen simulation in this directory with a host C compiler.
+
+    cc -std=c11 -O1 -Wall -Wextra -Werror -Wno-unused-function test45.c -o "$OUT/test45"
+    "$OUT/test45"
+
+The Linux preference test uses a new empty directory and the two generated
+files as absolute arguments. Run from the repository root with OUT set to
+an absolute output path.
+
+    cc -std=c11 -O1 -Wall -Werror -Wno-unused-function -Icc2-control/src cc2-control/tests/test_native_popups.c -o "$OUT/prefcheck"
+    mkdir "$OUT/pref-test"
+    (cd "$OUT/pref-test" && "$OUT/prefcheck" "$OUT/ec-eeb001-gui" "$OUT/libcc2-native-display.so")
+
+The maintainer confirmed the menus on a manually aligned Community display.
+Automatic alignment and the current semi-original pair still need hardware
+confirmation.
+
+## Legacy implementation and installer for 4.4.4 only
 
 Optional native pop-ups for the CC2 Community V4.4.4 touchscreen:
 

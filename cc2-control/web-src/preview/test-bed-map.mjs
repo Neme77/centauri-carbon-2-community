@@ -29,6 +29,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   const errors = []; page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(() => localStorage.setItem('cc2-fixture-preferences','{"language":"en"}'))
+  // The live finish-time label changes width across a minute boundary.
+  // Start away from that boundary and keep polling and camera timers running.
+  await page.clock.install({ time: new Date('2026-01-15T12:00:05Z') })
   await page.goto(demo.url+'#job')
   await page.evaluate(() => {
     const state=window.__CC2_PREVIEW

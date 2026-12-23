@@ -91,7 +91,7 @@ def compose(read, profile):
                           else (stat.S_IFREG | files[n][1])) + ' ' + n + '\n' for n in names))
     put(source + 'refs.sh', (RUNTIME / 'software-refs.sh').read_bytes())
     put(source + 'rfid-base-admission', read(config['admission']), 0o700)
-    template = (RUNTIME / 'bootstrap.sh.in').read_bytes()
+    template = (RUNTIME / ('bootstrap-cc2l.sh.in' if profile.get('variant') == 'cc2l' else 'bootstrap.sh.in')).read_bytes()
     put(source + 'template.sha256', sha(template) + '\n')
     put(source + 'refresh-panel.sh', (RUNTIME / 'refresh-panel.sh').read_bytes(), 0o700)
     put(source + 'slot-admission', read(config['slot_admission']), 0o700)
@@ -100,9 +100,12 @@ def compose(read, profile):
     manifest = ''.join(sha(out[name][0]) + '  ' + name.removeprefix(source) + '\n' for name in names)
     put(source + 'source.sha256', manifest)
     source_sha = sha(manifest.encode())
+    migration_sha = sha(read(profile['migration']['worker']))
     script = template.decode().replace('@SOURCE_ID@', source_sha[:16]).replace(
         '@SOURCE_SHA@', source_sha).replace('@RFID_PROFILE_SHA@',
-                                          sha(read(config['rfid']['recovery-profile'])))
+                                          sha(read(config['rfid']['recovery-profile']))).replace('@MIGRATION_SHA@', migration_sha)
+    if '@AUTO444_SHA@' in script:
+        script = script.replace('@AUTO444_SHA@', sha(read(profile['migration']['automatic_worker'])))
     put(source + 'bootstrap.sh', script, 0o700)
     init = (RUNTIME / 'firmware-bootstrap.init.in').read_text().replace(
         '@SCRIPT@', sha(out[source + 'bootstrap.sh'][0]))

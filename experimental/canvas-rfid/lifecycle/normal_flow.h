@@ -24,7 +24,7 @@ static int vc_summary_read(struct vc_summary *summary){
      * hashing the 29MB native executable on every UI poll. All mutating/verify
      * paths independently validate the full profile under exclusive ownership. */
     int okay=cl_private(view.directory,1,0)&&cl_store_read(&view,&summary->record)&&
-        vc_profile_bound(&summary->record)&&vc_boot(boot)&&
+        vc_profile_bound(&view,&summary->record)&&vc_boot(boot)&&
         vc_lock_busy(view.directory,"lifecycle.lock",0,&summary->busy)&&vc_lock_busy(view.directory,"worker.lock",1,&summary->busy);
     if(okay){summary->new_boot=strcmp(summary->record.boot,boot)!=0;summary->barrier=maintenance_barrier_active();}
     cl_store_close(&view);return okay;
@@ -63,7 +63,7 @@ static int vc_transfer(int install){
     if(!maintenance_barrier_acquire(&barrier)){fprintf(stderr,"STOP: installer_or_maintenance_busy\n");return 1;}
     struct cl_store store;struct cl_record before={0},after={0};struct sc_ready first={0},last={0};
     pid_t app=0,last_app=0;char boot[37]={0};
-    int okay=cl_store_open(&store,SC_BASE)&&cl_store_read(&store,&before)&&vc_profile_bound(&before)&&cl_profile(&store,&before)&&
+    int okay=cl_store_open(&store,SC_BASE)&&cl_store_read(&store,&before)&&vc_profile_bound(&store,&before)&&cl_profile(&store,&before)&&
         vc_backup(&store)&&vc_targets(&store)&&sc_hash(SC_PREFIX "/opt/bin/run_printer.sh",SC_RUN_SHA)&&
         sc_hash(SC_BASE "/transfer-worker",SC_TRANSFER_SHA)&&vc_boot(boot);
     if(okay){
@@ -102,7 +102,7 @@ static int vc_transfer(int install){
         }
         struct timespec pause={0,20000000};nanosleep(&pause,NULL);
     }
-    int read_back=cl_store_open(&store,SC_BASE)&&cl_store_read(&store,&after)&&vc_profile_bound(&after)&&cl_profile(&store,&after)&&
+    int read_back=cl_store_open(&store,SC_BASE)&&cl_store_read(&store,&after)&&vc_profile_bound(&store,&after)&&cl_profile(&store,&after)&&
         !memcmp(before.transaction,after.transaction,16)&&!memcmp(before.plan,after.plan,32);
     int keep=!waited||!read_back;
     if(read_back&&(after.phase==CL_FILTER_INTENT||after.phase==CL_STOCK_INTENT||after.phase==CL_FILTER_ACKED||after.phase==CL_STOCK_ACKED))keep=1;
@@ -122,7 +122,7 @@ static int vc_remove_host(void){
     if(!maintenance_barrier_acquire(&barrier))return 1;
     struct cl_store store;struct cl_record record={0};struct tx_file files[8];memset(files,0,sizeof(files));
     struct sc_ready first={0},last={0};pid_t app=0,last_app=0;char boot[37]={0};
-    int okay=cl_store_open(&store,SC_BASE)&&cl_store_read(&store,&record)&&vc_profile_bound(&record)&&cl_profile(&store,&record)&&
+    int okay=cl_store_open(&store,SC_BASE)&&cl_store_read(&store,&record)&&vc_profile_bound(&store,&record)&&cl_profile(&store,&record)&&
         (record.phase==CL_STOCK_VERIFIED||record.phase==CL_HOST_REMOVE_INTENT)&&vc_backup(&store)&&
         (record.phase!=CL_STOCK_VERIFIED||vc_targets(&store))&&
         (SC_IMMUTABLE_BOOT||sc_read_plan(&store,files))&&vc_boot(boot)&&

@@ -1,0 +1,2834 @@
+{
+  "daemon_sha256": "3463d2920c01d094a4d9985b6c887802d43acf1b158da8f5cea34c35f6918e8d",
+  "expected_delta": {
+    "etc/hotplug.d/net/90-cc2-network-manager": [
+      33261,
+      "6ffcb90769be2668b5f6876274e5259d2d9f1f5180db42a8d8423382008aeb73"
+    ],
+    "etc/init.d/cc2-camera-launch": [
+      33261,
+      "4ca909b0141e579302496295c221cd977dad45b72d672d342f8f76cf5df38372"
+    ],
+    "etc/init.d/cc2-control": [
+      33261,
+      "984c3ff45cfb8bc3850f6ef38d0b3e9a19532253cda09a71d2919fc8ca2dc170"
+    ],
+    "etc/init.d/cc2-exhaust-prepare": [
+      33261,
+      "aac9d4d9358bff50e5185be984fe1d9904d2afbbe2abb67f717acc75256c2bda"
+    ],
+    "etc/init.d/cc2-fw45-bootstrap": [
+      33261,
+      "1c5198ec021b7de2daf9e4f4e74a395efe8ec73d2aa88668d96c3c629a02a414"
+    ],
+    "etc/init.d/cc2-migrating-printer": [
+      33261,
+      "e18fbaaaf7ee6f37d8186301c27c2caba7a7d098ae73ff91289ad0a66ae2a406"
+    ],
+    "etc/init.d/cc2-network-manager": [
+      33261,
+      "dcc47d6a3893c0c53d6fc35a5cde0437ff79b85bc5728aa28527ffd2ee02783f"
+    ],
+    "etc/init.d/cc2-reactor-launch": [
+      33261,
+      "9868f6fc1cdbaff407d2d61e9e9379cdc96c611de8fa860ad21ce4bd015d5960"
+    ],
+    "etc/init.d/printer": [
+      33261,
+      "0828fc91be79524e7f5dbf729015080d1cb39de31268dd8a71794fd258b92d17"
+    ],
+    "etc/init.d/sshd": [
+      33261,
+      "69b42d5f0adf20eeffd5218bc9e955af1d3590d68a07c21ad90128ea7a6930d8"
+    ],
+    "etc/rc.d/K10cc2-control": [
+      41471,
+      "../init.d/cc2-control"
+    ],
+    "etc/rc.d/K50sshd": [
+      41471,
+      "../init.d/sshd"
+    ],
+    "etc/rc.d/S23cc2-network-manager": [
+      41471,
+      "../init.d/cc2-network-manager"
+    ],
+    "etc/rc.d/S24cc2-exhaust-prepare": [
+      41471,
+      "../init.d/cc2-exhaust-prepare"
+    ],
+    "etc/rc.d/S50sshd": [
+      41471,
+      "../init.d/sshd"
+    ],
+    "etc/rc.d/S93cc2-fw45-bootstrap": [
+      41471,
+      "../init.d/cc2-fw45-bootstrap"
+    ],
+    "etc/rc.d/S95printer": [
+      41471,
+      "../init.d/cc2-migrating-printer"
+    ],
+    "etc/rc.d/S98cc2-control": [
+      41471,
+      "../init.d/cc2-control"
+    ],
+    "etc/ssh/sshd_config": [
+      33188,
+      "0b8f561d681101fff24bb5f65f469f6ea8f838d5c12576f104b73c85392eb066"
+    ],
+    "etc/wifi/udhcpc_wlan0": [
+      33261,
+      "0ae94b0c80a92cad7b46beb69a1eb9eccc20eaec7613025d5c470d04826bff01"
+    ],
+    "lib/modules/5.4.61/cc2": [
+      16877,
+      null
+    ],
+    "lib/modules/5.4.61/cc2/cc2_ue300_abi_probe.ko": [
+      33188,
+      "24c757788815abe5bbabb59d64b4768efedf7a65b1a8d93f3a6ce4d1e979a3f8"
+    ],
+    "lib/modules/5.4.61/cc2/cc2_ue300_abi_probe_3000.ko": [
+      33188,
+      "4027162b4a5a45fc136b932f4a33ee2a2f252270a0f7c29c6c03afc2d84e180a"
+    ],
+    "lib/modules/5.4.61/cc2/cc2_ue300_mii.ko": [
+      33188,
+      "9051751ccefa1c1795b644764fd4c2de31b54d871e863927ef17b6d65978a7be"
+    ],
+    "lib/modules/5.4.61/cc2/cc2_ue300_r8152.ko": [
+      33188,
+      "5118667293fe05753f38c31bafe654d110104c6d7239ba8c2cfa1d3151b83ebd"
+    ],
+    "opt/bin/ai_camera": [
+      33261,
+      "9df4b771d3796183634210599ef78a32aaa6705e63118376e3ab6d41f29ffb0e"
+    ],
+    "opt/bin/elegoo_printer": [
+      33261,
+      "2109aa394eabd07727e45c6217936b480fd116989a86ecc9319fa1faa9074711"
+    ],
+    "opt/bin/run_printer.sh": [
+      33261,
+      "61889be24557d1bc1e13b1fc5c90faea91a00713f33ad2676d0e2602ed12cef5"
+    ],
+    "opt/inst/cc2-camera-recovery13": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-camera-recovery13/libcc2-camera-recovery-r2.so": [
+      33152,
+      "8b874846694665259024fc773482b322a1b5cfa9e19786bf78cd392b6e9a12ee"
+    ],
+    "opt/inst/cc2-connections": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/LICENSE.GPL-2.0": [
+      33152,
+      "f6b78c087c3ebdf0f3c13415070dd480a3f35d8fc76f3d02180a407c1c812f79"
+    ],
+    "opt/inst/cc2-connections/LICENSE.GPL-3.0": [
+      33152,
+      "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    ],
+    "opt/inst/cc2-connections/SHA256SUMS": [
+      33152,
+      "6e108eac8171fd101f57cd49c306895b1caa91cafe05a66ce8ac7f79d313f6b6"
+    ],
+    "opt/inst/cc2-connections/THIRD-PARTY-NOTICES.txt": [
+      33152,
+      "338fae8094039d021e3fe0d056cfa14ad4e348bd857f4ec25606d7d24e9ed2bf"
+    ],
+    "opt/inst/cc2-connections/activate.sh": [
+      33216,
+      "b9ae53bede8bcc9226fd4ee7838524f5f2de73bbb35dd1b240e38a8fb03f201d"
+    ],
+    "opt/inst/cc2-connections/camera-launch.sh": [
+      33216,
+      "4ca909b0141e579302496295c221cd977dad45b72d672d342f8f76cf5df38372"
+    ],
+    "opt/inst/cc2-connections/cc2_ue300_abi_probe.ko": [
+      33152,
+      "24c757788815abe5bbabb59d64b4768efedf7a65b1a8d93f3a6ce4d1e979a3f8"
+    ],
+    "opt/inst/cc2-connections/cc2_ue300_abi_probe_3000.ko": [
+      33152,
+      "4027162b4a5a45fc136b932f4a33ee2a2f252270a0f7c29c6c03afc2d84e180a"
+    ],
+    "opt/inst/cc2-connections/cc2_ue300_mii.ko": [
+      33152,
+      "9051751ccefa1c1795b644764fd4c2de31b54d871e863927ef17b6d65978a7be"
+    ],
+    "opt/inst/cc2-connections/cc2_ue300_r8152.ko": [
+      33152,
+      "5118667293fe05753f38c31bafe654d110104c6d7239ba8c2cfa1d3151b83ebd"
+    ],
+    "opt/inst/cc2-connections/control": [
+      33216,
+      "58d8b2aa16bc31175bd0e86d5bed70a29ecbb705800b37c00e7351f4975742b2"
+    ],
+    "opt/inst/cc2-connections/dhcp-hook.sh": [
+      33216,
+      "cd571732fd5f957b377a70109df64eb277d42501b54dfc347ae9c46814278beb"
+    ],
+    "opt/inst/cc2-connections/firmware-seed.sh": [
+      33216,
+      "9f12c9c491fae04512275682531a03ef0af714ca1ea60927b739df221339cf25"
+    ],
+    "opt/inst/cc2-connections/hotplug.sh": [
+      33216,
+      "6ffcb90769be2668b5f6876274e5259d2d9f1f5180db42a8d8423382008aeb73"
+    ],
+    "opt/inst/cc2-connections/init.sh": [
+      33216,
+      "dcc47d6a3893c0c53d6fc35a5cde0437ff79b85bc5728aa28527ffd2ee02783f"
+    ],
+    "opt/inst/cc2-connections/install.sh": [
+      33216,
+      "fe7ab568221ea165be13ed090eb4dbfc5c26d4e4d8bb729d48746bbf9e34feee"
+    ],
+    "opt/inst/cc2-connections/libcc2-network-compat-r1.so": [
+      33152,
+      "af45e8aabf2a3ab1375e8941f7d0fe1888acf2dbc6eb664c296a52c5bf6e4e66"
+    ],
+    "opt/inst/cc2-connections/native-camera-launch": [
+      33152,
+      "b7ab95375d767f6052abd20af61c3c0b6d8194e18b51f155f95b2cc0c3cedd22"
+    ],
+    "opt/inst/cc2-connections/native-lease.sh": [
+      33216,
+      "1a03e0c430d43a2f5318eadd5f0f2f16b1db03c9128fc70f4e7a2a7a4ec1379e"
+    ],
+    "opt/inst/cc2-connections/native-preload.sh": [
+      33216,
+      "8e374afd55d970f55d71c4783991af7760b7e7e1ccc611d78209f81a76c56ed1"
+    ],
+    "opt/inst/cc2-connections/native-reactor-launch": [
+      33152,
+      "9868f6fc1cdbaff407d2d61e9e9379cdc96c611de8fa860ad21ce4bd015d5960"
+    ],
+    "opt/inst/cc2-connections/native-set_lan.sh": [
+      33216,
+      "53cf6af55ad333d5781b0d48d89fd48bde22bc516bd22e76d45f098dc224443c"
+    ],
+    "opt/inst/cc2-connections/native-udhcpc_wlan0": [
+      33152,
+      "b76f68e345f1221d835d1a0d6279827c5df4823c2e7fadfe0298cd49ec7bb7df"
+    ],
+    "opt/inst/cc2-connections/native-wan-policy.awk": [
+      33152,
+      "b686a596906b9cd94a7f13785d534c930b8c71fbde7f124ebe9e004c3ab96d53"
+    ],
+    "opt/inst/cc2-connections/native-wan.sh": [
+      33216,
+      "99a4bedcb98582486726765c04c532a1e9ff5076aade1e06e3118013782e5634"
+    ],
+    "opt/inst/cc2-connections/prepare-hooks.awk": [
+      33152,
+      "612a28fe6cb14ad5bad71f1eb6dea290789045f815a6c1d64821c433d9c00b16"
+    ],
+    "opt/inst/cc2-connections/printer-launch.sh": [
+      33216,
+      "88f720421056d511ca43faf4b645af8c2cd21a4e893d3901057c313611bc93df"
+    ],
+    "opt/inst/cc2-connections/profile.sh": [
+      33216,
+      "59f3eb7e1fd23859b701ebdb093ee7141d90650b505fee9c219422bfe54f6750"
+    ],
+    "opt/inst/cc2-connections/reactor-launch.sh": [
+      33216,
+      "9868f6fc1cdbaff407d2d61e9e9379cdc96c611de8fa860ad21ce4bd015d5960"
+    ],
+    "opt/inst/cc2-connections/rollback.sh": [
+      33216,
+      "e9edaed97a42ef44714c1c24cd7c71823c8299de5762552db4ba766a5acbf577"
+    ],
+    "opt/inst/cc2-connections/source": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/compatibility": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/compatibility/offline-validation.json": [
+      33152,
+      "2cb547486992ce5095d24ea3cf74f560d47c8bddca9c3043651579a9ad79348b"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/provenance.json": [
+      33152,
+      "2ca0d8d4dbdc015fe3bc9960638067e551c31271c45adaf95213ec21bb016aa0"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/required-symbol-versions.txt": [
+      33152,
+      "d0e8bd6a3b30327a18fbf1e9851a3deb0d5101ba95bf1f98aa74aff2d0e67c38"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/LICENSE": [
+      33152,
+      "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/README.md": [
+      33152,
+      "3822e3824336789b331c03302f45ef76f361db49102ec37b53b3dffb8f9c0e91"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/abi_call.c": [
+      33152,
+      "bb33d049e46d55a577bfb9594e3f43007710e5231bfd2b1ddcdb809f7766c86c"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/build-ci.py": [
+      33152,
+      "b47e15b65a36cf121e84202fb692d7d96208af6dc2f661971cff87fa204ed67f"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/manage.sh": [
+      33216,
+      "5f548f24b150eda793a2e7c712a8e6f7a601f2238517b591660ed2df753df0c4"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/net_core.c": [
+      33152,
+      "52858e57d3de39a31c6ade383c80027126782374a217d00c532f8d44a9bdf1a7"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/net_core.h": [
+      33152,
+      "318461a44d3d67fda9c851a2510c7e7d9b32266745cd9a878c3c74922226bd08"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/network_compat.c": [
+      33152,
+      "f8a4d434675ad121d4ec830ba7a5b8fac845810ecd227e8a89d29f88509e04d4"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/preflight.sh": [
+      33216,
+      "f36be51aeee50947d9125067473ef1e174e06e1df8d965a3a311caff7d0eb6c9"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/sha256_file.c": [
+      33152,
+      "65dd5495b5320fbc4caadbcb455b85df8f43935d0b59589906ce1b3d433dcdad"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/sha256_file.h": [
+      33152,
+      "93dfa0fcfca1e3b685aa6eb9680176f2ed53e579d9aa569cef2fc1309dc30641"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/test_abi.cpp": [
+      33152,
+      "ba9d6b235d8fe7d329ab43be60aa3c1b18d9da80b460f4e1592e97189b184b02"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/test_core.c": [
+      33152,
+      "4f04cb7769a9ee64956fdc79899ed47b4bf41ab488c072572fbdfa2e0343dee4"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/test_hooks_arm.c": [
+      33152,
+      "ca0491fae700b744af919d9c667edce46a2c01ba90a1062e22b2fc4762b15c32"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/test_trial.py": [
+      33152,
+      "07921243451fb1aedd4411539005d7265d6ad87d139ce8ef4371310772f53e7e"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/thermal.awk": [
+      33152,
+      "1cb4534a5c6b447cfd8dd963c125614115effeb4d469b61e0eb0f50469f2d749"
+    ],
+    "opt/inst/cc2-connections/source/compatibility/source/thermal_selftest.sh": [
+      33216,
+      "9ff6e098a3f62ced82e7d8727cc8ba26524a430af366413e6a2805763083d50a"
+    ],
+    "opt/inst/cc2-connections/source/connections": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/connections/Install-CC2-Control.ps1.in": [
+      33152,
+      "dcb7aa585f3d9071347c5027a96e4f47a7ed631a0b36c09bed5312465959155c"
+    ],
+    "opt/inst/cc2-connections/source/connections/Install-Windows.cmd": [
+      33152,
+      "51fa067180009b00d4199e7184e74f604b08fa228fcb51a5ff8fd6a1705af710"
+    ],
+    "opt/inst/cc2-connections/source/connections/Network.tsx": [
+      33152,
+      "97f44ef1f0ef486ef6b4b49e044cb452b1d006f3c0781f35734150c0b3f1a289"
+    ],
+    "opt/inst/cc2-connections/source/connections/README.en.md": [
+      33152,
+      "ce2ca949212e7c8ace87388f8c673cb7665952274c30e09b9381833baf2f364f"
+    ],
+    "opt/inst/cc2-connections/source/connections/README.it.md": [
+      33152,
+      "c9459e38cfe9c41b312ec39b45e0269d9227d1a08fed4058da5a827235611aea"
+    ],
+    "opt/inst/cc2-connections/source/connections/README.md": [
+      33152,
+      "9094dcf3af62d3d660f9b70fef533386cfc3663e7c89e4531400844bd0d436a7"
+    ],
+    "opt/inst/cc2-connections/source/connections/abi-probe": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/connections/abi-probe/LICENSE.GPL-2.0": [
+      33152,
+      "f6b78c087c3ebdf0f3c13415070dd480a3f35d8fc76f3d02180a407c1c812f79"
+    ],
+    "opt/inst/cc2-connections/source/connections/abi-probe/Makefile": [
+      33152,
+      "32afccce965f0ff99313374f000cad1b846e78fc0e04f4c3e2edaa987902921c"
+    ],
+    "opt/inst/cc2-connections/source/connections/abi-probe/README.md": [
+      33152,
+      "75380ffaa64a3a605653de211b863c1ef92c7b7fdcf3c1adf7f7534d0c56bb98"
+    ],
+    "opt/inst/cc2-connections/source/connections/abi-probe/build.py": [
+      33152,
+      "c5d99f1c18e78e58e3a3f668f932eb2cc8be1823bc9c5c604676bda279a0c38b"
+    ],
+    "opt/inst/cc2-connections/source/connections/abi-probe/dependencies.S": [
+      33152,
+      "9f60df768af2483d8ccccb4bcf94551c6871a451d5e97c1b8f28666bd283766d"
+    ],
+    "opt/inst/cc2-connections/source/connections/abi-probe/kernel-dependencies.txt": [
+      33152,
+      "5c60fa249493a217e11e145cb0344b4dd778e646c41119fda1fa6b086e227fc7"
+    ],
+    "opt/inst/cc2-connections/source/connections/abi-probe/printer.config": [
+      33152,
+      "8fa0a87f203d69cb9c4e027e8db11a9a0d92c5d2ea8ae83f87b34714aae7ec4a"
+    ],
+    "opt/inst/cc2-connections/source/connections/abi-probe/probe.c": [
+      33152,
+      "4d0860810b99c69bc1b4f532ccd21ac2888475971e0078771531c89e6af87e72"
+    ],
+    "opt/inst/cc2-connections/source/connections/activate.sh": [
+      33216,
+      "0883272a7734f6f2206113eb215c9fc1d612fe9ecc62605ae6b8d6e8abc4be7d"
+    ],
+    "opt/inst/cc2-connections/source/connections/boot.h": [
+      33152,
+      "15265cc58b3ffdd158e94e8bcf1700aa03237fa5b8c9d996508081bad0fe4a9b"
+    ],
+    "opt/inst/cc2-connections/source/connections/bootstrap.h": [
+      33152,
+      "e878c8967fc0a89bf8ef4085114e4b7859492b0718bcad19277855a916fd15d8"
+    ],
+    "opt/inst/cc2-connections/source/connections/build-ci.py": [
+      33152,
+      "afffde360a4d0f629c01748cd1e7918481f661562ee8ce04f0e7bdc8bd8437e3"
+    ],
+    "opt/inst/cc2-connections/source/connections/build_candidate.py": [
+      33152,
+      "2a10117b97c7d1e2ece489e11256d01b27808b9c7ed24a98e62aa98065a8d43e"
+    ],
+    "opt/inst/cc2-connections/source/connections/build_public.py": [
+      33152,
+      "698e0303988e46efe6f462633211f45181e6cdc3da16b8b69c5170a91c6f14a1"
+    ],
+    "opt/inst/cc2-connections/source/connections/cli.h": [
+      33152,
+      "83280cb8cd045bde956ca9b316cb440d7cdf832993a48791c7c59e46401ff874"
+    ],
+    "opt/inst/cc2-connections/source/connections/core.h": [
+      33152,
+      "758b5b4b03fec4bf445eeb4d49498a9ddd8e88ea60dbe0a9e4ecf4d956c53bc6"
+    ],
+    "opt/inst/cc2-connections/source/connections/dhcp-hook.sh": [
+      33216,
+      "cd571732fd5f957b377a70109df64eb277d42501b54dfc347ae9c46814278beb"
+    ],
+    "opt/inst/cc2-connections/source/connections/dhcp.h": [
+      33152,
+      "ca6f7038d32d5026b3241b91c2d6c7afbd209b4ddf9b84dd7f38cf6a2e3b42d6"
+    ],
+    "opt/inst/cc2-connections/source/connections/extract_camera.py": [
+      33152,
+      "f187f968bdbe7d4f5a71c43ec0adbacdb432ca7bd40340130ac22a0d0c6fabe6"
+    ],
+    "opt/inst/cc2-connections/source/connections/fixtures": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/connections/fixtures/legacy-prepare-hooks.awk": [
+      33152,
+      "081b801663d048113bd2d1f418bfbced07113d889c26ac4764231b095040fd0b"
+    ],
+    "opt/inst/cc2-connections/source/connections/hotplug.sh": [
+      33216,
+      "6ffcb90769be2668b5f6876274e5259d2d9f1f5180db42a8d8423382008aeb73"
+    ],
+    "opt/inst/cc2-connections/source/connections/http.h": [
+      33152,
+      "eeadf596a99bb75893cceac29417db743fe0b221951deda4b37374f0e1432840"
+    ],
+    "opt/inst/cc2-connections/source/connections/init.sh": [
+      33216,
+      "5a40e4795488edc0b3401c42d2218c5e9dfb8da8feeb068cd01899a8b2142934"
+    ],
+    "opt/inst/cc2-connections/source/connections/install.sh": [
+      33216,
+      "fe7ab568221ea165be13ed090eb4dbfc5c26d4e4d8bb729d48746bbf9e34feee"
+    ],
+    "opt/inst/cc2-connections/source/connections/integrate.py": [
+      33152,
+      "354877e4d7cbcc88a82c9ebd1ee42389957133e0ad3325e24a2a247dfff36388"
+    ],
+    "opt/inst/cc2-connections/source/connections/io.h": [
+      33152,
+      "9db377fe5f50ca62732e17e78496269e542cea4c810a13bfe9f023b9e937e8f7"
+    ],
+    "opt/inst/cc2-connections/source/connections/json.h": [
+      33152,
+      "266ef0aa81dc6f7af7afd0df21f644d51d971153d4d300229943ca62222e316d"
+    ],
+    "opt/inst/cc2-connections/source/connections/manager.c": [
+      33152,
+      "a26e08e23df569232bed80cabfa99097b6eded48708a93456008d65ed33e7d83"
+    ],
+    "opt/inst/cc2-connections/source/connections/native-lease.sh": [
+      33216,
+      "20c47cdcb738b70085d851058eb2d4b83b9634c40fe03c33bbdc51423d460252"
+    ],
+    "opt/inst/cc2-connections/source/connections/native-wan-policy.awk": [
+      33152,
+      "b686a596906b9cd94a7f13785d534c930b8c71fbde7f124ebe9e004c3ab96d53"
+    ],
+    "opt/inst/cc2-connections/source/connections/native.h": [
+      33152,
+      "f8589ba831e2fc16b76251026dae1759e2130cba080985479336b1cefeb08b67"
+    ],
+    "opt/inst/cc2-connections/source/connections/package.py": [
+      33152,
+      "b23b950e4287c882b11ecf672bf5ebe0aca2d5ec56f88acab1efbc6a6f470fe5"
+    ],
+    "opt/inst/cc2-connections/source/connections/package_cumulative.py": [
+      33152,
+      "907c15a1a5d2093a6d44a07f1b2617a90640663020bc9c1347f30c615c41aa91"
+    ],
+    "opt/inst/cc2-connections/source/connections/platform.h": [
+      33152,
+      "4d2685a67f89bef455a76b476e8e492415de639f247982a4d2335f5ce7984f74"
+    ],
+    "opt/inst/cc2-connections/source/connections/prepare-hooks.awk": [
+      33152,
+      "612a28fe6cb14ad5bad71f1eb6dea290789045f815a6c1d64821c433d9c00b16"
+    ],
+    "opt/inst/cc2-connections/source/connections/prepare-locales.py": [
+      33152,
+      "0b4788741c26a25b256fc71b83c9c80bb850dbb3c20f890a16168182ad843199"
+    ],
+    "opt/inst/cc2-connections/source/connections/prepare_usb_runtime.py": [
+      33152,
+      "f8ac6f7664d3b24e625f102a8529d91da84ebd1d6592ccadae7df7e031e204a9"
+    ],
+    "opt/inst/cc2-connections/source/connections/profile-pins.h": [
+      33152,
+      "99a14ef8b19bcbc74ed67358f72185b3f623f14348975e43582662364676d834"
+    ],
+    "opt/inst/cc2-connections/source/connections/profile.sh": [
+      33216,
+      "57d89fdc57903aca26484165cb3d8cdbc0267edd1bc441d02361c76640f386a3"
+    ],
+    "opt/inst/cc2-connections/source/connections/profile_cache.h": [
+      33152,
+      "0549891bd9f0ef22df59ee24f79c3c19851d220d61f5ff581b79e92bca6f1bad"
+    ],
+    "opt/inst/cc2-connections/source/connections/public.h": [
+      33152,
+      "08bb2e3c0dcd1c0f0403da094e3b8cc78a6e0aad35aae71b3f0d7303d1595e8f"
+    ],
+    "opt/inst/cc2-connections/source/connections/rollback.sh": [
+      33216,
+      "e9edaed97a42ef44714c1c24cd7c71823c8299de5762552db4ba766a5acbf577"
+    ],
+    "opt/inst/cc2-connections/source/connections/run-install.sh.in": [
+      33152,
+      "632ff2f4dcb98f4232d942821ed57cba6c8f30b7a6c2ec793ec0439b1d16e281"
+    ],
+    "opt/inst/cc2-connections/source/connections/sha256.h": [
+      33152,
+      "92be64007630e0dae31274460a993140b36e6d655a3b395e034dd236768426c2"
+    ],
+    "opt/inst/cc2-connections/source/connections/state.h": [
+      33152,
+      "ab9f4a3923d0cfa787b0a2740fcdb86d7c252a4f6c8a47c0418534fb1e5ce69f"
+    ],
+    "opt/inst/cc2-connections/source/connections/static_links.h": [
+      33152,
+      "9fa33d54513ace789a1ca5b57498737f94b0f3d6d549aeafc73ae9b8c0d9e81e"
+    ],
+    "opt/inst/cc2-connections/source/connections/static_wifi.h": [
+      33152,
+      "96410789e0040a48f6da52701548719ab6e0b40352f53b996f665a548426fd9b"
+    ],
+    "opt/inst/cc2-connections/source/connections/status.c": [
+      33152,
+      "770e7c2551282f3eb972e867786853046a5f1ab5461d8af6066c73cd66b781b3"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_accessibility.mjs": [
+      33152,
+      "d16099c03722d020ed137cfa3bd00c375ef49bb4245c8374755a68933f62d85f"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_core.c": [
+      33152,
+      "8fce57b2687f6e509b68f9ddac6153becb6bf023bf73ccc95334a0ac296c8fde"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_hooks.py": [
+      33152,
+      "dbe5b0ebc7027e1b07e82a6c0d05b4adea1ad04f55ebe3de9c007ceec58d33c7"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_http.py": [
+      33152,
+      "b82b7aa9c10c369b883da9ccac7c3c06f71bf563bf286bc5cd951c3b1e0102c1"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_install_diagnostics.py": [
+      33152,
+      "c8c07496356cf1d2f712fbddb76d49b6286a07de95b6e4720bb9ba8865c276b6"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_manager.c": [
+      33152,
+      "dda9b5e8143e630ff58e787f37f1cd346bc6327b7f25bd052851ff38983ce035"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_profile_cache.c": [
+      33152,
+      "9b912c8e178b82dc9b50c9ec99be06d21adda1f08f0c517b7ed0bbc805f52229"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_profile_cache.py": [
+      33152,
+      "3db7dddf9e42b269c773fc24828ccba9dfe991a56da9ba33e500b604f6bd9ed8"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_public_package.py": [
+      33152,
+      "749af35c63a243c40d887c19431a6aad5f78f56abd3b92cc9210a2b55641680f"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_reactor_startup.py": [
+      33152,
+      "78b5aad237c3646fbb7e3e33b8b9dba40d98225e84091f0c5fffbb40a8a34324"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_reflash.py": [
+      33152,
+      "928b2d965012a7f07ca95db7c9d5f26a785adc4203461e0f5fc00f9ef9832fa2"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_resolver_legacy.c": [
+      33152,
+      "c9cb5363e7e49b33b97d40a0ca5396feeb9fe8c732acc3b67d436c08e783c757"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_routes.c": [
+      33152,
+      "a642a1988134d5fe09f7731af9d42b2a9cda231f6a3128770a0fadfd27018fec"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_routes.py": [
+      33152,
+      "03331f9d18e3c213de9f98fc74572f69f678d088cc494db3cadb947e5ea8b37d"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_runner.py": [
+      33152,
+      "6da7cff40e24248be5caf2d0a3f46cdeccbd9d7925535a88a8df794c1b4d7a0c"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_seed.c": [
+      33152,
+      "886671e7624f27795283462627d7cebc8ab59bc312cdc56e198fcc5e0125f4d6"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_seed.py": [
+      33152,
+      "db2cb06dbac23b519c1c0c2d9eba243cf34b3ea41c7be0d0f46acaac5a0349ca"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_ui.mjs": [
+      33152,
+      "26521b6ab7662a41dea2d34dbe8d4c2038b3acf04710ed63398e9fe687321d4c"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_unix.py": [
+      33152,
+      "7b0f53f22f49401e30e519b5d346d6a49b906c70651fe046e2405222022c8b7f"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_usb_loader.c": [
+      33152,
+      "1f3b9e4cda517c3aa8551cea0415974b9bb37d39ef767e0505b0c731a24aef31"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_usb_loader.py": [
+      33152,
+      "0ec25bcc2dbfcaadcf5a472ddd3b4cebe7e0165e80733aa938e95ebca6854c6c"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_usb_policy.c": [
+      33152,
+      "7aa238f82b95f31ed81d5e4fa5ae975ea9ca96b189231af975915d545cd8eae6"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_usb_policy.py": [
+      33152,
+      "d072e35a272c9e1c33bf6144c40cd5bdf32db404e993daccf5ce680c7d5eb5d7"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_wifi.py": [
+      33152,
+      "6ad90dd95afa2863775748f001688573a77fed3553f7d9fdef2fb07037c8a087"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_wifi_enable.c": [
+      33152,
+      "2ecb56fe850b4627756eaff16493b1572344469d94960c947b7533349b8dafff"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_wifi_enable.py": [
+      33152,
+      "c9b3898f8f592e614a9e5da60a58c44e6bf4ce0de9c9f9bf816cc7b5725f77a2"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_wifi_entry.py": [
+      33152,
+      "d8cf97445af2b41e6023a0beba7ce1d1df625c32195de3ef2257889f4de3fb6f"
+    ],
+    "opt/inst/cc2-connections/source/connections/test_windows.ps1": [
+      33152,
+      "596f17ef5c6da7f9e5ed5e784c7b2f8146731ca5d7bf622b51dab66b8c2b2ccc"
+    ],
+    "opt/inst/cc2-connections/source/connections/ui-strings.json": [
+      33152,
+      "2be587a4b5e3cf1dc2f498b00778b0c49e4e1e2358c2a637b1a8b3f29950bcd1"
+    ],
+    "opt/inst/cc2-connections/source/connections/unix-install.sh.in": [
+      33152,
+      "4c55add8dc21e78bb672c9091f15a66230dedac4dcee53a439de384ef4f9b1e4"
+    ],
+    "opt/inst/cc2-connections/source/connections/usb_policy.h": [
+      33152,
+      "0382144663073092e45f827f33e2545398b7f492aebbdc3e2849c39df0fe7a4f"
+    ],
+    "opt/inst/cc2-connections/source/connections/wifi-client.sh": [
+      33216,
+      "4b91bbbd91ed43cc9583e76279dfd32f5631ee7c03fa8e42bbe5d7ecc589c7cf"
+    ],
+    "opt/inst/cc2-connections/source/connections/wifi.h": [
+      33152,
+      "510c66b5d03ac5aaff34d7bf895bc3dd77392c16922987f780c56477cd99bd3d"
+    ],
+    "opt/inst/cc2-connections/source/connections/wifi_first.h": [
+      33152,
+      "d9913ce212a5cbd4360f81b12e898d978a132aaf878466b2391dc03e61bbb3ee"
+    ],
+    "opt/inst/cc2-connections/source/ue300": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/ue300/reports": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/ue300/reports/cc2_ue300_mii.modinfo.txt": [
+      33152,
+      "2fb001c57d3c69dd436437d7d42972cebc8e0473a41209ee3d5e63186888896f"
+    ],
+    "opt/inst/cc2-connections/source/ue300/reports/cc2_ue300_r8152.modinfo.txt": [
+      33152,
+      "8321f144accd7a93ec1b073bd8fd678455ae0090b24bbc3021f04040e3e4008d"
+    ],
+    "opt/inst/cc2-connections/source/ue300/reports/config.diff": [
+      33152,
+      "b842321207a7b2bc3f2ae68936c83f04162b10752528eae1d440bd69814f54a2"
+    ],
+    "opt/inst/cc2-connections/source/ue300/reports/r8152-trial.patch": [
+      33152,
+      "7ca6f207896c3320f6b2d92608773c9eed69ad185bae3e1cf74b7eb10f15ad01"
+    ],
+    "opt/inst/cc2-connections/source/ue300/source": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/abi-probe": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/abi-probe/Makefile": [
+      33152,
+      "639ddbd66a524d3c42a21c9e782c4a6a0db02c45afbb085967901f54fa991e84"
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/abi-probe/dependencies.S": [
+      33152,
+      "9f60df768af2483d8ccccb4bcf94551c6871a451d5e97c1b8f28666bd283766d"
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/abi-probe/kernel-dependencies.txt": [
+      33152,
+      "5c60fa249493a217e11e145cb0344b4dd778e646c41119fda1fa6b086e227fc7"
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/abi-probe/probe.c": [
+      33152,
+      "156e07d1f10b5f6e739b88c9373f7dffffbbbb5e2b14dbedde5d5022c1f812f1"
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/drivers": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/drivers/Makefile": [
+      33152,
+      "38d4de98bdc88f794890fae1372511ed2841b2eed582c2fd718a541bfcd3494a"
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/drivers/cc2_ue300_mii.c": [
+      33152,
+      "57f7ad6bcef960a9e1c679c8c85a92daf7c0cd080728e186ce3ad3d578617e09"
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/drivers/cc2_ue300_r8152.c": [
+      33152,
+      "5cd7eb487457df28dcaf2bea5278e9e2e54a1ac2ffc59cd200f1616387e913b7"
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/usb-ethernet-driver": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/usb-ethernet-driver/build-driver-trial.sh": [
+      33216,
+      "00a86f977c4ba1f1e5ed999fe5337669415972c817145e7996fb86946802128c"
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/usb-ethernet-offline": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/usb-ethernet-offline/build-offline.sh": [
+      33216,
+      "f5ffe710e6b502672cd5369ddbc14c05386320596508ffe95b39078a536bc179"
+    ],
+    "opt/inst/cc2-connections/source/ue300/source/usb-ethernet-offline/printer.config": [
+      33152,
+      "8fa0a87f203d69cb9c4e027e8db11a9a0d92c5d2ea8ae83f87b34714aae7ec4a"
+    ],
+    "opt/inst/cc2-connections/startup.sha256": [
+      33152,
+      "7e9b146fa5834a2c1cea3e5d1b0becb84da1cf1ac17c887bc8b36d1cd45b5ed7"
+    ],
+    "opt/inst/cc2-connections/validation.json": [
+      33152,
+      "4280c2d7ab8e4e6ac3f8e52bf58fa253567a40e87b6926e038dd39ac2fdbfd41"
+    ],
+    "opt/inst/cc2-connections/wifi-client.sh": [
+      33216,
+      "0ae94b0c80a92cad7b46beb69a1eb9eccc20eaec7613025d5c470d04826bff01"
+    ],
+    "opt/inst/cc2-control": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-control/ca-bundle.pem": [
+      33188,
+      "ecf81d31d42cd3a8f32ee473bb421487173acbaa2978a04b3bded9b6ea9f87cc"
+    ],
+    "opt/inst/cc2-control/cc2-control": [
+      33261,
+      "a55b512909d4c379a1568005f8ba49572d4a34b045bf1532bc3fcf9dd999d4ec"
+    ],
+    "opt/inst/cc2-control/cc2-https-download": [
+      33261,
+      "1bc364189ca11461633656f44ab11cb9e2177b99e8fc2a7e6cfc0948c7ef0cdd"
+    ],
+    "opt/inst/cc2-control/cc2-update-worker": [
+      33261,
+      "a22f543da1a46d3a955baa229254c2aef5eb73e6336f8588d5dbe2d80febe5d1"
+    ],
+    "opt/inst/cc2-control/defaults": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-control/defaults/material-presets.json": [
+      33188,
+      "d52a9aa290d458117b4f6ff09e2befbd214a4d9d285e14754b671926de0403f6"
+    ],
+    "opt/inst/cc2-control/start.sh": [
+      33261,
+      "08d238d52033044d467df904d3609f1d6cbec3fd88fde52655f27145c863b9d9"
+    ],
+    "opt/inst/cc2-control/update-runner.sh": [
+      33216,
+      "c0d0424e685a5bb8a91899577a81cbb694a71798af9a0e4020b2390ec1f5ab87"
+    ],
+    "opt/inst/cc2-ota-handoff": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-ota-handoff/launch.sh": [
+      33216,
+      "b771106d478bfc3f62683acbac8db2e62a4e9dc23cb5e4f2320099d6423545c8"
+    ],
+    "opt/inst/cc2-panel-bootstrap": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-panel-bootstrap/bootstrap.sh": [
+      33216,
+      "44199a805970799909f2bbc1c3ae4be11da0a1a0e894c02b581cefbc02f595bd"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-base-api1.modes": [
+      33152,
+      "1801a1550d7ddd832c8aa303d4655156c08efb6ac6d8319bde0c1b1c5a9ff2c1"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-base-api1.paths": [
+      33152,
+      "12c170c1b5b7c804e6cc599c394c97832ea32b1238984ef211c9e64c464d4f1a"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-base-api1.sha256": [
+      33152,
+      "b9bb7e8766f82684c24d19f6c7365edc549158048dfeda78b980404e15499fb0"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-managed-bell-v1.modes": [
+      33152,
+      "54104b46b3f5dc1313e84bd8f8311a897cfb6887784008108e6361cbdaea327a"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-managed-bell-v1.paths": [
+      33152,
+      "fe12246246218be3d6271dcfc91ccf0e8196b80d5bc6fdc05f422ce74fd549ed"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-managed-bell-v1.sha256": [
+      33152,
+      "6c73b10213ac2790c8e254ba075dfa4bd5e69d722099c0d2d4896637c6213b61"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.modes": [
+      33152,
+      "97b293794023f17dc3cb4694aa5e744d29bf004908b5998c053d23e0713fc9dc"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.paths": [
+      33152,
+      "5f53090fc7bfac8892a255a193b1b11b4b2b439bd39938cfdf701a59ce2a6d34"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.sha256": [
+      33152,
+      "4c1f296e166c3ddc20893bac831077942cbf532506814c560485785429a9c379"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-rfid.modes": [
+      33152,
+      "ab7e6231e8c93571d2639e27a6d3b85cc9eabb70bb5c572cdf94eaa274aac932"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-rfid.paths": [
+      33152,
+      "943a1b288136c65e4d7cf50c60ece5a1620b0867e011e53adfb6d6354f2db821"
+    ],
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-rfid.sha256": [
+      33152,
+      "9752af774673c23985d59f2b4819ca640206157c718558cb3cd798452e8be0f0"
+    ],
+    "opt/inst/cc2-panel-bootstrap/panel-version": [
+      33152,
+      "ccd9878983c5d3f19378d58fbdf85f03bca5c17780a5d288a4cebd098188cbf0"
+    ],
+    "opt/inst/cc2-panel-bootstrap/refresh-panel.sh": [
+      33216,
+      "3be6372d081066ef32cd508ae5b1659b2c58898562233c80d2e0fa82bea80a5b"
+    ],
+    "opt/inst/cc2-panel-bootstrap/refs.sh": [
+      33152,
+      "d7adc6f0d2de18729abd4a5a73cf1c62b6ad15629e7cb0aaad8f3f7add7f2e2a"
+    ],
+    "opt/inst/cc2-panel-bootstrap/rfid-base-admission": [
+      33216,
+      "32cf8c3ba4f879c0797b55b58b241122c18371c8eb63730dc3ddea0cf03c240a"
+    ],
+    "opt/inst/cc2-panel-bootstrap/seed.tar": [
+      33152,
+      "97eb3485625f659d62e8f94d63d8746c8e93f4ae0e2b7f82bd9c7ca037145d2f"
+    ],
+    "opt/inst/cc2-panel-bootstrap/slot-admission": [
+      33216,
+      "b44c16cc141da46e6ab4464642aad47395645e667d537977bf5068393042acab"
+    ],
+    "opt/inst/cc2-panel-bootstrap/source.sha256": [
+      33152,
+      "e36741fa725358081bb8ed1939ee40e6c278b8ef89ed11c57f47bf340d38dd61"
+    ],
+    "opt/inst/cc2-panel-bootstrap/template.sha256": [
+      33152,
+      "e619b0c3f5378d7f54c6dd581cf59fe333b03bca013beee35dac4528463f8df1"
+    ],
+    "opt/inst/cc2-printer-extensions13": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-printer-extensions13/launch.sh": [
+      33261,
+      "88f720421056d511ca43faf4b645af8c2cd21a4e893d3901057c313611bc93df"
+    ],
+    "opt/inst/cc2-printer-extensions13/libcc2-cavity-floor-r1.so": [
+      33152,
+      "44fbb955abc75f45d9680970ad24e013974daa33526db478f01cabe4e6a763a2"
+    ],
+    "opt/inst/cc2-printer-extensions13/libcc2-rfid.so": [
+      33152,
+      "f8f731bd44550739c8773089df3b15b7e155c298df2737b4b2a12132fa6f6f96"
+    ],
+    "opt/inst/cc2-printer-extensions13/prepare-exhaust.sh": [
+      33216,
+      "b4ab384c993be7be87ddc18f918882224bf22158c66ed05e250c4953660eef85"
+    ],
+    "opt/inst/cc2-printer-extensions13/recover-worker": [
+      33216,
+      "b05dadfc65409e6329b2ee281501fea51335248f5dbe298946f8be6c4180d420"
+    ],
+    "opt/inst/cc2-printer-extensions13/rfid-enabled.template": [
+      33152,
+      "994bd35c57c8ed9f10ca1e2f847c47315846e9b644562e1ad36d2336076556c8"
+    ],
+    "opt/inst/cc2-reactor": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-reactor/SHA256SUMS": [
+      33152,
+      "b5314e7bdf3483983264f876db97fd7c0e9228a7ae7ec054bf96458b79bc5a8f"
+    ],
+    "opt/inst/cc2-reactor/cc2-reactor-bridge-test": [
+      33216,
+      "9ed4f6d1994814b3a54b4d038ffe3fc58131d3dc8de4b619f9c76590711b4f79"
+    ],
+    "opt/inst/cc2-reactor/launcher.sh": [
+      33216,
+      "0876c7cc017862abc400271b955bcfab4cfc07033d2da247f03a60172c3833a2"
+    ],
+    "opt/inst/cc2-reactor/libcc2-reactor-v2.so": [
+      33216,
+      "05f6be9de1a6bf0f216fc4b0c27f6bcd3662f1a265edf7b0a00ab0b50ac5ba17"
+    ],
+    "opt/inst/cc2-reactor/preflight.sh": [
+      33216,
+      "27c3a5bfad9953ac2c64af39a86fd048c6affdd88141a5ea6d76e64b8bee05b2"
+    ],
+    "opt/inst/cc2-reactor/printer-init.original.sh": [
+      33152,
+      "6e7c875d40386854028779fdd1573c45a5ce4a69aba828227fff1bb568f7020f"
+    ],
+    "opt/inst/cc2-reactor/run_printer.original.sh": [
+      33152,
+      "c26d495c6ea4870cb36a42c0e291db59caf2a9cfaa8782a3befeb766106581e0"
+    ],
+    "opt/inst/cc2-rfid-base-migration": [
+      16877,
+      null
+    ],
+    "opt/inst/cc2-rfid-base-migration/align-guard": [
+      33216,
+      "4e31f9ca7db7892cdc569e3986fcc552683e593fe5a614ea75502a877b23f24e"
+    ],
+    "opt/inst/cc2-rfid-base-migration/auto444": [
+      33216,
+      "09ba9bd5bb3d84240c5bb1bd33cb7ecacaca8c066048ecb9a52810f49ff1c442"
+    ],
+    "opt/inst/cc2-rfid-base-migration/enabled": [
+      33152,
+      "994bd35c57c8ed9f10ca1e2f847c47315846e9b644562e1ad36d2336076556c8"
+    ],
+    "opt/inst/cc2-rfid-base-migration/extensions413.sh": [
+      33216,
+      "815a6525d1afd3ce000b0b8ca61959fb9414507b254e378958fab5ac4ffcdd0e"
+    ],
+    "opt/inst/cc2-rfid-base-migration/isolate.so": [
+      33152,
+      "840feee0f5854c8c59d7dd53cfbbb49ee3cd67dba72f2fc8754311489662e95b"
+    ],
+    "opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so": [
+      33152,
+      "03abdd1f5757fe85d258a778a45d5683e70a50dbef90ccb7b6c302958589381e"
+    ],
+    "opt/inst/cc2-rfid-base-migration/manual-worker": [
+      33216,
+      "44977b3dba711bd2dfc352a5b0fe0bcbac89218317a0193e37a57c579f4cf050"
+    ],
+    "opt/inst/cc2-rfid-base-migration/migrate": [
+      33216,
+      "8ce84fc4147d921df8cad35cb6a1c41040fe780e030551f22d10e5e183a28937"
+    ],
+    "opt/inst/cc2-rfid-base-migration/payload": [
+      16832,
+      null
+    ],
+    "opt/inst/cc2-rfid-base-migration/payload/libcc2-rfid.so": [
+      33152,
+      "f8f731bd44550739c8773089df3b15b7e155c298df2737b4b2a12132fa6f6f96"
+    ],
+    "opt/inst/cc2-rfid-base-migration/payload/recovery-profile": [
+      33152,
+      "dcbfa9261d69bd25ec0367bdf15ab6adf57670709ea0b5f7d7d8d9b34b930534"
+    ],
+    "opt/inst/cc2-rfid-base-migration/payload/transfer-worker": [
+      33216,
+      "22d561a29c8d9834b416467f07d49589d1f92aba04b11a46f6b5d7a020da4eea"
+    ],
+    "opt/inst/cc2-rfid-base-migration/reactor413.sh": [
+      33216,
+      "dd493851269d960f97a816842a4183bc3d54c11f09463a9edbf44fa0c652c727"
+    ],
+    "opt/inst/cc2-rfid-base-migration/stock44.bin": [
+      33152,
+      "f1267ee3219dcad73efffa8dc38e30ff0f17c02c0a1674cbead48a99bdff3228"
+    ],
+    "opt/inst/cc2-rfid-base-migration/target-profile.sha256": [
+      33152,
+      "f312491d756737fd248d4d1d63023a3f3015d44cfa6f968515244d150d719dd0"
+    ],
+    "opt/usr": [
+      16877,
+      null
+    ],
+    "usr/sbin/sshd": [
+      33261,
+      "7746b7085a1539f0a8db1aea89a97ea0ed7e8e5e722fecd476fdedfa1e7a002c"
+    ],
+    "usr/share/udhcpc/set_lan.sh": [
+      33261,
+      "1a03e0c430d43a2f5318eadd5f0f2f16b1db03c9128fc70f4e7a2a7a4ec1379e"
+    ]
+  },
+  "firmware": "4.5",
+  "generated": {
+    "etc/init.d/cc2-control": {
+      "mode": 493,
+      "sha256": "984c3ff45cfb8bc3850f6ef38d0b3e9a19532253cda09a71d2919fc8ca2dc170"
+    },
+    "etc/init.d/cc2-exhaust-prepare": {
+      "mode": 493,
+      "sha256": "aac9d4d9358bff50e5185be984fe1d9904d2afbbe2abb67f717acc75256c2bda"
+    },
+    "etc/init.d/cc2-fw45-bootstrap": {
+      "mode": 493,
+      "sha256": "1c5198ec021b7de2daf9e4f4e74a395efe8ec73d2aa88668d96c3c629a02a414"
+    },
+    "opt/inst/cc2-control/defaults/material-presets.json": {
+      "mode": 420,
+      "sha256": "d52a9aa290d458117b4f6ff09e2befbd214a4d9d285e14754b671926de0403f6"
+    },
+    "opt/inst/cc2-control/start.sh": {
+      "mode": 493,
+      "sha256": "08d238d52033044d467df904d3609f1d6cbec3fd88fde52655f27145c863b9d9"
+    },
+    "opt/inst/cc2-control/update-runner.sh": {
+      "mode": 448,
+      "sha256": "c0d0424e685a5bb8a91899577a81cbb694a71798af9a0e4020b2390ec1f5ab87"
+    },
+    "opt/inst/cc2-panel-bootstrap/bootstrap.sh": {
+      "mode": 448,
+      "sha256": "44199a805970799909f2bbc1c3ae4be11da0a1a0e894c02b581cefbc02f595bd"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-base-api1.modes": {
+      "mode": 384,
+      "sha256": "1801a1550d7ddd832c8aa303d4655156c08efb6ac6d8319bde0c1b1c5a9ff2c1"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-base-api1.paths": {
+      "mode": 384,
+      "sha256": "12c170c1b5b7c804e6cc599c394c97832ea32b1238984ef211c9e64c464d4f1a"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-base-api1.sha256": {
+      "mode": 384,
+      "sha256": "b9bb7e8766f82684c24d19f6c7365edc549158048dfeda78b980404e15499fb0"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-managed-bell-v1.modes": {
+      "mode": 384,
+      "sha256": "54104b46b3f5dc1313e84bd8f8311a897cfb6887784008108e6361cbdaea327a"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-managed-bell-v1.paths": {
+      "mode": 384,
+      "sha256": "fe12246246218be3d6271dcfc91ccf0e8196b80d5bc6fdc05f422ce74fd549ed"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-managed-bell-v1.sha256": {
+      "mode": 384,
+      "sha256": "6c73b10213ac2790c8e254ba075dfa4bd5e69d722099c0d2d4896637c6213b61"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.modes": {
+      "mode": 384,
+      "sha256": "97b293794023f17dc3cb4694aa5e744d29bf004908b5998c053d23e0713fc9dc"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.paths": {
+      "mode": 384,
+      "sha256": "5f53090fc7bfac8892a255a193b1b11b4b2b439bd39938cfdf701a59ce2a6d34"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.sha256": {
+      "mode": 384,
+      "sha256": "4c1f296e166c3ddc20893bac831077942cbf532506814c560485785429a9c379"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-rfid.modes": {
+      "mode": 384,
+      "sha256": "ab7e6231e8c93571d2639e27a6d3b85cc9eabb70bb5c572cdf94eaa274aac932"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-rfid.paths": {
+      "mode": 384,
+      "sha256": "943a1b288136c65e4d7cf50c60ece5a1620b0867e011e53adfb6d6354f2db821"
+    },
+    "opt/inst/cc2-panel-bootstrap/manifests/cc2-rfid.sha256": {
+      "mode": 384,
+      "sha256": "9752af774673c23985d59f2b4819ca640206157c718558cb3cd798452e8be0f0"
+    },
+    "opt/inst/cc2-panel-bootstrap/panel-version": {
+      "mode": 384,
+      "sha256": "ccd9878983c5d3f19378d58fbdf85f03bca5c17780a5d288a4cebd098188cbf0"
+    },
+    "opt/inst/cc2-panel-bootstrap/refresh-panel.sh": {
+      "mode": 448,
+      "sha256": "3be6372d081066ef32cd508ae5b1659b2c58898562233c80d2e0fa82bea80a5b"
+    },
+    "opt/inst/cc2-panel-bootstrap/refs.sh": {
+      "mode": 384,
+      "sha256": "d7adc6f0d2de18729abd4a5a73cf1c62b6ad15629e7cb0aaad8f3f7add7f2e2a"
+    },
+    "opt/inst/cc2-panel-bootstrap/rfid-base-admission": {
+      "mode": 448,
+      "sha256": "32cf8c3ba4f879c0797b55b58b241122c18371c8eb63730dc3ddea0cf03c240a"
+    },
+    "opt/inst/cc2-panel-bootstrap/seed.tar": {
+      "mode": 384,
+      "sha256": "97eb3485625f659d62e8f94d63d8746c8e93f4ae0e2b7f82bd9c7ca037145d2f"
+    },
+    "opt/inst/cc2-panel-bootstrap/slot-admission": {
+      "mode": 448,
+      "sha256": "b44c16cc141da46e6ab4464642aad47395645e667d537977bf5068393042acab"
+    },
+    "opt/inst/cc2-panel-bootstrap/source.sha256": {
+      "mode": 384,
+      "sha256": "e36741fa725358081bb8ed1939ee40e6c278b8ef89ed11c57f47bf340d38dd61"
+    },
+    "opt/inst/cc2-panel-bootstrap/template.sha256": {
+      "mode": 384,
+      "sha256": "e619b0c3f5378d7f54c6dd581cf59fe333b03bca013beee35dac4528463f8df1"
+    },
+    "opt/inst/cc2-printer-extensions13/prepare-exhaust.sh": {
+      "mode": 448,
+      "sha256": "b4ab384c993be7be87ddc18f918882224bf22158c66ed05e250c4953660eef85"
+    }
+  },
+  "inputs": {
+    "handoff45/launch.sh": {
+      "sha256": "b771106d478bfc3f62683acbac8db2e62a4e9dc23cb5e4f2320099d6423545c8"
+    },
+    "handoff45/printer.init": {
+      "sha256": "0828fc91be79524e7f5dbf729015080d1cb39de31268dd8a71794fd258b92d17"
+    },
+    "migration45/api/app-integration.json": {
+      "sha256": "1c420cbc76b7d0ef5e58aca89410d07a375a217b7d25408efc8be9ab5f76d68d"
+    },
+    "migration45/api/capture": {
+      "sha256": "6a4d215e66caab8126077e92c7c97c6acbb23f59e3f826a26565fd351aa3eacf"
+    },
+    "migration45/api/coordinator": {
+      "sha256": "90afb4579de196c17c788f1dce83ca24eeb099a802c47b95a767fff0715fb157"
+    },
+    "migration45/launch.sh": {
+      "sha256": "88f720421056d511ca43faf4b645af8c2cd21a4e893d3901057c313611bc93df"
+    },
+    "migration45/migrate": {
+      "sha256": "8ce84fc4147d921df8cad35cb6a1c41040fe780e030551f22d10e5e183a28937"
+    },
+    "migration45/recover-worker": {
+      "sha256": "b05dadfc65409e6329b2ee281501fea51335248f5dbe298946f8be6c4180d420"
+    },
+    "migration45/rfid/recovery-profile": {
+      "sha256": "dcbfa9261d69bd25ec0367bdf15ab6adf57670709ea0b5f7d7d8d9b34b930534"
+    },
+    "migration45/rfid/transfer-worker": {
+      "sha256": "22d561a29c8d9834b416467f07d49589d1f92aba04b11a46f6b5d7a020da4eea"
+    },
+    "migration45/target-profile.sha256": {
+      "sha256": "f312491d756737fd248d4d1d63023a3f3015d44cfa6f968515244d150d719dd0"
+    },
+    "native/opt/bin/ai_camera": {
+      "sha256": "9df4b771d3796183634210599ef78a32aaa6705e63118376e3ab6d41f29ffb0e"
+    },
+    "native/opt/bin/elegoo_printer": {
+      "sha256": "2109aa394eabd07727e45c6217936b480fd116989a86ecc9319fa1faa9074711"
+    },
+    "native/opt/inst/cc2-control/ca-bundle.pem": {
+      "sha256": "ecf81d31d42cd3a8f32ee473bb421487173acbaa2978a04b3bded9b6ea9f87cc"
+    },
+    "native/opt/inst/cc2-control/cc2-control": {
+      "sha256": "a55b512909d4c379a1568005f8ba49572d4a34b045bf1532bc3fcf9dd999d4ec"
+    },
+    "native/opt/inst/cc2-control/cc2-https-download": {
+      "sha256": "1bc364189ca11461633656f44ab11cb9e2177b99e8fc2a7e6cfc0948c7ef0cdd"
+    },
+    "native/opt/inst/cc2-control/cc2-update-worker": {
+      "sha256": "a22f543da1a46d3a955baa229254c2aef5eb73e6336f8588d5dbe2d80febe5d1"
+    },
+    "panel/manager": {
+      "sha256": "9218d3aeb5f644d0d9a644d9c135a710c6759dfcaa50835f45a6f62b52e233d3"
+    },
+    "panel/material-presets.json": {
+      "sha256": "d52a9aa290d458117b4f6ff09e2befbd214a4d9d285e14754b671926de0403f6"
+    },
+    "panel/rfid-base-admission": {
+      "sha256": "32cf8c3ba4f879c0797b55b58b241122c18371c8eb63730dc3ddea0cf03c240a"
+    },
+    "panel/rfid/libcc2-rfid.so": {
+      "sha256": "f8f731bd44550739c8773089df3b15b7e155c298df2737b4b2a12132fa6f6f96"
+    },
+    "panel/slot-admission": {
+      "sha256": "b44c16cc141da46e6ab4464642aad47395645e667d537977bf5068393042acab"
+    },
+    "panel/slot/.release.cc2abi": {
+      "sha256": "37337085618d4caa30ef71f44008afa5dd069c0c4df6167801c61534afe185b4"
+    },
+    "panel/slot/SHA256SUMS": {
+      "sha256": "ad73cec8f541ec9dbdc62af89bbfe5325495395f015cb66d0116800e624f0c51"
+    },
+    "panel/slot/THIRD_PARTY_NOTICES.txt": {
+      "sha256": "deef045c0a38d7a9159b4b4f995acb186279a852eaffe14a712b6d074bf054be"
+    },
+    "panel/slot/build-info.json": {
+      "sha256": "703056d1e0491713f4d133d0bc79d120265b4bc034d4ec7c987b881f5e349f56"
+    },
+    "panel/slot/cc2-control": {
+      "sha256": "a55b512909d4c379a1568005f8ba49572d4a34b045bf1532bc3fcf9dd999d4ec"
+    },
+    "panel/slot/panel.contract": {
+      "sha256": "08873fbf3045f19d6725caa00292f8f09070bbc3f24f2dc7711b29cc567371fe"
+    },
+    "panel/slot/web/index.html": {
+      "sha256": "53eb4485325067a94463c5807e0f2e2f813afe5f6bfa7e931ab1a1bfb791a7ef"
+    },
+    "panel/slot/web/locales/cs.json": {
+      "sha256": "8384f1825261289ba10822ce49429f874fcba25d45298963b0869032790773b9"
+    },
+    "panel/slot/web/locales/de.json": {
+      "sha256": "7ad31c9b2da0d0d5a1b524df438feb9052a18440a92b013ca1a161b1818d3729"
+    },
+    "panel/slot/web/locales/en.json": {
+      "sha256": "786895702dae9d9e0bd43d646ffb50bd1084f1091a2649e63c83e49f12cdeb45"
+    },
+    "panel/slot/web/locales/es.json": {
+      "sha256": "1bf02dbb210479ad727c5aab91da6745c1be702bcc14e1850f33301dab3dd137"
+    },
+    "panel/slot/web/locales/fr.json": {
+      "sha256": "5d3a1ffbb921472d9efba59fb2205a91ad295b30e85e8b22c8f3882146ed725d"
+    },
+    "panel/slot/web/locales/hu.json": {
+      "sha256": "995da664979ec4eaa7339ddaaa81e6d388a8e6f9468e18d7c23a7ccd0e9e8d3a"
+    },
+    "panel/slot/web/locales/it.json": {
+      "sha256": "b08e5598cc8d70544b37237face845dbe796fc093392289fa49a9099178b3416"
+    },
+    "panel/slot/web/locales/pl.json": {
+      "sha256": "6eb7bc5416ee9f86533ce52f21982d6fba645cb9e6c2e74b1317b5dd2289c7a8"
+    },
+    "panel/slot/web/locales/pt.json": {
+      "sha256": "1e59cc11679ebf1849ff25416063430e999b1991d9e6ea6b124a962b123da5b7"
+    },
+    "panel/slot/web/locales/ru.json": {
+      "sha256": "37b41dba1c3a9764fbd5362cd80db757c627359f0e80c601893728ffb07eb6e0"
+    },
+    "panel/slot/web/locales/tr.json": {
+      "sha256": "79cc20d0792fa47292a68a829f2570ce85c9aa92b0e1eabbc68d010fbb57c146"
+    },
+    "panel/slot/web/locales/zh.json": {
+      "sha256": "dfae78407f1be628a5f2364a8cb479814f9af2459b1a440faba02c75071bb635"
+    },
+    "r4/auto444": {
+      "sha256": "09ba9bd5bb3d84240c5bb1bd33cb7ecacaca8c066048ecb9a52810f49ff1c442"
+    },
+    "r4/printer.init": {
+      "sha256": "e18fbaaaf7ee6f37d8186301c27c2caba7a7d098ae73ff91289ad0a66ae2a406"
+    },
+    "r413/align-guard": {
+      "sha256": "4e31f9ca7db7892cdc569e3986fcc552683e593fe5a614ea75502a877b23f24e"
+    },
+    "r413/enabled": {
+      "sha256": "994bd35c57c8ed9f10ca1e2f847c47315846e9b644562e1ad36d2336076556c8"
+    },
+    "r413/extensions413.sh": {
+      "sha256": "815a6525d1afd3ce000b0b8ca61959fb9414507b254e378958fab5ac4ffcdd0e"
+    },
+    "r413/isolate.so": {
+      "sha256": "840feee0f5854c8c59d7dd53cfbbb49ee3cd67dba72f2fc8754311489662e95b"
+    },
+    "r413/manual-worker": {
+      "sha256": "44977b3dba711bd2dfc352a5b0fe0bcbac89218317a0193e37a57c579f4cf050"
+    },
+    "r413/reactor413.sh": {
+      "sha256": "dd493851269d960f97a816842a4183bc3d54c11f09463a9edbf44fa0c652c727"
+    },
+    "r413/stock44.bin": {
+      "sha256": "f1267ee3219dcad73efffa8dc38e30ff0f17c02c0a1674cbead48a99bdff3228"
+    },
+    "r418/libcc2-rfid-418.so": {
+      "sha256": "03abdd1f5757fe85d258a778a45d5683e70a50dbef90ccb7b6c302958589381e"
+    },
+    "rootfs-delta/etc/hotplug.d/net/90-cc2-network-manager": {
+      "sha256": "6ffcb90769be2668b5f6876274e5259d2d9f1f5180db42a8d8423382008aeb73"
+    },
+    "rootfs-delta/etc/init.d/cc2-camera-launch": {
+      "sha256": "4ca909b0141e579302496295c221cd977dad45b72d672d342f8f76cf5df38372"
+    },
+    "rootfs-delta/etc/init.d/cc2-network-manager": {
+      "sha256": "dcc47d6a3893c0c53d6fc35a5cde0437ff79b85bc5728aa28527ffd2ee02783f"
+    },
+    "rootfs-delta/etc/init.d/cc2-reactor-launch": {
+      "sha256": "9868f6fc1cdbaff407d2d61e9e9379cdc96c611de8fa860ad21ce4bd015d5960"
+    },
+    "rootfs-delta/etc/wifi/udhcpc_wlan0": {
+      "sha256": "0ae94b0c80a92cad7b46beb69a1eb9eccc20eaec7613025d5c470d04826bff01"
+    },
+    "rootfs-delta/lib/modules/5.4.61/cc2/cc2_ue300_abi_probe.ko": {
+      "sha256": "24c757788815abe5bbabb59d64b4768efedf7a65b1a8d93f3a6ce4d1e979a3f8"
+    },
+    "rootfs-delta/lib/modules/5.4.61/cc2/cc2_ue300_abi_probe_3000.ko": {
+      "sha256": "4027162b4a5a45fc136b932f4a33ee2a2f252270a0f7c29c6c03afc2d84e180a"
+    },
+    "rootfs-delta/lib/modules/5.4.61/cc2/cc2_ue300_mii.ko": {
+      "sha256": "9051751ccefa1c1795b644764fd4c2de31b54d871e863927ef17b6d65978a7be"
+    },
+    "rootfs-delta/lib/modules/5.4.61/cc2/cc2_ue300_r8152.ko": {
+      "sha256": "5118667293fe05753f38c31bafe654d110104c6d7239ba8c2cfa1d3151b83ebd"
+    },
+    "rootfs-delta/opt/bin/run_printer.sh": {
+      "sha256": "61889be24557d1bc1e13b1fc5c90faea91a00713f33ad2676d0e2602ed12cef5"
+    },
+    "rootfs-delta/opt/inst/cc2-camera-recovery13/libcc2-camera-recovery-r2.so": {
+      "sha256": "8b874846694665259024fc773482b322a1b5cfa9e19786bf78cd392b6e9a12ee"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/LICENSE.GPL-2.0": {
+      "sha256": "f6b78c087c3ebdf0f3c13415070dd480a3f35d8fc76f3d02180a407c1c812f79"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/LICENSE.GPL-3.0": {
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/SHA256SUMS": {
+      "sha256": "6e108eac8171fd101f57cd49c306895b1caa91cafe05a66ce8ac7f79d313f6b6"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/THIRD-PARTY-NOTICES.txt": {
+      "sha256": "338fae8094039d021e3fe0d056cfa14ad4e348bd857f4ec25606d7d24e9ed2bf"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/activate.sh": {
+      "sha256": "b9ae53bede8bcc9226fd4ee7838524f5f2de73bbb35dd1b240e38a8fb03f201d"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/camera-launch.sh": {
+      "sha256": "4ca909b0141e579302496295c221cd977dad45b72d672d342f8f76cf5df38372"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/cc2_ue300_abi_probe.ko": {
+      "sha256": "24c757788815abe5bbabb59d64b4768efedf7a65b1a8d93f3a6ce4d1e979a3f8"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/cc2_ue300_abi_probe_3000.ko": {
+      "sha256": "4027162b4a5a45fc136b932f4a33ee2a2f252270a0f7c29c6c03afc2d84e180a"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/cc2_ue300_mii.ko": {
+      "sha256": "9051751ccefa1c1795b644764fd4c2de31b54d871e863927ef17b6d65978a7be"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/cc2_ue300_r8152.ko": {
+      "sha256": "5118667293fe05753f38c31bafe654d110104c6d7239ba8c2cfa1d3151b83ebd"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/control": {
+      "sha256": "58d8b2aa16bc31175bd0e86d5bed70a29ecbb705800b37c00e7351f4975742b2"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/dhcp-hook.sh": {
+      "sha256": "cd571732fd5f957b377a70109df64eb277d42501b54dfc347ae9c46814278beb"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/firmware-seed.sh": {
+      "sha256": "9f12c9c491fae04512275682531a03ef0af714ca1ea60927b739df221339cf25"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/hotplug.sh": {
+      "sha256": "6ffcb90769be2668b5f6876274e5259d2d9f1f5180db42a8d8423382008aeb73"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/init.sh": {
+      "sha256": "dcc47d6a3893c0c53d6fc35a5cde0437ff79b85bc5728aa28527ffd2ee02783f"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/install.sh": {
+      "sha256": "fe7ab568221ea165be13ed090eb4dbfc5c26d4e4d8bb729d48746bbf9e34feee"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/libcc2-network-compat-r1.so": {
+      "sha256": "af45e8aabf2a3ab1375e8941f7d0fe1888acf2dbc6eb664c296a52c5bf6e4e66"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/native-camera-launch": {
+      "sha256": "b7ab95375d767f6052abd20af61c3c0b6d8194e18b51f155f95b2cc0c3cedd22"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/native-lease.sh": {
+      "sha256": "1a03e0c430d43a2f5318eadd5f0f2f16b1db03c9128fc70f4e7a2a7a4ec1379e"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/native-preload.sh": {
+      "sha256": "8e374afd55d970f55d71c4783991af7760b7e7e1ccc611d78209f81a76c56ed1"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/native-reactor-launch": {
+      "sha256": "9868f6fc1cdbaff407d2d61e9e9379cdc96c611de8fa860ad21ce4bd015d5960"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/native-set_lan.sh": {
+      "sha256": "53cf6af55ad333d5781b0d48d89fd48bde22bc516bd22e76d45f098dc224443c"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/native-udhcpc_wlan0": {
+      "sha256": "b76f68e345f1221d835d1a0d6279827c5df4823c2e7fadfe0298cd49ec7bb7df"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/native-wan-policy.awk": {
+      "sha256": "b686a596906b9cd94a7f13785d534c930b8c71fbde7f124ebe9e004c3ab96d53"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/native-wan.sh": {
+      "sha256": "99a4bedcb98582486726765c04c532a1e9ff5076aade1e06e3118013782e5634"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/prepare-hooks.awk": {
+      "sha256": "612a28fe6cb14ad5bad71f1eb6dea290789045f815a6c1d64821c433d9c00b16"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/printer-launch.sh": {
+      "sha256": "88f720421056d511ca43faf4b645af8c2cd21a4e893d3901057c313611bc93df"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/profile.sh": {
+      "sha256": "59f3eb7e1fd23859b701ebdb093ee7141d90650b505fee9c219422bfe54f6750"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/reactor-launch.sh": {
+      "sha256": "9868f6fc1cdbaff407d2d61e9e9379cdc96c611de8fa860ad21ce4bd015d5960"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/rollback.sh": {
+      "sha256": "e9edaed97a42ef44714c1c24cd7c71823c8299de5762552db4ba766a5acbf577"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/offline-validation.json": {
+      "sha256": "2cb547486992ce5095d24ea3cf74f560d47c8bddca9c3043651579a9ad79348b"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/provenance.json": {
+      "sha256": "2ca0d8d4dbdc015fe3bc9960638067e551c31271c45adaf95213ec21bb016aa0"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/required-symbol-versions.txt": {
+      "sha256": "d0e8bd6a3b30327a18fbf1e9851a3deb0d5101ba95bf1f98aa74aff2d0e67c38"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/LICENSE": {
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/README.md": {
+      "sha256": "3822e3824336789b331c03302f45ef76f361db49102ec37b53b3dffb8f9c0e91"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/abi_call.c": {
+      "sha256": "bb33d049e46d55a577bfb9594e3f43007710e5231bfd2b1ddcdb809f7766c86c"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/build-ci.py": {
+      "sha256": "b47e15b65a36cf121e84202fb692d7d96208af6dc2f661971cff87fa204ed67f"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/manage.sh": {
+      "sha256": "5f548f24b150eda793a2e7c712a8e6f7a601f2238517b591660ed2df753df0c4"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/net_core.c": {
+      "sha256": "52858e57d3de39a31c6ade383c80027126782374a217d00c532f8d44a9bdf1a7"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/net_core.h": {
+      "sha256": "318461a44d3d67fda9c851a2510c7e7d9b32266745cd9a878c3c74922226bd08"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/network_compat.c": {
+      "sha256": "f8a4d434675ad121d4ec830ba7a5b8fac845810ecd227e8a89d29f88509e04d4"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/preflight.sh": {
+      "sha256": "f36be51aeee50947d9125067473ef1e174e06e1df8d965a3a311caff7d0eb6c9"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/sha256_file.c": {
+      "sha256": "65dd5495b5320fbc4caadbcb455b85df8f43935d0b59589906ce1b3d433dcdad"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/sha256_file.h": {
+      "sha256": "93dfa0fcfca1e3b685aa6eb9680176f2ed53e579d9aa569cef2fc1309dc30641"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/test_abi.cpp": {
+      "sha256": "ba9d6b235d8fe7d329ab43be60aa3c1b18d9da80b460f4e1592e97189b184b02"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/test_core.c": {
+      "sha256": "4f04cb7769a9ee64956fdc79899ed47b4bf41ab488c072572fbdfa2e0343dee4"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/test_hooks_arm.c": {
+      "sha256": "ca0491fae700b744af919d9c667edce46a2c01ba90a1062e22b2fc4762b15c32"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/test_trial.py": {
+      "sha256": "07921243451fb1aedd4411539005d7265d6ad87d139ce8ef4371310772f53e7e"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/thermal.awk": {
+      "sha256": "1cb4534a5c6b447cfd8dd963c125614115effeb4d469b61e0eb0f50469f2d749"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/thermal_selftest.sh": {
+      "sha256": "9ff6e098a3f62ced82e7d8727cc8ba26524a430af366413e6a2805763083d50a"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/Install-CC2-Control.ps1.in": {
+      "sha256": "dcb7aa585f3d9071347c5027a96e4f47a7ed631a0b36c09bed5312465959155c"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/Install-Windows.cmd": {
+      "sha256": "51fa067180009b00d4199e7184e74f604b08fa228fcb51a5ff8fd6a1705af710"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/Network.tsx": {
+      "sha256": "97f44ef1f0ef486ef6b4b49e044cb452b1d006f3c0781f35734150c0b3f1a289"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/README.en.md": {
+      "sha256": "ce2ca949212e7c8ace87388f8c673cb7665952274c30e09b9381833baf2f364f"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/README.it.md": {
+      "sha256": "c9459e38cfe9c41b312ec39b45e0269d9227d1a08fed4058da5a827235611aea"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/README.md": {
+      "sha256": "9094dcf3af62d3d660f9b70fef533386cfc3663e7c89e4531400844bd0d436a7"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/LICENSE.GPL-2.0": {
+      "sha256": "f6b78c087c3ebdf0f3c13415070dd480a3f35d8fc76f3d02180a407c1c812f79"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/Makefile": {
+      "sha256": "32afccce965f0ff99313374f000cad1b846e78fc0e04f4c3e2edaa987902921c"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/README.md": {
+      "sha256": "75380ffaa64a3a605653de211b863c1ef92c7b7fdcf3c1adf7f7534d0c56bb98"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/build.py": {
+      "sha256": "c5d99f1c18e78e58e3a3f668f932eb2cc8be1823bc9c5c604676bda279a0c38b"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/dependencies.S": {
+      "sha256": "9f60df768af2483d8ccccb4bcf94551c6871a451d5e97c1b8f28666bd283766d"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/kernel-dependencies.txt": {
+      "sha256": "5c60fa249493a217e11e145cb0344b4dd778e646c41119fda1fa6b086e227fc7"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/printer.config": {
+      "sha256": "8fa0a87f203d69cb9c4e027e8db11a9a0d92c5d2ea8ae83f87b34714aae7ec4a"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/probe.c": {
+      "sha256": "4d0860810b99c69bc1b4f532ccd21ac2888475971e0078771531c89e6af87e72"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/activate.sh": {
+      "sha256": "0883272a7734f6f2206113eb215c9fc1d612fe9ecc62605ae6b8d6e8abc4be7d"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/boot.h": {
+      "sha256": "15265cc58b3ffdd158e94e8bcf1700aa03237fa5b8c9d996508081bad0fe4a9b"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/bootstrap.h": {
+      "sha256": "e878c8967fc0a89bf8ef4085114e4b7859492b0718bcad19277855a916fd15d8"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/build-ci.py": {
+      "sha256": "afffde360a4d0f629c01748cd1e7918481f661562ee8ce04f0e7bdc8bd8437e3"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/build_candidate.py": {
+      "sha256": "2a10117b97c7d1e2ece489e11256d01b27808b9c7ed24a98e62aa98065a8d43e"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/build_public.py": {
+      "sha256": "698e0303988e46efe6f462633211f45181e6cdc3da16b8b69c5170a91c6f14a1"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/cli.h": {
+      "sha256": "83280cb8cd045bde956ca9b316cb440d7cdf832993a48791c7c59e46401ff874"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/core.h": {
+      "sha256": "758b5b4b03fec4bf445eeb4d49498a9ddd8e88ea60dbe0a9e4ecf4d956c53bc6"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/dhcp-hook.sh": {
+      "sha256": "cd571732fd5f957b377a70109df64eb277d42501b54dfc347ae9c46814278beb"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/dhcp.h": {
+      "sha256": "ca6f7038d32d5026b3241b91c2d6c7afbd209b4ddf9b84dd7f38cf6a2e3b42d6"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/extract_camera.py": {
+      "sha256": "f187f968bdbe7d4f5a71c43ec0adbacdb432ca7bd40340130ac22a0d0c6fabe6"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/fixtures/legacy-prepare-hooks.awk": {
+      "sha256": "081b801663d048113bd2d1f418bfbced07113d889c26ac4764231b095040fd0b"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/hotplug.sh": {
+      "sha256": "6ffcb90769be2668b5f6876274e5259d2d9f1f5180db42a8d8423382008aeb73"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/http.h": {
+      "sha256": "eeadf596a99bb75893cceac29417db743fe0b221951deda4b37374f0e1432840"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/init.sh": {
+      "sha256": "5a40e4795488edc0b3401c42d2218c5e9dfb8da8feeb068cd01899a8b2142934"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/install.sh": {
+      "sha256": "fe7ab568221ea165be13ed090eb4dbfc5c26d4e4d8bb729d48746bbf9e34feee"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/integrate.py": {
+      "sha256": "354877e4d7cbcc88a82c9ebd1ee42389957133e0ad3325e24a2a247dfff36388"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/io.h": {
+      "sha256": "9db377fe5f50ca62732e17e78496269e542cea4c810a13bfe9f023b9e937e8f7"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/json.h": {
+      "sha256": "266ef0aa81dc6f7af7afd0df21f644d51d971153d4d300229943ca62222e316d"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/manager.c": {
+      "sha256": "a26e08e23df569232bed80cabfa99097b6eded48708a93456008d65ed33e7d83"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/native-lease.sh": {
+      "sha256": "20c47cdcb738b70085d851058eb2d4b83b9634c40fe03c33bbdc51423d460252"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/native-wan-policy.awk": {
+      "sha256": "b686a596906b9cd94a7f13785d534c930b8c71fbde7f124ebe9e004c3ab96d53"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/native.h": {
+      "sha256": "f8589ba831e2fc16b76251026dae1759e2130cba080985479336b1cefeb08b67"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/package.py": {
+      "sha256": "b23b950e4287c882b11ecf672bf5ebe0aca2d5ec56f88acab1efbc6a6f470fe5"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/package_cumulative.py": {
+      "sha256": "907c15a1a5d2093a6d44a07f1b2617a90640663020bc9c1347f30c615c41aa91"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/platform.h": {
+      "sha256": "4d2685a67f89bef455a76b476e8e492415de639f247982a4d2335f5ce7984f74"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/prepare-hooks.awk": {
+      "sha256": "612a28fe6cb14ad5bad71f1eb6dea290789045f815a6c1d64821c433d9c00b16"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/prepare-locales.py": {
+      "sha256": "0b4788741c26a25b256fc71b83c9c80bb850dbb3c20f890a16168182ad843199"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/prepare_usb_runtime.py": {
+      "sha256": "f8ac6f7664d3b24e625f102a8529d91da84ebd1d6592ccadae7df7e031e204a9"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/profile-pins.h": {
+      "sha256": "99a14ef8b19bcbc74ed67358f72185b3f623f14348975e43582662364676d834"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/profile.sh": {
+      "sha256": "57d89fdc57903aca26484165cb3d8cdbc0267edd1bc441d02361c76640f386a3"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/profile_cache.h": {
+      "sha256": "0549891bd9f0ef22df59ee24f79c3c19851d220d61f5ff581b79e92bca6f1bad"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/public.h": {
+      "sha256": "08bb2e3c0dcd1c0f0403da094e3b8cc78a6e0aad35aae71b3f0d7303d1595e8f"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/rollback.sh": {
+      "sha256": "e9edaed97a42ef44714c1c24cd7c71823c8299de5762552db4ba766a5acbf577"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/run-install.sh.in": {
+      "sha256": "632ff2f4dcb98f4232d942821ed57cba6c8f30b7a6c2ec793ec0439b1d16e281"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/sha256.h": {
+      "sha256": "92be64007630e0dae31274460a993140b36e6d655a3b395e034dd236768426c2"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/state.h": {
+      "sha256": "ab9f4a3923d0cfa787b0a2740fcdb86d7c252a4f6c8a47c0418534fb1e5ce69f"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/static_links.h": {
+      "sha256": "9fa33d54513ace789a1ca5b57498737f94b0f3d6d549aeafc73ae9b8c0d9e81e"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/static_wifi.h": {
+      "sha256": "96410789e0040a48f6da52701548719ab6e0b40352f53b996f665a548426fd9b"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/status.c": {
+      "sha256": "770e7c2551282f3eb972e867786853046a5f1ab5461d8af6066c73cd66b781b3"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_accessibility.mjs": {
+      "sha256": "d16099c03722d020ed137cfa3bd00c375ef49bb4245c8374755a68933f62d85f"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_core.c": {
+      "sha256": "8fce57b2687f6e509b68f9ddac6153becb6bf023bf73ccc95334a0ac296c8fde"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_hooks.py": {
+      "sha256": "dbe5b0ebc7027e1b07e82a6c0d05b4adea1ad04f55ebe3de9c007ceec58d33c7"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_http.py": {
+      "sha256": "b82b7aa9c10c369b883da9ccac7c3c06f71bf563bf286bc5cd951c3b1e0102c1"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_install_diagnostics.py": {
+      "sha256": "c8c07496356cf1d2f712fbddb76d49b6286a07de95b6e4720bb9ba8865c276b6"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_manager.c": {
+      "sha256": "dda9b5e8143e630ff58e787f37f1cd346bc6327b7f25bd052851ff38983ce035"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_profile_cache.c": {
+      "sha256": "9b912c8e178b82dc9b50c9ec99be06d21adda1f08f0c517b7ed0bbc805f52229"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_profile_cache.py": {
+      "sha256": "3db7dddf9e42b269c773fc24828ccba9dfe991a56da9ba33e500b604f6bd9ed8"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_public_package.py": {
+      "sha256": "749af35c63a243c40d887c19431a6aad5f78f56abd3b92cc9210a2b55641680f"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_reactor_startup.py": {
+      "sha256": "78b5aad237c3646fbb7e3e33b8b9dba40d98225e84091f0c5fffbb40a8a34324"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_reflash.py": {
+      "sha256": "928b2d965012a7f07ca95db7c9d5f26a785adc4203461e0f5fc00f9ef9832fa2"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_resolver_legacy.c": {
+      "sha256": "c9cb5363e7e49b33b97d40a0ca5396feeb9fe8c732acc3b67d436c08e783c757"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_routes.c": {
+      "sha256": "a642a1988134d5fe09f7731af9d42b2a9cda231f6a3128770a0fadfd27018fec"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_routes.py": {
+      "sha256": "03331f9d18e3c213de9f98fc74572f69f678d088cc494db3cadb947e5ea8b37d"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_runner.py": {
+      "sha256": "6da7cff40e24248be5caf2d0a3f46cdeccbd9d7925535a88a8df794c1b4d7a0c"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_seed.c": {
+      "sha256": "886671e7624f27795283462627d7cebc8ab59bc312cdc56e198fcc5e0125f4d6"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_seed.py": {
+      "sha256": "db2cb06dbac23b519c1c0c2d9eba243cf34b3ea41c7be0d0f46acaac5a0349ca"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_ui.mjs": {
+      "sha256": "26521b6ab7662a41dea2d34dbe8d4c2038b3acf04710ed63398e9fe687321d4c"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_unix.py": {
+      "sha256": "7b0f53f22f49401e30e519b5d346d6a49b906c70651fe046e2405222022c8b7f"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_usb_loader.c": {
+      "sha256": "1f3b9e4cda517c3aa8551cea0415974b9bb37d39ef767e0505b0c731a24aef31"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_usb_loader.py": {
+      "sha256": "0ec25bcc2dbfcaadcf5a472ddd3b4cebe7e0165e80733aa938e95ebca6854c6c"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_usb_policy.c": {
+      "sha256": "7aa238f82b95f31ed81d5e4fa5ae975ea9ca96b189231af975915d545cd8eae6"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_usb_policy.py": {
+      "sha256": "d072e35a272c9e1c33bf6144c40cd5bdf32db404e993daccf5ce680c7d5eb5d7"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_wifi.py": {
+      "sha256": "6ad90dd95afa2863775748f001688573a77fed3553f7d9fdef2fb07037c8a087"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_wifi_enable.c": {
+      "sha256": "2ecb56fe850b4627756eaff16493b1572344469d94960c947b7533349b8dafff"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_wifi_enable.py": {
+      "sha256": "c9b3898f8f592e614a9e5da60a58c44e6bf4ce0de9c9f9bf816cc7b5725f77a2"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_wifi_entry.py": {
+      "sha256": "d8cf97445af2b41e6023a0beba7ce1d1df625c32195de3ef2257889f4de3fb6f"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/test_windows.ps1": {
+      "sha256": "596f17ef5c6da7f9e5ed5e784c7b2f8146731ca5d7bf622b51dab66b8c2b2ccc"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/ui-strings.json": {
+      "sha256": "2be587a4b5e3cf1dc2f498b00778b0c49e4e1e2358c2a637b1a8b3f29950bcd1"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/unix-install.sh.in": {
+      "sha256": "4c55add8dc21e78bb672c9091f15a66230dedac4dcee53a439de384ef4f9b1e4"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/usb_policy.h": {
+      "sha256": "0382144663073092e45f827f33e2545398b7f492aebbdc3e2849c39df0fe7a4f"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/wifi-client.sh": {
+      "sha256": "4b91bbbd91ed43cc9583e76279dfd32f5631ee7c03fa8e42bbe5d7ecc589c7cf"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/wifi.h": {
+      "sha256": "510c66b5d03ac5aaff34d7bf895bc3dd77392c16922987f780c56477cd99bd3d"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/connections/wifi_first.h": {
+      "sha256": "d9913ce212a5cbd4360f81b12e898d978a132aaf878466b2391dc03e61bbb3ee"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/reports/cc2_ue300_mii.modinfo.txt": {
+      "sha256": "2fb001c57d3c69dd436437d7d42972cebc8e0473a41209ee3d5e63186888896f"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/reports/cc2_ue300_r8152.modinfo.txt": {
+      "sha256": "8321f144accd7a93ec1b073bd8fd678455ae0090b24bbc3021f04040e3e4008d"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/reports/config.diff": {
+      "sha256": "b842321207a7b2bc3f2ae68936c83f04162b10752528eae1d440bd69814f54a2"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/reports/r8152-trial.patch": {
+      "sha256": "7ca6f207896c3320f6b2d92608773c9eed69ad185bae3e1cf74b7eb10f15ad01"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/abi-probe/Makefile": {
+      "sha256": "639ddbd66a524d3c42a21c9e782c4a6a0db02c45afbb085967901f54fa991e84"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/abi-probe/dependencies.S": {
+      "sha256": "9f60df768af2483d8ccccb4bcf94551c6871a451d5e97c1b8f28666bd283766d"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/abi-probe/kernel-dependencies.txt": {
+      "sha256": "5c60fa249493a217e11e145cb0344b4dd778e646c41119fda1fa6b086e227fc7"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/abi-probe/probe.c": {
+      "sha256": "156e07d1f10b5f6e739b88c9373f7dffffbbbb5e2b14dbedde5d5022c1f812f1"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/drivers/Makefile": {
+      "sha256": "38d4de98bdc88f794890fae1372511ed2841b2eed582c2fd718a541bfcd3494a"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/drivers/cc2_ue300_mii.c": {
+      "sha256": "57f7ad6bcef960a9e1c679c8c85a92daf7c0cd080728e186ce3ad3d578617e09"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/drivers/cc2_ue300_r8152.c": {
+      "sha256": "5cd7eb487457df28dcaf2bea5278e9e2e54a1ac2ffc59cd200f1616387e913b7"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/usb-ethernet-driver/build-driver-trial.sh": {
+      "sha256": "00a86f977c4ba1f1e5ed999fe5337669415972c817145e7996fb86946802128c"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/usb-ethernet-offline/build-offline.sh": {
+      "sha256": "f5ffe710e6b502672cd5369ddbc14c05386320596508ffe95b39078a536bc179"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/usb-ethernet-offline/printer.config": {
+      "sha256": "8fa0a87f203d69cb9c4e027e8db11a9a0d92c5d2ea8ae83f87b34714aae7ec4a"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/startup.sha256": {
+      "sha256": "7e9b146fa5834a2c1cea3e5d1b0becb84da1cf1ac17c887bc8b36d1cd45b5ed7"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/validation.json": {
+      "sha256": "4280c2d7ab8e4e6ac3f8e52bf58fa253567a40e87b6926e038dd39ac2fdbfd41"
+    },
+    "rootfs-delta/opt/inst/cc2-connections/wifi-client.sh": {
+      "sha256": "0ae94b0c80a92cad7b46beb69a1eb9eccc20eaec7613025d5c470d04826bff01"
+    },
+    "rootfs-delta/opt/inst/cc2-printer-extensions13/libcc2-cavity-floor-r1.so": {
+      "sha256": "44fbb955abc75f45d9680970ad24e013974daa33526db478f01cabe4e6a763a2"
+    },
+    "rootfs-delta/opt/inst/cc2-printer-extensions13/libcc2-rfid.so": {
+      "sha256": "f8f731bd44550739c8773089df3b15b7e155c298df2737b4b2a12132fa6f6f96"
+    },
+    "rootfs-delta/opt/inst/cc2-printer-extensions13/rfid-enabled.template": {
+      "sha256": "994bd35c57c8ed9f10ca1e2f847c47315846e9b644562e1ad36d2336076556c8"
+    },
+    "rootfs-delta/opt/inst/cc2-reactor/SHA256SUMS": {
+      "sha256": "b5314e7bdf3483983264f876db97fd7c0e9228a7ae7ec054bf96458b79bc5a8f"
+    },
+    "rootfs-delta/opt/inst/cc2-reactor/cc2-reactor-bridge-test": {
+      "sha256": "9ed4f6d1994814b3a54b4d038ffe3fc58131d3dc8de4b619f9c76590711b4f79"
+    },
+    "rootfs-delta/opt/inst/cc2-reactor/launcher.sh": {
+      "sha256": "0876c7cc017862abc400271b955bcfab4cfc07033d2da247f03a60172c3833a2"
+    },
+    "rootfs-delta/opt/inst/cc2-reactor/libcc2-reactor-v2.so": {
+      "sha256": "05f6be9de1a6bf0f216fc4b0c27f6bcd3662f1a265edf7b0a00ab0b50ac5ba17"
+    },
+    "rootfs-delta/opt/inst/cc2-reactor/preflight.sh": {
+      "sha256": "27c3a5bfad9953ac2c64af39a86fd048c6affdd88141a5ea6d76e64b8bee05b2"
+    },
+    "rootfs-delta/opt/inst/cc2-reactor/printer-init.original.sh": {
+      "sha256": "6e7c875d40386854028779fdd1573c45a5ce4a69aba828227fff1bb568f7020f"
+    },
+    "rootfs-delta/opt/inst/cc2-reactor/run_printer.original.sh": {
+      "sha256": "c26d495c6ea4870cb36a42c0e291db59caf2a9cfaa8782a3befeb766106581e0"
+    },
+    "rootfs-delta/usr/share/udhcpc/set_lan.sh": {
+      "sha256": "1a03e0c430d43a2f5318eadd5f0f2f16b1db03c9128fc70f4e7a2a7a4ec1379e"
+    },
+    "ssh/sshd": {
+      "sha256": "7746b7085a1539f0a8db1aea89a97ea0ed7e8e5e722fecd476fdedfa1e7a002c"
+    },
+    "ssh/sshd.init": {
+      "sha256": "69b42d5f0adf20eeffd5218bc9e955af1d3590d68a07c21ad90128ea7a6930d8"
+    },
+    "ssh/sshd_config": {
+      "sha256": "0b8f561d681101fff24bb5f65f469f6ea8f838d5c12576f104b73c85392eb066"
+    },
+    "tools/mksquashfs": {
+      "sha256": "6b457f6a5588aa66092aad192c09072e2de597d21d5ba990dee878353cd18844"
+    },
+    "tools/unsquashfs": {
+      "sha256": "6b0d44d206a64f534e79e4a8062f2e70854fa464de0c9b83ae8eb19dfec5db23"
+    },
+    "vendor/rootfs": {
+      "sha256": "8f34b96fcf8fd15b0451b38e8124afe82f7b64ece4a10a166994d164afc61e17"
+    },
+    "vendor/swu.plain": {
+      "sha256": "29418a31d037461e01385a6311cb180109f5df20c08bd67565ab4d1e43e1da34"
+    }
+  },
+  "links": {
+    "etc/rc.d/K10cc2-control": "../init.d/cc2-control",
+    "etc/rc.d/K50sshd": "../init.d/sshd",
+    "etc/rc.d/S23cc2-network-manager": "../init.d/cc2-network-manager",
+    "etc/rc.d/S24cc2-exhaust-prepare": "../init.d/cc2-exhaust-prepare",
+    "etc/rc.d/S50sshd": "../init.d/sshd",
+    "etc/rc.d/S93cc2-fw45-bootstrap": "../init.d/cc2-fw45-bootstrap",
+    "etc/rc.d/S95printer": "../init.d/cc2-migrating-printer",
+    "etc/rc.d/S98cc2-control": "../init.d/cc2-control"
+  },
+  "migration": {
+    "active_source_profile_sha256": "32354677decfa0bf435e1d3c5d4b1d514d793e387a277cb3b3fe0449b1e2bbdf",
+    "automatic_scope": "active_444_first_boot_only",
+    "automatic_worker": "r4/auto444",
+    "source_preparation_required_for_active_RFID": false,
+    "target_profile_sha256": "dcbfa9261d69bd25ec0367bdf15ab6adf57670709ea0b5f7d7d8d9b34b930534",
+    "worker": "migration45/migrate"
+  },
+  "package_stem": "cc2l_4_5_Control_1_2_37_SSH_R4_26_L9_RC",
+  "panel": {
+    "admission": "panel/rfid-base-admission",
+    "api": {
+      "app-integration.json": "migration45/api/app-integration.json",
+      "capture": "migration45/api/capture",
+      "coordinator": "migration45/api/coordinator"
+    },
+    "defaults": "panel/material-presets.json",
+    "manager": "panel/manager",
+    "rfid": {
+      "libcc2-rfid.so": "panel/rfid/libcc2-rfid.so",
+      "recovery-profile": "migration45/rfid/recovery-profile",
+      "transfer-worker": "migration45/rfid/transfer-worker"
+    },
+    "slot": {
+      ".release.cc2abi": "panel/slot/.release.cc2abi",
+      "SHA256SUMS": "panel/slot/SHA256SUMS",
+      "THIRD_PARTY_NOTICES.txt": "panel/slot/THIRD_PARTY_NOTICES.txt",
+      "build-info.json": "panel/slot/build-info.json",
+      "cc2-control": "panel/slot/cc2-control",
+      "panel.contract": "panel/slot/panel.contract",
+      "web/index.html": "panel/slot/web/index.html",
+      "web/locales/cs.json": "panel/slot/web/locales/cs.json",
+      "web/locales/de.json": "panel/slot/web/locales/de.json",
+      "web/locales/en.json": "panel/slot/web/locales/en.json",
+      "web/locales/es.json": "panel/slot/web/locales/es.json",
+      "web/locales/fr.json": "panel/slot/web/locales/fr.json",
+      "web/locales/hu.json": "panel/slot/web/locales/hu.json",
+      "web/locales/it.json": "panel/slot/web/locales/it.json",
+      "web/locales/pl.json": "panel/slot/web/locales/pl.json",
+      "web/locales/pt.json": "panel/slot/web/locales/pt.json",
+      "web/locales/ru.json": "panel/slot/web/locales/ru.json",
+      "web/locales/tr.json": "panel/slot/web/locales/tr.json",
+      "web/locales/zh.json": "panel/slot/web/locales/zh.json"
+    },
+    "slot_admission": "panel/slot-admission",
+    "worker": "native/opt/inst/cc2-control/cc2-update-worker"
+  },
+  "panel_public_key": "880999fc11cc385173a4bc6724476a3375d8d1f5f828c7c2c40db2ff0250fb2d",
+  "panel_version": "1.2.37",
+  "printer_sha256": "2109aa394eabd07727e45c6217936b480fd116989a86ecc9319fa1faa9074711",
+  "removed": [
+    "opt/inst/ota/canvas_gd32-20251029_184624-00.00.00.44-app.bin"
+  ],
+  "required_files": {
+    "etc/init.d/cc2-migrating-printer": "e18fbaaaf7ee6f37d8186301c27c2caba7a7d098ae73ff91289ad0a66ae2a406",
+    "etc/init.d/printer": "0828fc91be79524e7f5dbf729015080d1cb39de31268dd8a71794fd258b92d17",
+    "lib/ld-2.23.so": "05b356166c83835d470fcc751cdff8062c5322a3a6e7c271f94f604f0425c39b",
+    "lib/libc-2.23.so": "af176e5c3aabe81f293d574727d47060a5d49c452f87afce724c2968ae432a2a",
+    "lib/libcrypt-2.23.so": "525ded49d705f456409bc51d2c1e87fd2f9e44b094316337d7c7aa548877fff8",
+    "lib/libdl-2.23.so": "31fed2234f1522ad79d51e5141e36dea081fde42ba61b79b877d7e8967e9846c",
+    "lib/libgcc_s.so.1": "75380dfa9bfee280dc0f82a35114241a31205380b06027c796df617635cacf18",
+    "lib/libpthread-2.23.so": "3374386b829d26645f0e25c171bd3a1d5c56ae6d59083fd2bed194ed5a926610",
+    "lib/libresolv-2.23.so": "3babc9a34e18676f869ba8ee5ac4fcefd661ad712150bfa1172f73244ff52953",
+    "lib/libutil-2.23.so": "1426c81344c402e739d015bf8d18f707d1dabc60e1c44f9d9dcd819b5c899228",
+    "lib/modules/5.4.61/disp.ko": "d4de866bc3198a60067e2319a036b09570de076583075513ecf337bcd4ace51c",
+    "opt/bin/ec-eeb001-gui": "c75a7479ac75cdfeb77812b4706629de683ba6b9d7eca57de40aed954f9ff360",
+    "opt/inst/cc2-ota-handoff/launch.sh": "b771106d478bfc3f62683acbac8db2e62a4e9dc23cb5e4f2320099d6423545c8",
+    "opt/inst/cc2-rfid-base-migration/align-guard": "4e31f9ca7db7892cdc569e3986fcc552683e593fe5a614ea75502a877b23f24e",
+    "opt/inst/cc2-rfid-base-migration/enabled": "994bd35c57c8ed9f10ca1e2f847c47315846e9b644562e1ad36d2336076556c8",
+    "opt/inst/cc2-rfid-base-migration/extensions413.sh": "815a6525d1afd3ce000b0b8ca61959fb9414507b254e378958fab5ac4ffcdd0e",
+    "opt/inst/cc2-rfid-base-migration/isolate.so": "840feee0f5854c8c59d7dd53cfbbb49ee3cd67dba72f2fc8754311489662e95b",
+    "opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so": "03abdd1f5757fe85d258a778a45d5683e70a50dbef90ccb7b6c302958589381e",
+    "opt/inst/cc2-rfid-base-migration/manual-worker": "44977b3dba711bd2dfc352a5b0fe0bcbac89218317a0193e37a57c579f4cf050",
+    "opt/inst/cc2-rfid-base-migration/migrate": "8ce84fc4147d921df8cad35cb6a1c41040fe780e030551f22d10e5e183a28937",
+    "opt/inst/cc2-rfid-base-migration/reactor413.sh": "dd493851269d960f97a816842a4183bc3d54c11f09463a9edbf44fa0c652c727",
+    "opt/inst/cc2-rfid-base-migration/stock44.bin": "f1267ee3219dcad73efffa8dc38e30ff0f17c02c0a1674cbead48a99bdff3228",
+    "opt/inst/cc2-rfid-base-migration/target-profile.sha256": "f312491d756737fd248d4d1d63023a3f3015d44cfa6f968515244d150d719dd0",
+    "opt/inst/daemon-000/daemon-000": "3463d2920c01d094a4d9985b6c887802d43acf1b158da8f5cea34c35f6918e8d",
+    "opt/inst/firmware_version/versions.json": "b6aa499c4d19c9eca8a52bbebeca44fe265f8d3ab7f698add695277b7799987c",
+    "sbin/swupdate": "f199e6c85449a2b724bc0a2b9106c71701a054a65b2d01dd82fa12905fed4d09",
+    "usr/bin/ssh-keygen": "c0cacff954fc774fbb12405bcde72ef911debc0c3e383c2ade69e4774da72b4f",
+    "usr/lib/libcrypto.so.1.1": "aa3a4c4a519dbd8a470e866bddffbdbe184224055ea9073651a16d8dd6da5529",
+    "usr/lib/libz.so.1.2.8": "5959c6616efcc16361244a4c1c08e82acdc69ebea26dbb3a118578e20cda1f0b",
+    "usr/sbin/sshd": "7746b7085a1539f0a8db1aea89a97ea0ed7e8e5e722fecd476fdedfa1e7a002c"
+  },
+  "rootfs_files": {
+    "etc/hotplug.d/net/90-cc2-network-manager": {
+      "input": "rootfs-delta/etc/hotplug.d/net/90-cc2-network-manager",
+      "mode": 493
+    },
+    "etc/init.d/cc2-camera-launch": {
+      "input": "rootfs-delta/etc/init.d/cc2-camera-launch",
+      "mode": 493
+    },
+    "etc/init.d/cc2-migrating-printer": {
+      "input": "r4/printer.init",
+      "mode": 493
+    },
+    "etc/init.d/cc2-network-manager": {
+      "input": "rootfs-delta/etc/init.d/cc2-network-manager",
+      "mode": 493
+    },
+    "etc/init.d/cc2-reactor-launch": {
+      "input": "rootfs-delta/etc/init.d/cc2-reactor-launch",
+      "mode": 493
+    },
+    "etc/init.d/printer": {
+      "input": "handoff45/printer.init",
+      "mode": 493
+    },
+    "etc/init.d/sshd": {
+      "input": "ssh/sshd.init",
+      "mode": 493
+    },
+    "etc/ssh/sshd_config": {
+      "input": "ssh/sshd_config",
+      "mode": 420
+    },
+    "etc/wifi/udhcpc_wlan0": {
+      "input": "rootfs-delta/etc/wifi/udhcpc_wlan0",
+      "mode": 493
+    },
+    "lib/modules/5.4.61/cc2/cc2_ue300_abi_probe.ko": {
+      "input": "rootfs-delta/lib/modules/5.4.61/cc2/cc2_ue300_abi_probe.ko",
+      "mode": 420
+    },
+    "lib/modules/5.4.61/cc2/cc2_ue300_abi_probe_3000.ko": {
+      "input": "rootfs-delta/lib/modules/5.4.61/cc2/cc2_ue300_abi_probe_3000.ko",
+      "mode": 420
+    },
+    "lib/modules/5.4.61/cc2/cc2_ue300_mii.ko": {
+      "input": "rootfs-delta/lib/modules/5.4.61/cc2/cc2_ue300_mii.ko",
+      "mode": 420
+    },
+    "lib/modules/5.4.61/cc2/cc2_ue300_r8152.ko": {
+      "input": "rootfs-delta/lib/modules/5.4.61/cc2/cc2_ue300_r8152.ko",
+      "mode": 420
+    },
+    "opt/bin/ai_camera": {
+      "input": "native/opt/bin/ai_camera",
+      "mode": 493
+    },
+    "opt/bin/elegoo_printer": {
+      "input": "native/opt/bin/elegoo_printer",
+      "mode": 493
+    },
+    "opt/bin/run_printer.sh": {
+      "input": "rootfs-delta/opt/bin/run_printer.sh",
+      "mode": 493
+    },
+    "opt/inst/cc2-camera-recovery13/libcc2-camera-recovery-r2.so": {
+      "input": "rootfs-delta/opt/inst/cc2-camera-recovery13/libcc2-camera-recovery-r2.so",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/LICENSE.GPL-2.0": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/LICENSE.GPL-2.0",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/LICENSE.GPL-3.0": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/LICENSE.GPL-3.0",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/SHA256SUMS": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/SHA256SUMS",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/THIRD-PARTY-NOTICES.txt": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/THIRD-PARTY-NOTICES.txt",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/activate.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/activate.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/camera-launch.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/camera-launch.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/cc2_ue300_abi_probe.ko": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/cc2_ue300_abi_probe.ko",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/cc2_ue300_abi_probe_3000.ko": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/cc2_ue300_abi_probe_3000.ko",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/cc2_ue300_mii.ko": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/cc2_ue300_mii.ko",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/cc2_ue300_r8152.ko": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/cc2_ue300_r8152.ko",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/control": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/control",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/dhcp-hook.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/dhcp-hook.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/firmware-seed.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/firmware-seed.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/hotplug.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/hotplug.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/init.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/init.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/install.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/install.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/libcc2-network-compat-r1.so": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/libcc2-network-compat-r1.so",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/native-camera-launch": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/native-camera-launch",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/native-lease.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/native-lease.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/native-preload.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/native-preload.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/native-reactor-launch": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/native-reactor-launch",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/native-set_lan.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/native-set_lan.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/native-udhcpc_wlan0": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/native-udhcpc_wlan0",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/native-wan-policy.awk": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/native-wan-policy.awk",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/native-wan.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/native-wan.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/prepare-hooks.awk": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/prepare-hooks.awk",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/printer-launch.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/printer-launch.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/profile.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/profile.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/reactor-launch.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/reactor-launch.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/rollback.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/rollback.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/compatibility/offline-validation.json": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/offline-validation.json",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/provenance.json": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/provenance.json",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/required-symbol-versions.txt": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/required-symbol-versions.txt",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/LICENSE": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/LICENSE",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/README.md": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/README.md",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/abi_call.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/abi_call.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/build-ci.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/build-ci.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/manage.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/manage.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/net_core.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/net_core.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/net_core.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/net_core.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/network_compat.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/network_compat.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/preflight.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/preflight.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/sha256_file.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/sha256_file.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/sha256_file.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/sha256_file.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/test_abi.cpp": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/test_abi.cpp",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/test_core.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/test_core.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/test_hooks_arm.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/test_hooks_arm.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/test_trial.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/test_trial.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/thermal.awk": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/thermal.awk",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/compatibility/source/thermal_selftest.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/compatibility/source/thermal_selftest.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/connections/Install-CC2-Control.ps1.in": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/Install-CC2-Control.ps1.in",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/Install-Windows.cmd": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/Install-Windows.cmd",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/Network.tsx": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/Network.tsx",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/README.en.md": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/README.en.md",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/README.it.md": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/README.it.md",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/README.md": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/README.md",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/abi-probe/LICENSE.GPL-2.0": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/LICENSE.GPL-2.0",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/abi-probe/Makefile": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/Makefile",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/abi-probe/README.md": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/README.md",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/abi-probe/build.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/build.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/abi-probe/dependencies.S": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/dependencies.S",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/abi-probe/kernel-dependencies.txt": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/kernel-dependencies.txt",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/abi-probe/printer.config": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/printer.config",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/abi-probe/probe.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/abi-probe/probe.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/activate.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/activate.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/connections/boot.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/boot.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/bootstrap.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/bootstrap.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/build-ci.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/build-ci.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/build_candidate.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/build_candidate.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/build_public.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/build_public.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/cli.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/cli.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/core.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/core.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/dhcp-hook.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/dhcp-hook.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/connections/dhcp.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/dhcp.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/extract_camera.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/extract_camera.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/fixtures/legacy-prepare-hooks.awk": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/fixtures/legacy-prepare-hooks.awk",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/hotplug.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/hotplug.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/connections/http.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/http.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/init.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/init.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/connections/install.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/install.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/connections/integrate.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/integrate.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/io.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/io.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/json.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/json.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/manager.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/manager.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/native-lease.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/native-lease.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/connections/native-wan-policy.awk": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/native-wan-policy.awk",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/native.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/native.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/package.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/package.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/package_cumulative.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/package_cumulative.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/platform.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/platform.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/prepare-hooks.awk": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/prepare-hooks.awk",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/prepare-locales.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/prepare-locales.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/prepare_usb_runtime.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/prepare_usb_runtime.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/profile-pins.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/profile-pins.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/profile.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/profile.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/connections/profile_cache.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/profile_cache.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/public.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/public.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/rollback.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/rollback.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/connections/run-install.sh.in": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/run-install.sh.in",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/sha256.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/sha256.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/state.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/state.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/static_links.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/static_links.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/static_wifi.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/static_wifi.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/status.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/status.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_accessibility.mjs": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_accessibility.mjs",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_core.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_core.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_hooks.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_hooks.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_http.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_http.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_install_diagnostics.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_install_diagnostics.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_manager.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_manager.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_profile_cache.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_profile_cache.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_profile_cache.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_profile_cache.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_public_package.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_public_package.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_reactor_startup.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_reactor_startup.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_reflash.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_reflash.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_resolver_legacy.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_resolver_legacy.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_routes.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_routes.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_routes.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_routes.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_runner.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_runner.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_seed.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_seed.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_seed.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_seed.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_ui.mjs": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_ui.mjs",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_unix.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_unix.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_usb_loader.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_usb_loader.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_usb_loader.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_usb_loader.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_usb_policy.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_usb_policy.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_usb_policy.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_usb_policy.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_wifi.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_wifi.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_wifi_enable.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_wifi_enable.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_wifi_enable.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_wifi_enable.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_wifi_entry.py": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_wifi_entry.py",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/test_windows.ps1": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/test_windows.ps1",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/ui-strings.json": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/ui-strings.json",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/unix-install.sh.in": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/unix-install.sh.in",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/usb_policy.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/usb_policy.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/wifi-client.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/wifi-client.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/connections/wifi.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/wifi.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/connections/wifi_first.h": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/connections/wifi_first.h",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/reports/cc2_ue300_mii.modinfo.txt": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/reports/cc2_ue300_mii.modinfo.txt",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/reports/cc2_ue300_r8152.modinfo.txt": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/reports/cc2_ue300_r8152.modinfo.txt",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/reports/config.diff": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/reports/config.diff",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/reports/r8152-trial.patch": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/reports/r8152-trial.patch",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/source/abi-probe/Makefile": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/abi-probe/Makefile",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/source/abi-probe/dependencies.S": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/abi-probe/dependencies.S",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/source/abi-probe/kernel-dependencies.txt": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/abi-probe/kernel-dependencies.txt",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/source/abi-probe/probe.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/abi-probe/probe.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/source/drivers/Makefile": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/drivers/Makefile",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/source/drivers/cc2_ue300_mii.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/drivers/cc2_ue300_mii.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/source/drivers/cc2_ue300_r8152.c": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/drivers/cc2_ue300_r8152.c",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/source/ue300/source/usb-ethernet-driver/build-driver-trial.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/usb-ethernet-driver/build-driver-trial.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/ue300/source/usb-ethernet-offline/build-offline.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/usb-ethernet-offline/build-offline.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-connections/source/ue300/source/usb-ethernet-offline/printer.config": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/source/ue300/source/usb-ethernet-offline/printer.config",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/startup.sha256": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/startup.sha256",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/validation.json": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/validation.json",
+      "mode": 384
+    },
+    "opt/inst/cc2-connections/wifi-client.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-connections/wifi-client.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-control/ca-bundle.pem": {
+      "input": "native/opt/inst/cc2-control/ca-bundle.pem",
+      "mode": 420
+    },
+    "opt/inst/cc2-control/cc2-control": {
+      "input": "native/opt/inst/cc2-control/cc2-control",
+      "mode": 493
+    },
+    "opt/inst/cc2-control/cc2-https-download": {
+      "input": "native/opt/inst/cc2-control/cc2-https-download",
+      "mode": 493
+    },
+    "opt/inst/cc2-control/cc2-update-worker": {
+      "input": "native/opt/inst/cc2-control/cc2-update-worker",
+      "mode": 493
+    },
+    "opt/inst/cc2-ota-handoff/launch.sh": {
+      "input": "handoff45/launch.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-printer-extensions13/launch.sh": {
+      "input": "migration45/launch.sh",
+      "mode": 493
+    },
+    "opt/inst/cc2-printer-extensions13/libcc2-cavity-floor-r1.so": {
+      "input": "rootfs-delta/opt/inst/cc2-printer-extensions13/libcc2-cavity-floor-r1.so",
+      "mode": 384
+    },
+    "opt/inst/cc2-printer-extensions13/libcc2-rfid.so": {
+      "input": "rootfs-delta/opt/inst/cc2-printer-extensions13/libcc2-rfid.so",
+      "mode": 384
+    },
+    "opt/inst/cc2-printer-extensions13/recover-worker": {
+      "input": "migration45/recover-worker",
+      "mode": 448
+    },
+    "opt/inst/cc2-printer-extensions13/rfid-enabled.template": {
+      "input": "rootfs-delta/opt/inst/cc2-printer-extensions13/rfid-enabled.template",
+      "mode": 384
+    },
+    "opt/inst/cc2-reactor/SHA256SUMS": {
+      "input": "rootfs-delta/opt/inst/cc2-reactor/SHA256SUMS",
+      "mode": 384
+    },
+    "opt/inst/cc2-reactor/cc2-reactor-bridge-test": {
+      "input": "rootfs-delta/opt/inst/cc2-reactor/cc2-reactor-bridge-test",
+      "mode": 448
+    },
+    "opt/inst/cc2-reactor/launcher.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-reactor/launcher.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-reactor/libcc2-reactor-v2.so": {
+      "input": "rootfs-delta/opt/inst/cc2-reactor/libcc2-reactor-v2.so",
+      "mode": 448
+    },
+    "opt/inst/cc2-reactor/preflight.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-reactor/preflight.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-reactor/printer-init.original.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-reactor/printer-init.original.sh",
+      "mode": 384
+    },
+    "opt/inst/cc2-reactor/run_printer.original.sh": {
+      "input": "rootfs-delta/opt/inst/cc2-reactor/run_printer.original.sh",
+      "mode": 384
+    },
+    "opt/inst/cc2-rfid-base-migration/align-guard": {
+      "input": "r413/align-guard",
+      "mode": 448
+    },
+    "opt/inst/cc2-rfid-base-migration/auto444": {
+      "input": "r4/auto444",
+      "mode": 448
+    },
+    "opt/inst/cc2-rfid-base-migration/enabled": {
+      "input": "r413/enabled",
+      "mode": 384
+    },
+    "opt/inst/cc2-rfid-base-migration/extensions413.sh": {
+      "input": "r413/extensions413.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-rfid-base-migration/isolate.so": {
+      "input": "r413/isolate.so",
+      "mode": 384
+    },
+    "opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so": {
+      "input": "r418/libcc2-rfid-418.so",
+      "mode": 384
+    },
+    "opt/inst/cc2-rfid-base-migration/manual-worker": {
+      "input": "r413/manual-worker",
+      "mode": 448
+    },
+    "opt/inst/cc2-rfid-base-migration/migrate": {
+      "input": "migration45/migrate",
+      "mode": 448
+    },
+    "opt/inst/cc2-rfid-base-migration/payload/libcc2-rfid.so": {
+      "input": "panel/rfid/libcc2-rfid.so",
+      "mode": 384
+    },
+    "opt/inst/cc2-rfid-base-migration/payload/recovery-profile": {
+      "input": "migration45/rfid/recovery-profile",
+      "mode": 384
+    },
+    "opt/inst/cc2-rfid-base-migration/payload/transfer-worker": {
+      "input": "migration45/rfid/transfer-worker",
+      "mode": 448
+    },
+    "opt/inst/cc2-rfid-base-migration/reactor413.sh": {
+      "input": "r413/reactor413.sh",
+      "mode": 448
+    },
+    "opt/inst/cc2-rfid-base-migration/stock44.bin": {
+      "input": "r413/stock44.bin",
+      "mode": 384
+    },
+    "opt/inst/cc2-rfid-base-migration/target-profile.sha256": {
+      "input": "migration45/target-profile.sha256",
+      "mode": 384
+    },
+    "usr/sbin/sshd": {
+      "input": "ssh/sshd",
+      "mode": 493
+    },
+    "usr/share/udhcpc/set_lan.sh": {
+      "input": "rootfs-delta/usr/share/udhcpc/set_lan.sh",
+      "mode": 493
+    }
+  },
+  "runtime_sources": {
+    "components/cc2-control/runtime/bootstrap-cc2l.sh.in": "c99800d6ff39d6e56beb24d14988f5892904fdd6392c570aae532e905ec8e460",
+    "components/cc2-control/runtime/exhaust-boot.init.in": "0e1733060ca4db45e7c4b3a969ef8d030bd8a3920b18f6a46f7f3218dfd15f3a",
+    "components/cc2-control/runtime/firmware-bootstrap.init.in": "c30a767fe4a07b39e4076c0e056a52d4dea4a4d34e2aa36993c96be0a4af46f0",
+    "components/cc2-control/runtime/firmware-launch.sh.in": "869197eca971bbc02e3c31b0cdaf3ca80105b8689aff8ece686faa0f114da9a7",
+    "components/cc2-control/runtime/managed-service.init": "984c3ff45cfb8bc3850f6ef38d0b3e9a19532253cda09a71d2919fc8ca2dc170",
+    "components/cc2-control/runtime/managed-start.sh.in": "d868381fd0536b043e349a895d1228e36ab0226bdb6cbd09fb7d7884d95b8bfb",
+    "components/cc2-control/runtime/managed-update-runner.sh.in": "6d7663a6338e26be839eb878f354efc7a311dcbf8388656a6a2e90b779ffb677",
+    "components/cc2-control/runtime/prepare-exhaust.sh": "b4ab384c993be7be87ddc18f918882224bf22158c66ed05e250c4953660eef85",
+    "components/cc2-control/runtime/refresh-panel.sh": "3be6372d081066ef32cd508ae5b1659b2c58898562233c80d2e0fa82bea80a5b",
+    "components/cc2-control/runtime/software-refs.sh": "d7adc6f0d2de18729abd4a5a73cf1c62b6ad15629e7cb0aaad8f3f7add7f2e2a"
+  },
+  "schema": 1,
+  "stock_rootfs": "vendor/rootfs",
+  "stock_swu": "vendor/swu.plain",
+  "tools": {
+    "mksquashfs": "tools/mksquashfs",
+    "unsquashfs": "tools/unsquashfs"
+  },
+  "unchanged_copies": {},
+  "variant": "cc2l",
+  "vendor_version": "02.02.00.03"
+}

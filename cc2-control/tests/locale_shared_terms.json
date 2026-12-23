@@ -79,6 +79,19 @@
     ],
     "reason": "Same spelling in these languages"
   },
+  "canvas.purge_base": {
+    "text": "Firmware {value}",
+    "locales": [
+      "cs",
+      "de",
+      "es",
+      "fr",
+      "hu",
+      "it",
+      "pt"
+    ],
+    "reason": "Firmware is the same technical term in these seven catalogs. The label contains only this noun and the unchanged numeric placeholder."
+  },
   "canvas.sync": {
     "text": "Sync",
     "locales": [

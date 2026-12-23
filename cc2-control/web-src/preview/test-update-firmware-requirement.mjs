@@ -18,7 +18,7 @@ try {
   await page.addInitScript(() => localStorage.clear())
   await page.route('**/api/preferences', route => route.fulfill({ json: { language, theme: 'dark' } }))
   await page.route('**/api/app-update/status', route => route.fulfill({ json: {
-    enabled: true, ready: true, busy: false, installed: '1.2.32', firmware: family, job: '', phase: 'none', version: '',
+    enabled: true, ready: true, busy: false, installed: '1.2.33', firmware: family, job: '', phase: 'none', version: '',
   } }))
   await page.route('**/api/app-update/catalog', route => route.fulfill({ json: { schema: 1, expires: Math.floor(Date.now() / 1000) + 3600, releases: [] } }))
   for (const action of ['upload', 'download', 'install']) {

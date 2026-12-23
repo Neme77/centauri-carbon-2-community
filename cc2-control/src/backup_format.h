@@ -10,7 +10,7 @@ typedef struct {
     unsigned sections;
     char version[32];
     long long created;
-    char preferences[512], materials[8193];
+    char preferences[512], custom_buttons[CUSTOM_JSON_MAX+1], materials[8193];
     plate_store plate_data;
     spool_store spool_data;
 } backup_data;
@@ -378,8 +378,13 @@ static int bk_spools(const char *o,const char *end,spool_store *s) {
     return 1;
 }
 
-static int bk_preferences(const char *o,const char *end,char out[512]) {
-    if(!bk_keys(o,end,",language,theme,quick1,quick2,quick3,quick4,camera_persistent,printer_name,"))return 0;
+static int bk_preferences(const char *o,const char *end,char out[512],char custom[CUSTOM_JSON_MAX+1]) {
+    if(!bk_keys(o,end,",language,theme,quick1,quick2,quick3,quick4,camera_persistent,printer_name,custom_buttons,"))return 0;
+    const char *list;
+    size_t length;
+    if(!custom_buttons_extract(o,(size_t)(end-o),&list,&length))return 0;
+    if(list)memcpy(custom,list,length);
+    custom[length]=0;
     char lang[9],theme_code[25],quick[4][32],name[PRINTER_NAME_MAX+1]="",name_member[PRINTER_NAME_MAX+24]="";
     /* Optional, and written back only when it is not the default, so a backup without a name still restores on older versions. */
     if(json_member(o,end,"printer_name")&&(!bk_text(o,end,"printer_name",name,sizeof(name))||!printer_name_valid(name,strlen(name))))return 0;
@@ -444,9 +449,9 @@ static int bk_parse(const char *text,size_t length,backup_data *out) {
     if(strcmp(checksum,actual) || !bk_keys(data,de,",model,firmware,version,created,sections,") ||
        !bk_text(data,de,"model",model,sizeof(model)) || strcmp(model,"CC2") ||
        /* The firmware label is provenance; schema and typed sections determine
-     * application-data compatibility. No native firmware is restored. */
-    !bk_text(data,de,"firmware",firmware,sizeof(firmware)) || !*firmware ||
-    strspn(firmware,"0123456789.-abcdefghijklmnopqrstuvwxyz")!=strlen(firmware) ||
+        * application-data compatibility. No native firmware is restored. */
+       !bk_text(data,de,"firmware",firmware,sizeof(firmware)) || !*firmware ||
+       strspn(firmware,"0123456789.-abcdefghijklmnopqrstuvwxyz")!=strlen(firmware) ||
        !bk_text(data,de,"version",out->version,sizeof(out->version)) ||
        !*out->version || strspn(out->version,"0123456789.-abcdefghijklmnopqrstuvwxyz")!=strlen(out->version) ||
        !spools_time_member(data,de,"created",&out->created))return 0;
@@ -458,7 +463,7 @@ static int bk_parse(const char *text,size_t length,backup_data *out) {
         if(!value)continue;
         const char *ve=(*value=='{'||*value=='[')?json_container_end(value,se):NULL;
         if(!ve)return 0;
-        int ok=i==0?bk_preferences(value,ve,out->preferences):i==1?bk_materials(value,ve,out->materials):
+        int ok=i==0?bk_preferences(value,ve,out->preferences,out->custom_buttons):i==1?bk_materials(value,ve,out->materials):
             i==2?bk_plates(value,ve,&out->plate_data):bk_spools(value,ve,&out->spool_data);
         if(!ok)return 0;
         out->sections|=1U<<i;

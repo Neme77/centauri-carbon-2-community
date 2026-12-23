@@ -93,7 +93,7 @@ export const toggleMenu = () => {
 }
 
 // `at`: performance.now() when the request behind `data` was sent, so a reply predating a change can be told apart.
-export const printer = store({ data: null as any, rev: 0, ok: true, at: 0 })
+export const printer = store({ data: null as any, rev: 0, ok: true, at: 0, headReadAt: 0 })
 export const health = store({ data: null as any, setup: null as any })
 export const consoleLog = store({ text: null as string | null }) // null: nothing received yet, the page shows its own placeholder
 export const screwText = store({ text: '', minGeneration: 0 })
@@ -120,10 +120,15 @@ export const screwSession = store({
 export const thermalTimes = { nozzle: [] as number[], bed: [] as number[], chamber: [] as number[] }
 export const thermalHistory = { nozzle: [] as number[], bed: [] as number[], chamber: [] as number[] }
 
-export async function refreshPrinter() {
+let printerRequestSettledAt = 0
+
+export async function refreshPrinter(checkHeadSensor = false) {
   const sent = performance.now()
   try {
-    const data = await request('/api/printer')
+    const headers: Record<string, string> = checkHeadSensor ? { 'X-CC2-Head-Sensor': '1' } : { 'X-CC2-Motion': '1' }
+    const data = await request('/api/printer', { headers })
+    if (sent < printerRequestSettledAt) return
+    printerRequestSettledAt = sent
     for (const [key, v] of [
       ['nozzle', data.extruder?.temperature],
       ['bed', data.heater_bed?.temperature],
@@ -146,8 +151,16 @@ export async function refreshPrinter() {
       timedOut: Boolean(data.z_offset?.timed_out),
       reference: typeof data.z_offset?.reference === 'number' ? data.z_offset.reference : null,
     })
-    printer.set(s => ({ data, rev: s.rev + 1, ok: true, at: sent }))
+    printer.set(s => ({
+      data,
+      rev: s.rev + 1,
+      ok: true,
+      at: sent,
+      headReadAt: typeof data.head_filament === 'boolean' ? Date.now() : s.headReadAt,
+    }))
   } catch {
+    if (sent < printerRequestSettledAt) return
+    printerRequestSettledAt = sent
     zoffset.set({ v: null })
     printer.set({ ok: false })
   } // keep the last data, flag the link as down
@@ -267,9 +280,10 @@ export async function refreshConsole() {
 
 // Derived, display-ready view of the /api/printer payload.
 export function view(d: any) {
-  const state: string = d?.machine?.status_name || 'Unknown'
+  const stopping = d?.machine?.sub_status === 2503 || d?.machine?.status_name === 'Stopping'
+  const state: string = stopping ? 'Stopping' : d?.machine?.status_name || 'Unknown'
   const jobState = String(d?.print?.state || '')
-  const paused = /pause/i.test(jobState) || /pause/i.test(state)
+  const paused = !stopping && (/pause/i.test(jobState) || /pause/i.test(state))
   const rawFilename: string = d?.print?.filename || ''
   const layer = d?.print?.current_layer || 0
   const totalRaw = d?.print && (d.print.total_layer || d.print.total_layers || d.print.total_layer_count)
@@ -281,7 +295,7 @@ export function view(d: any) {
   const homed = String(d?.motion?.homed_axes || '')
   return {
     state,
-    detail: subState(d?.machine),
+    detail: stopping ? '' : subState(d?.machine),
     rawFilename,
     layer,
     total,
@@ -294,7 +308,7 @@ export function view(d: any) {
         ? 0
         : Math.max(0, Math.min(100, Number(d?.machine?.progress || 0))),
     idle: /idle|ready/i.test(state),
-    printing: !paused && (/print/i.test(state) || /print/i.test(jobState)),
+    printing: !stopping && !paused && (/print/i.test(state) || /print/i.test(jobState)),
     paused,
     elapsedText: active ? duration(elapsed) : '—',
     remainingText: active ? duration(remaining) : '—',
@@ -339,7 +353,40 @@ export const savePresets = (list: any[]) =>
   })
 
 // Camera and Moonraker live on other ports of the same host.
-export const camera = (q = '') => `http://${location.hostname}:8080/${q}`
+const CAMERA_URL_KEY = 'cc2-camera-url'
+const defaultCameraUrl = () => (location.protocol === 'http:' ? `http://${location.hostname}:8080/` : '/camera/')
+
+function parseCameraUrl(value: string): URL | null {
+  try {
+    const relative = value.startsWith('/')
+    if (!relative && !/^https?:\/\//i.test(value)) return null
+    const url = relative ? new URL(value, location.href) : new URL(value)
+    if (relative && url.origin !== location.origin) return null
+    if (url.username || url.password || url.hash) return null
+    if (url.protocol !== 'https:' && (url.protocol !== 'http:' || location.protocol === 'https:')) return null
+    return url
+  } catch {
+    return null
+  }
+}
+
+export const cameraUrlSetting = {
+  get: () => ls.get(CAMERA_URL_KEY) ?? '',
+  valid: (value: string) => !value.trim() || Boolean(parseCameraUrl(value.trim())),
+  save: (value: string) => {
+    const trimmed = value.trim()
+    if (!trimmed) ls.del(CAMERA_URL_KEY)
+    else if (parseCameraUrl(trimmed)) ls.set(CAMERA_URL_KEY, trimmed)
+  },
+}
+
+function buildCameraUrl(endpoint: string, q: string) {
+  const url = parseCameraUrl(endpoint) ?? new URL(defaultCameraUrl(), location.href)
+  for (const [key, value] of new URLSearchParams(q)) url.searchParams.set(key, value)
+  return url.href
+}
+
+export const camera = (q = '') => buildCameraUrl(cameraUrlSetting.get(), q)
 
 // Authoritative volatile printer offset; unavailable readback is never shown as zero.
 export const zoffset = store({

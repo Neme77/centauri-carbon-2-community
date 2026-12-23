@@ -3,8 +3,7 @@ import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { demoExcludeObjects, demoLayerPath, demoObjectPreview } from './layer-path-demo.ts'
 
-// biome-ignore lint/suspicious/noTemplateCurlyInString: Match the source literally; never evaluate its template.
-const cameraSource = "export const camera = (q = '') => `http://${location.hostname}:8080/${q}`"
+const cameraSource = "export const camera = (q = '') => buildCameraUrl(cameraUrlSetting.get(), q)"
 // Serve every shipped catalog; simulation-toolbar translations are only a subset.
 const supportedLanguages = new Set(
   readdirSync(fileURLToPath(new URL('../public/locales/', import.meta.url)))
@@ -179,6 +178,8 @@ export function previewPlugin(): Plugin {
       return true
     })
   }
+  let customButtons = { revision: 0, buttons: [] as { label: string; gcode: string }[] }
+  const consoleInstance = '00000000000000a1'
   let consoleJob = {
     busy: false,
     completed: false,
@@ -959,6 +960,7 @@ export function previewPlugin(): Plugin {
       connected: scene !== 'disconnected',
       messages: 100,
       last_message_age: scene === 'disconnected' ? 60 : 0,
+      head_filament: true,
       extruder: { temperature: active ? 210.2 : 28, target: active ? 210 : 0 },
       heater_bed:
         tramSession && scene === 'idle'
@@ -1117,6 +1119,10 @@ export function previewPlugin(): Plugin {
               return reply([])
             case '/api/orca/pending-print':
               return reply({ pending: false })
+            case '/api/console/custom-buttons':
+              return reply(customButtons)
+            case '/api/dump-filament':
+              return reply({ running: false, pushed_mm: 0, reason: 'none' })
             case '/api/console':
               // A running mesh calibration sends its steps through the console, as on the printer: busy meanwhile.
               if (calibration.stage !== 'off' && !consoleJob.busy)
@@ -1131,7 +1137,7 @@ export function previewPlugin(): Plugin {
                         ? `BED_MESH_CALIBRATE PROFILE=${calibration.side === 'B' ? 'default1' : 'default'} BED_TEMP=${calibration.temp}`
                         : `M140 S${calibration.temp}`,
                 })
-              return reply({ ...consoleJob })
+              return reply({ ...consoleJob, instance: consoleInstance })
             case '/api/screws/history':
               return reply({ sessions: screwSessions })
             case '/api/gcode-files':
@@ -1329,6 +1335,7 @@ export function previewPlugin(): Plugin {
         const simulated = [
           '/__preview/scenario',
           '/api/control',
+          '/api/console/custom-buttons',
           '/api/screws/history/clear',
           '/api/preferences',
           '/api/appearance',
@@ -1385,7 +1392,10 @@ export function previewPlugin(): Plugin {
           '/api/queue/hold',
           '/api/queue/abandon',
         ]
-        if (!simulated.includes(path)) return reply({ error: 'Operation disabled in isolated preview' }, 403)
+        const strictConsole =
+          path === '/api/console/command' && req.method === 'POST' && reqUrl.searchParams.get('strict') === '1'
+        if (!simulated.includes(path) && !strictConsole)
+          return reply({ error: 'Operation disabled in isolated preview' }, 403)
         let body = ''
         let oversized = false
         req.on('data', chunk => {
@@ -2091,6 +2101,24 @@ export function previewPlugin(): Plugin {
             if (path === '/api/screws/history/clear' && req.method === 'POST') {
               screwSessions = []
               return reply({ ok: true })
+            }
+            if (path === '/api/console/custom-buttons' && req.method === 'PUT') {
+              const update = JSON.parse(body)
+              if (update.revision !== customButtons.revision) return reply({ error: 'Custom buttons changed' }, 409)
+              customButtons = { revision: customButtons.revision + 1, buttons: update.custom_buttons }
+              return reply(customButtons)
+            }
+            if (strictConsole) {
+              if (scene !== 'idle' || consoleJob.busy) return reply({ error: 'Printer is busy' }, 409)
+              consoleJob = {
+                busy: false,
+                completed: true,
+                success: true,
+                generation: consoleJob.generation + 1,
+                command: body,
+                output: '// Simulated console command completed.',
+              }
+              return reply({ accepted: true, generation: consoleJob.generation, instance: consoleInstance })
             }
             if (path === '/api/control' && req.method === 'POST') {
               const action = body.trim()

@@ -22,6 +22,78 @@ Firmware-owned system resources come from the new read-only image, including
 the display, SSH service and panel publication source. Old writable overlay
 copies must not select an earlier panel payload.
 
+## First boot and retained display files
+
+The CC2L L8 variant keeps the ELEGOO touchscreen software and driver.
+Its `S95printer` waits for the firmware handoff and starts the vendor
+service. CC2 Control 1.2.36 is the web panel on both hardware variants.
+The L image has no classic touchscreen hooks. The two signed slots use different
+native bindings even though their Control executable and web assets match.
+
+### Classic CC2 controls
+
+The matched Community display adds **Restart printer** at the end of Settings.
+Review and confirm the request while the printer is idle and cool. Confirmation
+expires after 25 seconds. See [restart behaviour](../experimental/native-popups/SETTINGS.md).
+The [chamber shortcut](../experimental/native-popups/CHAMBER.md) requires
+display pop-ups and an explicit accessory association. Hold the chamber
+temperature on Home to open it. Normal taps are unchanged.
+
+The classic Community Home screen sends a completed-print notification to the
+camera when time-lapse is enabled. Cancellation and camera updates retain
+the vendor path. On both variants, Control checks the response and MP4
+structure before offering a download. This cannot recover missing frames.
+
+### Classic migration from a previously used system
+
+A system may retain an older 4.5 installation receipt after a return to the
+Hungarian firmware. A narrowly matched inactive host can archive and replace
+its optional host files. The check requires the expected receipts, a known
+backup, no pending installation or transfer, and a cold boot. It does not
+request a Canvas flash. Preserve unexpected state for review.
+
+### Classic CC2 display alignment
+
+The boot entry `S95printer` uses `cc2-migrating-printer`. It waits for the
+firmware handoff, checks the writable display files and then delegates to
+the vendor service. The launcher recognizes four exact older Community
+GUI and library pairs, including the pair distributed with 1.2.30.
+The GUI and library must match each other and the expected source hashes.
+The script verifies the target against ROM, saves the old pair and records
+a pending replacement before changing the library and GUI. An interrupted
+swap requires matching files and a matching receipt.
+
+With the current Community pair, the launcher can also update residual
+1.2.30 Home X, Home Y and background images. It checks each copy under
+`/opt/inst/images/theme_default` and `/opt/usr/images/theme_default` separately.
+The original images are saved on user storage before atomic replacement.
+If a rename is interrupted, only known old images still need work.
+On the pinned native service, differing user files at these three paths
+are excluded from the boot image sync. Other themes and fonts retain
+their existing vendor behaviour. A semi-original or custom pair is left
+in place. The matching optional semi-original kit includes Settings restart,
+chamber controls and the same completed-print notification as Community.
+Use the kit matched to the installed Control binary on a classic CC2 only.
+
+CC2 Control keeps the optional Home menus off by default. When
+the display cannot be verified it shows a disabled switch and a reason.
+
+## Optional RFID at startup
+
+The automatic active migration targets the known Community 4.4.4 profile.
+For a verified disabled phase 10 record, the exact old activation marker
+can remain on disk without activating the guard. Other inconsistent evidence
+selects isolation with the verified passive filter. Protection of the native
+decoder still requires intact boot files and a working loader. No Canvas
+firmware transfer is scheduled at startup.
+
+Use Settings → Integrations → Canvas firmware if the panel requests review.
+Reconcile RFID appears only for eligible states. It checks the local record
+and can archive a verified leftover marker after explicit confirmation.
+It cannot read back the Canvas flash. Preserve the journal and original .44
+backup. An interrupted or unknown operation requires review before transfer.
+A normal restored journal does not require the reconciliation button.
+
 ## Required publication sequence
 
 1. Authenticate the new firmware and its bundled panel archive, and verify the

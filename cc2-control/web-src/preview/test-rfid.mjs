@@ -132,14 +132,34 @@ try {
    await firmware.getByRole('status').getByText(
     labels[result===1?'rfid.lifecycle_action_failed':'rfid.lifecycle_validation_ready'],{exact:true}).waitFor()
   const count=await page.evaluate(()=>window.__RFID_NATIVE.actions.length)
+  if(action==='restore'){
+   // Phase 5 alone is insufficient. Verify the incomplete record first.
+   const options=firmware.locator('[data-rfid-advanced]')
+   const restore=options.locator('[data-rfid-restore]')
+   await options.waitFor()
+   assert.equal(await options.evaluate(el=>el.open),false)
+   assert.equal(await restore.isDisabled(),true)
+   await page.evaluate(()=>Object.assign(window.__RFID_NATIVE,{
+    generation:1,app_binding_sha256:'a'.repeat(64),activation_requested:false,
+   }))
+   await page.waitForSelector('[data-rfid-check]:enabled')
+   assert.equal(await options.evaluate(el=>el.open),false)
+   await options.locator('summary').click()
+   assert.equal(await restore.isEnabled(),true)
+   assert.equal(await page.evaluate(()=>window.__RFID_NATIVE.actions.length),count)
+  }
   await button.click()
-  // Each action keeps its own prompt; only the activation is a warning with Cancel focused.
+  // Both firmware transfers focus Cancel. Restore names the destructive action explicitly.
   const prompt=page.getByRole('dialog').last()
   const confirm={activate:'rfid.lifecycle_activate_confirm',restore:'rfid.lifecycle_restore_confirm',remove:'rfid.lifecycle_remove_confirm'}[action]
    ||(label==='rfid.lifecycle_continue_validation'?'rfid.lifecycle_validation_confirm':'rfid.lifecycle_confirm')
-  assert.equal((await prompt.locator('p').first().textContent()).trim(),labels[confirm])
-  await page.waitForFunction(name=>document.activeElement?.closest('[role=dialog]')&&document.activeElement.textContent.trim()===name,action==='activate'?'Annulla':'Conferma',{timeout:5000})
-  await page.getByRole('button',{name:'Conferma',exact:true}).click()
+  const text=action==='restore'?[labels['rfid.rewrite_warning'],labels[confirm]].join('\n\n'):labels[confirm]
+  assert.equal((await prompt.locator('[data-confirm-text]').textContent()).trim(),text)
+  const danger=action==='activate'||action==='restore'
+  const focus=labels[danger?'common.cancel':'common.confirm']
+  await page.waitForFunction(name=>document.activeElement?.closest('[role=dialog]')&&document.activeElement.textContent.trim()===name,focus,{timeout:5000})
+  const name=labels[action==='restore'?label:'common.confirm']
+  await prompt.getByRole('button',{name,exact:true}).click()
   await page.waitForFunction(({action,count})=>window.__RFID_NATIVE.actions.length===count+1&&
    window.__RFID_NATIVE.actions.at(-1)===action,{action,count})
  }

@@ -3,7 +3,13 @@ import importlib.util,tempfile,io,hashlib,contextlib
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[2]
 s=importlib.util.spec_from_file_location('launcher',ROOT/'launch_helpers/run_build.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
-with tempfile.TemporaryDirectory(prefix='cc2 launch test ') as td:
+# The active source archive belongs to 4.5. Reject it in the legacy launcher.
+assert m.FIRMWARE_VERSION == '4.5'
+try:m.build_arguments(ROOT,'stock')
+except RuntimeError as err:assert 'Versione release firmware non valida' in str(err)
+else:raise AssertionError('4.5 snapshot accepted for the legacy release')
+# Simulate the original matching 4.4 snapshot for the legacy argument fixtures.
+with tempfile.TemporaryDirectory(prefix='cc2 launch test ') as td, patch.object(m,'FIRMWARE_VERSION','4.4'):
  r=Path(td)
  builder=r/'core/firmware_builder.py';builder.parent.mkdir();builder.write_bytes((ROOT/'core/firmware_builder.py').read_bytes())
  for name in ['keys/cc2_stock_private.pem','keys/cc2_community_release_private.pem','keys/cc2_aes_key_v1.bin','original_firmware/cc2_eeb001_02.01.01.07_20260922210235.zip.sig','tools/squashfs-tools-4.6.1/bin/mksquashfs','tools/squashfs-tools-4.6.1/bin/unsquashfs','components/connections/runtime.tar.gz']:

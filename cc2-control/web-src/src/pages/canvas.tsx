@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Pip, Tag } from '@/components/ui/badge'
 import { Row } from '@/components/shared'
 import { CanvasUnload } from './canvas-unload'
+import { CanvasPurge } from './canvas-purge'
 import { control, errText, notify, post, request } from '@/lib/api'
 import { type Key, t, tpl } from '@/lib/i18n'
 import { poll, usePoll } from '@/lib/poll'
@@ -57,6 +58,7 @@ export const Canvas = () => {
   const [refillBusy, setRefillBusy] = useState(false)
   const [resetBusy, setResetBusy] = useState(false)
   const printerState = printer.use()
+  const checkRfid = location.hash === '#canvas/rfid'
   const idle = Boolean(
     printerState.ok && printerState.data?.connected && printerState.data.machine?.status === 1 && !externalSelected
   )
@@ -220,6 +222,17 @@ export const Canvas = () => {
     [Palette, 'canvas.select_material', () => setDialog(true), idle, reason('busy')],
     [RefreshCw, 'canvas.sync', sync, true, ''],
   ]
+  if (checkRfid)
+    return (
+      <Page key="check" title="common.canvas" sub="rfid.check_read">
+        <Card data-rfid-check-only>
+          <RfidScan key="check" checkOnly idle={idle && ok} toggleTarget={null} />
+          <a class="mt-3 inline-block text-sm text-cyan" href="#settings/integrations">
+            {t('settings.integrations')}
+          </a>
+        </Card>
+      </Page>
+    )
   return (
     <Page
       title="common.canvas"
@@ -487,6 +500,7 @@ export const Canvas = () => {
           </Button>
         </Card>
       </div>
+      <CanvasPurge idle={idle && ok} />
       {dialog && (
         <MaterialDialog
           slot={slot}

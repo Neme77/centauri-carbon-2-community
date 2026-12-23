@@ -12,15 +12,16 @@
   }
   const printer = () => ({
     connected: state.connected, messages: 42, last_message_age: state.connected ? 0 : 60,
-    extruder: { temperature: 27.4, target: 0 }, heater_bed: { temperature: 24.1, target: 0 },
+    head_filament: state.headFilament,
+    extruder: { temperature: state.temperature ?? 27.4, target: 0 }, heater_bed: { temperature: 24.1, target: 0 },
     chamber: { temperature: 25 },
     fans: Object.fromEntries(Object.entries(state.fans).map(([key, value]) => [key, value * 2.55])),
-    machine: { status: state.status, status_name: state.status === 2 ? 'Printing' : 'Idle', sub_status: 0, reason: 0, progress: 0 },
-    print: { enabled: false, filename: '', state: '', current_layer: 0, total_layers: 0, duration: 0, remaining: 0 },
-    motion: { x: 52.5, y: 264, z: 4.97, speed: 1500, speed_mode: 1, homed_axes: '' },
+    machine: { status: state.status, status_name: state.status === 2 ? 'Printing' : 'Idle', sub_status: state.subStatus ?? 0, reason: 0, progress: 0 },
+    print: { enabled: false, filename: '', state: state.printState ?? '', current_layer: 0, total_layers: 0, duration: 0, remaining: 0 },
+    motion: { x: 52.5, y: 264, z: 4.97, speed: 1500, speed_mode: 1, homed_axes: state.homedAxes ?? '' },
     tuning: { speed_percent: 100, flow_percent: 100, live_velocity: 0 },
     z_offset: { value: 0, reference: 0, adjustment: 0, pending: false, timed_out: false },
-    recovery: { available: false, reboot_pending: false, error: 'none' },
+    recovery: { available: state.dump?.reason === 'recovery', dump: state.dump?.reason === 'recovery', reboot_pending: false, error: 'none' },
     hardware: { camera: true, usb: true, light: 1, filament_detection: true, filament_detected: false },
     spools: { enabled: Boolean(state.spoolLibrary?.enabled), revision: state.spoolLibrary?.revision || 1, questions: [] },
     printer_report: null, printer_error: null, camera_viewer: null,
@@ -30,7 +31,8 @@
   }))
   window.fetch = (input, options = {}) => {
     const raw = typeof input === 'string' ? input : input.url
-    let path = new URL(raw, location.href).pathname
+    const url = new URL(raw, location.href)
+    let path = url.pathname
     const api = path.indexOf('/api/')
     if (api >= 0) path = path.slice(api)
     const locale = path.match(/\/(?:locales|i18n)\/(\w+)\.json$/)
@@ -142,10 +144,34 @@
         layers, step, z_max: 12, bounds: [108, 104, 148, 136], rings, truncated: false, objects: [object],
       })
     }
+    if (path === '/api/dump-filament')
+      return reply(state.dump || { running: false, pushed_mm: 0, reason: 'none' })
     if (path === '/api/printer') return reply(printer())
     if (path === '/api/health') return reply({ service: 'cc2-control', version: '1.2.3', mqtt_connected: state.connected })
     if (path === '/api/setup') return reply({ required: false, configured: true, mqtt_connected: state.connected })
-    if (path === '/api/console') return reply({ busy: false, command: '', output: '', completed: false, success: false })
+    if (path === '/api/console/custom-buttons') {
+      state.customButtons ??= { revision: 0, buttons: [] }
+      if (options.method === 'PUT') {
+        const update = JSON.parse(options.body)
+        if (update.revision !== state.customButtons.revision) return reply({ error: 'Custom buttons changed' }, 409)
+        state.customButtons = { revision: update.revision + 1, buttons: update.custom_buttons }
+      }
+      return reply(state.customButtons)
+    }
+    if (path === '/api/console/command' && options.method === 'POST') {
+      state.consoleCommands ??= []
+      state.consoleCommands.push(String(options.body))
+      state.consoleJob = {
+        busy: true, completed: false, success: false, generation: state.consoleCommands.length,
+        instance: '00000000000000a1', command: String(options.body), output: '',
+      }
+      return reply({ accepted: true, generation: state.consoleJob.generation, instance: state.consoleJob.instance })
+    }
+    if (path === '/api/console') {
+      const { instance = '00000000000000a1', ...job } = state.consoleJob || { busy: false, command: '', output: '', completed: false, success: false, generation: 0 }
+      const since = url.searchParams.get('since')
+      return reply(/^\d+:\d+(?::[0-9a-f]{16})?$/.test(since ?? '') ? { ...job, instance, output_len: job.output.length } : job)
+    }
     if (path === '/api/pid') return reply({ busy: false, ready: false, failed: false, heater: '', kp: null, ki: null, kd: null })
     if (path === '/api/material-presets') {
       if (options.method === 'PUT') {
@@ -162,6 +188,24 @@
     if (path === '/api/control' && options.method === 'POST') {
       const action = String(options.body)
       state.commands.push(action)
+      if (action === 'dump_filament') {
+        state.dump = { running: true, pushed_mm: 0, reason: 'none' }
+        state.dumpGeneration = (state.dumpGeneration ?? 0) + 1
+        state.dumpOwner = 'preview-' + state.dumpGeneration
+        return reply({ ...state.dump, owner: state.dumpOwner })
+      }
+      if (action === 'dump_filament:retry_completion' && state.dump?.reason === 'recovery') {
+        state.dump.awaiting_completion = true
+        return reply(state.dump)
+      }
+      if (action.startsWith('dump_filament:heartbeat:')) {
+        if (state.dump?.running && action === 'dump_filament:heartbeat:' + state.dumpOwner) return reply(state.dump)
+        return reply({ error: 'Filament dump owner has expired or changed' }, 409)
+      }
+      if (action === 'dump_filament:cancel' || action === 'dump_filament:cancel:' + state.dumpOwner) {
+        state.dump = { ...state.dump, running: false, reason: 'cancelled' }
+        return reply(state.dump)
+      }
       if (state.reject || !state.connected) return reply({ error: 'Comando rifiutato nella simulazione' }, 409)
       const recovery=action.match(/^canvas:recover-load:([0-3])$/)
       if(recovery&&state.status===1&&state.canvasFresh&&state.headLoaded&&state.activeTray===-1&&state.trays[Number(recovery[1])]?.status===1&&state.trays.length===4&&state.trays.every(t=>t.status===0||t.status===1))return reply({accepted:true,simulated:true})

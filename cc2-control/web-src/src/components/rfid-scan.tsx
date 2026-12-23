@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'preact/hooks'
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import { ChevronDown, Radio, ScanLine } from 'lucide-preact'
 import { Button } from '@/components/ui/button'
@@ -7,7 +7,7 @@ import { request, post, errText, notify } from '@/lib/api'
 import { ask } from '@/lib/confirm'
 import { t, tpl } from '@/lib/i18n'
 import { usePoll } from '@/lib/poll'
-import { rfidLifecycle } from '@/lib/rfid-lifecycle'
+import { rfidHostRecord, rfidLifecycle } from '@/lib/rfid-lifecycle'
 import { canvas, canvasHex, refreshCanvas } from '@/lib/canvas'
 
 type Preview = {
@@ -33,20 +33,45 @@ type Status = {
   generation: number
   preview: Preview | null
 }
-export const RfidScan = ({ idle, toggleTarget }: { idle: boolean; toggleTarget: HTMLElement | null }) => {
+export const RfidScan = ({
+  idle,
+  toggleTarget,
+  checkOnly = false,
+}: {
+  idle: boolean
+  toggleTarget: HTMLElement | null
+  checkOnly?: boolean
+}) => {
   const [status, setStatus] = useState<Status | null>(null)
   const { data: lifecycle } = rfidLifecycle.use()
   const [slot, setSlot] = useState('')
   const [sending, setSending] = useState(false)
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(checkOnly)
+  const [attempt, setAttempt] = useState<{ record: string; scan: number } | null>(null)
+  const record = rfidHostRecord(lifecycle)
+  useEffect(() => {
+    if (
+      attempt &&
+      (!idle ||
+        record !== attempt.record ||
+        !status ||
+        status.generation !== attempt.scan ||
+        status.error ||
+        (!status.busy && (status.state !== 'preview' || !status.ready || !status.preview)))
+    )
+      setAttempt(null)
+  }, [attempt, idle, record, status])
   const [assigned, setAssigned] = useState<{ slot: number; material: string; color: string } | null>(null)
   const nativeCanvas = canvas.use()
   const lock = useRef(false)
+  const sequence = useRef(0)
   const refresh = useCallback(async () => {
+    const version = ++sequence.current
     try {
-      setStatus(await request('/api/rfid'))
+      const current = await request('/api/rfid')
+      if (sequence.current === version) setStatus(current)
     } catch {
-      setStatus(null)
+      if (sequence.current === version) setStatus(null)
     }
   }, [])
   usePoll(refresh, status?.busy ? 700 : 3000)
@@ -55,7 +80,54 @@ export const RfidScan = ({ idle, toggleTarget }: { idle: boolean; toggleTarget: 
     lock.current = true
     setSending(true)
     try {
-      await post('/api/rfid/action', command)
+      if (checkOnly) setAttempt(null)
+      if (checkOnly && command !== 'scan' && command !== 'cancel') return false
+      if (checkOnly && command === 'scan') {
+        if (
+          !record ||
+          !idle ||
+          status?.installed !== true ||
+          status.ready !== true ||
+          status.busy !== false ||
+          status.preview !== null ||
+          !Number.isSafeInteger(status.generation) ||
+          status.generation < 0 ||
+          status.generation >= 0xffffffff
+        )
+          return false
+        const current = await request('/api/rfid/lifecycle')
+        const before = await request('/api/rfid')
+        if (
+          before?.ready !== true ||
+          before.installed !== true ||
+          before.busy !== false ||
+          before.preview !== null ||
+          before.generation !== status.generation ||
+          location.hash !== '#canvas/rfid' ||
+          rfidHostRecord(current) !== record ||
+          rfidHostRecord(rfidLifecycle.get().data) !== record
+        ) {
+          notify(t('rfid.check_unknown'), 'error')
+          await refresh()
+          return false
+        }
+      }
+      const accepted = await post('/api/rfid/action', command)
+      if (
+        checkOnly &&
+        command === 'scan' &&
+        record &&
+        status &&
+        accepted?.installed === true &&
+        accepted.generation === status.generation + 1 &&
+        accepted.busy === true &&
+        accepted.state === 'scanning' &&
+        accepted.preview === null
+      ) {
+        ++sequence.current
+        setStatus(accepted)
+        setAttempt({ record, scan: accepted.generation })
+      }
       await refresh()
       return true
     } catch (e) {
@@ -67,10 +139,32 @@ export const RfidScan = ({ idle, toggleTarget }: { idle: boolean; toggleTarget: 
       setSending(false)
     }
   }
+  if (checkOnly && !status)
+    return (
+      <p role="status" class="text-sm text-muted">
+        {t('rfid.not_ready')}
+      </p>
+    )
   if (!status?.installed && !lifecycle?.installed) return null
   if (!status) return null
   const preview = status.preview
-  const canApply = idle && status.ready && !status.busy && Boolean(preview) && /^[0-3]$/.test(slot)
+  const verifiedRead =
+    checkOnly &&
+    idle &&
+    attempt &&
+    record === attempt.record &&
+    status.generation === attempt.scan &&
+    status.installed === true &&
+    status.ready === true &&
+    status.busy === false &&
+    status.state === 'preview' &&
+    !status.error &&
+    preview?.brand === 'Anycubic' &&
+    /^[a-fA-F0-9]{16}$/.test(preview.uid) &&
+    !!preview.material &&
+    !!preview.sku &&
+    /^#[a-fA-F0-9]{6}$/.test(preview.color)
+  const canApply = !checkOnly && idle && status.ready && !status.busy && Boolean(preview) && /^[0-3]$/.test(slot)
   const apply = async () => {
     if (!canApply || sending) return
     const generation = status.generation
@@ -114,10 +208,10 @@ export const RfidScan = ({ idle, toggleTarget }: { idle: boolean; toggleTarget: 
   )
   return (
     <div class={expanded ? 'mt-3.5 border-t border-edge pt-3.5' : undefined} data-rfid-scan>
-      {toggleTarget && createPortal(toggle, toggleTarget)}
+      {!checkOnly && toggleTarget && createPortal(toggle, toggleTarget)}
       <div id="cc2-rfid-panel" hidden={!expanded}>
         <h3 class="mb-2 text-base font-semibold">{t('rfid.title')}</h3>
-        <p class="text-xs text-muted">{t('rfid.hint')}</p>
+        <p class="text-xs text-muted">{t(checkOnly ? 'rfid.check_hint' : 'rfid.hint')}</p>
         {!status.ready && (
           <p role="status" class="mt-2 text-xs text-amber" data-rfid-blocked>
             {t(
@@ -136,7 +230,13 @@ export const RfidScan = ({ idle, toggleTarget }: { idle: boolean; toggleTarget: 
         <div class="mt-3.5 flex flex-wrap gap-2">
           <Button
             data-rfid-start
-            disabled={!idle || !status.ready || status.busy || sending}
+            disabled={
+              !idle ||
+              !status.ready ||
+              status.busy ||
+              sending ||
+              (checkOnly && (!record || !status.installed || !!preview))
+            }
             onClick={() => {
               setSlot('')
               setAssigned(null)
@@ -145,7 +245,7 @@ export const RfidScan = ({ idle, toggleTarget }: { idle: boolean; toggleTarget: 
           >
             <ScanLine size={16} /> {t('rfid.scan')}
           </Button>
-          {(status.busy || preview) && (
+          {(status.busy || preview) && (!checkOnly || (attempt && attempt.scan === status.generation)) && (
             <Button data-rfid-cancel disabled={sending} onClick={() => void action('cancel')}>
               {t('common.cancel')}
             </Button>
@@ -161,6 +261,18 @@ export const RfidScan = ({ idle, toggleTarget }: { idle: boolean; toggleTarget: 
                   : status.armed
                     ? 'rfid.armed'
                     : 'rfid.preparing'
+              )}
+            </span>
+          ) : checkOnly ? (
+            <span data-rfid-read-result={verifiedRead ? 'observed' : 'unconfirmed'}>
+              {t(
+                verifiedRead
+                  ? 'rfid.check_success'
+                  : preview && !attempt
+                    ? 'rfid.check_previous'
+                    : record && !preview && (status.state === 'idle' || status.state === 'cancelled')
+                      ? 'rfid.idle'
+                      : 'rfid.check_unknown'
               )}
             </span>
           ) : (
@@ -201,7 +313,7 @@ export const RfidScan = ({ idle, toggleTarget }: { idle: boolean; toggleTarget: 
             <span class="ml-2 font-mono">{status.error}</span>
           </p>
         )}
-        {preview && (
+        {!checkOnly && preview && (
           <div class="mt-3.5 grid gap-3.5" data-rfid-preview>
             <div class="flex flex-wrap items-center gap-3.5">
               <span class="h-8 w-8 rounded-md border border-edge" style={{ backgroundColor: preview.color }} />

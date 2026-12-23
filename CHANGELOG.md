@@ -8,12 +8,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Expose local, read-only print events with bounded replay and explicit gaps for Home Assistant clients in CC2 Control 1.2.35. Suggested by @k69sknk (#529). **Neme77** with Codex (#514).
+- Match the optional classic semi-original display to CC2 Control and send the completed-print flag to the time-lapse service. **Neme77** with Codex (#514).
+- Add a confirmed idle restart in Settings on the classic Community touchscreen. Holding the chamber temperature opens an optional Panda Breath or Dragon Breath control when paired. CC2L keeps its original ELEGOO screen and driver. **Neme77** with Codex (#514).
+- Apply the saved static Wi-Fi profile before native DHCP and handle verified inactive migration receipts on classic CC2. **Neme77** with Codex (#514).
+- Prefer fresh per-job print progress from the printer. Check video responses before downloading and send the completed-print flag on the classic Community Home screen. End-to-end video capture still needs verification. **Neme77** with Codex (#514).
+- Gate manual motion using fresh telemetry, show the printhead sensor, add cancellable snapped-filament recovery and shared Console buttons. Adapted from @AJIADb9's #524 for the private 1.2.34 build.
+
+- Report per-job filament evidence without changing extrusion or spool accounting (#528, reported by @matefon). The native cleanup change remains experimental pending migration checks.
+
+- Add independent Canvas purge settings for the pre-purge fan command (`I`) and maximum segment length (`K`). Both inherit the printer configuration until enabled. Reported by **Miguelgamito1** (#526), implemented by **Neme77** with Codex.
+
+- Add the CC2L firmware profile with the original ELEGOO touchscreen and an offline builder and verifier for the signed CC2 and CC2L pair in the Combo. **Neme77** with Codex (#514). CC2L installation and first boot reported by **wannabe1st** (#522).
+
 - Expose the optional print identifier `job_uuid` on the active job and consumption history in `GET /api/spools`. Older backups remain importable. Suggested by **DooshPastesh** (#517), implemented by **Neme77** with Codex (#518).
+- Arm the optional restart control in the top bar for an idle printer. The server checks availability again before accepting the request. Suggested by **DamiBFryta**, implemented by **Neme77** with Codex (#514).
+- Review eligible RFID leftovers in Settings → Integrations and confirm archiving a verified marker. The journal and original Canvas backup stay intact. **Neme77** with Codex (#514).
+
+- Add an optional switch in Settings → Integrations for the native nozzle and plate menus on compatible Community 4.5 displays. Adapted from #465 by **Noahwhite2014** in #514. Off by default. Unrecognized display files leave the switch disabled with an explanation.
+
 - Select the original homing sequence or Y → X → Z for manual Home All in Controls. Changing the selection sends no movement. Print startup, calibration, individual axes and shortcuts retain their original behaviour. Requested by **Neme77**, implemented with Codex (#509).
 
 - Identify translucent and transparent spools in CC2 Control with a local optical property. Inventory, spool copies and backups preserve the label. Canvas and material matching keep using RGB. Requested by **Sceletor** in #503, implemented by **Neme77** with Codex (#508).
 
-- Public offline assembly of Community 4.5 / CC2 Control 1.2.32 / SSH on vendor base 02.02.00.03, using an explicit pinned component inventory, reproducible panel publication, a complete output audit and verified signed packaging. Legacy builder defaults remain unchanged. Ported and tested by **Neme77**, preserving the display contributions in #497, #499 and #501 (#505).
+- Public offline assembly of Community 4.5 / CC2 Control 1.2.34 / SSH on vendor base 02.02.00.03, using an explicit pinned component inventory, reproducible panel publication, a complete output audit and verified signed packaging. Legacy builder defaults remain unchanged. Ported and tested by **Neme77**, preserving the display contributions in #497, #499 and #501 (#505).
 
 - Settings > About shows the firmware the printer runs as its own display shows it: every entry of the display's `versions.json` (base firmware, MCU and the other parts), next to the CC2 Community firmware version; `GET /api/firmware/versions` serves it read-only. Requested by **Neme77**, implemented with Claude Code (#502). Update requirements follow the reported firmware family, preserving the legacy base minimum.
 
@@ -36,6 +54,28 @@ This experimental development feature is excluded from the published 1.2.31 pack
 - Print dialog: each tool now starts on the one Canvas slot that holds the G-code's filament (same material and colour, slot not reported empty), so an exact match no longer has to be clicked. No match or two matching slots leave the tool unset as before; the operator still confirms the start and can choose another slot or, for a queued job, another filament. Requested and implemented by **AJIADb9** (#475).
 
 ### Fixed
+
+- During a switch between Wi-Fi and Ethernet, show the confirmation and rollback controls only when the network manager is waiting for a decision. **Neme77** with Codex (#514).
+- Allow the manual 30 and 50 mm Z steps after homing when current idle status, position and native travel limits permit the move. Reported by @csomortamas1980-eng (#522). **Neme77** with Codex (#514).
+
+- Show the wired address on the classic Home screen when USB Ethernet is selected, including with Wi-Fi still connected. This covers both Community and semi-original displays. **Neme77** with Codex (#514).
+- In Connections, replace the power-cycle reminder after a printer restart. Control checks the live camera and printer services before inviting the user to switch on USB Ethernet. **Neme77** with Codex (#514).
+- Recognize a valid Canvas RFID reactivation after a migrated configuration was restored and disabled. Control 1.2.36 checks the original transaction and generation before offering the next step. **Neme77** with Codex (#514).
+- Keep USB Ethernet available on CC2 and CC2L when the controller loads the verified passive RFID filter. **Neme77** with Codex (#514).
+
+- Download ready time-lapse videos directly from local storage when the printer reports their exact path and size. This avoids the HTTP 504 seen on the #514 RC. **Neme77** with Codex.
+
+- Skip secondary Ethernet setup and the camera link wait when Wi-Fi is selected and the USB Ethernet adapter is confirmed absent. A connected adapter with no carrier still follows the normal checks. **Neme77** with Codex (#514).
+- Recover missing IPv4 addresses, routes and rules on a verified static Wi-Fi or USB Ethernet link. A failed ARP lookup alone leaves a complete configuration untouched. **Neme77** with Codex (#514).
+- Keep the native printer controller running when the optional RFID scan channel fails to start or publish results. Control reports a channel fault and disables capture without rewriting the Canvas journal or flashing the module.
+- A restored Canvas journal could retain an activation marker that interfered with native startup. Recognize the verified disabled state and use a separate passive filter for uncertain RFID data. Keep the original .44 for manual recovery and outside automatic OTA discovery. **Neme77** with Codex, with reports in #491 (#514).
+
+- Give print preparation priority over optional G-code scans and load embedded thumbnails on demand. Interrupted reads leave no partial cache entries. Implemented by **Neme77** with Codex (#514).
+
+- Move deleted Spoolman spools out of active stock after two confirmed syncs. Preserve history, loaded slots, pending usage and manual archives. Reported by **DooshPastesh** in #516, implemented by **Neme77** with Codex (#514).
+
+- On first boot, back up and refresh three recognized Community display pairs, including the 1.2.30 pair. Update the three matching Home images. Preserve semi-original displays and unrecognized custom files. Follow-up to #465 and #505 by **Neme77** with Codex (#514).
+- Restore saved static Wi-Fi settings without applying a conflicting DHCP lease. Carry forward eligible active 4.4.4 RFID installations using the existing journal and original backup. The migration does not flash Canvas. Implemented by **Neme77** with Codex (#514).
 
 - Bed PID tuning waits up to 30 minutes for the native result; other console operations retain their existing deadlines and saving PID values remains explicit. Reported and tested by **Neme77** (#504).
 

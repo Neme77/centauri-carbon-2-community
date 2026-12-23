@@ -60,7 +60,7 @@ static int cell_cold(void){
         uds_value(&telemetry,U_BT,&bt)&&uds_value(&telemetry,U_BG,&bg)&&
         isfinite(nt)&&isfinite(bt)&&nt>=0&&bt>=0&&nt<=50&&bt<=50&&ng==0&&bg==0;
 }
-static int cell_other_pending(void){return nx_pending()||rotation_pending()||canvas_unload_pending()||plates.pending[0]||plates_cal.stage;}
+static int cell_other_pending(void){return nx_pending()||rotation_pending()||canvas_unload_pending()||purge_pending()||plates.pending[0]||plates_cal.stage;}
 static int cell_pending_matches(cell_snapshot s){
     return s.pending&&s.have_parameters&&!s.other_pending&&fabs(s.counts_per_gram-cell.counts)<0.0000011&&s.tare_counts==cell.tare;
 }
