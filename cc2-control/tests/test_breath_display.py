@@ -118,9 +118,9 @@ static void loopback_cases(void){
     assert(query("read")==403);
     loopback=1;enabled=1;
     pair=0;assert(query("read")==404&&!start_count);
-    pair=5;assert(query("read")==404&&!start_count);
-    /* Both completion pairs and both earlier chamber pairs are supported. */
-    for(pair=1;pair<=4;pair++){
+    pair=7;assert(query("read")==404&&!start_count);
+    /* Both LAN pairs, both completion pairs and both earlier chamber pairs are supported. */
+    for(pair=1;pair<=6;pair++){
         enabled=0;assert(query("read")==404&&!start_count);
         enabled=1;assert(breath_supported());
     }

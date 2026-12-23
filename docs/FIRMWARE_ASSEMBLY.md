@@ -1,6 +1,6 @@
 # Assemble the qualified complete firmware
 
-`builder/current/assemble.py` assembles Community **4.5**, CC2 Control **1.2.36**,
+`builder/current/assemble.py` assembles Community **4.5**, CC2 Control **1.2.37**,
 and SSH on the exact vendor **02.02.00.03** base. It is an offline image builder;
 it does not connect to a printer, install firmware or reboot anything.
 The legacy builder and its qualified defaults are unchanged.
@@ -11,18 +11,21 @@ Both variants use the same Control backend and separate model-bound signed slots
 The classic Community display and its optional semi-original kit include
 confirmed restart, optional chamber control and the completed-print time-lapse notification. Its GUI, language
 library and startup checks must match as a set. See the [touchscreen source](../experimental/native-popups/README.md).
+The classic Home reads the selected wired interface as `cc2lan0`, even with Wi-Fi connected.
+On both models, Connections checks the boot request and the running printer and camera services before displaying the USB Ethernet prompt. Activation still requires a manual action.
 The native external-spool cleanup adapter remains outside both image inventories.
-Runtime qualification of these candidates is pending.
+Control 1.2.37 waits for an actionable network decision before offering confirmation or rollback. Manual Z steps of 30 and 50 mm require fresh idle and homing data, zero speed and a destination within both the native limits and 0–256 mm.
+The maintainer reported successful installation, LAN and manual Z checks on a classic CC2. Physical validation of the L9 image is pending.
 
 ## Hardware scope
 
 Select the target before preparing the inputs. The builder never detects a
-printer or downloads a package. Both variants use CC2 Control 1.2.36 and SSH.
+printer or downloads a package. Both variants use CC2 Control 1.2.37 and SSH.
 
 | Target | `--variant` | Profile in `builder/current/profiles/` | Inputs | Changed entries | ELEG header |
 | --- | --- | --- | ---: | ---: | ---: |
 | Classic CC2 (default) | `cc2` | `stock2203.json` | 808 | 831 | 512 bytes |
-| CC2L L8 (ST7102) | `cc2l` | `stock2203_cc2l.json` | 235 | 267 | 514 bytes |
+| CC2L L9 (ST7102) | `cc2l` | `stock2203_cc2l.json` | 235 | 267 | 514 bytes |
 
 Each profile requires its own original 02.02.00.03 RootFS and SWU, signed
 application slot and updater bindings. A Combo sales label or a display part
@@ -66,7 +69,7 @@ and SWU description. Omit the classic `images/` tree and display module.
 The L launcher waits for the firmware handoff and delegates to ELEGOO.
 It does not align classic Home resources. The L image limit of 128 MiB
 per RootFS slot comes from the partition report in [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522).
-The reviewed L8 image used 122,671,104 bytes, leaving 11,546,624 bytes.
+The reviewed L9 image used 122,683,392 bytes, leaving 11,534,336 bytes.
 
 The builder uses **prepared component inputs**. Component compilation/qualification is a separate step. The accepted
 components can be reused without running their previous matrices. Missing,
@@ -203,8 +206,8 @@ from this checkout with the component sources.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| Source archive recorded by both slots | `27aab29df0f8b0916c4d92496e3248d89ce24b63585ed24c2ae9a52a482fdd60` |
-| Control executable in both images | `104bc04f5d061563bb21b3c1f465540874489f23e046a6e153facec812813f71` |
+| Source archive recorded by both slots | `0ca9ae08734be0baf39915b7c4c230c8659062b23fe92921961a9820f8efa4e9` |
+| Control executable in both images | `a55b512909d4c379a1568005f8ba49572d4a34b045bf1532bc3fcf9dd999d4ec` |
 
 ## Read-only composition check
 
@@ -239,7 +242,7 @@ their parents must exist. Work, output, inputs and keys are separate locations.
 sudo python3 builder/current/assemble.py \
   --inputs /srv/cc2-inputs \
   --work /var/tmp/cc2-assembly \
-  --output /srv/cc2-output/CC2_4.5_1.2.36_SSH.zip.sig \
+  --output /srv/cc2-output/CC2_4.5_1.2.37_SSH.zip.sig \
   --signing-mode community \
   --private-key /secure/community-rsa.pem \
   --aes-key /secure/vendor-aes.bin
@@ -280,7 +283,7 @@ timestamps. IVs are not fixed or reused to force identical encrypted artifacts.
 
 Run `builder/current/assemble_combo.py` with Python 3.11+ on a PC. It uses
 the exact pair of previously verified signed files. It writes a 64-byte ELEL
-header followed by the unchanged classic and L8 packages in that order.
+header followed by the unchanged classic and L9 packages in that order.
 The container has no separate outer signature. Its two members retain their
 own signatures. The offline check compares complete file digests, model
 names, ELEG geometry, both lengths and the container digest. It does not
@@ -288,23 +291,23 @@ perform a fresh signing operation or verify arbitrary third-party signatures.
 
 ~~~sh
 python3 builder/current/assemble_combo.py \
-  --classic /srv/signed/CC2_4_5_Control_1_2_36_SSH_R4_25_RC.zip.sig \
-  --cc2l /srv/signed/cc2l_4_5_Control_1_2_36_SSH_R4_25_L8_RC.zip.sig \
+  --classic /srv/signed/CC2_4_5_Control_1_2_37_SSH_R4_26_RC.zip.sig \
+  --cc2l /srv/signed/cc2l_4_5_Control_1_2_37_SSH_R4_26_L9_RC.zip.sig \
   --output-dir /srv/cc2-output
 python3 builder/current/assemble_combo.py --verify \
-  /srv/cc2-output/cc2_02.02.00.03_Community_4_5_R4_25_L8_RC.combo.zip.sig
+  /srv/cc2-output/cc2_02.02.00.03_Community_4_5_R4_26_L9_RC.combo.zip.sig
 ~~~
 
-Use an existing local output directory with room for 238,820,474 bytes.
+Use an existing local output directory with room for 238,845,050 bytes.
 On POSIX the filesystem must support hard links. Assembly verifies the
 temporary file before publishing it and refuses an existing destination.
 `--verify` only reads the existing container and requires no separate inputs.
 
 | File | Bytes | SHA-256 |
 | --- | ---: | --- |
-| CC2 | 110,740,502 | `e5697fd8da7e7afdac29c94487c52df8a265eceb58c505b01a150df87c56d111` |
-| CC2L L8 | 128,079,908 | `d093eeecf85b6d9cdcf41678dc2e5b86d3409c533e25c6c6461990785f10cf32` |
-| Combo | 238,820,474 | `1eaed869984657392e25bbc0bc68fa4dd3f6d1aeda5c644280433a2c30ed72ff` |
+| CC2 | 110,752,790 | `ca54ddad7760027b5cb26d908c67cf0d12e79d07a3a7dda7db9bf1ce1bcba8da` |
+| CC2L L9 | 128,092,196 | `6112becaeb9c661ba5a7cf7fd34de9a6129fe7c5368f213fe32d883a71ad6669` |
+| Combo | 238,845,050 | `b01cc05cfa53c9fbf62f06f90ab2b630c4fe4d7d89b33626cf319de41792e1d5` |
 
 Freshly signed packages have different bytes. They require separate review
 and a new pair of pins before the Combo builder can accept them. No CLI
@@ -312,12 +315,15 @@ option overrides these checks.
 
 ## Validation scope
 
-Both R4.25 members passed offline image readback. The maintainer installed
-Control 1.2.36 as a separate panel update on a classic R4.24 machine and
-successfully read two Anycubic tags after reactivation. The host record
+Both R4.26 members passed offline image readback. The Combo SHA-256 above identifies the reviewed container.
+
+On a previous R4.24 classic machine the maintainer installed
+Control 1.2.36 as a separate panel update and successfully read two Anycubic tags after reactivation. The host record
 does not identify the firmware currently installed on the Canvas.
 
-The full R4.25 Combo still needs hardware confirmation on both models.
+The CC2L report in [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522#issuecomment-7968264113)
+covers Control 1.2.35 on the previous L7 build. It does not qualify L9.
+The optional semi-original kit still needs confirmation on this exact build.
 Earlier classic reports covered static Wi-Fi and live video on R4.24,
 time-lapse download on R4.23, and display installation and restoration
 on R4.22. Ethernet under RFID isolation and the optional chamber accessory

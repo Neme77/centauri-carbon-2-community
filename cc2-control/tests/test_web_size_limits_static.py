@@ -54,6 +54,9 @@ if (root / "VERSION").read_text().strip() == "1.2.33" and hashlib.sha256(index.r
 # Signed 1.2.34 through 1.2.36 ship the same page. Any change falls back to 940 KiB.
 if (root / "VERSION").read_text().strip() in ("1.2.34", "1.2.35", "1.2.36") and hashlib.sha256(index.read_bytes()).hexdigest() == "85e18140bcee088ceb80b1ddf276eae82de58fccce388d2ce754e58ac3e18725":
     index_alarm = 968882
+# Reviewed LAN correction to 1.2.36. Other pages still use the standard budget.
+if (root / "VERSION").read_text().strip() == "1.2.36" and hashlib.sha256(index.read_bytes()).hexdigest() == "f6fc57b7ded2b21f8abc910dbf3d71123b3b7213b0e6f2dd852bb066a315a5f5":
+    index_alarm = 969524
 assert index_alarm * 100 <= INDEX_LIMIT * 95 and LOCALE_ALARM * 100 <= LOCALE_LIMIT * 95
 
 checks = [(index, index_alarm, INDEX_LIMIT)]

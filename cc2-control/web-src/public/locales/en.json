@@ -1527,6 +1527,8 @@
   "network.frequency": "Frequency",
   "network.action_pending": "Changing connection…",
   "network.ethernet_exhaust_reboot_prepared": "Ethernet preparation saved. With the printer idle, power it off and back on, then enable USB Ethernet again in Connections.",
+  "network.ethernet_ready": "Setup complete. You can now turn on USB Ethernet support with the switch above.",
+  "network.ethernet_unconfirmed": "USB Ethernet services are not yet confirmed ready.",
   "network.ethernet_exhaust_blocked": "USB Ethernet cannot be activated while the minimum EXHAUST feature is active and the network component is missing from the running printer services.",
   "network.action_failed": "The operation failed. Open Diagnostics to inspect the result.",
   "network.connections": "Connections",

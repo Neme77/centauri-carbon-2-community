@@ -137,6 +137,18 @@ def build(gui, lib, style, out, zig, reuse=None):
                  '22092f3cd1f3b84e1aa668d991be058ae79b757bbeba33032706a9fed47bc8db'),
     }
     need((digest(screen), digest(language)) == expected[style], 'unqualified completion build')
+    # The 4.5 port relocated a literal suffix of ifreq.ifr_name as a pointer.
+    # Require the known full pair above and the complete two-word ARM store.
+    start = 0x219820
+    before = bytes.fromhex('630306e3320c46e310008de5e10d0ce3300040e314008de5')
+    after = bytes.fromhex('630306e3320c46e310008de5610e06e3300040e314008de5')
+    need(screen[start:start + len(before)] == before, 'unexpected Home interface')
+    previous = digest(screen).encode()
+    screen = screen[:start] + after + screen[start + len(before):]
+    need(language.count(previous) == 1, 'unexpected language binding')
+    language = language.replace(previous, digest(screen).encode())
+    corrected = {'community': ('b91276f82abbf82aaf30c2f30d4606b3a4a2ebdc3255111f17f37f5ca3608a2e', 'fa023eef3a5bc27954ab25b6df6be69739d5e775f0c145fac4d52534e4bed32c'), 'semi': ('5553e22b6c4d748303c22c7ee9b995c954b30de74926ba249ad13580013fda53', '90719f604d0eb0ff63d30622285d9ea275d150f87df2f9217eed2b164440ed5b')}
+    need((digest(screen), digest(language)) == corrected[style], 'unqualified LAN pair')
     (out/'ec-eeb001-gui').write_bytes(screen)
     (out/'libcc2-native-display.so').write_bytes(language)
     t,code,b,sz,entry = patch.payload_segments(payload)

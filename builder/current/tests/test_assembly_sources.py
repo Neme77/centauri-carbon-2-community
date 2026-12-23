@@ -119,11 +119,13 @@ class AssemblySources(unittest.TestCase):
         candidates = (ROOT / 'cc2-control/src/popup_candidates.h').read_text('utf-8')
         extra = re.findall(r'\{\s*"([0-9a-f]{64})",\s*"([0-9a-f]{64})"\s*\}', candidates)
         self.assertEqual(len(pairs), 2)
-        self.assertEqual(len(extra), 6)
-        self.assertEqual(extra[1], ('e5e10a54d112bf7ecd68a00dc587c5742e15b5cb801929cb509835ba464882ec',
+        self.assertEqual(len(extra), 8)
+        self.assertEqual(extra[1], ('5553e22b6c4d748303c22c7ee9b995c954b30de74926ba249ad13580013fda53', '90719f604d0eb0ff63d30622285d9ea275d150f87df2f9217eed2b164440ed5b'))
+        self.assertEqual(extra[2], ('b1358357b9a6a5f4a076145ee660fb20bf5d63f8fbfdd9ec6cc12ed4e07e3afc', 'e0ca5e08a19a111045cb4c190ac86c03e0d75658945411c9df07b2f8293a2223'))
+        self.assertEqual(extra[3], ('e5e10a54d112bf7ecd68a00dc587c5742e15b5cb801929cb509835ba464882ec',
                                     '22092f3cd1f3b84e1aa668d991be058ae79b757bbeba33032706a9fed47bc8db'))
-        self.assertEqual(len({x for x, _ in pairs + extra}), 8)
-        self.assertEqual(len({y for _, y in pairs + extra}), 8)
+        self.assertEqual(len({x for x, _ in pairs + extra}), 10)
+        self.assertEqual(len({y for _, y in pairs + extra}), 10)
         self.assertEqual((gui, library), extra[0])
         launcher = (BASE / 'components/printer/runtime/migrating-printer.init').read_text('utf-8')
         self.assertIn('    ng=' + gui + '\n', launcher)

@@ -1527,6 +1527,8 @@
   "network.frequency": "Frekvencia",
   "network.action_pending": "Kapcsolatváltás…",
   "network.ethernet_exhaust_reboot_prepared": "Az Ethernet előkészítése mentve. Tétlen állapotban kapcsolja ki, majd be a nyomtatót, és engedélyezze újra az USB Ethernetet a Kapcsolatok menüben.",
+  "network.ethernet_ready": "Az előkészítés kész. A fenti kapcsolóval bekapcsolhatja az USB Ethernet támogatását.",
+  "network.ethernet_unconfirmed": "Az USB Ethernet szolgáltatások készenléte még nincs megerősítve.",
   "network.ethernet_exhaust_blocked": "Az USB Ethernet nem aktiválható, ha az EXHAUST minimum aktív, és a futó nyomtatószolgáltatásokban nincs betöltve a hálózati összetevő.",
   "network.action_failed": "A művelet sikertelen. Az eredményt a diagnosztikában ellenőrizheti.",
   "network.connections": "Kapcsolatok",

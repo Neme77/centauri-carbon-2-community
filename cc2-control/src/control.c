@@ -515,6 +515,43 @@ static double homing_extruder_restore_target(const mqtt_client *m){
     return 0.0;
 }
 
+/* Native toolhead coordinates are arrays. Refuse missing/non-numeric XYZ
+ * instead of treating a missing Z as zero. */
+static int native_z(const ng_json *reply,int head,const char *key,double *z){
+    int i=ng_member(reply,head,key);
+    if(i<0||reply->v[i].type!='['||reply->v[i].count<3)return 0;
+    for(int k=1;k<=3;k++)if(reply->v[i+k].type!='#')return 0;
+    *z=reply->v[i+3].number;
+    return isfinite(*z);
+}
+static int long_z_readback(control_query_fn query,double step){
+    static const char request[]=
+        "{\"id\":209,\"method\":\"objects/query\",\"params\":{\"objects\":{"
+        "\"print_stats\":[\"state\",\"machine_status\"],\"motion_report\":[\"live_velocity\"],"
+        "\"toolhead\":[\"homed_axes\",\"position\",\"axis_minimum\",\"axis_maximum\"]}}}\003";
+    if(!query)return 0;
+    char *body=NULL;
+    size_t length=0;
+    ng_json *reply=malloc(sizeof(*reply));
+    int ok=0;
+    if(reply&&query(request,&body,&length)==0&&body&&ng_json_parse(reply,body,length)&&
+       ng_member(reply,0,"error")<0){
+        int status=ng_member(reply,ng_member(reply,0,"result"),"status");
+        int print=ng_member(reply,status,"print_stats"),head=ng_member(reply,status,"toolhead");
+        const char *state=ng_string(reply,print,"state"),*axes=ng_string(reply,head,"homed_axes");
+        double machine,velocity,z,low,high;
+        ok=state&&(!strcmp(state,"standby")||!strcmp(state,"complete")||!strcmp(state,"cancelled"))&&
+           ng_number(reply,print,"machine_status",&machine)&&machine==1&&
+           ng_number(reply,ng_member(reply,status,"motion_report"),"live_velocity",&velocity)&&fabs(velocity)<=1e-9&&
+           axes&&strlen(axes)<=3&&strspn(axes,"xyz")==strlen(axes)&&strchr(axes,'z')&&
+           native_z(reply,head,"position",&z)&&native_z(reply,head,"axis_minimum",&low)&&
+           native_z(reply,head,"axis_maximum",&high)&&low<high&&z>=low&&z<=high&&
+           z+step>=low&&z+step<=high&&z+step>=0&&z+step<=256;
+    }
+    free(body);
+    free(reply);
+    return ok;
+}
 /* A PONG keeps MQTT alive on quiet printers but says nothing about motion.
  * Ask the native controller once per ordered Home click. Never cache approval
  * or restore a heater target from an earlier message or connection. */
@@ -893,7 +930,8 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         snprintf(script,cap,"SET_GCODE_OFFSET Z_ADJUST=%+.3f MOVE=1 MOVE_SPEED=5",value);
         return 1;
     }
-    if(sscanf(action,"%31[^:]:%31[^:]:%lf",kind,a,&value)==3&&strcmp(kind,"move")==0){
+    int move_end=0;
+    if(sscanf(action,"%31[^:]:%31[^:]:%lf%n",kind,a,&value,&move_end)==3&&strcmp(kind,"move")==0){
         if(printing(m))return reject(reason,reason_cap,"Manual movement is blocked while printing");
         if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Manual movement requires the printer to be idle");
         if(!m->have_position)return reject(reason,reason_cap,"Current position is not available");
@@ -904,9 +942,19 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
             return reject(reason,reason_cap,"Current position is not available");
         double current=axis=='X'?m->x:(axis=='Y'?m->y:m->z),target=current+value;
         double max=axis=='Y'?266.0:256.0,min=axis=='Z'?-2.0:0.0;
-        if(!isfinite(value)||fabs(value)<0.001||fabs(value)>(axis=='Z'?10.0:50.0)||target<min||target>max)
+        int long_z=axis=='Z'&&fabs(value)>10.0;
+        if(!move_end||action[move_end]||!isfinite(current)||!isfinite(value)||fabs(value)<0.001||
+           fabs(value)>50.0||target<min||target>max||
+           (long_z&&((fabs(value)!=30.0&&fabs(value)!=50.0)||target<0)))
             return reject(reason,reason_cap,"Movement exceeds the protected range");
-        snprintf(script,cap,"SAVE_GCODE_STATE NAME=CC2_CONTROL_MOVE\nG91\nG0 %c%.3f F%d\nRESTORE_GCODE_STATE NAME=CC2_CONTROL_MOVE",axis,value,axis=='Z'?600:6000);
+        /* Larger panel steps require an interactive, current native reading in
+         * addition to the session, position, homing and idle checks above.
+         * Keep the console occupied until the long move has finished. */
+        if(long_z&&(!long_z_readback(query,value)||!mqtt_motion_fresh(m)||
+                   !mqtt_recent(m->motion_position_at[2],time(NULL))))
+            return reject(reason,reason_cap,"Long Z move requires confirmed idle state, homing and travel limits");
+        int n=snprintf(script,cap,"SAVE_GCODE_STATE NAME=CC2_CONTROL_MOVE\nG91\nG0 %c%.3f F%d\nRESTORE_GCODE_STATE NAME=CC2_CONTROL_MOVE%s",axis,value,axis=='Z'?600:6000,long_z?"\nM400":"");
+        if(n<0||(size_t)n>=cap)return reject(reason,reason_cap,"Movement command exceeds buffer capacity");
         return 1;
     }
     if(sscanf(action,"%31[^:]:%31s",kind,a)==2&&strcmp(kind,"home")==0){

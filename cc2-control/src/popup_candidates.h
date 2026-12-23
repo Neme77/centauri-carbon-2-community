@@ -1,3 +1,8 @@
+/* R4.25 Classic and stock-style Home with the wired address fix. */
+    {"b91276f82abbf82aaf30c2f30d4606b3a4a2ebdc3255111f17f37f5ca3608a2e",
+     "fa023eef3a5bc27954ab25b6df6be69739d5e775f0c145fac4d52534e4bed32c"},
+    {"5553e22b6c4d748303c22c7ee9b995c954b30de74926ba249ad13580013fda53",
+     "90719f604d0eb0ff63d30622285d9ea275d150f87df2f9217eed2b164440ed5b"},
 /* Combined classic Home, Settings and camera completion. */
     {"b1358357b9a6a5f4a076145ee660fb20bf5d63f8fbfdd9ec6cc12ed4e07e3afc",
      "e0ca5e08a19a111045cb4c190ac86c03e0d75658945411c9df07b2f8293a2223"},

@@ -55,6 +55,11 @@ This experimental development feature is excluded from the published 1.2.31 pack
 
 ### Fixed
 
+- During a switch between Wi-Fi and Ethernet, show the confirmation and rollback controls only when the network manager is waiting for a decision. **Neme77** with Codex (#514).
+- Allow the manual 30 and 50 mm Z steps after homing when current idle status, position and native travel limits permit the move. Reported by @csomortamas1980-eng (#522). **Neme77** with Codex (#514).
+
+- Show the wired address on the classic Home screen when USB Ethernet is selected, including with Wi-Fi still connected. This covers both Community and semi-original displays. **Neme77** with Codex (#514).
+- In Connections, replace the power-cycle reminder after a printer restart. Control checks the live camera and printer services before inviting the user to switch on USB Ethernet. **Neme77** with Codex (#514).
 - Recognize a valid Canvas RFID reactivation after a migrated configuration was restored and disabled. Control 1.2.36 checks the original transaction and generation before offering the next step. **Neme77** with Codex (#514).
 - Keep USB Ethernet available on CC2 and CC2L when the controller loads the verified passive RFID filter. **Neme77** with Codex (#514).
 

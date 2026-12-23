@@ -30,14 +30,28 @@ const B = { size: 22, strokeWidth: 1 }
 
 const Movement = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
   const [step, setStep] = useState(0.1)
-  const can = (axis: string) => v.idle && v.homed.includes(axis)
-  const move = (axis: string, dir: number) => control(`move:${axis}:${dir * step}`)
   // The printer only reports "Manual homing" on its next poll: lock the buttons meanwhile and pull the state early.
   const [homing, setHoming] = useState(false)
   const [homeOrder, setHomeOrder] = useState<'ALL' | 'YXZ'>('ALL')
   const homeLock = useRef(false)
+  const [moving, setMoving] = useState(false)
+  const homeDisabled = !v.idle || homing || moving
+  const can = (axis: string) => !homeDisabled && v.homed.includes(axis)
+  const canZ = (dir: number) => {
+    const z = d?.motion?.z
+    return can('z') && (step <= 10 || (Number.isFinite(z) && z + dir * step >= 0 && z + dir * step <= 256))
+  }
+  const move = async (axis: string, dir: number) => {
+    if (homeLock.current || (axis === 'Z' ? !canZ(dir) : !can(axis.toLowerCase()))) return
+    setMoving(true)
+    try {
+      await control(`move:${axis}:${dir * step}`)
+    } finally {
+      setMoving(false)
+    }
+  }
   const home = async (axis: string) => {
-    if (!v.idle || homeLock.current) return
+    if (!v.idle || moving || homeLock.current) return
     homeLock.current = true
     setHoming(true)
     if (await control(`home:${axis}`)) {
@@ -57,7 +71,7 @@ const Movement = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
         <span class="text-muted">{t('control.home_order')}</span>
         <Select
           value={homeOrder}
-          disabled={!v.idle || homing}
+          disabled={homeDisabled}
           onChange={e => setHomeOrder(e.currentTarget.value === 'YXZ' ? 'YXZ' : 'ALL')}
         >
           <option value="ALL">{t('control.home_default')}</option>
@@ -65,13 +79,13 @@ const Movement = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
         </Select>
       </label>
       <p class="mb-2 text-xs text-muted">{t('control.home_order_hint')}</p>
-      <Button wide class="min-h-12" disabled={!v.idle || homing} onClick={() => home(homeOrder)}>
+      <Button wide class="min-h-12" disabled={homeDisabled} onClick={() => home(homeOrder)}>
         <Icon n="home" />
         {t('common.home_all')}
       </Button>
       <div class="mt-3 grid grid-cols-3 gap-2.5">
         {['X', 'Y', 'Z'].map(a => (
-          <Button key={a} class="min-h-16 flex-col gap-1" disabled={!v.idle || homing} onClick={() => home(a)}>
+          <Button key={a} class="min-h-16 flex-col gap-1" disabled={homeDisabled} onClick={() => home(a)}>
             <Icon n="home" class="text-cyan" />
             {t(a === 'X' ? 'common.home_x' : a === 'Y' ? 'common.home_y' : 'common.home_z')}
           </Button>
@@ -125,7 +139,7 @@ const Movement = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
             <Button
               class={pad}
               aria-label={t('control.move_z_negative')}
-              disabled={!can('z')}
+              disabled={!canZ(-1)}
               onClick={() => move('Z', -1)}
             >
               <ArrowBigUp {...B} />
@@ -133,7 +147,7 @@ const Movement = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
             <Button
               class={pad}
               aria-label={t('control.move_z_positive')}
-              disabled={!can('z')}
+              disabled={!canZ(1)}
               onClick={() => move('Z', 1)}
             >
               <ArrowBigDown {...B} />

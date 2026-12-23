@@ -96,11 +96,11 @@ cc2_display_sync() (
     l=/opt/inst/cc2-native-display/libcc2-native-display.so
     rom=/rom
     usr=/opt/usr
-    base="$usr/.cc2-display-b1358357b9a6a5f4"
+    base="$usr/.cc2-display-b91276f82abbf82a"
     legacy_gui=607dce1bae40f19a82f2318a71f769cf2394e2fc45d84090dcd308a0bc686c9e
     legacy_lib=d4e4ecaed628b97faacd81475f741656294d20f8a59c332b9607eb9c1d63f361
-    ng=b1358357b9a6a5f4a076145ee660fb20bf5d63f8fbfdd9ec6cc12ed4e07e3afc
-    nl=e0ca5e08a19a111045cb4c190ac86c03e0d75658945411c9df07b2f8293a2223
+    ng=b91276f82abbf82aaf30c2f30d4606b3a4a2ebdc3255111f17f37f5ca3608a2e
+    nl=fa023eef3a5bc27954ab25b6df6be69739d5e775f0c145fac4d52534e4bed32c
     skip(){ echo "DISPLAY_SCOPE_$1"; exit 0; }
     safe(){
         local p
@@ -120,6 +120,7 @@ cc2_display_sync() (
     known(){
         case "$1.$2" in
             "$legacy_gui.$legacy_lib") return 0 ;;
+            b1358357b9a6a5f4a076145ee660fb20bf5d63f8fbfdd9ec6cc12ed4e07e3afc.e0ca5e08a19a111045cb4c190ac86c03e0d75658945411c9df07b2f8293a2223) return 0 ;;
             14036478895cd972804ae6b545d4ef2a9fb9e1f2fbf101f672c1c57e2ff8d972.91787a38a505834d7317bb21dd2071d299d0250c29ac3b34df465cc64e0ffcf6) return 0 ;;
             fe03bda16dcb8b03b1e4bb8cae467f2787b4834c53e913ee37e3175c4c67f086.8928ae187c5df1ac6b58d784882eb1a1d82c4798eb0ddb778869dfb841fbc7a7|1733f4b0579856957fe5294805bfe069bb59ceac8a971d2c095db54c404dcb9d.3039887c3d04fe1c1fcbfc024063797588af439537ba89460fb548639dc35f0f) return 0 ;;
             *) return 1 ;;
@@ -186,7 +187,7 @@ cc2_display_sync() (
         done
     }
     stage_images(){
-        photos="$usr/.cc2-display-png-130-b1358357b9a6a5f4"
+        photos="$usr/.cc2-display-png-130-b91276f82abbf82a"
         image_plan || skip PNG_ROM
         [ -n "$plan" ] || return 0
         safe "$photos" && storage || skip PNG_STORAGE
@@ -213,7 +214,7 @@ cc2_display_sync() (
     cg=$(hash "$g") && cl=$(hash "$l") || skip UNREADABLE
     if [ "$cg" = "$ng" ] && [ "$cl" = "$nl" ]; then align_images CURRENT; fi
     if [ "$cg" = "$legacy_gui" ]; then
-        base="$usr/.cc2-display-130-b1358357b9a6a5f4"
+        base="$usr/.cc2-display-130-b91276f82abbf82a"
     fi
     safe "$base" || skip UNSAFE
     storage || skip STORAGE

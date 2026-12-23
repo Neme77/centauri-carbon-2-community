@@ -41,6 +41,11 @@
       "helper_sha256": "c591ec84e14713260b8d01fd88cf6419c191b2c687527d18748b8342c0473446",
       "app_sha256": "f16a51e3aadd31029a545209bc61789ff376f57da7a88e26f55ed25f70f91f51",
       "reason": "Only the manager can call sw_reconcile from the static Wi-Fi lease handler."
+    },
+    "public.h": {
+      "helper_sha256": "08bb2e3c0dcd1c0f0403da094e3b8cc78a6e0aad35aae71b3f0d7303d1595e8f",
+      "app_sha256": "e2f5eb4b5722b16c049f82e3c8a6aaae92bd91ce2674d7688ca07f8d3860ff4c",
+      "reason": "Only Control projects the saved Ethernet preparation against this boot and the live service markers. The qualified native manager is unchanged."
     }
   },
   "helper_only": {

@@ -1527,6 +1527,8 @@
   "network.frequency": "Frequenz",
   "network.action_pending": "Verbindung wird gewechselt…",
   "network.ethernet_exhaust_reboot_prepared": "Ethernet-Vorbereitung gespeichert. Den Drucker im Idle-Zustand aus- und wieder einschalten und dann USB-Ethernet in Verbindungen erneut aktivieren.",
+  "network.ethernet_ready": "Vorbereitung abgeschlossen. Du kannst die USB-Ethernet-Unterstützung jetzt mit dem Schalter oben aktivieren.",
+  "network.ethernet_unconfirmed": "Die Bereitschaft der USB-Ethernet-Dienste ist noch nicht bestätigt.",
   "network.ethernet_exhaust_blocked": "USB-Ethernet kann nicht aktiviert werden, solange die minimale EXHAUST-Funktion aktiv ist und die Netzwerkkomponente in den laufenden Druckerdiensten fehlt.",
   "network.action_failed": "Der Vorgang ist fehlgeschlagen. Diagnose öffnen, um das Ergebnis zu prüfen.",
   "network.connections": "Verbindungen",

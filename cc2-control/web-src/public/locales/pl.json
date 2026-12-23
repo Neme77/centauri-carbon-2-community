@@ -1527,6 +1527,8 @@
   "network.frequency": "Częstotliwość",
   "network.action_pending": "Zmiana połączenia…",
   "network.ethernet_exhaust_reboot_prepared": "Zapisano przygotowanie Ethernetu. Gdy drukarka jest bezczynna, wyłącz ją i włącz ponownie, a następnie ponownie włącz Ethernet USB w Połączeniach.",
+  "network.ethernet_ready": "Przygotowanie zakończone. Możesz teraz włączyć obsługę Ethernet przez USB przełącznikiem powyżej.",
+  "network.ethernet_unconfirmed": "Gotowość usług Ethernet przez USB nie została jeszcze potwierdzona.",
   "network.ethernet_exhaust_blocked": "Nie można włączyć Ethernetu USB, gdy aktywne jest minimum EXHAUST, a składnik sieciowy nie został załadowany w działających usługach drukarki.",
   "network.action_failed": "Operacja nie powiodła się. Otwórz diagnostykę, aby sprawdzić wynik.",
   "network.connections": "Połączenia",

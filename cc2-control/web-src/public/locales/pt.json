@@ -1482,6 +1482,8 @@
   "network.frequency": "Frequência",
   "network.action_pending": "Alterando ligação…",
   "network.ethernet_exhaust_reboot_prepared": "Preparação do Ethernet guardada. Com a impressora ociosa, desligue-a e ligue-a novamente e depois ative de novo o Ethernet USB em Ligações.",
+  "network.ethernet_ready": "Preparação concluída. Já pode ativar o suporte a Ethernet USB com o interruptor acima.",
+  "network.ethernet_unconfirmed": "Ainda não foi possível confirmar se os serviços Ethernet USB estão prontos.",
   "network.ethernet_exhaust_blocked": "O Ethernet USB não pode ser ativado enquanto o recurso mínimo EXHAUST estiver ativo e o componente de rede estiver ausente dos serviços em execução na impressora.",
   "network.action_failed": "A operação falhou. Abra Diagnóstico para inspecionar o resultado.",
   "network.connections": "Ligações",

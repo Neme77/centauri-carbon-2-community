@@ -5,8 +5,8 @@ import preact from '@preact/preset-vite'
 import tailwindcss from '@tailwindcss/vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
-// Keep the entire English fallback in the offline page. Store repeated key prefixes
-// once in the production bundle, then restore the flat dictionary in the browser.
+// Keep English text intact in the offline page. Store each recurring word
+// of the snake_case keys once and reconstruct the keys when loading.
 const bundledEnglish = (): Plugin => ({
   name: 'cc2-bundled-english',
   apply: 'build',
@@ -20,15 +20,32 @@ const bundledEnglish = (): Plugin => ({
     this.addWatchFile(file)
     const source: Record<string, string> = JSON.parse(readFileSync(file, 'utf8'))
     const groups: Record<string, Record<string, string>> = Object.create(null)
+    const words = new Map<string, number>()
+    for (const key of Object.keys(source)) {
+      for (const word of key.slice(key.indexOf('.') + 1).split('_')) {
+        if (!words.has(word)) words.set(word, words.size)
+      }
+    }
+    const width = (words.size - 1).toString(36).length
     for (const [key, value] of Object.entries(source)) {
       const split = key.indexOf('.') + 1
       const prefix = key.slice(0, split)
       groups[prefix] ??= Object.create(null)
-      groups[prefix][key.slice(split)] = value
+      const encoded = key
+        .slice(split)
+        .split('_')
+        .map(word => Number(words.get(word)).toString(36).padStart(width, '0'))
+        .join('')
+      groups[prefix][`k${encoded}`] = value
     }
     return `const en = Object.create(null)
+      const words = ${JSON.stringify([...words.keys()])}
       for (const [prefix, group] of Object.entries(${JSON.stringify(groups)})) {
-        for (const [suffix, text] of Object.entries(group)) en[prefix + suffix] = text
+        for (const [code, text] of Object.entries(group)) {
+          const suffix = []
+          for (let i = 1; i < code.length; i += ${width}) suffix.push(words[parseInt(code.slice(i, i + ${width}), 36)])
+          en[prefix + suffix.join('_')] = text
+        }
       }
       export default en`
   },

@@ -13,7 +13,7 @@ static struct {
 
 static int breath_supported(void){
     int i=popup_pair_index();
-    return i>=1 && i<=4; /* Both completion pairs and both earlier chamber pairs. */
+    return i>=1 && i<=6; /* LAN, original completion and earlier chamber pairs. */
 }
 static int breath_load(breath_config *conf){
     memset(conf,0,sizeof(*conf));
