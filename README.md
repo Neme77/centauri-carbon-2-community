@@ -72,6 +72,12 @@
 > [!WARNING]
 > Restore any optional display style to Community with its own kit and receipt before upgrading. Keep your backups. If a Canvas operation is pending or uncertain, stop and retain the journal. **Before returning to ELEGOO printer firmware, restore and verify the original Canvas firmware if you modified it.** Disabling RFID alone leaves the modified firmware installed.
 
+### Return to the ELEGOO interface · Classic CC2 only
+
+[Clean C2.1 prerelease and instructions](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) · [Guide IT/EN](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2-Clean-C2.1-IT-EN.txt) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2_02_02_00_03_CLEAN_SSH_C2_1_REVIEW.zip.sig.sha256.txt)
+
+This optional Community image restores the ELEGOO interface and services on base 02.02.00.03. SSH stays enabled and CC2 Control goes away. User data may remain. Follow the Canvas warning above before using **Offline Update**. The CC2L and non-Carbon models are excluded.
+
 ## What’s new in Community 4.5
 
 ### Make the dashboard yours
