@@ -317,6 +317,19 @@ Freshly signed packages have different bytes. They require separate review
 and a new pair of pins before the Combo builder can accept them. No CLI
 option overrides these checks.
 
+## Preserving source bytes across branches
+
+For release comparisons use the [qualified source tree](https://github.com/Neme77/centauri-carbon-2-community/commit/136fea2cfc58f504ece784ca7bf8be5597db5bbe) as the reference for application and native inputs.
+The [first promotion comparison](https://github.com/Neme77/centauri-carbon-2-community/actions/runs/51367561238) identified six files whose historical line endings differed between the two branches. The package retains the conventions from the reviewed build.
+
+| Path | Reviewed form | Difference from the previous main branch |
+| --- | --- | --- |
+| `cc2-control/VERSION` | LF | Control version and line ending |
+| `experimental/canvas-rfid/lifecycle/stage_worker.c` | CRLF | Journal validation against the migration profile and line endings |
+| `panel_contract.h`, `panel_process.h`, `panel_slots.h`, `sha256.h` under `experimental/canvas-rfid/panel-api/` | LF | Line endings only |
+
+The Control headers `canvas_unload.h`, `nozzle_expansion.h` and `plates.h` have mixed endings in the qualified tree. Leave them byte-exact. The repository's editor configuration records these choices. Before tagging, compare the release tree to the reviewed commit and check the source snapshot pins. Reformatting a source input can invalidate the build even if the compiled behaviour appears unchanged.
+
 ## Validation scope
 
 Both R4.26 members passed offline image readback. The Combo SHA-256 above identifies the reviewed container.

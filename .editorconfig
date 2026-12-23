@@ -44,6 +44,17 @@ end_of_line = crlf
 [cc2-control/{scripts,web/locales,web-src/public}/**]
 end_of_line = lf
 
+# Preserve the qualified Control snapshot and Canvas sources across release merges.
+# These paths already use the endings below in the build tree.
+[cc2-control/VERSION]
+end_of_line = lf
+
+[experimental/canvas-rfid/panel-api/{panel_contract,panel_process,panel_slots,sha256}.h]
+end_of_line = lf
+
+[experimental/canvas-rfid/lifecycle/stage_worker.c]
+end_of_line = crlf
+
 # Preserve the native UDS files byte for byte when editing this mixed tree.
 [cc2-control/src/uds.{c,h}]
 end_of_line = crlf
@@ -86,4 +97,8 @@ end_of_line = unset
 end_of_line = unset
 
 [{builder/current/tests/test_firmware_updater.py,cc2-control/web/index.html,experimental/native-display/languages/check.py}]
+end_of_line = unset
+
+# Mixed headers in the signed Control tree must not be normalised on save.
+[cc2-control/src/{canvas_unload,nozzle_expansion,plates}.h]
 end_of_line = unset
