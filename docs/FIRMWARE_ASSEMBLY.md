@@ -200,7 +200,11 @@ profile. The signed slot binds the executable and web assets together.
 Changing any of those bytes requires a new signed slot and a new profile.
 ### Source identity of the signed slots
 
-Both signed slots record the same [Control source archive](../builder/current/components/cc2-control/source/source.zip).
+Both signed slots record the same [frozen Control source archive](https://github.com/Neme77/centauri-carbon-2-community/blob/3c2820abca26f80013c7bc16728d1f9778993f59/builder/current/components/cc2-control/source/source.zip).
+The [current checkout snapshot](../builder/current/components/cc2-control/source/source.zip)
+restores the repository's CRLF line endings in `src/connections/public.h`.
+The signed archive has LF in that header. The remaining 767 entries are identical.
+Use the frozen archive for byte-exact reproduction of the signed source input.
 Use the matching [migration profile](../experimental/canvas-rfid/lifecycle/migration_profile.h)
 from this checkout with the component sources.
 
