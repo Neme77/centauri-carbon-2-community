@@ -2,9 +2,13 @@
 
 All notable user-visible changes to this project are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are named after the CC2 Control version and, when the complete firmware changes, the Community Firmware version. Signed artifacts and exact checksums are attached to each [GitHub release](https://github.com/Neme77/centauri-carbon-2-community/releases). Installation guides: [English](docs/UPDATE_CC2.md), [Italiano](docs/UPDATE_CC2.it.md). Contributor credits: [docs/CONTRIBUTORS.md](docs/CONTRIBUTORS.md).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are named after the CC2 Control version and, when the complete firmware changes, the Community Firmware version. Signed artifacts and exact checksums are attached to each [GitHub release](https://github.com/Neme77/centauri-carbon-2-community/releases). Installation guides: [English](docs/INSTALL_COMBO.md#english), [Italiano](docs/INSTALL_COMBO.md#italiano). Contributor credits: [docs/CONTRIBUTORS.md](docs/CONTRIBUTORS.md).
 
 ## [Unreleased]
+
+## [Community 4.5 RC R4.26] - 2026-12-23
+
+The Combo includes CC2 Control 1.2.37 and two signed images. Classic CC2 uses the Community display. CC2L L9 keeps the original ELEGOO ST7102 display. See the [installation and validation guide](docs/INSTALL_COMBO.md) and [PR and contributor list](README.md#whats-new-in-community-45).
 
 ### Added
 
@@ -13,13 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Add a confirmed idle restart in Settings on the classic Community touchscreen. Holding the chamber temperature opens an optional Panda Breath or Dragon Breath control when paired. CC2L keeps its original ELEGOO screen and driver. **Neme77** with Codex (#514).
 - Apply the saved static Wi-Fi profile before native DHCP and handle verified inactive migration receipts on classic CC2. **Neme77** with Codex (#514).
 - Prefer fresh per-job print progress from the printer. Check video responses before downloading and send the completed-print flag on the classic Community Home screen. End-to-end video capture still needs verification. **Neme77** with Codex (#514).
-- Gate manual motion using fresh telemetry, show the printhead sensor, add cancellable snapped-filament recovery and shared Console buttons. Adapted from @AJIADb9's #524 for the private 1.2.34 build.
+- Gate manual motion using fresh telemetry, show the printhead sensor, add cancellable snapped-filament recovery and shared Console buttons. Adapted from @AJIADb9’s #524, including a custom webcam URL and HTTPS camera path, by **Neme77** with Codex (#514).
 
 - Report per-job filament evidence without changing extrusion or spool accounting (#528, reported by @matefon). The native cleanup change remains experimental pending migration checks.
 
 - Add independent Canvas purge settings for the pre-purge fan command (`I`) and maximum segment length (`K`). Both inherit the printer configuration until enabled. Reported by **Miguelgamito1** (#526), implemented by **Neme77** with Codex.
 
-- Add the CC2L firmware profile with the original ELEGOO touchscreen and an offline builder and verifier for the signed CC2 and CC2L pair in the Combo. **Neme77** with Codex (#514). CC2L installation and first boot reported by **wannabe1st** (#522).
+- Add the CC2L firmware profile with the original ELEGOO touchscreen and an offline builder and verifier for the signed CC2 and CC2L pair in the Combo. **Neme77** with Codex (#514). **wannabe1st** reported earlier CC2L installations (#522). L9 awaits hardware confirmation.
 
 - Expose the optional print identifier `job_uuid` on the active job and consumption history in `GET /api/spools`. Older backups remain importable. Suggested by **DooshPastesh** (#517), implemented by **Neme77** with Codex (#518).
 - Arm the optional restart control in the top bar for an idle printer. The server checks availability again before accepting the request. Suggested by **DamiBFryta**, implemented by **Neme77** with Codex (#514).
@@ -41,13 +45,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Experimental long-press pop-ups on the V4.4.4 touchscreen Home: hold the Nozzle card to choose the installed nozzle, or the Build plate card to choose the plate and bed mesh, from the CC2 Control plate library, as native LVGL panels built into an owner-supplied copy of the screen program (`experimental/native-popups`). The payload goes into free space the program already has, so the file layout is unchanged. Implemented and tested on a CC2 by **Noahwhite2014** with Claude Code (#465; replaces #315).
 
-This experimental development feature is excluded from the published 1.2.31 packages.
+The classic touchscreen includes the optional adaptation in #514. The L keeps its original interface.
 
 - Bed Levelling, Simple screw tilt: a to-scale drawing of the bed seen from above, with the four screws numbered 1 to 4 at their real places, is shown from the start; after a measurement it shows a round arrow on every screw to turn (mirrored for CCW, stronger colour for a larger turn) and the turn next to it, and each result tile gets the screw number and the same arrow. Requested by **Neme77**, implemented with Claude Code (#498).
 
 - Bed Levelling: new "Simple screw tilt" tab with **Simple Screw Tilt Calculate**, Klipper's `SCREWS_TILT_CALCULATE` for the four bed screws. One four-corner measurement (the same one as "Measure only (quick)") gives one `adjust CW 01:15` per screw, with Klipper's screw thread table (`CW-M3` to `CCW-M6`, default `CCW-M4` as in COSMOS), the first screw as the base or Klipper's `DIRECTION` (all turns CW or CCW), and the report in Klipper's wording. It sits beside the full Bed alignment tools and changes nothing in them (#493).
 
 ### Changed
+
+- Preserved release credits and the download cards (#471, #472, **Neme77**). Added source line ending checks (#481, **AJIADb9**).
 
 - Files opens in **Internal memory** and highlights the selected storage. Switch to **USB drive** at the top, open folders, navigate with the breadcrumb, and search within the current folder and its subfolders. Implemented by **Andrew McDaniel** with Codex (#478).
 - Files uploads into the folder currently open on Internal memory or USB drive. The upload card and confirmation display the full destination path. Implemented by **Andrew McDaniel** with Codex (#478).
@@ -806,7 +812,8 @@ Standalone update. The internal service version remains 1.1.31, and it does not 
 
 Earlier release details remain available through GitHub Releases, tags and Git history.
 
-[Unreleased]: https://github.com/Neme77/centauri-carbon-2-community/compare/CC2-Control-1.2.30-V4.4.4-Universal...HEAD
+[Unreleased]: https://github.com/Neme77/centauri-carbon-2-community/compare/V4.5-R4.26-RC...HEAD
+[Community 4.5 RC R4.26]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-R4.26-RC
 [CC2 Control 1.2.23]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.23-V4.4
 [CC2 Control 1.2.19]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.19-V4.4
 [CC2 Control 1.2.18]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.18-V4.4
@@ -824,7 +831,6 @@ Earlier release details remain available through GitHub Releases, tags and Git h
 
 [CC2 Control 1.2.22]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.22-V4.4
 
-[Unreleased]: https://github.com/Neme77/centauri-carbon-2-community/compare/CC2-Control-1.2.30-V4.4.4-Universal...HEAD
 [Community Firmware V4.4.4 / CC2 Control 1.2.29]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.4.4
 [CC2 Control 1.2.26]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.26-V4.4
 
