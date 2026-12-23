@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [Clean C2.1 with SSH](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) - 2026-12-23
+
+### Added
+
+- Optional return to the ELEGOO interface and services for classic CC2 on base 02.02.00.03. The separate prerelease keeps recovery SSH enabled and removes access to CC2 Control. The bilingual guide covers Canvas restoration, backups and touchscreen installation.
+
 ## [Community 4.5 RC R4.26] - 2026-12-23
 
 The Combo includes CC2 Control 1.2.37 and two signed images. Classic CC2 uses the Community display. CC2L L9 keeps the original ELEGOO ST7102 display. See the [installation and validation guide](docs/INSTALL_COMBO.md) and [PR and contributor list](README.md#whats-new-in-community-45).

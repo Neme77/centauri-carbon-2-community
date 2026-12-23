@@ -26,6 +26,8 @@ Il normale aggiornamento a Community 4.5 non richiede il ripristino del Canvas. 
 
 **Prima di reinstallare il firmware ELEGOO della stampante, ripristina il firmware originale del Canvas se lo hai modificato.** Disattivare la funzione RFID non completa il ripristino. Apri **Impostazioni → Integrazioni → Firmware Canvas** in Control. Seleziona il ripristino del firmware originale del Canvas. Segui i riavvii indicati e attendi la conferma della verifica. Quando proposto, completa anche il ripristino dei file di avvio della stampante. Se il Canvas è già originale, evita di riscriverlo. Se manca una conferma, lo stato è incerto o compare `rfid_channel_fault=true`, fermati e conserva registro e backup.
 
+**Solo CC2 classica su base 02.02.00.03.** Dopo i controlli sul Canvas, verifica i backup e ripristina lo stile Community se hai installato il kit semioriginale. La [Clean C2.1 con SSH](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) è una variante Community per tornare all’interfaccia e ai servizi ELEGOO tramite **Offline Update**. CC2 Control non sarà più disponibile e i dati possono rimanere in memoria. Sono escluse CC2L e Centauri 2 e 2 L non Carbon. Leggi la [guida dedicata](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2-Clean-C2.1-IT-EN.txt) prima di procedere.
+
 ### Display semioriginale
 
 Solo per la CC2 classica. Prima verifica il funzionamento della grafica Community sulla R4.26. Estrai lo ZIP separato sul PC e leggi `README-FIRST.txt`. Conserva la cartella e la ricevuta per il ripristino. Questa coppia di file del display è stata verificata sul PC. Manca una prova fisica del kit sulla R4.26.
@@ -49,6 +51,8 @@ Esegui prima `Check.cmd`. Procedi con `Install.cmd` solo se il controllo è supe
 Normal Community 4.5 upgrades do not require a Canvas restore. Neither the host record nor successful tag reads establish which firmware is physically installed on the Canvas.
 
 **Before reinstalling ELEGOO printer firmware, restore the original Canvas firmware if modified.** Disabling RFID alone leaves the modified firmware in place. In Control, open **Settings → Integrations → Canvas firmware**, select the original Canvas firmware restore, follow the indicated restarts and wait for verification. Complete the printer startup file restore when offered. Avoid rewriting an already original Canvas. If confirmation is missing, the state is uncertain or `rfid_channel_fault=true` appears, stop and retain the journal and backups.
+
+**Classic CC2 on base 02.02.00.03 only.** After checking Canvas, verify your backups and restore the Community style if you installed the optional display kit. [Clean C2.1 with SSH](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) is a custom Community image that returns the printer to the ELEGOO interface and services via **Offline Update**. CC2 Control will be unavailable and data may remain on disk. The CC2L and non-Carbon models are excluded. Read the [dedicated guide](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2-Clean-C2.1-IT-EN.txt) first.
 
 ### Optional semi-original display
 
