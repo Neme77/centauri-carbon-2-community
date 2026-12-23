@@ -2,9 +2,8 @@ import type { Key } from './i18n'
 import { ls, store } from './store'
 
 // The BIQU Panda Breath chamber heater serves its own control page on the LAN, with the stock firmware or the open
-// DragonBreath firmware (which this was tested with). CC2 Control only embeds that page; it never talks to the
-// device itself. All settings stay in this browser: the page loads directly from the browser, which must be on the
-// Panda Breath's network anyway. The firmware switch only changes the name shown and the default (mDNS) address.
+// DragonBreath firmware. The embedded page remains browser-local. The optional
+// physical display has its own explicit, LAN-confirmed binding on the printer.
 const ENABLED = 'cc2-pandabreath'
 const FIRMWARE = 'cc2-pandabreath-dragonbreath'
 const HOST = 'cc2-pandabreath-host'

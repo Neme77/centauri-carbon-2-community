@@ -340,7 +340,10 @@ try {
       assert.equal(look.bg, await cssColor(page, '--cyan'), `${label}/${theme}: the badge is filled with the accent colour`)
       assert.equal(look.fg, await cssColor(page, '--ink'), `${label}/${theme}: ink on the accent`)
       assert.equal(look.bw, '0px')
-      const primary = await page.locator('[data-level-measure-again]').evaluate(e => getComputedStyle(e).backgroundColor).catch(() => null)
+      const primary = await page.evaluate(() => {
+        const button = document.querySelector('[data-level-measure-again]')
+        return button ? getComputedStyle(button).backgroundColor : null
+      })
       if (primary) assert.equal(look.bg, primary, `${label}/${theme}: the colour of the primary button`)
       assert.notEqual(look.bg, await cssColor(page, '--blue'), 'not the blue token')
       for (const [id, tone] of [['FR', '--red'], ['RR', '--green'], ['RL', '--cyan']]) assert.equal(await colorOf(card.locator(`[data-screw-verdict="${id}"]`)), await cssColor(page, tone), `${label}/${theme}: ${id}`)

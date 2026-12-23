@@ -1,6 +1,7 @@
 #include "control.h"
 #include "console.h"
 #include "thermal_limits.h"
+#include "connections/json.h"
 #include "canvas_state.h"
 #include "external_filament_catalog.h"
 
@@ -50,7 +51,7 @@ static int valid_object_name(const char *name){
 }
 /* print_status.enable is sticky on this firmware and may remain true after a
  * completed job. machine_status is the live authority: 1=Idle, 2=Printing. */
-static int printing(const mqtt_client *m){return m->have_machine_status&&m->machine_status==2;}
+static int printing(const mqtt_client *m){return m->have_machine_status&&mqtt_effective_status(m)==2;}
 
 /* Fixed screw-tramming corners. IDs only; coordinates never come from the request. The points are the centres
  * of the four bed screws as measured on a CC2 (nozzle over a centring cap on each screw, 0.1 mm steps), laid out as
@@ -369,7 +370,7 @@ const char *control_screws_action_kind(const char *action){
 static int tram_idle(const mqtt_client *m,char *reason,size_t cap){
     time_t now=time(NULL);
     if(printing(m))return reject(reason,cap,"Screw tramming is blocked while printing");
-    if(!m->connected||!m->registered||!m->have_machine_status||m->machine_status!=1||
+    if(!m->connected||!m->registered||!m->have_machine_status||mqtt_effective_status(m)!=1||
        m->last_message<=0||now<m->last_message||now-m->last_message>15)
         return reject(reason,cap,"Screw tramming requires the printer to be idle with fresh telemetry");
     return 1;
@@ -493,7 +494,7 @@ int control_screws_tick(const mqtt_client *m,int console_completed,int console_s
     }
     int own=tram_own_job(now);
     if(!m->have_machine_status)return tram_end_with_heaters_off(CONTROL_SCREWS_END_STATE);
-    if(m->machine_status!=1&&!(own&&(m->machine_status==10||m->machine_status==5)))
+    if(mqtt_effective_status(m)!=1&&!(own&&(m->machine_status==10||m->machine_status==5)))
         return tram_end_with_heaters_off(CONTROL_SCREWS_END_STATE);
     /* The idle limit counts only while nothing runs: a job (waiting for the bed, homing, probing) can take longer than the
      * limit itself, and the count starts again when it ends (last=now above). */
@@ -509,29 +510,115 @@ int control_screws_tick(const mqtt_client *m,int console_completed,int console_s
  * target afterwards. Always append an explicit restore so manual homing
  * cannot leave the hotend heating indefinitely. */
 static double homing_extruder_restore_target(const mqtt_client *m){
-    if(m->have_extruder_target&&m->extruder_target>=0.0&&m->extruder_target<=CC2_NOZZLE_TARGET_MAX)
+    if(m->motion_target_at&&m->have_extruder_target&&m->extruder_target>=0.0&&m->extruder_target<=CC2_NOZZLE_TARGET_MAX)
         return m->extruder_target;
     return 0.0;
 }
 
+/* Native toolhead coordinates are arrays. Refuse missing/non-numeric XYZ
+ * instead of treating a missing Z as zero. */
+static int native_z(const ng_json *reply,int head,const char *key,double *z){
+    int i=ng_member(reply,head,key);
+    if(i<0||reply->v[i].type!='['||reply->v[i].count<3)return 0;
+    for(int k=1;k<=3;k++)if(reply->v[i+k].type!='#')return 0;
+    *z=reply->v[i+3].number;
+    return isfinite(*z);
+}
+static int long_z_readback(control_query_fn query,double step){
+    static const char request[]=
+        "{\"id\":209,\"method\":\"objects/query\",\"params\":{\"objects\":{"
+        "\"print_stats\":[\"state\",\"machine_status\"],\"motion_report\":[\"live_velocity\"],"
+        "\"toolhead\":[\"homed_axes\",\"position\",\"axis_minimum\",\"axis_maximum\"]}}}\003";
+    if(!query)return 0;
+    char *body=NULL;
+    size_t length=0;
+    ng_json *reply=malloc(sizeof(*reply));
+    int ok=0;
+    if(reply&&query(request,&body,&length)==0&&body&&ng_json_parse(reply,body,length)&&
+       ng_member(reply,0,"error")<0){
+        int status=ng_member(reply,ng_member(reply,0,"result"),"status");
+        int print=ng_member(reply,status,"print_stats"),head=ng_member(reply,status,"toolhead");
+        const char *state=ng_string(reply,print,"state"),*axes=ng_string(reply,head,"homed_axes");
+        double machine,velocity,z,low,high;
+        ok=state&&(!strcmp(state,"standby")||!strcmp(state,"complete")||!strcmp(state,"cancelled"))&&
+           ng_number(reply,print,"machine_status",&machine)&&machine==1&&
+           ng_number(reply,ng_member(reply,status,"motion_report"),"live_velocity",&velocity)&&fabs(velocity)<=1e-9&&
+           axes&&strlen(axes)<=3&&strspn(axes,"xyz")==strlen(axes)&&strchr(axes,'z')&&
+           native_z(reply,head,"position",&z)&&native_z(reply,head,"axis_minimum",&low)&&
+           native_z(reply,head,"axis_maximum",&high)&&low<high&&z>=low&&z<=high&&
+           z+step>=low&&z+step<=high&&z+step>=0&&z+step<=256;
+    }
+    free(body);
+    free(reply);
+    return ok;
+}
+/* A PONG keeps MQTT alive on quiet printers but says nothing about motion.
+ * Ask the native controller once per ordered Home click. Never cache approval
+ * or restore a heater target from an earlier message or connection. */
+static int ordered_home_readback(control_query_fn query,double *target){
+    static const char request[]=
+        "{\"id\":207,\"method\":\"objects/query\",\"params\":{\"objects\":{"
+        "\"print_stats\":[\"state\",\"machine_status\"],\"motion_report\":[\"live_velocity\"],"
+        "\"extruder\":[\"target\"]}}}\003";
+    if(!query)return 0;
+    char *body=NULL;
+    size_t length=0;
+    ng_json *reply=malloc(sizeof(*reply));
+    int ok=0;
+    if(reply&&query(request,&body,&length)==0&&body&&ng_json_parse(reply,body,length)&&
+       ng_member(reply,0,"error")<0){
+        int status=ng_member(reply,ng_member(reply,0,"result"),"status");
+        int print=ng_member(reply,status,"print_stats");
+        const char *state=ng_string(reply,print,"state");
+        double machine,velocity;
+        ok=state&&(!strcmp(state,"standby")||!strcmp(state,"complete")||!strcmp(state,"cancelled"))&&
+           ng_number(reply,print,"machine_status",&machine)&&machine==1&&
+           ng_number(reply,ng_member(reply,status,"motion_report"),"live_velocity",&velocity)&&fabs(velocity)<=1e-9&&
+           ng_number(reply,ng_member(reply,status,"extruder"),"target",target)&&
+           *target>=0&&*target<=CC2_NOZZLE_TARGET_MAX;
+    }
+    free(body);
+    free(reply);
+    return ok;
+}
+
 /* With `dry` the script is built and every check runs, but nothing changes: no session starts or ends and no job is
  * noted (control_check_script). */
-static int build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap,int dry);
+static int build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap,int dry,control_query_fn query);
+int control_extrusion_script(double distance,char *script,size_t cap,char *reason,size_t reason_cap){
+    if(!isfinite(distance)||fabs(distance)<0.1||fabs(distance)>25.0)
+        return reject(reason,reason_cap,"Extrusion must be between -25 and 25 mm");
+    int length=snprintf(script,cap,"SAVE_GCODE_STATE NAME=CC2_CONTROL_EXTRUDE\nM83\nG1 E%.2f F%d\n"
+        "RESTORE_GCODE_STATE NAME=CC2_CONTROL_EXTRUDE",distance,distance<0?600:300);
+    if(length<0||(size_t)length>=cap)return reject(reason,reason_cap,"Extrusion script exceeds capacity");
+    return 1;
+}
+
 int control_build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap){
-    return build_script(action,m,script,cap,reason,reason_cap,0);
+    return build_script(action,m,script,cap,reason,reason_cap,0,NULL);
+}
+int control_build_manual_script(const char *action,const mqtt_client *m,control_query_fn query,
+                                char *script,size_t cap,char *reason,size_t reason_cap){
+    return build_script(action,m,script,cap,reason,reason_cap,0,query);
 }
 int control_check_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap){
-    return build_script(action,m,script,cap,reason,reason_cap,1);
+    return build_script(action,m,script,cap,reason,reason_cap,1,NULL);
 }
-static int build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap,int dry){
+static int build_script(const char *action,const mqtt_client *m,char *script,size_t cap,char *reason,size_t reason_cap,int dry,control_query_fn query){
     char kind[32],a[32],b[32],colour[16]; double value,value2;
     int slot,min_temp,max_temp;
     screws_built_direct=0;
+    int manual_idle=!strncmp(action,"extrude:",8)||!strncmp(action,"home:",5)||!strncmp(action,"move:",5);
+    int live_z=!strncmp(action,"zoffset:",8);
+    if(manual_idle&&(m->native_job_active||mqtt_job_state_active(m,time(NULL))))
+        return reject(reason,reason_cap,"Printer is printing or paused");
+    if((manual_idle||live_z)&&!mqtt_motion_fresh(m))
+        return reject(reason,reason_cap,"Fresh printer motion telemetry is unavailable");
     if(!strncmp(action,"grille:",7)){
         time_t now=time(NULL);
         if(strcmp(action,"grille:open")&&strcmp(action,"grille:close"))
             return reject(reason,reason_cap,"Invalid exhaust grille action");
-        if(!m->connected||!m->registered||!m->have_machine_status||m->machine_status!=1||
+        if(!m->connected||!m->registered||!m->have_machine_status||mqtt_effective_status(m)!=1||
            m->last_message<=0||now<m->last_message||now-m->last_message>15)
             return reject(reason,reason_cap,"Exhaust grille controls require fresh idle telemetry");
         int n=snprintf(script,cap,"%s",!strcmp(action,"grille:open")?"EXHAUST_GRILLE_OPEN":"EXHAUST_GRILLE_CLOSE");
@@ -540,7 +627,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     }
     if(!strncmp(action,"external:",9)||!strncmp(action,"canvas:catalog:",15)){
         time_t now=time(NULL);
-        if(!m->connected||!m->registered||!m->have_machine_status||m->machine_status!=1||
+        if(!m->connected||!m->registered||!m->have_machine_status||mqtt_effective_status(m)!=1||
            m->last_message<=0||now<m->last_message||now-m->last_message>15)
             return reject(reason,reason_cap,"Filament controls require fresh idle telemetry");
         int external=!strncmp(action,"external:",9);
@@ -594,7 +681,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     }
     if(strncmp(action,"pid:",4)==0) {
         time_t now=time(NULL);int end=0;
-        if(!m->connected||!m->registered||!m->have_machine_status||m->machine_status!=1||
+        if(!m->connected||!m->registered||!m->have_machine_status||mqtt_effective_status(m)!=1||
            m->last_message<=0||now<m->last_message||now-m->last_message>15)
             return reject(reason,reason_cap,"PID calibration requires fresh idle telemetry");
         if(strcmp(action,"pid:save")==0){snprintf(script,cap,"SAVE_CONFIG");return 1;}
@@ -718,7 +805,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         if(cparsed<0)return reject(reason,reason_cap,"Screw corner measurement needs a corner (FL, FR, RR, RL) and a bed target from 0 to 110 C");
         if(cparsed){
             if(printing(m))return reject(reason,reason_cap,"Screw measurement is blocked while printing");
-            if(!m->have_machine_status||m->machine_status!=1)
+            if(!m->have_machine_status||mqtt_effective_status(m)!=1)
                 return reject(reason,reason_cap,"Screw measurement requires the printer to be idle");
             if(screws_session.active)
                 return reject(reason,reason_cap,"A screw session is running: re-probe the corner there");
@@ -770,7 +857,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     if(quick<0)return reject(reason,reason_cap,"Screw measurement bed target must be a whole number from 0 to 110 C");
     if(quick){
         if(printing(m))return reject(reason,reason_cap,"Screw measurement is blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)
             return reject(reason,reason_cap,"Screw measurement requires the printer to be idle");
         if(screws_session.active)
             return reject(reason,reason_cap,"A screw session is running: measure and re-probe there, or end it first");
@@ -824,7 +911,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         return 1;
     }
     if(sscanf(action,"zoffset:undo:%lf",&value)==1){
-        if(!m->have_machine_status||(m->machine_status!=1&&m->machine_status!=2))
+        if(!m->have_machine_status||(mqtt_effective_status(m)!=1&&mqtt_effective_status(m)!=2))
             return reject(reason,reason_cap,"Z offset requires an idle or printing printer");
         if(!m->have_position||strchr(m->homed_axes,'z')==NULL)
             return reject(reason,reason_cap,"Z axis must be homed before live offset adjustment");
@@ -834,7 +921,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         return 1;
     }
     if(sscanf(action,"zoffset:adjust:%lf",&value)==1){
-        if(!m->have_machine_status||(m->machine_status!=1&&m->machine_status!=2))
+        if(!m->have_machine_status||(mqtt_effective_status(m)!=1&&mqtt_effective_status(m)!=2))
             return reject(reason,reason_cap,"Z offset requires an idle or printing printer");
         if(!m->have_position||strchr(m->homed_axes,'z')==NULL)
             return reject(reason,reason_cap,"Z axis must be homed before live offset adjustment");
@@ -843,23 +930,53 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         snprintf(script,cap,"SET_GCODE_OFFSET Z_ADJUST=%+.3f MOVE=1 MOVE_SPEED=5",value);
         return 1;
     }
-    if(sscanf(action,"%31[^:]:%31[^:]:%lf",kind,a,&value)==3&&strcmp(kind,"move")==0){
+    int move_end=0;
+    if(sscanf(action,"%31[^:]:%31[^:]:%lf%n",kind,a,&value,&move_end)==3&&strcmp(kind,"move")==0){
         if(printing(m))return reject(reason,reason_cap,"Manual movement is blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Manual movement requires the printer to be idle");
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Manual movement requires the printer to be idle");
         if(!m->have_position)return reject(reason,reason_cap,"Current position is not available");
         if(strlen(a)!=1||!strchr("XYZxyz",a[0]))return reject(reason,reason_cap,"Unknown axis");
         char axis=(a[0]>='a'&&a[0]<='z')?(char)(a[0]-32):a[0];
         if(!strchr(m->homed_axes,(char)(axis+32)))return reject(reason,reason_cap,"Axis must be homed first");
+        if(!mqtt_recent(m->motion_position_at[axis-'X'],time(NULL)))
+            return reject(reason,reason_cap,"Current position is not available");
         double current=axis=='X'?m->x:(axis=='Y'?m->y:m->z),target=current+value;
         double max=axis=='Y'?266.0:256.0,min=axis=='Z'?-2.0:0.0;
-        if(!isfinite(value)||fabs(value)<0.001||fabs(value)>(axis=='Z'?10.0:50.0)||target<min||target>max)
+        int long_z=axis=='Z'&&fabs(value)>10.0;
+        if(!move_end||action[move_end]||!isfinite(current)||!isfinite(value)||fabs(value)<0.001||
+           fabs(value)>50.0||target<min||target>max||
+           (long_z&&((fabs(value)!=30.0&&fabs(value)!=50.0)||target<0)))
             return reject(reason,reason_cap,"Movement exceeds the protected range");
-        snprintf(script,cap,"SAVE_GCODE_STATE NAME=CC2_CONTROL_MOVE\nG91\nG0 %c%.3f F%d\nRESTORE_GCODE_STATE NAME=CC2_CONTROL_MOVE",axis,value,axis=='Z'?600:6000);
+        /* Larger panel steps require an interactive, current native reading in
+         * addition to the session, position, homing and idle checks above.
+         * Keep the console occupied until the long move has finished. */
+        if(long_z&&(!long_z_readback(query,value)||!mqtt_motion_fresh(m)||
+                   !mqtt_recent(m->motion_position_at[2],time(NULL))))
+            return reject(reason,reason_cap,"Long Z move requires confirmed idle state, homing and travel limits");
+        int n=snprintf(script,cap,"SAVE_GCODE_STATE NAME=CC2_CONTROL_MOVE\nG91\nG0 %c%.3f F%d\nRESTORE_GCODE_STATE NAME=CC2_CONTROL_MOVE%s",axis,value,axis=='Z'?600:6000,long_z?"\nM400":"");
+        if(n<0||(size_t)n>=cap)return reject(reason,reason_cap,"Movement command exceeds buffer capacity");
         return 1;
     }
     if(sscanf(action,"%31[^:]:%31s",kind,a)==2&&strcmp(kind,"home")==0){
         if(printing(m))return reject(reason,reason_cap,"Homing is blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Homing requires the printer to be idle");
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Homing requires the printer to be idle");
+        /* Only the manual Controls action can request this fixed sequence.
+         * A single G28 with three letters does not specify their order. Submit
+         * one console job, restoring the captured nozzle target after Z. */
+        if(!strcmp(action,"home:YXZ")){
+            time_t now=time(NULL);
+            double target;
+            /* Both disconnect and re-registration clear the session snapshot. */
+            if(!m->connected||!m->registered||!m->snapshot_len||
+               m->last_message<=0||now<m->last_message||now-m->last_message>15||
+               !strcmp(m->print_state,"printing")||!strcmp(m->print_state,"paused")||
+               !ordered_home_readback(query,&target))
+                return reject(reason,reason_cap,"Ordered homing requires fresh idle telemetry and a valid nozzle target");
+            int n=snprintf(script,cap,"G28 Y\nG28 X\nG28 Z\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=%.1f",
+                           target);
+            if(n<0||(size_t)n>=cap)return reject(reason,reason_cap,"Homing script exceeds capacity");
+            return 1;
+        }
         if(strcmp(a,"ALL")==0)snprintf(script,cap,"G28\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=%.1f",homing_extruder_restore_target(m));
         else if(strlen(a)==1&&strchr("XYZ",a[0]))snprintf(script,cap,"G28 %c\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=%.1f",a[0],homing_extruder_restore_target(m));
         else return reject(reason,reason_cap,"Unknown homing selection");
@@ -868,7 +985,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     if(strncmp(action,"heaters:set:",12)==0){
         time_t now=time(NULL);int end=0;
         if(!m->connected||!m->registered||!m->have_machine_status||
-           (m->machine_status!=1&&m->machine_status!=2)||m->last_message<=0||
+           (mqtt_effective_status(m)!=1&&m->machine_status!=2)||m->last_message<=0||
            now<m->last_message||now-m->last_message>15)
             return reject(reason,reason_cap,"Temperature targets require fresh idle or printing telemetry");
         if(sscanf(action,"heaters:set:%lf:%lf%n",&value,&value2,&end)!=2||action[end]||
@@ -885,7 +1002,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     }
     if(strcmp(action,"heaters:off")==0||strcmp(action,"system:heaters_off")==0){
         time_t now=time(NULL);
-        if(!m->connected||!m->registered||!m->have_machine_status||m->machine_status!=1||
+        if(!m->connected||!m->registered||!m->have_machine_status||mqtt_effective_status(m)!=1||
            m->last_message<=0||now<m->last_message||now-m->last_message>15)
             return reject(reason,reason_cap,"Heaters off requires the printer to be idle with fresh telemetry");
         if(!dry)control_screws_invalidate_for(CONTROL_SCREWS_END_HEATERS_OFF);
@@ -910,7 +1027,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     }
     if(sscanf(action,"canvas:load:%d",&slot)==1){
         if(printing(m))return reject(reason,reason_cap,"Canvas loading is blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Canvas loading requires the printer to be idle");
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Canvas loading requires the printer to be idle");
         if(slot<0||slot>3)return reject(reason,reason_cap,"Canvas slot must be 1..4");
         int end=0;
         if(sscanf(action,"canvas:load:%d%n",&slot,&end)!=1||action[end])return reject(reason,reason_cap,"Invalid Canvas action");
@@ -920,7 +1037,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     }
     if(sscanf(action,"canvas:unload:%d",&slot)==1){
         if(printing(m))return reject(reason,reason_cap,"Canvas unloading is blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Canvas unloading requires the printer to be idle");
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Canvas unloading requires the printer to be idle");
         if(slot<0||slot>3)return reject(reason,reason_cap,"Canvas slot must be 1..4");
         int end=0;
         if(sscanf(action,"canvas:unload:%d%n",&slot,&end)!=1||action[end])return reject(reason,reason_cap,"Invalid Canvas action");
@@ -935,7 +1052,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         if(!m->connected||!m->registered||m->last_message<=0||now<m->last_message||now-m->last_message>15)
             return reject(reason,reason_cap,"Printer telemetry must be connected and fresh");
         if(printing(m))return reject(reason,reason_cap,"Canvas material editing is blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Canvas material editing requires the printer to be idle");
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Canvas material editing requires the printer to be idle");
         size_t used=0;
         for(int channel=0;channel<4;channel++){
             int n=snprintf(script+used,cap-used,
@@ -952,7 +1069,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     size_t action_len=strlen(action);
     if((fields==5&&short_end>=0&&(size_t)short_end==action_len)||(fields==7&&long_end>=0&&(size_t)long_end==action_len)){
         if(printing(m))return reject(reason,reason_cap,"Canvas material editing is blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Canvas material editing requires the printer to be idle");
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Canvas material editing requires the printer to be idle");
         if(slot<0||slot>3)return reject(reason,reason_cap,"Canvas slot must be 1..4");
         if(!valid_material_name(a))return reject(reason,reason_cap,"Material name may contain only letters, numbers, internal spaces, +, - and _");
         if(strlen(colour)!=6||strspn(colour,"0123456789abcdefABCDEF")!=6)return reject(reason,reason_cap,"Canvas colour must be six hexadecimal digits");
@@ -964,7 +1081,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     }
     if(sscanf(action,"preset:%31s",a)==1){
         if(printing(m))return reject(reason,reason_cap,"Preheat presets are blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Preheat requires the printer to be idle");
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Preheat requires the printer to be idle");
         if(strcmp(a,"PLA")==0)snprintf(script,cap,"M104 S200\nM140 S60");
         else if(strcmp(a,"PETG")==0)snprintf(script,cap,"M104 S240\nM140 S70");
         else if(strcmp(a,"ABS")==0)snprintf(script,cap,"M104 S250\nM140 S100");
@@ -974,18 +1091,18 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     if(strncmp(action,"preheat:",8)==0){
         int end=0;
         if(printing(m))return reject(reason,reason_cap,"Preheat is blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Preheat requires the printer to be idle");
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Preheat requires the printer to be idle");
         if(sscanf(action,"preheat:%lf:%lf%n",&value,&value2,&end)!=2||action[end])return reject(reason,reason_cap,"Invalid preheat targets");
         if(!isfinite(value)||!isfinite(value2)||value<0||value>CC2_NOZZLE_TARGET_MAX||value2<0||value2>120)return reject(reason,reason_cap,"Preheat targets exceed the protected range");
         snprintf(script,cap,"M104 S%.0f\nM140 S%.0f",value,value2);return 1;
     }
     if(sscanf(action,"extrude:%lf",&value)==1){
+        if(mqtt_stopping(m))return reject(reason,reason_cap,"Printer is stopping");
+        if(!strcmp(m->print_state,"paused"))return reject(reason,reason_cap,"Printer is paused");
         if(printing(m))return reject(reason,reason_cap,"Manual extrusion is blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Manual extrusion requires the printer to be idle");
-        if(!m->have_extruder_temp||m->extruder_temp<170.0)return reject(reason,reason_cap,"Nozzle must be at least 170 C");
-        if(!isfinite(value)||fabs(value)<0.1||fabs(value)>25.0)return reject(reason,reason_cap,"Extrusion must be between -25 and 25 mm");
-        snprintf(script,cap,"SAVE_GCODE_STATE NAME=CC2_CONTROL_EXTRUDE\nM83\nG1 E%.2f F%d\nRESTORE_GCODE_STATE NAME=CC2_CONTROL_EXTRUDE",value,value<0?600:300);
-        return 1;
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Manual extrusion requires the printer to be idle");
+        if(!mqtt_recent(m->motion_temperature_at,time(NULL))||!m->have_extruder_temp||m->extruder_temp<170.0)return reject(reason,reason_cap,"Nozzle must be at least 170 C");
+        return control_extrusion_script(value,script,cap,reason,reason_cap);
     }
     /* X/Y TMC2209 chopper mode, both steppers together (CoreXY). The native
      * SET_TMC_FIELD treats VALUE=0 as "not given" (error 803), so the zero
@@ -998,7 +1115,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
     if(!strcmp(action,"motors:quiet")||!strcmp(action,"motors:normal")){
         time_t now=time(NULL);int quiet=action[7]=='q';
         if(printing(m))return reject(reason,reason_cap,"Motor mode cannot change while printing");
-        if(!m->connected||!m->registered||!m->have_machine_status||m->machine_status!=1||
+        if(!m->connected||!m->registered||!m->have_machine_status||mqtt_effective_status(m)!=1||
            m->last_message<=0||now<m->last_message||now-m->last_message>15)
             return reject(reason,reason_cap,"Motor mode requires the printer to be idle with fresh telemetry");
         static const char *const steppers[]={"stepper_x","stepper_y"};
@@ -1033,17 +1150,17 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         /* M84 clears the X/Y homing the session's re-probes depend on. */
         if(screws_session.active)
             return reject(reason,reason_cap,"Motors off is blocked during a screw tramming session; end the session first");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Motors off requires the printer to be idle");
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Motors off requires the printer to be idle");
         snprintf(script,cap,"M84");return 1;
     }
     if(strcmp(action,"system:all_off")==0){
         if(printing(m))return reject(reason,reason_cap,"All off is blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"All off requires the printer to be idle");
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"All off requires the printer to be idle");
         snprintf(script,cap,"TURN_OFF_HEATERS\nM106 S0\nM106 P2 S0\nSET_CAVITY_FAN SPEED=0\nM84");return 1;
     }
     if(strcmp(action,"system:fans_off")==0){
         if(printing(m))return reject(reason,reason_cap,"Fans off is blocked while printing");
-        if(!m->have_machine_status||m->machine_status!=1)return reject(reason,reason_cap,"Fans off requires the printer to be idle");
+        if(!m->have_machine_status||mqtt_effective_status(m)!=1)return reject(reason,reason_cap,"Fans off requires the printer to be idle");
         snprintf(script,cap,"M106 S0\nM106 P2 S0\nSET_CAVITY_FAN SPEED=0");return 1;
     }
     if(strcmp(action,"system:emergency_stop")==0){if(!dry)control_screws_invalidate_for(CONTROL_SCREWS_END_EMERGENCY);snprintf(script,cap,"M112");return 1;}
@@ -1064,7 +1181,7 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         time_t now=time(NULL);
         if(!m->connected||!m->registered||!m->have_machine_status||m->last_message<=0||now<m->last_message||now-m->last_message>15)
             return reject(reason,reason_cap,"Printer telemetry must be connected and fresh");
-        if(m->machine_status!=1&&(!printing(m)||!m->filename[0]||
+        if(mqtt_effective_status(m)!=1&&(!printing(m)||!m->filename[0]||
             (strcmp(m->print_state,"printing")&&strcmp(m->print_state,"paused"))))
             return reject(reason,reason_cap,"Pressure Advance requires Idle or an active/paused print");
         int n=snprintf(script,cap,"SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=%.6f",value);
@@ -1091,9 +1208,10 @@ static int build_script(const char *action,const mqtt_client *m,char *script,siz
         return 1;
     }
     if(sscanf(action,"print:%31s",b)==1){
-        if(strcmp(b,"pause")==0){if(!printing(m))return reject(reason,reason_cap,"No print is active");snprintf(script,cap,"PAUSE");return 1;}
+        int active=printing(m)||m->native_job_active;
+        if(strcmp(b,"pause")==0){if(!active)return reject(reason,reason_cap,"No print is active");snprintf(script,cap,"PAUSE");return 1;}
         if(strcmp(b,"resume")==0){snprintf(script,cap,"RESUME");return 1;}
-        if(strcmp(b,"cancel")==0){if(!printing(m))return reject(reason,reason_cap,"No print is active");snprintf(script,cap,"CANCEL_PRINT");return 1;}
+        if(strcmp(b,"cancel")==0){if(!active)return reject(reason,reason_cap,"No print is active");snprintf(script,cap,"CANCEL_PRINT");return 1;}
     }
     return reject(reason,reason_cap,"Unknown or unsupported control action");
 }

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Browser fixtures contain assertion strings unrelated to the shipped UI. */
+@source not "../preview";
 
 /* Canvas: settings determine the desktop row height; observations never stretch it. */
 .cc2-canvas-overview { display:flex; align-items:center; gap:16px; }
@@ -96,7 +98,59 @@
   --radius-card: 12px;
   --shadow-pop: 0 10px 34px -6px rgb(1 8 14 / .55), 0 2px 8px rgb(1 8 14 / .4);
   --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--cyan) 40%, transparent), 0 2px 12px -2px color-mix(in srgb, var(--cyan) 45%, transparent);
+  --cc2-card-pad: 1rem;
+  --cc2-font-scale: 1;
+  --cc2-space: 1;
+  --cc2-font: "Inter", "Segoe UI", Arial, sans-serif;
+  --text-xs: calc(.75rem * var(--cc2-font-scale));
+  --text-sm: calc(.875rem * var(--cc2-font-scale));
+  --text-base: calc(1rem * var(--cc2-font-scale));
+  --text-lg: calc(1.125rem * var(--cc2-font-scale));
+  --text-xl: calc(1.25rem * var(--cc2-font-scale));
+  --text-2xl: calc(1.5rem * var(--cc2-font-scale));
+  --text-3xl: calc(1.875rem * var(--cc2-font-scale));
+  --text-4xl: calc(2.25rem * var(--cc2-font-scale));
 }
+/* Appearance studio. Every value is a bounded token set by lib/appearance.ts;
+   there is no user-supplied CSS. */
+:root[data-density="compact"] { --cc2-card-pad: .7rem; }
+:root[data-density="spacious"] { --cc2-card-pad: 1.3rem; }
+:root[data-font="system"] { --cc2-font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+:root[data-font="mono"] { --cc2-font: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+:root[data-motion="off"] *, :root[data-motion="off"] ::before, :root[data-motion="off"] ::after {
+  animation-duration: .01ms !important;
+  transition-duration: .01ms !important;
+  scroll-behavior: auto !important;
+}
+:root[data-density="compact"] .cc2-main { padding: 8px; }
+:root[data-density="spacious"] .cc2-main { padding: 20px; }
+.cc2-dashboard { --cc2-dashboard-gap: 14px; }
+:root[data-density="compact"] .cc2-dashboard { --cc2-dashboard-gap: 10px; }
+:root[data-density="spacious"] .cc2-dashboard { --cc2-dashboard-gap: 18px; }
+.cc2-dashboard, .cc2-dashboard-primary, .cc2-dashboard-bottom, .cc2-dashboard-camera-column {
+  gap: calc(var(--cc2-dashboard-gap, 14px) * var(--cc2-space));
+}
+/* Custom dashboard layouts: a flat, reorderable grid of individual widgets.
+   The classic layout keeps its hand-tuned composition and is the default. */
+.cc2-dashboard-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cc2-dashboard-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cc2-widget-cell[data-span="1"] { grid-column: span 1; }
+.cc2-widget-cell[data-span="2"] { grid-column: span 2; }
+.cc2-widget-cell[data-span="4"] { grid-column: 1 / -1; }
+.cc2-widget-cell[data-compact="true"] > section { padding: .65rem; }
+.cc2-widget-cell[data-compact="true"] .cc2-temp-tile { padding: .4rem; }
+.cc2-widget-cell > section { height: 100%; }
+@media (max-width: 900px) {
+  .cc2-dashboard-cols-2, .cc2-dashboard-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cc2-widget-cell[data-span="4"] { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .cc2-dashboard-cols-2, .cc2-dashboard-cols-4 { grid-template-columns: minmax(0, 1fr); }
+  .cc2-widget-cell[data-span="1"], .cc2-widget-cell[data-span="2"], .cc2-widget-cell[data-span="4"] { grid-column: 1 / -1; }
+}
+.cc2-appearance [role="tablist"] { margin-bottom: .875rem; }
+.cc2-appearance fieldset:disabled { opacity: .55; }
+.cc2-appearance input[type="color"] { min-width: 2.25rem; }
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #eef1f4; --panel: #fff; --edge: #d3d9de; --text: #15191c; --muted: #566067; --field: #f3f5f7; --ink: #fff;
@@ -308,7 +362,7 @@
 :root[data-theme="rose"] nav a.text-cyan { background: color-mix(in srgb, var(--cyan) 9%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cyan) 32%, transparent); }
 /* Inter (SIL OFL, see fonts/OFL.txt): variable 400-700, Latin + Latin-1 only, inlined by the build so it needs no request. */
 @font-face { font-family: "Inter"; font-weight: 400 700; font-display: swap; src: url("./fonts/inter-latin.woff2") format("woff2"); }
-body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Inter", "Segoe UI", Arial, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: calc(14px * var(--cc2-font-scale)) / 1.45 var(--cc2-font); }
 :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 main:focus { outline: none; } /* focus lands here after navigation, it is not a control */
 input[type=range], input[type=checkbox], input[type=radio], progress { accent-color: var(--cyan); }
@@ -343,7 +397,6 @@ input[type=range], input[type=checkbox], input[type=radio], progress { accent-co
     font-size: 12px; font-weight: 500;
   }
   .cc2-file-expanded { display: block; overflow-wrap: anywhere; font-size: 12px; }
-  .cc2-file-detail-title { font-size: 13px; }
   .cc2-mobile-menu { display: flex; }
   .cc2-topbar { gap: 8px; padding-inline: 8px; }
   .cc2-full-brand { display: none; }
@@ -879,6 +932,12 @@ b, strong, .tabular-nums, input[type=number], input[inputmode] { font-variant-nu
 .cc2-main section h2 { letter-spacing: -.005em; }
 
 /* Card header: icon sits in a tinted chip, the divider is a quiet hairline. */
+.cc2-extruder { container: extruder / inline-size; }
+.cc2-extruder [data-hint="dump"] { flex-basis: 100%; }
+@container extruder (min-width: 544px) {
+  .cc2-extruder [data-hint="dump"] { flex-basis: .875rem; }
+}
+.cc2-extruder [data-hint="dump"] [data-hint-text] { max-width: min(100cqw, calc(100vw - 3rem)); }
 .cc2-card-head { border-bottom-color: color-mix(in srgb, var(--edge) 60%, transparent); }
 .cc2-card-chip {
   display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px;
@@ -1017,3 +1076,22 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .75; }
 @container cc2-mini (max-width: 237px) { .cc2-mini-zoombar { display: none; } .cc2-mini-close { margin-left: auto; } }
 /* The smallest phone windows (below 198 px): no room for the close button in the bar, it sits on the picture. */
 @container cc2-mini (max-width: 195px) { .cc2-mini-close { position: absolute; z-index: 3; right: 0; top: 44px; } }
+
+/* One compact group, separate touch targets. Never shrink the emergency stop. */
+.cc2-restart button { min-width: 42px; }
+.cc2-restart-track {
+  display: flex; align-items: center; width: 30px; height: 17px;
+  padding: 2px; border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 32%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 52%, transparent);
+}
+.cc2-restart-track span { width: 13px; height: 13px; border-radius: 50%; background: var(--text); }
+.cc2-restart [aria-checked="true"] .cc2-restart-track { background: var(--cyan); }
+.cc2-restart [aria-checked="true"] .cc2-restart-track span { transform: translateX(13px); background: var(--panel); }
+@media (max-width: 1240px) {
+  .cc2-restart .cc2-header-action-label { display: none; }
+}
+@media (max-width: 500px) {
+  .cc2-header-actions .cc2-header-status { display: none; }
+  .cc2-restart button { padding-inline: 5px; }
+}

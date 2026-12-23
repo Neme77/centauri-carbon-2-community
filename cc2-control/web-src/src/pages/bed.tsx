@@ -1,4 +1,5 @@
 import { CalibrationTools } from './calibration-tools'
+import { SimpleTilt } from './bed-simple-tilt'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ask, type ConfirmText } from '@/lib/confirm'
 import {
@@ -2761,6 +2762,7 @@ export const Bed = () => {
         items={[
           { id: 'mesh', label: t('bed.mesh_saved_profiles'), icon: <Icon n="grid" /> },
           { id: 'align', label: t('bed.level_tab'), icon: <Icon n="target" /> },
+          { id: 'tilt', label: t('tilt.tab'), icon: <Icon n="z" /> },
           { id: 'plates', label: t('bed.build_plates'), icon: <Icon n="layers" /> },
           { id: 'nozzle', label: t('nozzle.tab'), icon: <Icon n="temp" /> },
         ]}
@@ -2769,6 +2771,8 @@ export const Bed = () => {
       />
       {bed === 'align' ? (
         <Levelling />
+      ) : bed === 'tilt' ? (
+        <SimpleTilt />
       ) : bed === 'plates' ? (
         <Plates />
       ) : bed === 'nozzle' ? (

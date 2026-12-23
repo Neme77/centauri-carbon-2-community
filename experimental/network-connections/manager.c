@@ -556,6 +556,26 @@ int main(int argc, char **argv) {
   umask(077);
   if (geteuid() != 0)
     return 1;
+  if (argc == 2 && !strcmp(argv[1], "--static-event"))
+    return sw_boot_observed() ? sw_late_check(0) : 75;
+  if (argc == 2 && !strcmp(argv[1], "--static-audit")) {
+    if (!sw_boot_observed()) {
+      ng_event("static_audit_wait_boot");
+      return 75;
+    }
+    int status = sw_late_check(1);
+    if (status) ng_event(status == 75 ? "static_audit_deferred" : "static_audit_conflict");
+    return status;
+  }
+  if (argc == 2 && !strcmp(argv[1], "--native-wifi-lease"))
+    return sw_native_wifi_lease() ? 0 : 1;
+  if (argc == 4 && !strcmp(argv[1], "--wifi-entry"))
+    return sw_wifi_entry(argv[2],argv[3]);
+  if (argc == 3 && !strcmp(argv[1], "--wifi-wait"))
+    return sw_wait_wifi(argv[2]);
+  if (argc == 3 && !strcmp(argv[1], "--wifi-fallback"))
+    return sw_request_valid(argv[2]) && sw_current_request(argv[2]) &&
+           !ng_managed() ? 0 : 1;
   if (argc == 2 && !strcmp(argv[1], "--managed"))
     return ng_managed() ? 0 : 1;
   if (argc == 2 && !strcmp(argv[1], "--busy")) {

@@ -18,6 +18,9 @@ static void test_non_finite_numbers_refused(void){
     memset(&m,0,sizeof(m));
     m.have_machine_status=1; m.machine_status=1;
     m.connected=m.registered=1; m.last_message=time(NULL);
+    m.snapshot_len=1;
+    m.motion_snapshot_at=m.motion_status_at=m.motion_temperature_at=m.last_message;
+    for(int i=0;i<3;i++)m.motion_position_at[i]=m.last_message;
     m.have_position=1; m.x=m.y=m.z=10.0; strcpy(m.homed_axes,"xyz");
     m.have_extruder_temp=1; m.extruder_temp=200.0;
     const char *refused[]={
@@ -49,6 +52,23 @@ static void test_non_finite_numbers_refused(void){
         script[0]=0;
         expect(control_build_script(accepted[i].action,&m,script,sizeof(script),reason,sizeof(reason))&&!strcmp(script,accepted[i].script),accepted[i].action);
     }
+    strcpy(m.print_state,"paused");
+    expect(!control_build_script("extrude:5",&m,script,sizeof(script),reason,sizeof(reason))&&!strcmp(reason,"Printer is paused"),"paused extrusion");
+    strcpy(m.print_state,"cancelled");
+    m.stop_report.status=2503;
+    expect(!control_build_script("extrude:5",&m,script,sizeof(script),reason,sizeof(reason))&&!strcmp(reason,"Printer is stopping"),"stopping extrusion");
+    expect(!control_build_script("move:X:5",&m,script,sizeof(script),reason,sizeof(reason)),"stopping jog");
+    expect(!control_build_script("home:ALL",&m,script,sizeof(script),reason,sizeof(reason)),"stopping home");
+    /* A stale MQTT Printing report cannot authorize live Z motion during native stop. */
+    m.machine_status=2;
+    strcpy(m.homed_axes,"z");
+    expect(!control_build_script("zoffset:adjust:0.01",&m,script,sizeof(script),reason,sizeof(reason)),"Stopping blocks Z offset adjustment");
+    expect(!control_build_script("zoffset:undo:-0.01",&m,script,sizeof(script),reason,sizeof(reason)),"Stopping blocks Z offset undo");
+    m.machine_status=1;
+    m.have_sub_status=1;m.sub_status=2503;
+    expect(!control_build_script("extrude:5",&m,script,sizeof(script),reason,sizeof(reason)),"MQTT stopping extrusion");
+    m.sub_status=2504;m.stop_report.status=2504;
+    expect(control_build_script("extrude:5",&m,script,sizeof(script),reason,sizeof(reason)),"extrusion after stop");
     /* the finite zoffset values stay valid (idle, Z homed) */
     expect(control_build_script("zoffset:adjust:0.01",&m,script,sizeof(script),reason,sizeof(reason)),"zoffset:adjust:0.01 stays accepted");
 }
@@ -81,6 +101,93 @@ static void test_preheat_is_strict(void){
     }
 }
 
+static const char *home_reply;
+static int home_queries;
+static int home_query(const char *request,char **body,size_t *length){
+    home_queries++;
+    expect(strstr(request,"\"method\":\"objects/query\"")&&strstr(request,"\"machine_status\"")&&
+           strstr(request,"\"live_velocity\"")&&strstr(request,"\"target\"")&&
+           request[strlen(request)-1]=='\003',"ordered Home requests native state, motion and target");
+    if(!home_reply)return -1;
+    *length=strlen(home_reply);
+    *body=malloc(*length+1);
+    if(!*body)return -1;
+    memcpy(*body,home_reply,*length+1);
+    return 0;
+}
+
+static int try_home(const mqtt_client *m,const char *action,char *script,size_t cap){
+    char reason[256];
+    return control_build_manual_script(action,m,home_query,script,cap,reason,sizeof(reason));
+}
+
+static void test_ordered_home(void){
+    static mqtt_client m;
+    const char *action="home:YXZ";
+    char script[700],reason[256],reply[512];
+    m.have_machine_status=m.machine_status=m.connected=m.registered=1;
+    m.snapshot_len=1;
+    m.last_message=time(NULL);
+    m.motion_snapshot_at=m.motion_status_at=m.motion_target_at=m.last_message;
+    m.have_extruder_target=1;m.extruder_target=190;
+    home_reply="{\"result\":{\"status\":{\"print_stats\":{\"state\":\"standby\",\"machine_status\":1},"
+               "\"motion_report\":{\"live_velocity\":0},\"extruder\":{\"target\":205}}}}";
+    expect(!control_build_script(action,&m,script,sizeof(script),reason,sizeof(reason))&&
+           !control_check_script(action,&m,script,sizeof(script),reason,sizeof(reason)),
+           "cached MQTT state alone cannot authorize ordered Home");
+    expect(try_home(&m,action,script,sizeof(script))&&home_queries==1&&
+           !strcmp(script,"G28 Y\nG28 X\nG28 Z\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=205.0"),
+           "one native read, then Y X Z and the native target instead of a cached target");
+    expect(!try_home(&m,action,script,12),"reject incomplete axis sequence");
+    int queries=home_queries;
+    m.motion_snapshot_at=m.last_message-30;
+    expect(!try_home(&m,action,script,sizeof(script))&&home_queries==queries,
+           "ordered Home waits for a fresh motion snapshot before querying native state");
+    m.motion_snapshot_at=m.last_message;
+    m.stop_report.status=CC2_STATUS_STOPPING;
+    expect(!try_home(&m,action,script,sizeof(script))&&home_queries==queries,
+           "ordered Home does not query native state while stopping");
+    m.stop_report.status=0;
+    /* An own PONG can refresh last_message while the cached machine still says idle. */
+    m.last_message=time(NULL);
+    home_reply=NULL;
+    expect(!try_home(&m,action,script,sizeof(script)),"recent heartbeat cannot reuse a previous idle reply");
+    home_reply="{\"error\":{\"message\":\"unavailable\"}}";
+    expect(!try_home(&m,action,script,sizeof(script)),"reject native query errors");
+    const struct {const char *state,*machine,*velocity,*target;} invalid[]={
+        {"printing","1","0","0"},{"paused","1","0","0"},{"unknown","1","0","0"},
+        {"standby","2","0","0"},{"standby","null","0","0"},{"standby","1","1","0"},
+        {"standby","1","null","0"},{"standby","1","0","null"},{"standby","1","0","-1"},
+        {"standby","1","0","351"},{"standby","1","0","1e999"},{"standby","1","0","0,\"target\":200"}
+    };
+    for(size_t i=0;i<sizeof(invalid)/sizeof(invalid[0]);i++){
+        snprintf(reply,sizeof(reply),"{\"result\":{\"status\":{\"print_stats\":{\"state\":\"%s\",\"machine_status\":%s},"
+                 "\"motion_report\":{\"live_velocity\":%s},\"extruder\":{\"target\":%s}}}}",
+                 invalid[i].state,invalid[i].machine,invalid[i].velocity,invalid[i].target);
+        home_reply=reply;
+        expect(!try_home(&m,action,script,sizeof(script)),"reject conflicting, moving or invalid native state");
+    }
+    home_reply="{\"result\":{\"status\":{\"print_stats\":{\"state\":\"complete\",\"machine_status\":1},"
+               "\"motion_report\":{\"live_velocity\":0},\"extruder\":{\"target\":0}}}}";
+    int before=home_queries;
+    const char *bad[]={"home:ZXY","home:YXZ extra","home:YXZ\nM112","home:YXZZ","home:yxz"};
+    for(size_t i=0;i<sizeof(bad)/sizeof(bad[0]);i++)expect(!try_home(&m,bad[i],script,sizeof(script)),bad[i]);
+    m.connected=0;expect(!try_home(&m,action,script,sizeof(script)),"reject disconnected");
+    m.connected=1;m.registered=0;expect(!try_home(&m,action,script,sizeof(script)),"reject unregistered");
+    m.registered=1;m.snapshot_len=0;expect(!try_home(&m,action,script,sizeof(script)),"wait for new session snapshot");
+    m.snapshot_len=1;m.last_message=time(NULL)-30;expect(!try_home(&m,action,script,sizeof(script)),"reject stale link");
+    m.last_message=time(NULL)+60;expect(!try_home(&m,action,script,sizeof(script)),"reject future timestamps");
+    m.last_message=time(NULL);m.machine_status=2;expect(!try_home(&m,action,script,sizeof(script)),"reject MQTT printing");
+    m.machine_status=1;strcpy(m.print_state,"paused");expect(!try_home(&m,action,script,sizeof(script)),"reject MQTT pause");
+    m.print_state[0]=0;
+    expect(try_home(&m,"home:ALL",script,sizeof(script))&&
+           !strcmp(script,"G28\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=190.0")&&
+           try_home(&m,"home:X",script,sizeof(script))&&home_queries==before,
+           "other homing choices and rejected inputs do not query the native controller");
+    expect(try_home(&m,action,script,sizeof(script))&&strstr(script,"TARGET=0.0")&&home_queries==before+1,
+           "ordered Home reads again after reconnect and honours a zero target");
+}
+
 int main(void){
     test_non_finite_numbers_refused();
     test_preheat_is_strict();
@@ -88,6 +195,8 @@ int main(void){
     memset(&mqtt,0,sizeof(mqtt));
     mqtt.have_machine_status=1; mqtt.machine_status=1;
     mqtt.connected=mqtt.registered=1; mqtt.last_message=time(NULL);
+    mqtt.snapshot_len=1;
+    mqtt.motion_snapshot_at=mqtt.motion_status_at=mqtt.motion_temperature_at=mqtt.last_message;
     expect(control_build_script("canvas:reset-all",&mqtt,script,sizeof(script),reason,sizeof(reason)),"Canvas reset accepted idle");
     expect(strlen(script)<CONSOLE_COMMAND_MAX,"Canvas reset fits console transport without truncation");
     for(int i=0;i<4;i++){
@@ -147,7 +256,9 @@ int main(void){
     mqtt.machine_status=1; mqtt.print_state[0]=0;
     expect(control_build_script("home:ALL",&mqtt,script,sizeof(script),reason,sizeof(reason))&&strcmp(script,"G28\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=0.0")==0,"home switches nozzle off when previous target is unavailable");
     mqtt.have_extruder_target=1; mqtt.extruder_target=205.0;
+    mqtt.motion_target_at=time(NULL);
     expect(control_build_script("home:X",&mqtt,script,sizeof(script),reason,sizeof(reason))&&strcmp(script,"G28 X\nSET_HEATER_TEMPERATURE HEATER=extruder TARGET=205.0")==0,"home restores previous nozzle target");
+    test_ordered_home();
     expect(control_build_script("screws:measure",&mqtt,script,sizeof(script),reason,sizeof(reason)),"screw measurement accepted while idle");
     expect(strstr(script,"M140 S60\nG180 S3\nM190 S60")!=NULL,"screw measurement heats bed and runs stock nozzle cleaning before probing");
     expect(strstr(script,"M190 S60")<strstr(script,"PROBE SAMPLES=3"),"screw measurement waits for 60 C bed before probing");

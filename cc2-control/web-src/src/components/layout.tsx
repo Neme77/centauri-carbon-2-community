@@ -19,6 +19,7 @@ import {
   ListOrdered,
   Settings,
   SlidersHorizontal,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Spool,
@@ -60,11 +61,12 @@ const items: [Page, NavIcon, Key][] = [
   ['spools', Spool, 'spools.title'],
   ['pandabreath', Flame, 'common.pandabreath'],
   ['console', SquareTerminal, 'common.console'],
+  ['appearance', Palette, 'appearance.title'],
   ['settings', Settings, 'common.settings'],
 ]
 
 // A separator is drawn before these pages: monitor | operate | calibrate | system.
-const groupStart: Page[] = ['control', 'bed', 'console']
+const groupStart: Page[] = ['control', 'bed', 'console', 'appearance']
 
 // Hold for one second to trigger the emergency stop; a plain click only explains how.
 const EStop = () => {
@@ -122,35 +124,177 @@ const EStop = () => {
   )
 }
 
+const idleRestartReady = (d: any) => {
+  const heater = (v: any, limit: number) =>
+    Number.isFinite(v?.temperature) && v.temperature > 0 && v.temperature < limit && v.target === 0
+  return (
+    d?.connected === true &&
+    d.machine?.status === 1 &&
+    d.recovery?.available === false &&
+    d.recovery.reboot_pending === false &&
+    Number.isFinite(d.last_message_age) &&
+    d.last_message_age >= 0 &&
+    d.last_message_age <= 15 &&
+    !view(d).paused &&
+    !view(d).printing &&
+    !d.z_offset?.pending &&
+    heater(d.extruder, 50) &&
+    heater(d.heater_bed, 40) &&
+    d.tuning?.live_velocity === 0
+  )
+}
+
 const RestartPrinter = () => {
   const { data, ok } = printer.use()
   const [busy, setBusy] = useState(false)
-  const available = ok && data?.recovery?.available && !data?.recovery?.reboot_pending && !busy
-  const restart = async () => {
-    if (!available || !(await ask(t('recovery.confirm'), true))) return
+  const [armed, setArmed] = useState(false)
+  const ticket = useRef<{ token: string; until: number } | null>(null)
+  const lock = useRef(false)
+  const session = useRef(0)
+  const pending = !!data?.recovery?.reboot_pending
+  const emergency = ok && !!data?.recovery?.available && !pending
+  const ready = ok && idleRestartReady(data)
+  const allowed = emergency || (ready && armed)
+  const wasPending = useRef(false)
+  const clear = () => {
+    ticket.current = null
+    ++session.current
+    setArmed(false)
+  }
+  useEffect(() => {
+    if (!ready) clear()
+  }, [ready])
+  useEffect(() => {
+    if (wasPending.current && ok && !pending && data?.recovery?.error && data.recovery.error !== 'none') {
+      notify(t('recovery.idle_blocked'), 'error')
+    }
+    wasPending.current = pending
+  }, [pending, ok, data?.recovery?.error])
+  useEffect(() => {
+    const hide = () => {
+      if (document.hidden) clear()
+    }
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      document.removeEventListener('visibilitychange', hide)
+      ++session.current
+      ticket.current = null
+    }
+  }, [])
+  useEffect(() => {
+    if (!armed || !ticket.current) return
+    const id = window.setTimeout(clear, Math.max(0, ticket.current.until - performance.now()))
+    return () => clearTimeout(id)
+  }, [armed])
+  const safeNow = () => {
+    const p = printer.get()
+    return !document.hidden && p.ok && performance.now() - p.at <= 8000 && idleRestartReady(p.data)
+  }
+  const toggle = async () => {
+    if (lock.current) return
+    if (armed) return clear()
+    if (!safeNow()) return notify(t('recovery.idle_blocked'), 'error')
+    const stamp = ++session.current
+    const until = performance.now() + 30000
+    lock.current = true
     setBusy(true)
     try {
-      await post('/api/recovery/reboot', 'REBOOT_AFTER_EMERGENCY')
+      const result = await post('/api/recovery/idle-reboot', 'ARM_IDLE_REBOOT')
+      if (
+        stamp !== session.current ||
+        !safeNow() ||
+        result?.expires_in !== 30 ||
+        typeof result.token !== 'string' ||
+        !/^[a-f0-9]{32}$/.test(result.token)
+      ) {
+        clear()
+        notify(t('recovery.idle_blocked'), 'error')
+        return
+      }
+      ticket.current = { token: result.token, until }
+      setArmed(true)
+      notify(t('recovery.idle_armed'))
+    } catch (e) {
+      clear()
+      notify(tpl('common.rejected_error', { error: errText(e) }), 'error')
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+  const restart = async () => {
+    if (!allowed || lock.current) return
+    const saved = ticket.current
+    lock.current = true
+    setBusy(true)
+    try {
+      const confirmation = emergency
+        ? data?.recovery?.dump
+          ? 'recovery.dump_confirm'
+          : 'recovery.confirm'
+        : 'recovery.idle_confirm'
+      if (!(await ask(t(confirmation), true))) return
+      if (emergency) {
+        const p = printer.get()
+        if (!p.ok || !p.data?.recovery?.available || p.data.recovery.reboot_pending) return
+        await post('/api/recovery/reboot', 'REBOOT_AFTER_EMERGENCY')
+      } else {
+        if (!saved || saved !== ticket.current || !safeNow() || performance.now() >= saved.until) {
+          notify(t('recovery.idle_blocked'), 'error')
+          return
+        }
+        clear()
+        await post('/api/recovery/idle-reboot', 'REBOOT_IDLE:' + saved.token)
+      }
       notify(t('recovery.restarting'))
       await refreshPrinter()
     } catch (e) {
       notify(tpl('common.rejected_error', { error: errText(e) }), 'error')
     } finally {
+      clear()
+      lock.current = false
       setBusy(false)
     }
   }
+  const hint = t(!ready ? 'recovery.idle_blocked' : armed ? 'recovery.idle_armed' : 'recovery.idle_arm')
   return (
-    <button
-      type="button"
-      disabled={!available}
-      onClick={restart}
-      title={t(available ? 'recovery.restart' : 'recovery.requires_emergency')}
-      aria-label={t('recovery.restart')}
-      class="flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-edge px-3 text-muted hover:enabled:text-fg disabled:opacity-40 md:px-4"
+    <div
+      data-cc2-restart
+      class={cn(
+        'cc2-restart flex h-11 shrink-0 items-center rounded-lg border',
+        armed && ready ? 'border-cyan bg-cyan/10' : 'border-edge'
+      )}
     >
-      <RotateCw size={20} strokeWidth={1.75} />
-      <span class="cc2-header-action-label hidden md:inline">{t('recovery.restart')}</span>
-    </button>
+      <button
+        type="button"
+        data-restart-button
+        disabled={!allowed || busy}
+        onClick={restart}
+        title={allowed ? t('recovery.restart') : hint}
+        aria-label={t('recovery.restart')}
+        class="flex h-full shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-fg hover:enabled:text-cyan disabled:opacity-40"
+      >
+        <RotateCw size={20} strokeWidth={1.75} />
+        <span class="cc2-header-action-label hidden md:inline">{t('recovery.restart')}</span>
+      </button>
+      {!emergency && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={armed && ready}
+          aria-label={t('recovery.idle_arm')}
+          title={hint}
+          data-restart-arm
+          disabled={!ready || busy}
+          onClick={toggle}
+          class="flex h-full items-center justify-center rounded-r-lg px-2 disabled:opacity-40"
+        >
+          <span class="cc2-restart-track" aria-hidden="true">
+            <span />
+          </span>
+        </button>
+      )}
+    </div>
   )
 }
 

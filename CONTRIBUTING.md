@@ -45,6 +45,44 @@ a routine panel update merely because it fits the same archive format.
 - Keep vendor material separate and record its origin and checksum.
 - User-facing documentation is written in English; the UI may contain supported translations.
 
+## Line endings
+
+Most files in `cc2-control/`, `builder/current/` and `experimental/` are stored
+byte for byte (`-text` in `.gitattributes`), and these trees hold both CRLF and
+LF files. Git does not convert those files on checkout or commit, and
+`core.autocrlf` has no effect on them. The exceptions are the paths that
+`.gitattributes` marks `text eol=lf` after the `-text` lines
+(`cc2-control/web-src/**/*.ts`, `cc2-control/web-src/**/*.tsx`,
+`cc2-control/web-src/biome.json`, `experimental/**/*.awk` and
+`experimental/**/*.sh.in`): Git stores and checks them out with LF.
+
+- Existing files keep their current line endings. Do not convert a whole file
+  from CRLF to LF or back in a pull request, even when the file is otherwise
+  changed; a repository-wide conversion is a separate, planned change.
+- New lines in a file use that file's existing ending.
+- Shell scripts that run on the printer (`*.sh`, `*.sh.in`, `*.init`,
+  `cc2-configure`) use LF.
+- Hash-pinned inputs (listed at the top of `.gitattributes` and checked by
+  `builder/current/tests/test_pinned_inputs.py`) stay byte-exact, including
+  their encoding. Never update a pin to accept a formatting change.
+
+`.editorconfig` sets `end_of_line` for every path whose files all share one
+ending today and leaves the rest to the editor, which keeps the ending a file
+already has. Use an editor with EditorConfig support, and turn off any
+"normalize line endings on save" option.
+
+CI fails a pull request that flips the line endings of an existing file. To
+check before pushing, and to restore the original endings of flagged files in
+the working tree:
+
+```sh
+python3 .github/scripts/check-line-endings.py upstream/develop   # or origin/develop
+python3 .github/scripts/check-line-endings.py --fix upstream/develop
+```
+
+`git diff --ignore-space-at-eol` shows the real changes of a diff that touches
+every line.
+
 ## Tests
 
 For UI translations, edit `cc2-control/web-src/public/locales/` and rebuild the

@@ -58,18 +58,35 @@ static int get(mqtt_client *m, const char *query) {
     return atoi(strchr(last_reply, ' ') + 1);
 }
 static char health[4096];
+static ng_json health_doc;
 static void read_health(mqtt_client *m) {
     int code = get(m, "/api/health");
     assert(code == 200);
     int pair[2]; assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
     health_response(pair[0], m);
-    ssize_t n = recv(pair[1], health, sizeof(health) - 1, 0); assert(n > 0); health[n] = 0;
-    close(pair[0]); close(pair[1]);
+    close(pair[0]);
+    size_t used = 0;
+    for (;;) {
+        assert(used < sizeof(health) - 1);
+        ssize_t n = recv(pair[1], health + used, sizeof(health) - 1 - used, 0);
+        if (n < 0 && errno == EINTR) continue;
+        assert(n >= 0);
+        if (!n) break;
+        used += (size_t)n;
+    }
+    close(pair[1]);
+    health[used] = 0;
+    const char *body = strstr(health, "\r\n\r\n");
+    assert(body);
+    body += 4;
+    assert(ng_json_parse(&health_doc, body, used - (size_t)(body - health)));
+    assert(health_doc.v[0].type == '{');
 }
 static long long field(const char *key) {
-    char needle[64]; snprintf(needle, sizeof(needle), "\"%s\":", key);
-    const char *p = strstr(health, needle); assert(p);
-    return strtoll(p + strlen(needle), NULL, 10);
+    double value = 0;
+    assert(ng_number(&health_doc, 0, key, &value));
+    assert(value >= 0 && value < 0x1p63 && (double)(long long)value == value);
+    return (long long)value;
 }
 #define STATS(scans, rejected, busy) do { read_health(&m); \
     if (field("layer_path_scans") != (scans) || field("layer_path_rejected") != (rejected) || \
@@ -101,7 +118,10 @@ int main(void) {
     /* Nothing yet. */
     STATS(0, 0, 0);
     assert(field("layer_path_bytes_read") == 0 && field("layer_path_longest_ms") == 0 && field("layer_path_last_ms") == 0);
-    assert(strstr(health, "\"mqtt_oversized_replies\":0,\"layer_path_scans\":0")); /* one valid JSON object */
+    /* Health counters are independent of JSON member order. STATS checks layer_path_scans. */
+    assert(field("mqtt_oversized_replies") == 0);
+    assert(field("analysis_paused") == 0 && field("analysis_resumed") == 0);
+    assert(field("thumbnail_alloc_failed") == 0);
 
     /* A cold scan of the last layer reads the whole file; it took at least the 120 ms the hook sleeps. */
     hold = 0; hold_ms = 120;

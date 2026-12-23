@@ -27,6 +27,7 @@ static void offset(double value){
 }
 int main(void){
     mqtt_client mqtt={0};mqtt.have_machine_status=1;mqtt.machine_status=1;
+    mqtt.connected=mqtt.registered=1;mqtt.snapshot_len=1;mqtt.motion_snapshot_at=mqtt.motion_status_at=time(NULL);
     mqtt.have_position=1;strcpy(mqtt.homed_axes,"xyz");uds_init(&telemetry);
     assert(command(&mqtt,"zoffset:adjust:0.05")==409&&!sent[0]);
     offset(0);assert(command(&mqtt,"zoffset:adjust:0.05")==202);

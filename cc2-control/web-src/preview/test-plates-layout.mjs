@@ -63,8 +63,8 @@ try {
   // Four tabs; the old link to the load cell lands in the Mesh tab, which holds the folded load cell block.
   await page.goto(`${origin}/#bed/cell`)
   await tabs().first().waitFor()
-  assert.equal(await tabs().count(), 4)
-  assert.deepEqual(await tabs().allInnerTexts(), ['Mesh & Saved Profiles', 'Bed alignment', 'Build plates & nozzles', 'Nozzle expansion'])
+  assert.equal(await tabs().count(), 5)
+  assert.deepEqual(await tabs().allInnerTexts(), ['Mesh & Saved Profiles', 'Bed alignment', 'Simple screw tilt', 'Build plates & nozzles', 'Nozzle expansion'])
   assert.equal(await tabs().first().getAttribute('aria-selected'), 'true', '#bed/cell leads to the Mesh tab')
   const cell = page.locator('[data-bed-cell]')
   await cell.waitFor()
@@ -106,7 +106,7 @@ try {
   }
 
   // Nozzle expansion: one card, two columns from the large layout on, a divider between them; stacked on a phone.
-  await tabs().nth(3).click()
+  await tabs().nth(4).click()
   const run = page.locator('[data-nozzle-run]')
   await run.waitFor()
   assert.equal(await page.locator('[data-nozzle-expansion]').count(), 1, 'one card')
@@ -116,7 +116,7 @@ try {
   assert.equal(await run.evaluate(e => getComputedStyle(e).borderLeftWidth), '1px', 'a vertical divider')
 
   // Plates & nozzles: title, two columns on top, the nozzles with at most three rows visible and a scroll hint.
-  await tabs().nth(2).click()
+  await tabs().nth(3).click()
   await page.getByRole('heading', { name: 'Build plate and nozzle library' }).waitFor()
   const top = page.locator('[data-plates-top]')
   const now = await top.locator('[data-plates-now]').boundingBox()
@@ -261,7 +261,7 @@ try {
     }
   }
   assert.deepEqual(errors, [])
-  console.log('PASS bed levelling layout: four tabs, load cell block, mesh note, nozzle columns, library lists and ⋯ menus with many entries, 390 px and 150 %')
+  console.log('PASS bed levelling layout: five tabs, load cell block, mesh note, nozzle columns, library lists and ⋯ menus with many entries, 390 px and 150 %')
 } finally {
   await browser?.close()
   await server.close()

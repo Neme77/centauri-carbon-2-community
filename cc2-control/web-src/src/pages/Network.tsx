@@ -29,7 +29,11 @@ type Net = {
   security?: 'open' | 'wpa2'
   compatible?: boolean
 }
+type Service = { count: number; pid: number | null; compatibility_mapped: boolean }
 type Manager = {
+  ethernet_preparation?: '' | 'power_cycle' | 'restarted' | 'unknown'
+  prepared_camera?: number
+  prepared_printer?: number
   usb?: {
     valid: boolean
     qualified: boolean
@@ -53,6 +57,7 @@ type Manager = {
   pending: null | {
     phase: string
     seconds: number
+    actionable: boolean
     interface: Link
     ip: string
     token: string
@@ -82,7 +87,7 @@ type Snapshot = {
     control_available: boolean
   }
   route: { selected: string; source: string; internet: string }
-  services: unknown
+  services?: { camera?: Service; printer?: Service }
   usb?: { qualified_ue300: boolean; count: number }
 }
 type Envelope = { available: boolean; fresh: boolean; age_ms: number | null; snapshot: Snapshot | null }
@@ -137,10 +142,12 @@ export const Network = () => {
   const busy = working || Boolean(m?.busy)
   const locked = busy || !fresh || !m?.ready || !m.state_valid
   useEffect(() => {
-    if (confirmationState !== 'waiting' || !m || m.busy || m.pending || m.phase !== 'idle') return
+    if (confirmationState !== 'waiting' || working || !ok || !m) return
+    if (m.pending?.actionable && m.last_exit > 0) setConfirmationState('idle')
+    if (m.busy || m.pending || m.phase !== 'idle') return
     if (m.last_error || m.last_exit > 0) setConfirmationState('idle')
     else if (m.last_exit === 0) setConfirmationState('saved')
-  }, [confirmationState, m])
+  }, [confirmationState, working, ok, m])
   const run = async (body: Record<string, unknown>, confirmation = true) => {
     if (confirmation && !(await ask(t('network.confirm_change')))) return false
     setWorking(true)
@@ -148,6 +155,8 @@ export const Network = () => {
     setError('')
     try {
       await request('/api/network/action', { method: 'POST', body: JSON.stringify(body) })
+      // A poll started before the POST cannot tell us whether the worker has finished.
+      if (pending) await pending
       await refresh()
       return true
     } catch (e) {
@@ -185,10 +194,27 @@ export const Network = () => {
     setIPLink(link)
   }
   const p = m?.pending
+  // busy stays true through manual confirmation. Only the manager can tell
+  // whether the worker is still committing the change itself.
+  const choosing =
+    ok && !working && confirmationState !== 'waiting' && p?.actionable && p.phase === 'pending' && p.seconds > 0
   const here = Boolean(p?.ip && location.hostname === p.ip)
   const support = Boolean(m?.config.ethernet_support)
   const usbConsent = m?.usb?.approval_revision === '3000'
-  const exhaustReboot = m?.last_error === 'ethernet_exhaust_reboot_prepared'
+  const prep = m?.ethernet_preparation
+  const exhaustReboot = m?.last_error === 'ethernet_exhaust_reboot_prepared' && (!prep || prep === 'power_cycle')
+  const prepared = !support && (prep === 'restarted' || prep === 'unknown')
+  const failed = error || m?.last_error || (m && m.last_exit > 0)
+  const serviceReady = (s?: Service, pid?: number) =>
+    s?.count === 1 && s.compatibility_mapped && !!pid && pid > 1 && s.pid === pid
+  const canEnable =
+    prep === 'restarted' &&
+    !locked &&
+    m.installed &&
+    m.phase === 'idle' &&
+    !p &&
+    serviceReady(d?.services?.camera, m.prepared_camera) &&
+    serviceReady(d?.services?.printer, m.prepared_printer)
   return (
     <div class="grid gap-3.5">
       <Card>
@@ -206,6 +232,11 @@ export const Network = () => {
           }
         />
         <p class="text-xs text-muted">{t('network.support_description')}</p>
+        {prepared && !failed && !busy && (
+          <p role="status" class={canEnable ? 'mt-2 text-green' : 'mt-2 text-muted'}>
+            {canEnable ? t('network.ethernet_ready') : t('network.ethernet_unconfirmed')}
+          </p>
+        )}
         {m?.usb?.valid && (
           <p class="mt-2 text-xs text-muted">
             {t('network.usb_revision')}: <span class="font-mono">0bda:8153 · {m.usb.revision}</span>
@@ -259,11 +290,12 @@ export const Network = () => {
           {t(confirmationState === 'saved' ? 'network.confirmation_saved' : 'network.action_pending')}
         </p>
       )}
-      {(error || m?.last_error || (m && m.last_exit > 0)) && (
+      {failed && (
         <p role="alert" class="rounded-md border border-red/50 bg-red/10 p-3 text-red [overflow-wrap:anywhere]">
-          {exhaustReboot ? (
+          {!error && exhaustReboot ? (
             t('network.ethernet_exhaust_reboot_prepared')
-          ) : m?.last_error === 'native_activation_failed' &&
+          ) : !error &&
+            m?.last_error === 'native_activation_failed' &&
             m.diagnostic?.trim() === 'activation:fan_trial_requires_full_idle_reboot' ? (
             t('network.ethernet_exhaust_blocked')
           ) : (
@@ -273,38 +305,28 @@ export const Network = () => {
           )}
         </p>
       )}
-      {p && (
+      {p && !choosing && confirmationState !== 'waiting' && <p role="status">{t('network.action_pending')}</p>}
+      {p && choosing && (
         <Card>
           <CardHead icon="link" title="network.confirm_connection" />
-          <p role="status">{t(p.phase === 'pending' ? 'network.confirm_description' : 'network.action_pending')}</p>
+          <p role="status">{t('network.confirm_description')}</p>
           <div class="mt-2 flex flex-wrap items-center gap-2">
             {p.origin && !here && (
               <a class="rounded-md border border-cyan px-3 py-2 text-cyan [overflow-wrap:anywhere]" href={p.origin}>
                 {t('network.open_connection')}: {p.ip}
               </a>
             )}
-            {here && p.phase === 'pending' && (
-              <Button
-                variant="primary"
-                disabled={working || confirmationState === 'waiting'}
-                class="disabled:cursor-wait disabled:opacity-100"
-                aria-busy={working || confirmationState === 'waiting'}
-                onClick={() => run({ op: 'confirm', token: p.token }, false)}
-              >
-                {t(working || confirmationState === 'waiting' ? 'network.action_pending' : 'network.keep_connection')}
+            {here && (
+              <Button variant="primary" onClick={() => run({ op: 'confirm', token: p.token }, false)}>
+                {t('network.keep_connection')}
               </Button>
             )}
-            <Button
-              disabled={working || p.phase === 'restoring'}
-              onClick={() => run({ op: 'cancel', token: p.token }, false)}
-            >
+            <Button onClick={() => run({ op: 'cancel', token: p.token }, false)}>
               {t('network.restore_previous')}
             </Button>
-            {p.phase === 'pending' && (
-              <span class="text-xs text-muted">
-                {t('network.confirm_time')}: {p.seconds} s
-              </span>
-            )}
+            <span class="text-xs text-muted">
+              {t('network.confirm_time')}: {p.seconds} s
+            </span>
           </div>
         </Card>
       )}

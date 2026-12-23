@@ -861,16 +861,16 @@ static void test_printer_name_setting(void) {
     assert(prefs_put("{\"printer_name\":\"CC2\"}") == 200 && !strcmp(printer_name_get(), "CC2") && !file_has(prefs_path, "printer_name"));
     assert(spools.slot_retired_count == 2);       /* Farm 07 left's labels go too */
     /* Backups: the name is carried when it is not the default, checked, and otherwise left out. */
-    char out[512];
+    char out[512], custom[CUSTOM_JSON_MAX+1];
     const char *with = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
                        "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"printer_name\":\"Left\"}";
-    assert(bk_preferences(with, with + strlen(with), out) && strstr(out, "\"printer_name\":\"Left\""));
+    assert(bk_preferences(with, with + strlen(with), out, custom) && strstr(out, "\"printer_name\":\"Left\""));
     const char *plain = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
                         "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"printer_name\":\"CC2\"}";
-    assert(bk_preferences(plain, plain + strlen(plain), out) && !strstr(out, "printer_name"));
+    assert(bk_preferences(plain, plain + strlen(plain), out, custom) && !strstr(out, "printer_name"));
     const char *bad_name = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
                            "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"printer_name\":\"a/b\"}";
-    assert(!bk_preferences(bad_name, bad_name + strlen(bad_name), out));
+    assert(!bk_preferences(bad_name, bad_name + strlen(bad_name), out, custom));
     /* The retired pairs survive a restart; an old library without them loads with none. */
     assert(spools_save() == 0);
     spools_load();

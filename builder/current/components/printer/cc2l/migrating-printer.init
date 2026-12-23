@@ -1,0 +1,27 @@
+#!/bin/sh /etc/rc.common
+START=95
+STOP=99
+DEPEND=boot
+cc2_wait_start(){
+    local n
+    n=0
+    while [ "$n" -lt 1200 ];do
+        if [ -d /tmp/cc2-r4-native-ready ] && [ ! -L /tmp/cc2-r4-native-ready ];then
+            return 0
+        fi
+        if [ "$n" -lt 60 ] && /bin/busybox usleep 200000 2>/dev/null;then
+            n=$((n+1))
+        else
+            /bin/busybox sleep 1 || return 125
+            n=$((n+5))
+        fi
+    done
+    echo STOP_CC2_R4_NATIVE_HANDOFF_NOT_READY >&2
+    return 125
+}
+cc2_stock(){ /bin/sh /etc/rc.common /etc/init.d/printer "$@"; }
+boot(){ cc2_wait_start && cc2_stock boot "$@"; }
+start(){ cc2_wait_start && cc2_stock start "$@"; }
+restart(){ cc2_wait_start && cc2_stock restart "$@"; }
+stop(){ cc2_stock stop "$@"; }
+shutdown(){ cc2_stock shutdown "$@"; }

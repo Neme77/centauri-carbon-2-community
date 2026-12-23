@@ -1,6 +1,26 @@
 # Current complete firmware builder
 
-This is the current source builder for **Community Firmware 4.4.3**
+## Explicit 4.5 assembly
+
+Use `python3 builder/current/assemble.py --inputs /srv/cc2-inputs --verify-inputs`
+for the classic CC2. Use `--variant cc2l` with a separate CC2L input directory
+for the L9 image retaining the original ELEGOO display. Both have Control
+1.2.37 and SSH on the 02.02.00.03 base. The classic profile pins 808 external
+inputs and the L profile pins 235.
+
+`assemble_combo.py` packages only the reviewed pair of signed members.
+Use `python3 builder/current/assemble_combo.py --verify PATH` for a read-only
+check. See the [assembly guide](../../docs/FIRMWARE_ASSEMBLY.md) for input
+inventories, signing requirements and complete commands.
+
+## Legacy builder
+
+The legacy build path below retains its earlier base and patch profiles.
+Use the matching historical checkout to reproduce an older release. The
+legacy launcher rejects the current 4.5 snapshot with its 4.4.3 release file.
+Keep that guard in place and use the explicit assembly entry point above.
+
+The legacy path was qualified for **Community Firmware 4.4.3**
 with **CC2 Control 1.2.25**, based on the exact official CC2 **02.01.01.07** OTA.
 The integrated firmware was installed and accepted by the maintainer. The final
 updater-page-only correction passed its browser regression. Release notes record

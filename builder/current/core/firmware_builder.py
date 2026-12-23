@@ -79,8 +79,8 @@ def reqhash(p,h,label):
  if a!=h: raise RuntimeError(f"{label} SHA256 mismatch\n expected {h}\n actual   {a}")
  print(f"[OK] {label}: {a[:16]}...")
 
-CC2_CONTROL_SOURCE_COMMIT='d1ba098ad43376adae55dbdd3623b1c9edff1ae1'
-CC2_CONTROL_SOURCE_SHA256='26bfc1bdd0f0baa9d6cc302e5608e9640be246749732585a67491418f26236a9'
+CC2_CONTROL_SOURCE_COMMIT='4f6d9b8e2e6d70aed2c389d96a80ae2879db7092'
+CC2_CONTROL_SOURCE_SHA256='53a877eed7bd359a7bf04a2af9a4c9ef34364baa8c09021ccb107f4b919e7300'
 CC2_CONTROL_FILES=('cc2-control','web/index.html','defaults/material-presets.json','start.sh','launch.sh','cc2-control.init','cc2-configure')
 CC2_UPDATE_FILES=('cc2-update-worker', 'cc2-https-download', 'update-runner.sh', 'ca-bundle.pem', 'updater-trusted-key.json', 'THIRD_PARTY_NOTICES.txt')
 # Translation files are optional and open-ended (one per language), unlike the
@@ -212,17 +212,38 @@ def aes_cbc(data,key,iv,decrypt=False):
  if r.returncode: raise RuntimeError(r.stderr.decode(errors='replace'))
  return r.stdout
 
-def eleg_encrypted(plain,out,aes_key,priv,filename,eleg_type):
+# Only the CC2L wire format has two reserved bytes after the ELEG subtype.
+# Keep the signed payload and all offsets relative to the original header.
+def eleg_header_size(variant):
+ if variant == 'cc2': return HEADER_SIZE
+ if variant == 'cc2l': return HEADER_SIZE+2
+ raise ValueError('Unknown ELEG variant')
+
+
+def encode_eleg_header(header, variant):
+ width=eleg_header_size(variant)
+ if len(header)!=HEADER_SIZE: raise ValueError('Invalid ELEG header size')
+ return header[:8]+bytes(width-HEADER_SIZE)+header[8:]
+
+
+def decode_eleg_header(data, variant):
+ width=eleg_header_size(variant)
+ if len(data)<width or data[:4]!=b'ELEG' or data[8:8+width-HEADER_SIZE]!=bytes(width-HEADER_SIZE):
+  raise RuntimeError('Invalid ELEG header for '+variant)
+ return data[:8]+data[8+width-HEADER_SIZE:width]
+
+
+def eleg_encrypted(plain,out,aes_key,priv,filename,eleg_type,*,variant='cc2'):
  if eleg_type not in (0x80,0x83): raise RuntimeError("Encrypted ELEG must be 0x80 or 0x83")
  pad=16-(len(plain)%16); padded=plain+bytes([pad])*pad; iv=os.urandom(16); cipher=aes_cbc(padded,aes_key,iv)
  d=hashlib.sha256(cipher).digest(); sig=sign_digest(priv,d); h=bytearray(HEADER_SIZE); name=filename.encode()
  h[:4]=b'ELEG'; h[OFF_FLAGS]=eleg_type; h[OFF_VERSION]=1; struct.pack_into('<H',h,OFF_SUBTYPE,2); struct.pack_into('<Q',h,OFF_DATA_SIZE,len(plain))
  h[OFF_FILENAME:OFF_FILENAME+len(name)]=name; struct.pack_into('<Q',h,OFF_CRYPT_START,0); struct.pack_into('<Q',h,OFF_CRYPT_SPAN,len(cipher)); h[OFF_IV:OFF_IV+16]=iv; struct.pack_into('<Q',h,OFF_PAYLOAD_SIZE,len(cipher)); h[OFF_SHA256:OFF_SHA256+32]=d; h[OFF_RSA:OFF_RSA+256]=sig
- Path(out).write_bytes(h+cipher)
+ Path(out).write_bytes(encode_eleg_header(h,variant)+cipher)
 
-def eleg_plain(payload,out,priv,filename):
+def eleg_plain(payload,out,priv,filename,*,variant='cc2'):
  d=hashlib.sha256(payload).digest(); sig=sign_digest(priv,d); h=bytearray(HEADER_SIZE); name=filename.encode()
- h[:4]=b'ELEG'; h[OFF_FLAGS]=0x04; h[OFF_VERSION]=1; struct.pack_into('<H',h,OFF_SUBTYPE,2); struct.pack_into('<Q',h,OFF_DATA_SIZE,len(payload)); h[OFF_FILENAME:OFF_FILENAME+len(name)]=name; struct.pack_into('<Q',h,OFF_PAYLOAD_SIZE,len(payload)); h[OFF_SHA256:OFF_SHA256+32]=d; h[OFF_RSA:OFF_RSA+256]=sig; Path(out).write_bytes(h+payload)
+ h[:4]=b'ELEG'; h[OFF_FLAGS]=0x04; h[OFF_VERSION]=1; struct.pack_into('<H',h,OFF_SUBTYPE,2); struct.pack_into('<Q',h,OFF_DATA_SIZE,len(payload)); h[OFF_FILENAME:OFF_FILENAME+len(name)]=name; struct.pack_into('<Q',h,OFF_PAYLOAD_SIZE,len(payload)); h[OFF_SHA256:OFF_SHA256+32]=d; h[OFF_RSA:OFF_RSA+256]=sig; Path(out).write_bytes(encode_eleg_header(h,variant)+payload)
 
 def check_eleg(path,want):
  b=Path(path).read_bytes();
@@ -233,18 +254,18 @@ def check_eleg(path,want):
  if hashlib.sha256(payload).digest()!=b[OFF_SHA256:OFF_SHA256+32]: raise RuntimeError("ELEG payload SHA mismatch")
  print(f"[OK] {Path(path).name}: ELEG {want:#04x}")
 
-def eleg_info(path):
- b=Path(path).read_bytes()
- if len(b)<HEADER_SIZE or b[:4]!=b'ELEG': raise RuntimeError(f"Invalid ELEG: {path}")
+def eleg_info(path,*,variant='cc2'):
+ data=Path(path).read_bytes()
+ b=decode_eleg_header(data,variant)
  def u64(o): return struct.unpack_from('<Q',b,o)[0]
  name=b[OFF_FILENAME:OFF_CRYPT_START].split(b'\0',1)[0].decode('utf-8',errors='replace')
  return {"type":b[OFF_FLAGS],"version":b[OFF_VERSION],"subtype":struct.unpack_from('<H',b,OFF_SUBTYPE)[0],
          "data_size":u64(OFF_DATA_SIZE),"filename":name,"crypt_start":u64(OFF_CRYPT_START),
          "crypt_span":u64(OFF_CRYPT_SPAN),"iv":b[OFF_IV:OFF_IV+16],"payload_size":u64(OFF_PAYLOAD_SIZE),
-         "sha":b[OFF_SHA256:OFF_SHA256+32],"payload":b[HEADER_SIZE:]}
+         "sha":b[OFF_SHA256:OFF_SHA256+32],"payload":data[eleg_header_size(variant):]}
 
-def validate_eleg(path,want,encrypted=None):
- x=eleg_info(path); payload=x['payload']
+def validate_eleg(path,want,encrypted=None,*,variant='cc2'):
+ x=eleg_info(path,variant=variant); payload=x['payload']
  if x['type']!=want or x['version']!=1 or x['subtype']!=2: raise RuntimeError(f"Unexpected ELEG identity in {path}: type={x['type']:#x} version={x['version']} subtype={x['subtype']}")
  if x['payload_size']!=len(payload): raise RuntimeError(f"ELEG payload size mismatch: {path}")
  if hashlib.sha256(payload).digest()!=x['sha']: raise RuntimeError(f"ELEG payload SHA mismatch: {path}")
@@ -381,14 +402,16 @@ def verify_signing_key(private,mode='community',*,dual_payload=None):
  print('[OK] '+mode+' RSA-2048 key match and signing/verification self-test')
  return public
 
-def verify_signature(path,public):
+def verify_signature(path,public,*,variant='cc2'):
  if Path(public)==STOCK_PUBLIC: mode='stock'
  elif Path(public)==COMMUNITY_PUBLIC: mode='community'
  else: raise RuntimeError('Unknown verification public key')
  signing_public(mode)
  b=Path(path).read_bytes()
- if len(b)<512 or b[:4]!=b'ELEG' or hashlib.sha256(b[512:]).digest()!=b[224:256]: raise RuntimeError('ELEG digest mismatch')
- verify_digest(public,b[224:256],b[256:512])
+ header=decode_eleg_header(b,variant)
+ digest=hashlib.sha256(memoryview(b)[eleg_header_size(variant):]).digest()
+ if digest!=header[OFF_SHA256:OFF_RSA]: raise RuntimeError('ELEG digest mismatch')
+ verify_digest(public,digest,header[OFF_RSA:HEADER_SIZE])
  print('[OK] '+mode+' RSA signature: '+Path(path).name)
 
 
@@ -444,26 +467,26 @@ def install_release_printer(printer,reference):
  reqhash(printer,manifest['input_sha256'],'HTTP intermediate')
  Path(printer).write_bytes(validate_release_printer(Path(reference).read_bytes()))
 
-REACTOR_HELPER_SHA256='6f503bf0aa116c5478f38b3805fb9a148206e277b9ba07f82f894f676d6b7399'
+REACTOR_HELPER_SHA256='627f0320c8064d5f3b828285f3a9a630078484e3e619bff40d73dc4a83a35f1a'
 CAMERA_HELPER_SHA256='4b79c897a5f83910681a5eaac10c4c58296939bdc7bee6683c604df70b154c40'
 INTEGRATION_HELPERS = {
  'connections_component.py': 'a92320c1f86be88e71c741c23111f31991603868f1cf3bb453c22cd3ae7bdcfa',
- 'native_display_component.py': '2c9a271b02af60bcb0751f192db5607c950649bf7bac7e948c39ebca5acb1647',
+ 'native_display_component.py': '901695ca5b9d150ecfdb03acab7739e55a56976dbed71d6748f7149a8e6056d4',
  'resource_update.py': '672f1b369e31723a52f79e24e55e58c31ff3185ec763c14394d78c65ddd789e1',
 }
 INTEGRATION_INPUTS = {
  'experimental/native-display/package.py': 'b75ee7d630ed35379dab70e2d8dc1b95ef67826b44a0d97327bae0a0d0465a79',
  'experimental/native-display/patch.py': '678b7ab79ce4c068128e2784c09bf6bda044e13be930486da70b10dcce5ac919',
  'experimental/native-display/patch-plan.json': 'ade9b489f067dc3e1eaab3cbff99144a27304975087b077d3e0d9748d55e7ab5',
- 'experimental/native-display/baseline-pins.txt': 'e1a46291a7c34c75d9019369921a495038c9f8cb04a04243662d5464f69b088f',
- 'experimental/native-display/png_palette.py': '9cbe383c4f751bd94f01e32205e90f46835e2ed50427901e3cce2ae3e0c9a161',
- 'experimental/native-display/recolor-plan.json': 'fa1d698f33efab313c56dc835734c129e3711e165d7fbccb18e8b8f3307b492c',
+ 'experimental/native-display/baseline-pins.txt': '25bff808fb3d2c729aa161e72f9b9cf90afc1a52b7bed2b3ad619552932ea1b0',
+ 'experimental/native-display/png_palette.py': '20e9285e58ff69ce87793f2c1132c3b16ae16be635ff35f08bb0c137809ef27c',
+ 'experimental/native-display/recolor-plan.json': '41af1be8ff87b009a10183f69f7b98ba74a7114f82fdef4b6ca25287d31c653f',
  'experimental/native-display/elf_layout.py': '9d1c016043f5a29133b7285c128d986e1c933281b89818df0b93c6b883dc3a82',
- 'experimental/native-display/assets/manifest.json': '1d5cd2cda513a7e726fb821c3a165c1443875fa769c029e600bd195a8a25a8e7',
- 'experimental/native-display/manage.sh': '081f50e94bfe8ff5aff8894364f7bfb81d03ba6041fd4d85441db60d113ee0d0',
+ 'experimental/native-display/assets/manifest.json': '781e5a3639b475ab996f0be3bb20a7da3a039818b5b15031f9affa52419f3540',
+ 'experimental/native-display/manage.sh': '7aa5b31a4c8d2077a0ed0952e05abcaaa8e4d080fe2da05ea98339d374b12188',
  'experimental/native-display/thermal.awk': '1cb4534a5c6b447cfd8dd963c125614115effeb4d469b61e0eb0f50469f2d749',
  'experimental/native-display/LICENSE-LUCIDE.txt': '6fc5b7332939dd5c61af3a5f97450f7bc05d4a396dd0bc21ac341716b3b05096',
- 'builder/current/components/connections/firmware-seed.sh': 'fe9f93e04145fdfb9b656a8316d36eb38102cfcf0dfb51c18d6136c4515e38b0',
+ 'builder/current/components/connections/firmware-seed.sh': '9f12c9c491fae04512275682531a03ef0af714ca1ea60927b739df221339cf25',
  'builder/current/components/connections/firmware.init': '0023ae212221603e3012b5afa67ef3a07598c36d756dfb32a7a95ef73579d168',
  'experimental/native-display/patch_thumbnail.py': 'cb2764c1c5a574497bae73749dcc9ce310d1720c7af0f63a469fed917f4af46e',
  'experimental/native-display/thumbnail.c': 'f82d820535c491e84a31ae9a7610890f92bb3de616d13d5d6b1dbac5b5e4dc9b',

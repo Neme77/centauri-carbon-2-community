@@ -1,0 +1,15 @@
+{
+  "base_version": "02.02.00.03",
+  "input_sha256": "31d8f87c267454d55390b24d089650309679ff5f54f2e4f352ead5cc5082a5c9",
+  "output_sha256": "7d6d62c277927d9514967d2c7f0e4bf87944e7991a239a5090aa9d9e1be2d9b3",
+  "patches": [
+    {
+      "va": "0x74c64",
+      "offset": 412772,
+      "before": "61f000eb",
+      "after": "0d0000ea",
+      "reason": "Retain the existing Community Z-menu access behaviour through the new native Z-menu cleanup path; keep all other vendor menu cases unchanged."
+    }
+  ],
+  "status": "Offline candidate; new event dispatch emulation pending; native display hardware validation pending"
+}

@@ -32,6 +32,24 @@ export const slotLabel = (tray: any) =>
 // Under the label of an empty slot: that the spool it names is no longer in it.
 export const slotEmptyNote = (tray: any) => (labelOf(tray) && slotEmpty(tray) ? t('canvas.state_empty') : '')
 
+// The slot a print dialog offers first for a tool: the one slot that is not reported empty and is labelled
+// with the file's material (the slot's type, or its name when it states no type, ignoring case) and colour
+// ("#RRGGBB", an alpha left out). No such slot, two of them, or a file that names no material or colour
+// leave the choice to the operator (''), who still confirms the mapping with the start.
+export const matchingSlot = (trays: any[], filament: { material?: string; color?: string } | undefined) => {
+  const material = (filament?.material || '').trim().toLowerCase()
+  const hex = /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec((filament?.color || '').trim())
+  if (!material || !hex) return ''
+  const color = `#${hex[1].toUpperCase()}`
+  const slots = [0, 1, 2, 3].filter(i => {
+    const tray = trays.find(x => x && Number(x.tray_id) === i)
+    if (!tray || slotEmpty(tray)) return false
+    const label = String(tray.filament_type || tray.filament_name || '')
+    return label.trim().toLowerCase() === material && slotColour(tray, i) === color
+  })
+  return slots.length === 1 ? String(slots[0]) : ''
+}
+
 // The filaments of the spool inventory, as it files them: brand, then material, then colour. A queued job can
 // be bound to one although no slot holds it. The job keeps the material and the colour, which is what the
 // label of a Canvas slot can say (the material is the product line a slot names such a spool with); the brand

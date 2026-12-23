@@ -14,7 +14,7 @@
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <unistd.h>
-#include "journal.h"
+#include "profile.h"
 #ifndef AU_COMPONENT
 #define AU_COMPONENT "/opt/usr/cc2-rfid"
 #endif
@@ -143,7 +143,7 @@ static inline int au_native(struct au_store *s,const struct au_plan *p,char jour
     if(record.phase!=CL_DISABLED)return 0;
 #endif
     for(unsigned i=0;i<32;i++){profile[2*i]=hex[record.plan[i]>>4];profile[2*i+1]=hex[record.plan[i]&15];}profile[64]=0;
-    if(strcmp(profile,p->profile))return 0;
+    if(strcmp(profile,p->profile)&&!cl_migrated_profile(&s->native,&record,p->profile))return 0;
     int fd=openat(s->native.directory,"lifecycle",O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
     int okay=cl_private(fd,0,CL_RECORD_SIZE)&&sha256_fd(fd,journal);
     if(fd>=0)close(fd);

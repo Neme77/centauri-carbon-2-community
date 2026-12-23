@@ -102,6 +102,7 @@ typedef struct {
     int is_new;                             /* a Spoolman spool with no local entry yet -- create one */
     int missing;                            /* Spoolman answered 404 for the spool */
     int api_ok;                             /* ... and its list answered in this cycle, so only this spool is missing */
+    int inventory_missing;                 /* independent GET 404 after a complete, readable list */
     int settle;                             /* the job settled an earlier request (its grams were in flight already) */
     spoolman_spool spool;                   /* the pull, or the spool to import */
 } spoolman_result;
@@ -113,6 +114,7 @@ static int spoolman_worker_running;
 /* Worker requests check this atomic flag without reading the main-thread store. */
 static atomic_int spoolman_paused;
 static long long spoolman_last_tick_ms;
+static unsigned spoolman_inventory_cycle; /* main thread only. A skipped job breaks consecutive evidence. */
 
 /* What the worker needs, copied out of `spools` under the main thread before
  * the worker starts -- the worker never touches `spools` directly. */
@@ -709,6 +711,7 @@ typedef struct {
     int no_material, no_colour;     /* imported spools that took the stand-in PLA / grey because Spoolman gave none usable */
     int archived_linked;            /* linked spools Spoolman has archived since (still synced, like any other) */
     int linked_no_weight;           /* linked spools whose weight Spoolman does not know (their text still syncs) */
+    int inventory_complete;         /* reached the end without skipping or double-counting rows */
     int orphans;                    /* linked spools Spoolman answered 404 for while its list answered */
     int probe;                      /* 0 = the list was not asked yet, 1 = it answers, 2 = it does not (once per cycle) */
     char orphan_ids[SPOOLMAN_ORPHAN_MAX][SPOOLMAN_ID_MAX + 1];
@@ -868,9 +871,12 @@ static void spoolman_read_pages(const char *host, int port, const char *base, co
             seen[seen_count++] = id; fresh++; cy->read++;
             if (each(e, ctx)) done = 1;
         }
-        if (!info.elements) break;                                        /* the end of the list */
         offset += info.consumed;                                          /* only what was looked at: the rest comes with the next page */
-        if (total >= 0 ? offset >= total : info.elements < limit) break;
+        if (!info.elements || (total >= 0 ? offset >= total : info.elements < limit)) {
+            cy->inventory_complete = !cy->unreadable && !cy->too_large && offset == seen_count &&
+                info.consumed == info.elements && (total < 0 || offset == total);
+            break;
+        }
         if (info.parsed > 0 && !fresh) break;                             /* the same spools again: offset is not honoured */
         if (done) break;                                                  /* nothing more to learn */
     }
@@ -971,6 +977,8 @@ static void spoolman_run_job(const spoolman_job_batch *batch, int index, const c
             r.missing = 1;
             if (!cy->probe) cy->probe = spoolman_list_answers(host, port, base, batch->basic_auth) ? 1 : 2;
             r.api_ok = cy->probe == 1;
+            /* Usage runs before the list. A /use 404 is never evidence for changing inventory. */
+            r.inventory_missing = !job->send && !job->reconcile && r.api_ok && cy->inventory_complete && cy->reason == SPOOLMAN_R_OK;
             if (r.api_ok) {
                 if (cy->orphans < SPOOLMAN_ORPHAN_MAX) snprintf(cy->orphan_ids[cy->orphans], SPOOLMAN_ID_MAX + 1, "%s", sid);
                 cy->orphans++;
@@ -1642,6 +1650,7 @@ static void spoolman_unlink_old_response(int fd) {
         sp->spoolman_base = -1;
         sp->spoolman_gen++;
         sp->spoolman_miss = 0;
+        sp->spoolman_absent_cycle = sp->spoolman_auto_archived = 0;
         sp->spoolman_stale = 0;
     }
     if (full) {
@@ -1661,6 +1670,29 @@ static void spoolman_keep_old_response(int fd) {
     if (!before) return;
     for (int i = 0; i < spools.count; ++i) spools.spools[i].spoolman_stale = 0;
     if (spools_commit(fd, before)) spools_reply(fd, 200, "{\"ok\":true}\n");
+}
+
+/* The worker may have started before a load or a charge. Recheck local ownership here, on
+ * the main thread. Keep the link, usage and history, and never undo a manual archive. */
+static int spoolman_reconcile_inventory(spool_entry *sp, const spoolman_result *r) {
+    unsigned previous = sp->spoolman_absent_cycle;
+    sp->spoolman_absent_cycle = 0;
+    if (!spools.spoolman_enabled || sp->spoolman_stale || !sp->spoolman_id[0]) return 0;
+    if (r->have_pull && !r->spool.archived && sp->spoolman_auto_archived) {
+        sp->archived = sp->spoolman_auto_archived = 0;
+        return 1;
+    }
+    if (!r->inventory_missing || sp->archived || sp->spoolman_unsent > 0 || sp->spoolman_inflight > 0) return 0;
+    for (int i = 0; i < SPOOL_SLOTS; ++i)
+        if (!strcmp(spools.slots[i].spool, sp->id)) return 0;
+    for (int i = 0; i < spools.held_count; ++i)
+        if (!strcmp(spools.held[i].spool, sp->id) || !strcmp(spools.held[i].spoolman_id, sp->spoolman_id)) return 0;
+    if (!previous || previous + 1 != spoolman_inventory_cycle) {
+        sp->spoolman_absent_cycle = spoolman_inventory_cycle;
+        return 0;
+    }
+    sp->archived = sp->spoolman_auto_archived = 1;
+    return 1;
 }
 
 /* Called from spools_tick(). Drains any results the worker has staged, then
@@ -1726,7 +1758,7 @@ static int spoolman_tick_ex(long long now, int force) {
             s.spoolman_base = -1;
             s.created = (long long)spools_wall(NULL);
             spools.spools[spools.count++] = s;
-            spools_log('n', s.id, -1, s.remaining, 0, "", "");
+            spools_log('n', s.id, -1, s.remaining, 0, "", NULL, "");
             spools_touch(1);
             continue;
         }
@@ -1778,7 +1810,8 @@ static int spoolman_tick_ex(long long now, int force) {
                 if (sp->remaining < -1e6) sp->remaining = -1e6;
             }
         }
-        spools_touch(r->outcome != SPOOLMAN_NONE);
+        int inventory_changed = spoolman_reconcile_inventory(sp, r);
+        spools_touch(inventory_changed || r->outcome != SPOOLMAN_NONE);
     }
     free(drained);
 
@@ -1843,6 +1876,7 @@ static int spoolman_tick_ex(long long now, int force) {
     if (moved) { spools_touch(1); (void)spools_save(); }
     pthread_t thread;
     pthread_mutex_lock(&spoolman_outbox_mutex);
+    if (!++spoolman_inventory_cycle) ++spoolman_inventory_cycle;
     int started = pthread_create(&thread, NULL, spoolman_worker, batch) == 0;
     if (started) { spoolman_worker_running = 1; pthread_detach(thread); }
     else {
@@ -1928,6 +1962,8 @@ static void spoolman_config_response(int fd, const char *body, size_t length) {
     int changed = url_changed || (auth && strcmp(auth, spools.spoolman_basic_auth));
     int toggled = enabled && spools.spoolman_enabled != (enabled[0] == '1');
     if (enabled) spools.spoolman_enabled = enabled[0] == '1';
+    if (toggled || changed)
+        for (int i = 0; i < spools.count; ++i) spools.spools[i].spoolman_absent_cycle = 0;
     /* The slot field settings are not a change of server: no new generation, nothing goes on the list. */
     const char *slot_key_now = slot_key ? (slot_key[0] ? slot_key : SPOOLMAN_SLOT_KEY_DEFAULT) : spoolman_slot_key_of(&spools);
     int slot_changed = (slot_sync && spools.spoolman_slot_sync != (slot_sync[0] == '1')) || strcmp(slot_key_now, spoolman_slot_key_of(&spools));
@@ -1968,7 +2004,10 @@ static void spoolman_config_response(int fd, const char *body, size_t length) {
             spools.spools[i].spoolman_base = -1;
             spools.spools[i].spoolman_miss = 0;
             /* Every spool that is linked now is linked to a number of the old server; one imported later is not. */
-            if (url_changed) spools.spools[i].spoolman_stale = !turned_off && spools.spools[i].spoolman_id[0];
+            if (url_changed) {
+                spools.spools[i].spoolman_auto_archived = 0;
+                spools.spools[i].spoolman_stale = !turned_off && spools.spools[i].spoolman_id[0];
+            }
         }
     }
     if (spools_commit(fd, before)) {

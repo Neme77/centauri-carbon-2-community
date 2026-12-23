@@ -65,10 +65,10 @@ try {
   await page.goto(server.resolvedUrls.local[0] + '#settings')
   await page.getByRole('tab', { name: 'Updates', exact: true }).click()
   await page.getByText('Compatible update available: 1.2.9', { exact: true }).waitFor()
-  // The application update requires the qualified V4.4.4 base in every locale.
+  // Every locale interpolates the firmware family supplied by the backend.
   for (const lang of ['en', 'hu', 'cs', 'es', 'fr', 'it', 'pl', 'tr', 'ru', 'zh', 'de']) {
     const dict = JSON.parse(await readFile(path.join(root, `public/locales/${lang}.json`)))
-    assert.deepEqual(dict['updates.requirements'].match(/V\d+\.\d+(?:\.\d+)?/g), ['V4.4.4'], lang + ' update requirements are out of date')
+    assert(dict['updates.requirements'].includes('V{firmware}'), lang + ' update requirements need the active firmware placeholder')
   }
 // DamiBFryta: the native chooser's visible field and both cursor areas must agree.
   await page.locator('details summary').click()
@@ -192,7 +192,7 @@ try {
     await page.locator('main select:has(option[value="hu"])').selectOption(language)
     await page.waitForFunction(code => document.documentElement.lang === code, language)
     await page.getByRole('tab', { name: dict['updates.title'], exact: true }).click()
-    await page.getByText(dict['updates.requirements'], { exact: true }).waitFor()
+    await page.getByText(dict['updates.requirements'].replace('{firmware}', '4.4.4'), { exact: true }).waitFor()
     await page.getByText(localized[language], { exact: true }).waitFor()
     if (language !== 'en') assert.equal(await page.getByText(localized.en, { exact: true }).count(), 0)
     assert.equal(checks, 2, 'changing the UI language must not fetch another catalog')

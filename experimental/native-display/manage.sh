@@ -12,6 +12,9 @@ PHASE=initial
 HELD=0
 CHANGED=0
 BACKUP=
+# A pinned 'before' of 64 zeros: the stock image set lacks this file and the
+# refresh adds it. Its original state is 'absent'; restore removes it again.
+ABSENT=0000000000000000000000000000000000000000000000000000000000000000
 fail(){ echo "STOP: $*" >&2; exit 1; }
 sha(){ sha256sum "$1" | awk '{print $1}'; }
 target(){
@@ -22,6 +25,7 @@ target(){
     esac
 }
 regular(){ [ -f "$1" ] && [ ! -L "$1" ]; }
+absent(){ [ ! -e "$1" ] && [ ! -L "$1" ]; }
 http_get() (
     umask 077
     file=$LOCK/http.$$
@@ -70,8 +74,11 @@ files_match(){
     kind=$1
     while read -r old new relative;do
         destination=$(target "$relative") || return 1
-        regular "$destination" || return 1
-        actual=$(sha "$destination")
+        if [ "$old" = "$ABSENT" ] && absent "$destination";then actual=$ABSENT
+        else
+            regular "$destination" || return 1
+            actual=$(sha "$destination")
+        fi
         case "$kind" in
             original) [ "$actual" = "$old" ] || return 1;;
             preview) [ "$actual" = "$new" ] || return 1;;
@@ -88,19 +95,25 @@ load_backup(){
     BACKUP=$STATE/$name
     [ -d "$BACKUP" ] && [ ! -L "$BACKUP" ] || return 1
     while read -r old new relative;do
+        if [ "$old" = "$ABSENT" ];then absent "$BACKUP/$relative" || return 1;continue;fi
         regular "$BACKUP/$relative" && [ "$(sha "$BACKUP/$relative")" = "$old" ] || return 1
     done <"$BASE/file-pins.txt"
 }
 publish(){
     source=$1;destination=$2
-    regular "$destination" || return 1
-    previous=$(sha "$destination")
+    if [ "$old" = "$ABSENT" ] && absent "$destination";then previous=$ABSENT
+    else
+        regular "$destination" || return 1
+        previous=$(sha "$destination")
+    fi
     [ "$previous" = "$old" ] || [ "$previous" = "$new" ] || return 1
     temporary=${destination}.cc2-native-display-$$
     [ ! -e "$temporary" ] && [ ! -L "$temporary" ] || return 1
     if ! cp -p "$source" "$temporary";then rm -f "$temporary";return 1;fi
     if [ "$(sha "$source")" != "$(sha "$temporary")" ];then rm -f "$temporary";return 1;fi
-    if ! regular "$destination" || [ "$(sha "$destination")" != "$previous" ];then rm -f "$temporary";return 1;fi
+    if [ "$previous" = "$ABSENT" ];then
+        if ! absent "$destination";then rm -f "$temporary";return 1;fi
+    elif ! regular "$destination" || [ "$(sha "$destination")" != "$previous" ];then rm -f "$temporary";return 1;fi
     if ! mv -f "$temporary" "$destination";then rm -f "$temporary";return 1;fi
     [ "$(sha "$source")" = "$(sha "$destination")" ]
 }
@@ -109,6 +122,13 @@ restore_files(){
     files_match mixed || { echo 'RESTORE REFUSED: a target contains a foreign change.' >&2;return 1; }
     while read -r old new relative;do
         destination=$(target "$relative") || return 1
+        if [ "$old" = "$ABSENT" ];then
+            # Added by the refresh: remove it only while it is still exactly that file.
+            if absent "$destination";then continue;fi
+            regular "$destination" && [ "$(sha "$destination")" = "$new" ] || return 1
+            rm -f "$destination" || return 1
+            continue
+        fi
         publish "$BACKUP/$relative" "$destination" || return 1
     done <"$BASE/file-pins.txt"
     files_match original || return 1
@@ -173,6 +193,7 @@ case "${1:-status}" in
         mkdir "$BACKUP" && mkdir "$BACKUP/gui" "$BACKUP/images" || fail backup_directory
         while read -r old new relative;do
             destination=$(target "$relative") || fail target_path
+            if [ "$old" = "$ABSENT" ];then absent "$destination" || fail backup_unexpected_file;continue;fi
             cp -p "$destination" "$BACKUP/$relative" || fail backup_copy
             [ "$(sha "$BACKUP/$relative")" = "$old" ] || fail backup_readback
         done <"$BASE/file-pins.txt"

@@ -1,0 +1,22 @@
+#!/bin/sh /etc/rc.common
+START=93
+STOP=10
+start(){
+    unset LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT
+    script=/rom/opt/inst/cc2-panel-bootstrap/bootstrap.sh
+    printf '%s  %s\n' '@SCRIPT@' "$script" | /bin/busybox sha256sum -c - >/dev/null || return 125
+    local cc2_log cc2_rc
+    cc2_log=$(/bin/busybox mktemp /tmp/cc2-fw45-bootstrap.XXXXXX) || return 125
+    {
+        printf 'CC2_BOOTSTRAP_BEGIN uptime='
+        /bin/busybox cat /proc/uptime
+        /bin/busybox sh "$script"
+        cc2_rc=$?
+        printf 'CC2_BOOTSTRAP_EXIT=%s uptime=' "$cc2_rc"
+        /bin/busybox cat /proc/uptime
+    } > "$cc2_log" 2>&1
+    /bin/busybox cat "$cc2_log"
+    return "$cc2_rc"
+}
+boot(){ start; }
+stop(){ return 0; }

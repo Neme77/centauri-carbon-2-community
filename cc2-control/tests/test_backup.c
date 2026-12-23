@@ -5,6 +5,9 @@
 #include "../src/main.c"
 #undef main
 #include <assert.h>
+#include <glob.h>
+
+static const char saved_buttons[]="[{\"label\":\"Read temperatures\",\"gcode\":\"M105\"}]";
 
 static int rename_count,fail_rename,crash_rename,write_count,fail_write,rpcs;
 static int replace_fixture(const char *from,const char *to) {
@@ -102,6 +105,7 @@ static void seed(void) {
     snprintf(sp->name,sizeof(sp->name),"PLA matte");
     snprintf(sp->material,sizeof(sp->material),"PLA");
     snprintf(sp->color,sizeof(sp->color),"#abcdef");
+    snprintf(sp->optical,sizeof(sp->optical),"transparent");
     sp->net=1000;
     sp->remaining=998;
     sp->diameter=1.75;
@@ -120,7 +124,7 @@ static void seed(void) {
     spools_dirty=1;
     spools_unsaved=6.125;
     const char *prefs="{\"language\":\"pl\",\"theme\":\"nord\",\"quick1\":\"home:ALL\",\"quick2\":\"light:toggle\",\"quick3\":\"system:fans_off\",\"quick4\":\"page:bed\",\"camera_persistent\":true}\n";
-    assert(bk_write_new(ui_preferences_path,prefs,strlen(prefs)));
+    assert(preferences_write_custom(prefs,saved_buttons));
     assert(bk_write_new(material_presets_path,default_material_presets,strlen(default_material_presets)));
     const char *secret="PRIVATE-LAN-AND-MQTT-CREDENTIALS";
     assert(bk_write_new(mqtt_config_path,secret,strlen(secret)));
@@ -209,6 +213,9 @@ static void api_guards_and_preview(const char *backup,size_t length) {
         response=api_call("/api/backup/import/chunk",headers,backup+offset,chunk,&mqtt,&console,200);
         free(response);
     }
+    /* Restore onto a target with a damaged preferences file. Keep that file. */
+    const char corrupt[]="{\"theme\":";
+    assert(!plates_replace_file(ui_preferences_path,NULL,corrupt,sizeof(corrupt)-1,0600));
     response=api_call("/api/backup/import/finish",headers,"",0,&mqtt,&console,200);
     assert(strstr(response,"\"sections\":15"));
     free(response);
@@ -220,6 +227,19 @@ static void api_guards_and_preview(const char *backup,size_t length) {
     char *before_material=read_target(1);
     response=api_call("/api/backup/import/restore",headers,"1",1,&mqtt,&console,200);
     free(response);
+    char *restored=custom_buttons_load();
+    assert(restored&&!strcmp(restored,saved_buttons));
+    free(restored);
+    assert(!preferences_recovered());
+    char corrupt_path[512];
+    snprintf(corrupt_path,sizeof(corrupt_path),"%s.corrupt.??????",ui_preferences_path);
+    glob_t copies;
+    assert(!glob(corrupt_path,0,NULL,&copies)&&copies.gl_pathc==1);
+    size_t old_size;
+    char *quarantined=plates_read_file(copies.gl_pathv[0],512,&old_size);
+    assert(quarantined&&!strcmp(quarantined,corrupt));
+    free(quarantined);
+    globfree(&copies);
     char *after_material=read_target(1);
     assert(!strcmp(before_material,after_material));
     free(before_material);
@@ -235,6 +255,16 @@ static void api_guards_and_preview(const char *backup,size_t length) {
     recovery_console=NULL;
     puts("PASS backup API: LAN, hot/printing/stale/busy guards, ordered chunks, server preview, edit conflict, selective restore and expiry");
 }
+static void backup_omits_default_custom_buttons(void) {
+    size_t length;
+    char *empty = bk_export(&length);
+    assert(empty && !strstr(empty, "\"custom_buttons\""));
+    backup_data *parsed=calloc(1,sizeof(*parsed));
+    assert(parsed&&bk_parse(empty,length,parsed)&&!parsed->custom_buttons[0]);
+    free(parsed);
+    free(empty);
+}
+
 int main(void) {
     {
         bk_material_context context={{{0}},0};
@@ -254,6 +284,13 @@ int main(void) {
     size_t length;
     char *backup=bk_export(&length);
     assert(backup&&length< BK_MAX);
+    assert(strstr(backup,saved_buttons));
+    const char empty_list[]="[  ]";
+    char *prefs=read_target(0);
+    assert(prefs&&preferences_write_custom(prefs,empty_list));
+    backup_omits_default_custom_buttons();
+    assert(!plates_replace_file(ui_preferences_path,NULL,prefs,strlen(prefs),0600));
+    free(prefs);
     assert(!strstr(backup,"PRIVATE-LAN")&&!strstr(backup,"password")&&!strstr(backup,"autosave.cfg"));
     backup_data *data=calloc(1,sizeof(*data));
     assert(data&&bk_parse(backup,length,data));
@@ -281,6 +318,7 @@ int main(void) {
         snprintf(probe,sizeof(probe),"%s,\"match_temperature\":1}",plates_text); assert(!bk_plates(probe,probe+strlen(probe),store));
         free(store);
     }
+    assert(!strcmp(data->spool_data.spools[0].optical,"transparent"));
     assert(data->spool_data.spools[0].remaining==991.875&&data->spool_data.log_count==1);
     char *stored=read_target(3);
     assert(strstr(stored,"998.000"));
@@ -292,6 +330,12 @@ int main(void) {
     snprintf(bad,length+64,"{\"schema\":1,%s",backup+1);
     assert(!bk_parse(bad,strlen(bad),data));
     memcpy(bad,backup,length+1);
+    char *optical=strstr(bad,"\"optical\":\"transparent\"");
+    assert(optical);
+    memcpy(optical+strlen("\"optical\":\""),"unsupported",11);
+    checksum(bad);
+    assert(!bk_parse(bad,length,data));
+    memcpy(bad,backup,length+1);
     char *model=strstr(bad,"\"model\":\"CC2\"");
     assert(model);
     model[11]='3';
@@ -301,6 +345,10 @@ int main(void) {
     char *firmware=strstr(bad,"\"firmware\":\"4.4\"");
     assert(firmware);
     firmware[14]='3';
+    checksum(bad);
+    /* A different firmware label does not change application schema 1. */
+    assert(bk_parse(bad,length,data));
+    firmware[14]='/';
     checksum(bad);
     assert(!bk_parse(bad,length,data));
     memcpy(bad,backup,length+1);

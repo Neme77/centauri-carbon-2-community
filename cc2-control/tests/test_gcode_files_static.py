@@ -18,7 +18,7 @@ required_main = (
     'strcmp(path,"/api/gcode-files/layer-path")',
     'strcmp(path,"/api/gcode-files/object-preview")',
     'strcmp(path,"/api/gcode-files/print")',
-    "mqtt->machine_status != 1",
+    "mqtt_effective_status(mqtt) != 1",
     "S_ISLNK",
     "GCODE_FILES_MAX 128",
     "gcode_detect_tools",

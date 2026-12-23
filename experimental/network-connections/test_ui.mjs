@@ -9,7 +9,7 @@ const html=await readFile(path.join(app,'web/index.html'),'utf8')
 const dict=async lang=>JSON.parse(await readFile(path.join(app,'web-src/public/locales',`${lang}.json`),'utf8'))
 const en=await dict('en'),sent=[],errors=[]
 let language='en',theme='obsidian',pending=null
-let holdConfirm=false,releaseConfirm,failConfirm=false
+let holdConfirm=false,releaseConfirm,failConfirm=false,onHeld
 let usb={valid:true,qualified:true,approved:false,allowed:true,can_try:false,revision:'31fd',approval_revision:'',count:1}
 const ip={enabled:true,method:'dhcp',ip:'',prefix:0,gateway:'',dns1:'',dns2:''}
 const config={ethernet_support:true,selected:'wifi',wifi:{...ip},ethernet:{...ip}}
@@ -36,7 +36,7 @@ try {
    sent.push(body)
    if(body.op==='usb-approval')usb={...usb,approved:body.enabled,allowed:body.enabled,approval_revision:body.enabled?'3000':''}
    if(body.op==='confirm' && failConfirm)return route.fulfill({status:500,json:{error:'fixture_confirmation_failed'}})
-   if(body.op==='confirm' && holdConfirm)await new Promise(resolve=>{releaseConfirm=resolve})
+   if(body.op==='confirm' && holdConfirm)await new Promise(resolve=>{releaseConfirm=resolve;onHeld()})
    if(body.op==='confirm' || body.op==='cancel')pending=null
    return route.fulfill({status:202,json:{accepted:true,temporary:false}})
   }
@@ -98,16 +98,31 @@ try {
  await page.getByRole('button',{name:'Saved fixture',exact:true}).click();await confirm()
  await page.waitForFunction(()=>!document.querySelector('[role=dialog]'))
  assert.deepEqual(sent.at(-1),{op:'wifi-saved',network_id:2})
- pending={phase:'pending',seconds:100,interface:'ethernet',ip:'192.0.2.107',token:'a'.repeat(32),origin:'http://192.0.2.107/#settings/connection',previous_origin:'http://192.0.2.103/#settings/connection'}
+ // The journal can already be pending while the switch worker owns the lock.
+ pending={phase:'pending',actionable:false,seconds:100,interface:'ethernet',ip:'192.0.2.107',token:'a'.repeat(32),origin:'http://192.0.2.107/#settings/connection',previous_origin:'http://192.0.2.103/#settings/connection'}
+ await page.getByRole('button',{name:en['network.refresh'],exact:true}).click()
+ await page.getByRole('status').filter({hasText:en['network.action_pending']}).first().waitFor()
+ const keep=page.getByRole('button',{name:en['network.keep_connection'],exact:true})
+ assert.equal(await keep.count(),0)
+ assert.equal(await page.getByText(en['network.confirm_connection'],{exact:true}).count(),0)
+ // A manual decision is offered only after the manager reports it is actionable.
+ pending={...pending,actionable:true}
  await page.getByRole('button',{name:en['network.refresh'],exact:true}).click()
  holdConfirm=true
+ const requestHeld=new Promise((resolve,reject)=>{
+  const deadline=setTimeout(()=>reject(new Error('Confirmation did not reach the manager fixture')),10000)
+  onHeld=()=>{clearTimeout(deadline);resolve()}
+ })
  await page.getByRole('button',{name:en['network.keep_connection'],exact:true}).click()
- const waiting=page.getByRole('button',{name:en['network.action_pending'],exact:true})
+ const waiting=page.getByRole('status').filter({hasText:en['network.action_pending']})
  await waiting.waitFor()
- assert.equal(await waiting.isDisabled(),true)
- assert.equal(await waiting.getAttribute('aria-busy'),'true')
- assert.equal(await waiting.evaluate(el=>getComputedStyle(el).cursor),'wait')
+ await requestHeld
+ assert.equal(await waiting.getAttribute('aria-live'),'polite')
+ assert.equal(await keep.count(),0)
+ assert.equal(await page.getByRole('button',{name:en['network.restore_previous'],exact:true}).count(),0)
+ assert.equal(await page.getByRole('button',{name:en['network.refresh'],exact:true}).isDisabled(),true)
  const confirms=sent.filter(x=>x.op==='confirm').length
+ assert.equal(confirms,1)
  const position=await waiting.boundingBox()
  await page.mouse.click(position.x+position.width/2,position.y+position.height/2)
  assert.equal(sent.filter(x=>x.op==='confirm').length,confirms)
@@ -118,7 +133,7 @@ try {
  await savedNotice.waitFor()
  await page.waitForTimeout(1200)
  assert.equal(await savedNotice.isVisible(),true)
- pending={phase:'pending',seconds:100,interface:'ethernet',ip:'192.0.2.107',token:'b'.repeat(32),origin:'http://192.0.2.107/#settings/connection',previous_origin:'http://192.0.2.103/#settings/connection'}
+ pending={phase:'pending',actionable:true,seconds:100,interface:'ethernet',ip:'192.0.2.107',token:'b'.repeat(32),origin:'http://192.0.2.107/#settings/connection',previous_origin:'http://192.0.2.103/#settings/connection'}
  await page.getByRole('button',{name:en['network.refresh'],exact:true}).click()
  failConfirm=true
  await page.getByRole('button',{name:en['network.keep_connection'],exact:true}).click()

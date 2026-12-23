@@ -74,9 +74,23 @@
     "text": "Material",
     "locales": [
       "de",
-      "es"
+      "es",
+      "pt"
     ],
     "reason": "Same spelling in these languages"
+  },
+  "canvas.purge_base": {
+    "text": "Firmware {value}",
+    "locales": [
+      "cs",
+      "de",
+      "es",
+      "fr",
+      "hu",
+      "it",
+      "pt"
+    ],
+    "reason": "Firmware is the same technical term in these seven catalogs. The label contains only this noun and the unchanged numeric placeholder."
   },
   "canvas.sync": {
     "text": "Sync",
@@ -95,6 +109,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -105,7 +120,8 @@
     "text": "Console",
     "locales": [
       "fr",
-      "it"
+      "it",
+      "pt"
     ],
     "reason": "Same spelling in these languages"
   },
@@ -166,7 +182,8 @@
       "cs",
       "de",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Unit, symbol or slot/tool notation shared by these locales"
   },
@@ -208,7 +225,8 @@
       "de",
       "hu",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
   },
@@ -298,7 +316,8 @@
       "de",
       "hu",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
   },
@@ -341,6 +360,7 @@
     "text": "Time-lapse",
     "locales": [
       "es",
+      "pt",
       "tr"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
@@ -363,11 +383,27 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
     ],
     "reason": "Unit, symbol or slot/tool notation shared by these locales"
+  },
+  "spools.opaque": {
+    "text": "Opaque",
+    "locales": [
+      "fr"
+    ],
+    "reason": "Same spelling in French for opaque filament"
+  },
+  "spools.transparent": {
+    "text": "Transparent",
+    "locales": [
+      "de",
+      "fr"
+    ],
+    "reason": "Same spelling in German and French for transparent filament"
   },
   "spools.title": {
     "text": "Spools",
@@ -420,6 +456,7 @@
       "fr",
       "it",
       "pl",
+      "pt",
       "tr"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
@@ -456,7 +493,8 @@
     "text": "Slot {slot}: {from} → {to}",
     "locales": [
       "de",
-      "it"
+      "it",
+      "pt"
     ],
     "reason": "Unit, symbol or slot/tool notation shared by these locales"
   },
@@ -470,6 +508,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -486,6 +525,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -512,6 +552,7 @@
       "de",
       "es",
       "fr",
+      "pt",
       "tr"
     ],
     "reason": "Same spelling in these languages"
@@ -526,6 +567,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -548,6 +590,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -564,6 +607,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr"
     ],
@@ -588,7 +632,8 @@
     "text": "Gateway",
     "locales": [
       "de",
-      "it"
+      "it",
+      "pt"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
   },
@@ -623,6 +668,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "zh"
     ],
@@ -645,6 +691,7 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
@@ -657,7 +704,8 @@
       "cs",
       "de",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Unit, symbol or slot/tool notation shared by these locales"
   },
@@ -670,7 +718,8 @@
       "fr",
       "hu",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Unit, symbol or slot/tool notation shared by these locales"
   },
@@ -703,7 +752,8 @@
       "fr",
       "hu",
       "it",
-      "pl"
+      "pl",
+      "pt"
     ],
     "reason": "Established technical vocabulary retained by these locale catalogs"
   },
@@ -776,10 +826,134 @@
       "hu",
       "it",
       "pl",
+      "pt",
       "ru",
       "tr",
       "zh"
     ],
     "reason": "Spoolman is the product name; the rest is a numeric spool identifier, with no English prose to translate. The exact text and each admitted locale are pinned."
+  },
+  "settings.elegooslicer_title": {
+    "text": "ElegooSlicer (experimental)",
+    "locales": [
+      "pt"
+    ],
+    "reason": "ElegooSlicer is the product name; experimental has the same spelling in Portuguese."
+  },
+  "appearance.group_text": {
+    "text": "Text",
+    "locales": [
+      "cs",
+      "de"
+    ],
+    "reason": "Same spelling in these languages"
+  },
+  "appearance.schema": {
+    "text": "Schema",
+    "locales": [
+      "de",
+      "it"
+    ],
+    "reason": "Same spelling in these languages"
+  },
+  "appearance.spacing_normal": {
+    "text": "Normal",
+    "locales": [
+      "de",
+      "es",
+      "fr",
+      "pt",
+      "tr"
+    ],
+    "reason": "Same spelling in these languages"
+  },
+  "appearance.theme": {
+    "text": "Theme",
+    "locales": [
+      "de"
+    ],
+    "reason": "Established technical vocabulary retained by this locale catalog"
+  },
+  "appearance.themes": {
+    "text": "Themes",
+    "locales": [
+      "de"
+    ],
+    "reason": "Established technical vocabulary retained by this locale catalog"
+  },
+  "appearance.token_blue": {
+    "text": "Information",
+    "locales": [
+      "de",
+      "fr"
+    ],
+    "reason": "Same spelling in these languages"
+  },
+  "appearance.widgets": {
+    "text": "Widgets",
+    "locales": [
+      "de",
+      "es",
+      "fr",
+      "pt"
+    ],
+    "reason": "Established technical vocabulary retained by these locale catalogs"
+  },
+  "appearance.token_red": {
+    "text": "Error",
+    "locales": [
+      "es"
+    ],
+    "reason": "Same spelling in this language"
+  },
+  "appearance.animations": {
+    "text": "Animations",
+    "locales": [
+      "fr"
+    ],
+    "reason": "Same spelling in this language"
+  },
+  "appearance.font_mono": {
+    "text": "Monospace",
+    "locales": [
+      "fr",
+      "pl"
+    ],
+    "reason": "Established technical vocabulary retained by these locale catalogs"
+  },
+  "appearance.group_surfaces": {
+    "text": "Surfaces",
+    "locales": [
+      "fr"
+    ],
+    "reason": "Same spelling in this language"
+  },
+  "appearance.token_accent": {
+    "text": "Accent",
+    "locales": [
+      "fr"
+    ],
+    "reason": "Same spelling in this language"
+  },
+  "appearance.widget_accent": {
+    "text": "Accent",
+    "locales": [
+      "fr"
+    ],
+    "reason": "Same spelling in this language"
+  },
+  "appearance.widget_compact": {
+    "text": "Compact",
+    "locales": [
+      "fr"
+    ],
+    "reason": "Same spelling in this language"
+  },
+  "appearance.font": {
+    "text": "Font",
+    "locales": [
+      "it"
+    ],
+    "reason": "Established technical vocabulary retained by this locale catalog"
   }
 }

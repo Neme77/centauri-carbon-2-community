@@ -3,8 +3,7 @@ import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { demoExcludeObjects, demoLayerPath, demoObjectPreview } from './layer-path-demo.ts'
 
-// biome-ignore lint/suspicious/noTemplateCurlyInString: Match the source literally; never evaluate its template.
-const cameraSource = "export const camera = (q = '') => `http://${location.hostname}:8080/${q}`"
+const cameraSource = "export const camera = (q = '') => buildCameraUrl(cameraUrlSetting.get(), q)"
 // Serve every shipped catalog; simulation-toolbar translations are only a subset.
 const supportedLanguages = new Set(
   readdirSync(fileURLToPath(new URL('../public/locales/', import.meta.url)))
@@ -179,6 +178,8 @@ export function previewPlugin(): Plugin {
       return true
     })
   }
+  let customButtons = { revision: 0, buttons: [] as { label: string; gcode: string }[] }
+  const consoleInstance = '00000000000000a1'
   let consoleJob = {
     busy: false,
     completed: false,
@@ -236,6 +237,49 @@ export function previewPlugin(): Plugin {
     return m ? Number(m[1]) : 60
   }
   let preferences: Record<string, unknown> = { language: 'en', theme: 'dark', printer_name: 'CC2' }
+  // The demo keeps appearance profiles in memory, with the same shape the
+  // backend validates. Only browser appearance is included.
+  const appearanceLayouts = () => [
+    { id: 'classic', name: 'Classic', columns: 4, widgets: [] },
+    {
+      id: 'custom-grid',
+      name: 'Custom grid',
+      columns: 4,
+      widgets: ['camera', 'quick', 'job', 'tuning', 'thermal', 'fans', 'firstLayer', 'position', 'system'].map(
+        (id, index) => ({
+          id,
+          enabled: true,
+          span: id === 'fans' || id === 'firstLayer' ? 1 : 2,
+          compact: false,
+          accent: index === 0 ? '' : '',
+        })
+      ),
+    },
+  ]
+  const defaultAppearance = () => {
+    const dashboard = {
+      theme: 'dark',
+      mode: 'dark',
+      layout: 'classic',
+      density: 0,
+      font: 0,
+      scale: 1,
+      radius: 12,
+      spacing: 1,
+      animations: true,
+      layouts: appearanceLayouts(),
+    }
+    return {
+      version: 1,
+      recovered: false,
+      error: '',
+      activeProfile: 'community',
+      dashboard,
+      themes: [],
+      profiles: [{ id: 'community', name: 'Community Default', dashboard }],
+    }
+  }
+  let appearance: any = defaultAppearance()
   let cameraViewer: string | null = null
   let deleted = new Set<string>()
   let autoRefill = false
@@ -916,6 +960,7 @@ export function previewPlugin(): Plugin {
       connected: scene !== 'disconnected',
       messages: 100,
       last_message_age: scene === 'disconnected' ? 60 : 0,
+      head_filament: true,
       extruder: { temperature: active ? 210.2 : 28, target: active ? 210 : 0 },
       heater_bed:
         tramSession && scene === 'idle'
@@ -1037,6 +1082,17 @@ export function previewPlugin(): Plugin {
               return reply(printer())
             case '/api/preferences':
               return reply(preferences)
+            case '/api/appearance':
+              return reply(appearance)
+            case '/api/firmware/versions':
+              // A made-up example in the shape of the display's versions.json: the page names no field.
+              return reply({
+                community_firmware: 'DEMO',
+                printer: {
+                  machine: { model: 'Centauri Carbon 2' },
+                  versions: [{ ota_version: '02.02.00.03' }, { toolhead_gd32_version: '00.00.00.00' }],
+                },
+              })
             case '/api/health':
               return reply({
                 service: 'cc2-control-preview',
@@ -1063,6 +1119,10 @@ export function previewPlugin(): Plugin {
               return reply([])
             case '/api/orca/pending-print':
               return reply({ pending: false })
+            case '/api/console/custom-buttons':
+              return reply(customButtons)
+            case '/api/dump-filament':
+              return reply({ running: false, pushed_mm: 0, reason: 'none' })
             case '/api/console':
               // A running mesh calibration sends its steps through the console, as on the printer: busy meanwhile.
               if (calibration.stage !== 'off' && !consoleJob.busy)
@@ -1077,13 +1137,14 @@ export function previewPlugin(): Plugin {
                         ? `BED_MESH_CALIBRATE PROFILE=${calibration.side === 'B' ? 'default1' : 'default'} BED_TEMP=${calibration.temp}`
                         : `M140 S${calibration.temp}`,
                 })
-              return reply({ ...consoleJob })
+              return reply({ ...consoleJob, instance: consoleInstance })
             case '/api/screws/history':
               return reply({ sessions: screwSessions })
             case '/api/gcode-files':
               return reply({
                 internal: {
                   available: true,
+                  space: { total_bytes: 8 * 1024 ** 3, available_bytes: 5 * 1024 ** 3 },
                   files: [
                     { path: 'CC2_Preview_Buddha_PLA_0.2mm_25m47s.gcode', size: 5190855, modified: 1790899200 },
                     {
@@ -1091,9 +1152,20 @@ export function previewPlugin(): Plugin {
                       size: 102400,
                       modified: 1790899000,
                     },
+                    { path: 'Projects/Desk organizer.gcode', size: 2194020, modified: 1790898800 },
+                    { path: 'Projects/Prototypes/Cable clip.gcode', size: 314880, modified: 1790898600 },
+                    { path: 'Calibration/First layer.gcode', size: 93184, modified: 1790898500 },
                   ],
                 },
-                usb: { available: true, files: [{ path: 'Preview_USB.gcode', size: 123456, modified: 1790898000 }] },
+                usb: {
+                  available: true,
+                  space: { total_bytes: 16 * 1024 ** 3, available_bytes: 12 * 1024 ** 3 },
+                  files: [
+                    { path: 'Preview_USB.gcode', size: 123456, modified: 1790898000 },
+                    { path: 'Models/Spool holder.gcode', size: 8741020, modified: 1790897800 },
+                    { path: 'Models/Spare parts/Bracket.gcode', size: 705632, modified: 1790897600 },
+                  ],
+                },
               })
             case '/api/mesh':
               return reply({
@@ -1242,6 +1314,9 @@ export function previewPlugin(): Plugin {
               return reply({ error: 'Endpoint unavailable in isolated preview' }, 404)
           }
         }
+        // The demo machine's clock is right (its health has no clock_valid: false), so the page never sends this.
+        if (req.method === 'POST' && path === '/api/clock')
+          return reply({ clock: 'valid', now: Math.floor(Date.now() / 1000) })
         if (req.method === 'POST' && path === '/api/gcode-files/metadata') {
           return reply({
             layers: 227,
@@ -1260,8 +1335,16 @@ export function previewPlugin(): Plugin {
         const simulated = [
           '/__preview/scenario',
           '/api/control',
+          '/api/console/custom-buttons',
           '/api/screws/history/clear',
           '/api/preferences',
+          '/api/appearance',
+          '/api/appearance/themes',
+          '/api/appearance/themes/delete',
+          '/api/appearance/profiles',
+          '/api/appearance/profiles/apply',
+          '/api/appearance/profiles/delete',
+          '/api/appearance/reset',
           '/api/canvas/auto-refill',
           '/api/canvas/unload',
           '/api/canvas/unload/restart',
@@ -1309,7 +1392,10 @@ export function previewPlugin(): Plugin {
           '/api/queue/hold',
           '/api/queue/abandon',
         ]
-        if (!simulated.includes(path)) return reply({ error: 'Operation disabled in isolated preview' }, 403)
+        const strictConsole =
+          path === '/api/console/command' && req.method === 'POST' && reqUrl.searchParams.get('strict') === '1'
+        if (!simulated.includes(path) && !strictConsole)
+          return reply({ error: 'Operation disabled in isolated preview' }, 403)
         let body = ''
         let oversized = false
         req.on('data', chunk => {
@@ -1527,6 +1613,72 @@ export function previewPlugin(): Plugin {
                 return reply({ saved: false, error: 'Unsupported UI preference' }, 400)
               preferences = { ...preferences, ...value }
               return reply(preferences)
+            }
+            if (path === '/api/appearance' && req.method === 'PUT') {
+              const value = JSON.parse(body)
+              // Same merge semantics as the server: a themes array upserts by id
+              // and never deletes a theme another browser created.
+              const merged = [...appearance.themes]
+              for (const theme of Array.isArray(value.themes) ? value.themes : []) {
+                const index = merged.findIndex((item: any) => item.id === theme.id)
+                if (index >= 0) merged[index] = theme
+                else merged.push(theme)
+              }
+              appearance = {
+                ...appearance,
+                ...(value.activeProfile ? { activeProfile: value.activeProfile } : {}),
+                ...(value.dashboard ? { dashboard: value.dashboard } : {}),
+                themes: merged,
+                recovered: false,
+                error: '',
+              }
+              return reply({ saved: true })
+            }
+            if (path === '/api/appearance/themes' && req.method === 'POST') {
+              const theme = JSON.parse(body).theme
+              appearance.themes = [...appearance.themes.filter((item: any) => item.id !== theme.id), theme]
+              return reply({ saved: true })
+            }
+            if (path === '/api/appearance/themes/delete' && req.method === 'POST') {
+              const { id } = JSON.parse(body)
+              if (!String(id).startsWith('custom-')) return reply({ error: 'Only a custom theme can be removed' }, 400)
+              appearance.themes = appearance.themes.filter((item: any) => item.id !== id)
+              if (appearance.dashboard.theme === id) appearance.dashboard.theme = 'dark'
+              return reply({ saved: true })
+            }
+            if (path === '/api/appearance/profiles' && req.method === 'POST') {
+              const value = JSON.parse(body)
+              appearance.profiles = [
+                ...appearance.profiles.filter((item: any) => item.id !== value.profile.id),
+                value.profile,
+              ]
+              if (value.theme)
+                appearance.themes = [
+                  ...appearance.themes.filter((item: any) => item.id !== value.theme.id),
+                  value.theme,
+                ]
+              return reply({ saved: true })
+            }
+            if (path === '/api/appearance/profiles/apply' && req.method === 'POST') {
+              const { id } = JSON.parse(body)
+              const profile = appearance.profiles.find((item: any) => item.id === id)
+              if (!profile) return reply({ error: 'Profile not found' }, 404)
+              appearance.dashboard = profile.dashboard
+              appearance.activeProfile = id
+              return reply({ saved: true })
+            }
+            if (path === '/api/appearance/profiles/delete' && req.method === 'POST') {
+              const { id } = JSON.parse(body)
+              if (id === 'community') return reply({ error: 'The built-in profile cannot be removed' }, 400)
+              appearance.profiles = appearance.profiles.filter((item: any) => item.id !== id)
+              if (appearance.activeProfile === id) appearance.activeProfile = 'community'
+              return reply({ saved: true })
+            }
+            if (path === '/api/appearance/reset' && req.method === 'POST') {
+              const all = JSON.parse(body || '{}').profiles === true
+              const fresh = defaultAppearance()
+              appearance = all ? fresh : { ...fresh, themes: appearance.themes, profiles: appearance.profiles }
+              return reply({ saved: true })
             }
             if (path === '/api/camera/claim' && req.method === 'POST') {
               const viewer = body.trim()
@@ -1949,6 +2101,24 @@ export function previewPlugin(): Plugin {
             if (path === '/api/screws/history/clear' && req.method === 'POST') {
               screwSessions = []
               return reply({ ok: true })
+            }
+            if (path === '/api/console/custom-buttons' && req.method === 'PUT') {
+              const update = JSON.parse(body)
+              if (update.revision !== customButtons.revision) return reply({ error: 'Custom buttons changed' }, 409)
+              customButtons = { revision: customButtons.revision + 1, buttons: update.custom_buttons }
+              return reply(customButtons)
+            }
+            if (strictConsole) {
+              if (scene !== 'idle' || consoleJob.busy) return reply({ error: 'Printer is busy' }, 409)
+              consoleJob = {
+                busy: false,
+                completed: true,
+                success: true,
+                generation: consoleJob.generation + 1,
+                command: body,
+                output: '// Simulated console command completed.',
+              }
+              return reply({ accepted: true, generation: consoleJob.generation, instance: consoleInstance })
             }
             if (path === '/api/control' && req.method === 'POST') {
               const action = body.trim()

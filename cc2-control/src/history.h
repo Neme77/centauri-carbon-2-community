@@ -1,10 +1,10 @@
 /* Print history (vendor method 1036) and its time-lapse videos.
  *
  * mqtt.c keeps the latest complete 1036 reply to our own request; nothing here
- * polls. Rendering stored frames into an MP4 is method 1051. The rendered file
- * is served by the printer's own HTTP service, which needs the LAN code as a
- * token: browsers never receive it, a worker relays the download from loopback
- * like the G-code download, and shares its two-transfer limit. */
+ * polls. Rendering stored frames into an MP4 is method 1051. Completed
+ * video/<name>.mp4 entries with a declared size use the camera's local file.
+ * Older entries still use the printer HTTP service. Both routes share the
+ * G-code transfer limit and keep the LAN code out of the browser. */
 #define TIMELAPSE_NAME_MAX 240
 /* The printer's HTTP service (the same loopback port as serial discovery). Tests override both. */
 static int timelapse_service_port=80;
@@ -19,8 +19,27 @@ static int history_task_id(const char *text,size_t length,char out[72]) {
     memcpy(out,text,length);out[length]=0;return 1;
 }
 
+/* Absent size keeps the legacy HTTP route. A present but invalid value
+ * must never downgrade a local download to an unverified transfer. */
+static off_t history_video_size(const char *item,const char *end) {
+    const char *p=json_member(item,end,"time_lapse_video_size");
+    if(!p)return 0;
+    int quoted=*p=='"';
+    if(quoted)p++;
+    int64_t value=0;
+    while(p<end && *p>='0' && *p<='9') {
+        int digit=*p++-'0';
+        if(value>(INT64_MAX-digit)/10)return -1;
+        value=value*10+digit;
+    }
+    if(!value || (quoted && (p==end || *p++!='"')))return -1;
+    p=json_skip_space(p,end);
+    return p<end && (*p==',' || *p=='}')?(off_t)value:-1;
+}
+
 /* One task of the cached reply, by exact task_id: its video status and raw video URL. */
-static int history_task(const mqtt_client *mqtt,const char *id,int *video_status,char *url,size_t url_cap) {
+static int history_task_details(const mqtt_client *mqtt,const char *id,int *video_status,
+                                char *url,size_t url_cap,off_t *local_size) {
     if(!mqtt->history)return 0;
     const char *end=mqtt->history+mqtt->history_len,*root=json_skip_space(mqtt->history,end);
     const char *root_end,*result_end,*list_end;
@@ -28,30 +47,43 @@ static int history_task(const mqtt_client *mqtt,const char *id,int *video_status
     const char *result=json_member_object(root,root_end,"result",'{',&result_end);
     const char *list=result?json_member_object(result,result_end,"history_task_list",'[',&list_end):NULL;
     if(!list)return 0;
-    size_t id_length=strlen(id);
+    size_t id_length=strlen(id);int found=0;
     for(const char *item=json_next_element(list,list_end);item;) {
         const char *item_end=json_container_end(item,list_end),*text;int length;
         if(!item_end)return 0;
         if(json_member_raw_string(item,item_end,"task_id",&text,&length)&&
            (size_t)length==id_length&&!memcmp(text,id,id_length)) {
+            if(found)return 0; /* ambiguous task */
+            found=1;
             if(!json_member_int(item,item_end,"time_lapse_video_status",video_status))*video_status=-1;
             url[0]=0;
             if(json_member_raw_string(item,item_end,"time_lapse_video_url",&text,&length)) {
                 /* Escaped names are refused rather than decoded. */
-                if(length<0||(size_t)length>=url_cap||memchr(text,'\\',(size_t)length))return 0;
+                if(length<0||(size_t)length>=url_cap||memchr(text,'\\',(size_t)length)||memchr(text,0,(size_t)length))return 0;
                 memcpy(url,text,(size_t)length);url[length]=0;
             }
-            return 1;
+            if(local_size) {
+                *local_size=history_video_size(item,item_end);
+                int state;
+                if(*local_size>0 && (!json_member_int(item,item_end,"task_status",&state) ||
+                   state<1 || state>3))*local_size=-1;
+            }
         }
         item=json_next_element(item_end,list_end);
     }
-    return 0;
+    return found;
+}
+
+static int history_task(const mqtt_client *mqtt,const char *id,int *video_status,char *url,size_t url_cap) {
+    return history_task_details(mqtt,id,video_status,url,url_cap,NULL);
 }
 
 /* "picture/NAME" or "video/NAME.mp4" -> "video/NAME.mp4": the rendered MP4 is
  * served under video/ whichever folder the history entry names. */
 static int timelapse_file(const char *url,char *out,size_t cap) {
-    const char *name=strchr(url,'/');name=name?name+1:url;
+    const char *name=strchr(url,'/');
+    if(name && strncmp(url,"video/",6) && strncmp(url,"picture/",8))return 0;
+    name=name?name+1:url;
     size_t length=strlen(name);
     if(!length||length>TIMELAPSE_NAME_MAX||name[0]=='.')return 0;
     for(const unsigned char *p=(const unsigned char *)name;*p;p++)
@@ -111,7 +143,7 @@ static int history_terminal_task(const mqtt_client *mqtt,const char *id) {
 }
 static void history_delete_response(int fd,mqtt_client *mqtt,const char *body,size_t len) {
     const char *error=NULL;int code=400;time_t now=time(NULL);
-    if(!mqtt->connected||!mqtt->registered||!mqtt->have_machine_status||mqtt->machine_status!=1||
+    if(!mqtt->connected||!mqtt->registered||!mqtt->have_machine_status||mqtt_effective_status(mqtt)!=1||
        !mqtt->last_message||now-mqtt->last_message>15||now<mqtt->last_message) {
         error="History deletion requires fresh Idle printer state";code=409;
     }else if((mqtt->timelapse_requested&&now-mqtt->timelapse_requested<600)||
@@ -165,7 +197,7 @@ static void timelapse_generate_response(int fd,mqtt_client *mqtt,const char *bod
     if(!history_task_id(body,body_len,id)){error="{\"accepted\":false,\"error\":\"Invalid print task\"}\n";status=400;}
     else if(!history_task(mqtt,id,&video,url,sizeof(url))||!url[0]){error="{\"accepted\":false,\"error\":\"Unknown print task; refresh the history\"}\n";status=404;}
     else if(video!=1&&video!=3)error="{\"accepted\":false,\"error\":\"This print has no time-lapse frames to render\"}\n";
-    else if(!mqtt->have_machine_status||mqtt->machine_status!=1||!mqtt->last_message||now-mqtt->last_message>15)
+    else if(!mqtt->have_machine_status||mqtt_effective_status(mqtt)!=1||!mqtt->last_message||now-mqtt->last_message>15)
         error="{\"accepted\":false,\"error\":\"Rendering a time-lapse video requires an idle printer\"}\n";
     else if(mqtt->history_delete_requested&&now-mqtt->history_delete_requested<10)
         error="{\"accepted\":false,\"error\":\"History deletion is pending\"}\n";
@@ -177,7 +209,14 @@ static void timelapse_generate_response(int fd,mqtt_client *mqtt,const char *bod
     respond(fd,202,"Accepted","application/json; charset=utf-8",ok,strlen(ok));
 }
 
-typedef struct { int client; char request[2048]; char name[TIMELAPSE_NAME_MAX*3+16]; } timelapse_download;
+typedef struct {
+    int client;
+    off_t local_size;
+    union { char request[2048]; char relative[TIMELAPSE_NAME_MAX+16]; };
+    char name[TIMELAPSE_NAME_MAX*3+16];
+} timelapse_download;
+
+#include "timelapse_local.h"
 
 static int header_value_contains(const char *headers,const char *name,const char *token) {
     const char *value=find_case_insensitive(headers,name);
@@ -238,6 +277,11 @@ static void *timelapse_worker(void *opaque) {
     char buffer[16384],head[1024];size_t used=0;char *body=NULL;int sent=0,status=0;
     struct timeval timeout={timelapse_timeout_seconds,0};
     setsockopt(job->client,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout));
+    if(job->local_size>0) {
+        timelapse_send_local(job);
+        close(job->client);free(job);atomic_fetch_sub(&active_downloads,1);
+        return NULL;
+    }
     int upstream=socket(AF_INET,SOCK_STREAM,0);
     if(upstream>=0) {
         struct sockaddr_in address;memset(&address,0,sizeof(address));
@@ -306,21 +350,28 @@ static void *timelapse_worker(void *opaque) {
 
 static int timelapse_download_start(int fd,const mqtt_client *mqtt,const char *query) {
     char id[72],url[512],file[TIMELAPSE_NAME_MAX+16],encoded[(TIMELAPSE_NAME_MAX+16)*3+1];
-    char token[sizeof(mqtt->password)*3+1];int video=-1;
+    char token[sizeof(mqtt->password)*3+1]={0};int video=-1;
+    off_t size=0;
     const char *error=NULL;int status=409;
     if(!query||strncmp(query,"task=",5)||!history_task_id(query+5,strlen(query+5),id)){error="{\"error\":\"Invalid print task\"}\n";status=400;}
-    else if(!history_task(mqtt,id,&video,url,sizeof(url))){error="{\"error\":\"Unknown print task; refresh the history\"}\n";status=404;}
-    else if(video!=2||!timelapse_file(url,file,sizeof(file)))error="{\"error\":\"This time-lapse video is not ready\"}\n";
-    else if(!mqtt->password[0]||!percent_encode(encoded,sizeof(encoded),file)||!percent_encode(token,sizeof(token),mqtt->password)){
+    else if(!history_task_details(mqtt,id,&video,url,sizeof(url),&size)){error="{\"error\":\"Unknown print task; refresh the history\"}\n";status=404;}
+    else if(video!=2||size<0||!timelapse_file(url,file,sizeof(file)))error="{\"error\":\"This time-lapse video is not ready\"}\n";
+    int local=!error && size>0 && !strcmp(file,url);
+    if(!error && (!mqtt->password[0] || (!local && (!percent_encode(encoded,sizeof(encoded),file) ||
+       !percent_encode(token,sizeof(token),mqtt->password))))){
         error="{\"error\":\"Printer credentials are unavailable\"}\n";status=503;}
+    if(local && !error && !timelapse_idle(mqtt))
+        error="{\"error\":\"Refresh history while the printer is idle\"}\n";
     if(error){respond(fd,status,status==400?"Bad Request":status==404?"Not Found":status==503?"Service Unavailable":"Conflict","application/json",error,strlen(error));return 0;}
     int previous=atomic_fetch_add(&active_downloads,1);
     timelapse_download *job=NULL;pthread_attr_t attr;pthread_t thread;int initialized=0,launched=0;
     if(previous<2&&(job=malloc(sizeof(*job)))) {
         job->client=fd;
-        int n=snprintf(job->request,sizeof(job->request),
+        job->local_size=local?size:0;
+        int n=local?snprintf(job->relative,sizeof(job->relative),"usr/%s",file):
+            snprintf(job->request,sizeof(job->request),
             "GET /download?X-Token=%s&file_name=%s HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n",token,encoded);
-        if(n>0&&(size_t)n<sizeof(job->request)&&percent_encode(job->name,sizeof(job->name),file+6)&&!pthread_attr_init(&attr)) {
+        if(n>0&&(size_t)n<(local?sizeof(job->relative):sizeof(job->request))&&percent_encode(job->name,sizeof(job->name),file+6)&&!pthread_attr_init(&attr)) {
             initialized=1;
             if(!pthread_attr_setstacksize(&attr,64*1024)&&!pthread_attr_setdetachstate(&attr,PTHREAD_CREATE_DETACHED))
                 launched=!pthread_create(&thread,&attr,timelapse_worker,job);

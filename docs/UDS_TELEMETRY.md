@@ -36,6 +36,10 @@ The physical identity of `fan_generic fan1` still needs validation, so its value
 are exposed as `fan1`/`fan1_rpm` only in `/api/uds`. A null total layer
 count is not guessed; the existing G-code metadata fallback remains in place.
 UDS `total_duration` is exposed as `total_elapsed`; it is not an ETA.
+`head_filament` reports true or false from the fresh native
+`filament_switch_sensor filament_sensor.filament_detected` value, or null if
+unavailable. The optional `X-CC2-Head-Sensor: 1` header requests an on-demand
+read. Repeat requests within one second of a completed query reuse its result.
 
 ## Firmware request retention
 

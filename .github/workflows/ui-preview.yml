@@ -49,6 +49,8 @@ jobs:
         run: npm run test:file-dates
       - name: Verify approved Dashboard controls and responsive layout
         run: npm run test:dashboard-style
+      - name: Appearance themes, custom tokens, layouts, widgets and profiles
+        run: npm run test:appearance
       - name: Obsidian persistence and sidebar page sizing
         run: npm run test:obsidian-layout
       - name: Verify collapsed icons, mobile labels and Canvas rings
@@ -109,6 +111,14 @@ jobs:
           npm run test:usb-stall
           npm run test:not-printable-2gib
           npm run test:large-file-confirm
+      - name: Verify Simple Screw Tilt Calculate against Klipper's results and in the browser
+        run: npm run test:screw-tilt
+      - name: Verify the printer clock is sent from the browser
+        run: npm run test:clock-sync
+      - name: Verify Settings > About shows the printer firmware versions
+        run: npm run test:firmware-versions
+      - name: Verify the update requirement follows the active firmware base
+        run: npm run test:update-firmware-requirement
       - name: Verify file deletion retry right after a stopped print
         run: npm run test:delete-retry
       - name: Verify screw tramming plan, session and layout

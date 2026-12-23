@@ -40,6 +40,8 @@
 #include "http_guard.h"
 #include "experiments_state.h"
 #include "external_feed_state.h"
+#include "filament_source.h"
+static struct feed_monitor filament_monitor;
 static int app_update_active(void);
 static int plates_background_active(void);
 static int experiments_normal_confirmed(console_state *console);
@@ -47,6 +49,7 @@ static int drying_active(void);
 static int nx_active(void);
 static int drying_status_json(char *out,size_t capacity,const mqtt_client *mqtt);
 
+#include "print_events_api.h"
 static uds_client telemetry;
 /* Build-plate measurement and nozzle chosen for a print (plates.h). */
 static const char *plates_print_prepare(const mqtt_client *mqtt, char side, int saved_mesh, const char *measure,
@@ -79,7 +82,9 @@ static int z_offset_readback(double *value){
     return 1;
 }
 
-#define REQUEST_MAX 12288
+/* 16 KiB: an appearance document with several layouts and profiles is larger
+ * than the old 12 KiB, and the bounded parser refuses anything above this. */
+#define REQUEST_MAX 16384
 #define FILE_UPLOAD_MAX (512UL * 1024UL * 1024UL)
 #define UPLOAD_CHUNK 16384
 #define PATH_MAX_LOCAL 512
@@ -256,9 +261,11 @@ static void memory_values(long *total, long *available) {
     fclose(file);
 }
 
+static atomic_ulong analysis_paused, analysis_resumed, thumbnail_alloc_failed;
 static void layer_path_health_json(char *out, size_t cap);
+static int clock_sync_clock_valid(void);
 static void health_response(int fd, const mqtt_client *mqtt) {
-    char body[1536], layer_path[512];
+    char body[1792], layer_path[512];
     layer_path_health_json(layer_path, sizeof(layer_path));
     char load[96] = "unknown";
     long uptime = read_first_long("/proc/uptime");
@@ -272,13 +279,14 @@ static void health_response(int fd, const mqtt_client *mqtt) {
     memory_values(&mem_total, &mem_available);
     int length = snprintf(body, sizeof(body),
         "{\"service\":\"cc2-control\",\"version\":\"" CC2_CONTROL_VERSION "\","
-        "\"mode\":\"protected-control\",\"uptime_seconds\":%ld,"
+        "\"mode\":\"protected-control\",\"clock_valid\":%s,\"uptime_seconds\":%ld,"
         "\"mem_total_kb\":%ld,\"mem_available_kb\":%ld,"
         "\"loadavg\":\"%s\",\"mqtt_connected\":%s,\"mqtt_registered\":%s,"
-        "\"snapshot_received\":%s,\"mqtt_received_publishes\":%lu,\"mqtt_skipped_requests\":%lu,\"mqtt_skipped_request_bytes\":%lu,\"mqtt_oversized_packets\":%lu,\"mqtt_oversized_snapshots\":%lu,\"mqtt_oversized_replies\":%lu,%s}\n",
-        uptime, mem_total, mem_available, load, mqtt->connected ? "true" : "false",
+        "\"snapshot_received\":%s,\"mqtt_received_publishes\":%lu,\"mqtt_skipped_requests\":%lu,\"mqtt_skipped_request_bytes\":%lu,\"mqtt_oversized_packets\":%lu,\"mqtt_oversized_snapshots\":%lu,\"mqtt_oversized_replies\":%lu,\"analysis_paused\":%lu,\"analysis_resumed\":%lu,\"thumbnail_alloc_failed\":%lu,%s}\n",
+        clock_sync_clock_valid() ? "true" : "false", uptime, mem_total, mem_available, load, mqtt->connected ? "true" : "false",
         mqtt->registered ? "true" : "false", mqtt->snapshot_len ? "true" : "false",
-        mqtt->received_publishes,mqtt->skipped_requests,mqtt->skipped_request_bytes,mqtt->oversized_packets,mqtt->oversized_snapshots,mqtt->oversized_replies,layer_path);
+        mqtt->received_publishes,mqtt->skipped_requests,mqtt->skipped_request_bytes,mqtt->oversized_packets,mqtt->oversized_snapshots,mqtt->oversized_replies,
+        atomic_load(&analysis_paused), atomic_load(&analysis_resumed), atomic_load(&thumbnail_alloc_failed), layer_path);
     if (length < 0 || (size_t)length >= sizeof(body)) return;
     respond(fd, 200, "OK", "application/json; charset=utf-8", body, (size_t)length);
 }
@@ -304,6 +312,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
             "\"moonraker_compat\":%d"
         "},"
         "\"capabilities\":{"
+            "\"print_events\":%s,"
             "\"mqtt\":true,"
             "\"camera\":true,"
             "\"canvas\":true,"
@@ -320,10 +329,12 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
             "\"canvas_auto_refill\":true,"
             "\"canvas_unload_distance\":true,"
             "\"bed_plates\":true,"
-            "\"spool_tracking\":true"
+            "\"spool_tracking\":true,"
+            "\"appearance_profiles\":true"
         "},"
         "\"endpoints\":{"
             "\"printer\":\"/api/printer\","
+            "\"events\":\"/api/v1/events\","
             "\"health\":\"/api/health\","
             "\"canvas\":\"/api/canvas\","
             "\"files\":\"/api/gcode-files\","
@@ -334,6 +345,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
             "\"plates\":\"/api/plates\","
             "\"screws_history\":\"/api/screws/history\","
             "\"spools\":\"/api/spools\","
+            "\"appearance\":\"/api/appearance\","
             "\"discovery\":\"/api/v1/system/info\""
         "},"
         "\"runtime\":{"
@@ -348,6 +360,7 @@ static void system_info_response(int fd, const mqtt_client *mqtt) {
         printer_name_get(),   /* plain ASCII by printer_name_valid(): nothing to escape */
         service_http_port,
         service_panda_port,
+        event_feed.session[0] ? "true" : "false",
         service_panda_port > 0 ? "true" : "false",
         mqtt && mqtt->connected ? "true" : "false",
         mqtt && mqtt->registered ? "true" : "false");
@@ -723,14 +736,14 @@ static int gcode_storage_writable(const char *storage, const char *root) {
 
 static int gcode_idle_for_mutation(const mqtt_client *mqtt){
     return mqtt->connected && mqtt->registered && mqtt->have_machine_status &&
-        mqtt->machine_status==1 && mqtt->last_message>0 &&
+        mqtt_effective_status(mqtt)==1 && mqtt->last_message>0 &&
         time(NULL)-mqtt->last_message<=15;
 }
 
 /* Uploads publish new files without changing the active job. */
 static int gcode_ready_for_upload(const mqtt_client *mqtt){
     return mqtt->connected && mqtt->registered && mqtt->have_machine_status &&
-        (mqtt->machine_status==1 || mqtt->machine_status==2) &&
+        (mqtt_effective_status(mqtt)==1 || mqtt->machine_status==2) &&
         mqtt->last_message>0 && time(NULL)-mqtt->last_message<=15;
 }
 
@@ -817,7 +830,7 @@ static const char *gcode_delete_guard(const mqtt_client *mqtt, const char *file)
             return "file_delete_active_print";
         return NULL;
     }
-    if (mqtt->machine_status == 1 && !native) return NULL; /* retain idle operation without native telemetry */
+    if (mqtt_effective_status(mqtt) == 1 && !native) return NULL; /* retain idle operation without native telemetry */
     if (!native || (strcmp(native, "standby") && strcmp(native, "complete") && strcmp(native, "cancelled")))
         return "file_delete_state_unknown";
     return NULL;
@@ -890,8 +903,7 @@ missing:{const char *e="{\"error\":\"Source G-code file not found or unsafe\"}\n
 copy_failed:{const char *e="{\"error\":\"Cannot copy this file\"}\n";respond(fd,409,"Conflict","application/json",e,strlen(e));return;}
 }
 
-/* A small URL parser: storage and basename are encoded independently; never
- * allow directories or URL-decoded path separators in an upload filename. */
+/* The optional folder is decoded separately. The filename must stay a basename. */
 static int gcode_decode_name(char *out,size_t cap,const char *encoded){
     size_t n=0;
     for(size_t i=0;encoded[i];i++){
@@ -912,37 +924,60 @@ static int gcode_decode_name(char *out,size_t cap,const char *encoded){
     return n>6&&strcmp(out,".")!=0&&strcmp(out,"..")!=0&&is_gcode_filename(out);
 }
 
-static int gcode_upload_query(const char *query,char storage[16],char name[PATH_MAX_LOCAL]){
+static int gcode_upload_query(const char *query, char storage[16], char name[PATH_MAX_LOCAL],
+                              char folder[PATH_MAX_LOCAL]) {
     if(!query||strncmp(query,"storage=",8)!=0)return 0;
-    const char *separator=strstr(query+8,"&name=");
-    if(!separator||(size_t)(separator-(query+8))>=16)return 0;
-    memcpy(storage,query+8,(size_t)(separator-(query+8)));
-    storage[separator-(query+8)]=0;
-    return gcode_decode_name(name,PATH_MAX_LOCAL,separator+6);
+    const char *storage_end = strchr(query + 8, '&');
+    if (!storage_end || storage_end == query + 8 || storage_end - (query + 8) >= 16) return 0;
+    memcpy(storage, query + 8, (size_t)(storage_end - (query + 8)));
+    storage[storage_end - (query + 8)] = 0;
+    folder[0] = 0;
+    const char *name_param = storage_end;
+    if (!strncmp(storage_end, "&folder=", 8)) {
+        const char *encoded = storage_end + 8;
+        name_param = strchr(encoded, '&');
+        if (!name_param || !download_decode(folder, PATH_MAX_LOCAL, encoded, (size_t)(name_param - encoded)) ||
+            !safe_relative_path(folder)) return 0;
+        if (folder[0] == '.') return 0;
+        unsigned depth = 1;
+        for (const char *p = folder; *p; ++p) {
+            if (*p != '/') continue;
+            if (p[1] == '.') return 0;
+            ++depth;
+        }
+        if (depth > GCODE_SCAN_DEPTH_MAX) return 0;
+    }
+    if (strncmp(name_param, "&name=", 6) || strchr(name_param + 6, '&') ||
+        !gcode_decode_name(name, PATH_MAX_LOCAL, name_param + 6)) return 0;
+    return !folder[0] || strlen(folder) + 1 + strlen(name) < PATH_MAX_LOCAL;
 }
 
 typedef struct {
     int fd;
+    int directory;
     unsigned char initial[REQUEST_MAX+1];
     size_t initial_length;
     size_t header_length;
     size_t content_length;
     char storage[16];
     char name[PATH_MAX_LOCAL];
+    char folder[PATH_MAX_LOCAL];
     const mqtt_client *mqtt;
     struct timespec started;
 } gcode_upload_job;
 #define UPLOAD_TOTAL_SECONDS 1800
 #define UPLOAD_STORAGE_MARGIN (16ULL*1024*1024)
 static int (*upload_statvfs)(const char *,struct statvfs *)=statvfs;
-static int upload_has_space(const char *root,size_t length,unsigned copies){
-    struct statvfs st;
-    if(upload_statvfs(root,&st))return 0;
-    uint64_t block=st.f_frsize?st.f_frsize:st.f_bsize;
+static int upload_space_available(const struct statvfs *st, size_t length, unsigned copies) {
+    uint64_t block=st->f_frsize?st->f_frsize:st->f_bsize;
     if(!block)return 0;
-    uint64_t available=st.f_bavail>UINT64_MAX/block?UINT64_MAX:(uint64_t)st.f_bavail*block;
+    uint64_t available=st->f_bavail>UINT64_MAX/block?UINT64_MAX:(uint64_t)st->f_bavail*block;
     uint64_t required=(uint64_t)length*copies+UPLOAD_STORAGE_MARGIN;
     return available>=required;
+}
+static int upload_has_space(const char *root,size_t length,unsigned copies){
+    struct statvfs st;
+    return !upload_statvfs(root,&st) && upload_space_available(&st,length,copies);
 }
 static int upload_space_guard(int fd,const char *root,size_t length,unsigned copies){
     if(upload_has_space(root,length,copies))return 1;
@@ -1042,12 +1077,62 @@ static void orca_pending_clear_response(int fd,const char *body,size_t length){
 }
 
 
+/* Open each folder relative to its verified parent and keep the directory
+ * descriptor for the whole transfer. A renamed path cannot redirect a write. */
+static int gcode_upload_directory(const char *root, const char *storage, const char *folder,
+                                  struct stat *identity) {
+    const int flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
+    int fd = open(root, flags);
+    if (fd < 0) return -1;
+    struct stat root_stat, parent;
+    if (fstat(fd, &root_stat) ||
+        (!strcmp(storage, "usb") &&
+         (fstatat(fd, "..", &parent, 0) || root_stat.st_dev == parent.st_dev))) {
+        close(fd);
+        return -1;
+    }
+    *identity = root_stat;
+    char path[PATH_MAX_LOCAL];
+    snprintf(path, sizeof(path), "%s", folder);
+    for (char *part = path; *part;) {
+        char *slash = strchr(part, '/');
+        if (slash) *slash = 0;
+        int next = openat(fd, part, flags);
+        close(fd);
+        if (next < 0) return -1;
+        fd = next;
+        if (fstat(fd, identity) || identity->st_dev != root_stat.st_dev) {
+            close(fd);
+            return -1;
+        }
+        if (!slash) break;
+        part = slash + 1;
+    }
+    if (faccessat(fd, ".", W_OK | X_OK, 0)) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+static int gcode_upload_temp(int directory, const struct timespec *started, char name[96]) {
+    for (unsigned attempt = 0; attempt < 16; ++attempt) {
+        snprintf(name, 96, ".cc2-upload-%ld-%ld-%ld-%u",
+                 (long)getpid(), (long)started->tv_sec, started->tv_nsec, attempt);
+        int fd = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        if (fd >= 0 || errno != EEXIST) return fd;
+    }
+    return -1;
+}
+
 static void *gcode_upload_worker(void *arg){
     gcode_upload_job *job=arg;
     const char *root=NULL;
     const char *error=NULL;
+    const char *reason=NULL;
     int code=400;const char *status="Bad Request";
-    int output=-1;char destination[PATH_MAX_LOCAL*2],temporary[PATH_MAX_LOCAL*2];
+    int directory = job->directory, output = -1;
+    char destination[PATH_MAX_LOCAL*2], temporary[96];
     temporary[0]=0;
     size_t received=job->initial_length-job->header_length;
     unsigned char chunk[UPLOAD_CHUNK];
@@ -1057,20 +1142,25 @@ static void *gcode_upload_worker(void *arg){
     if(!job->content_length||job->content_length>FILE_UPLOAD_MAX){
         error="Invalid upload size";goto done;
     }
-    if(snprintf(destination,sizeof(destination),"%s/%s",root,job->name)>=(int)sizeof(destination)){
+    if(snprintf(destination,sizeof(destination),"%s/%s%s%s",root,job->folder,
+                job->folder[0]?"/":"",job->name)>=(int)sizeof(destination)){
         error="File name too long";goto done;
+    }
+    struct stat identity;
+    if (directory < 0 || fstat(directory,&identity)) {
+        error="Upload folder unavailable or unsafe";reason="file_upload_folder_unavailable";goto done;
     }
     /* Existing files are never overwritten, and symlinks are not followed. */
     struct stat st;
-    if(lstat(destination,&st)==0){code=409;status="Conflict";error="File already exists";goto done;}
+    if(fstatat(directory,job->name,&st,AT_SYMLINK_NOFOLLOW)==0){code=409;status="Conflict";error="File already exists";goto done;}
     if(errno!=ENOENT){error="Cannot inspect destination";goto done;}
     /* The temp filename must not end in .gcode, so the UI cannot list it. */
-    if(snprintf(temporary,sizeof(temporary),"%s/.cc2-upload-XXXXXX",root)>=(int)sizeof(temporary)){
-        error="Temporary path too long";goto done;
+    struct statvfs space;
+    if(fstatvfs(directory,&space) || !upload_space_available(&space,job->content_length,1)){
+        code=507;status="Insufficient Storage";error="Insufficient free space";goto done;
     }
-    if(!upload_has_space(root,job->content_length,1)){code=507;status="Insufficient Storage";error="Insufficient free space";goto done;}
-    output=mkstemp(temporary);
-    if(output<0){code=507;status="Insufficient Storage";error="Cannot create temporary file";goto done;}
+    output = gcode_upload_temp(directory, &job->started, temporary);
+    if(output<0){temporary[0]=0;code=507;status="Insufficient Storage";error="Cannot create temporary file";goto done;}
     (void)fchmod(output,0644);
     if(received>job->content_length){error="Invalid upload body";goto done;}
     {size_t offset=0;
@@ -1099,17 +1189,23 @@ static void *gcode_upload_worker(void *arg){
     if(fsync(output)!=0){code=507;status="Insufficient Storage";error="Cannot finalize upload";goto done;}
     if(close(output)!=0){output=-1;error="Cannot close uploaded file";goto done;}
     output=-1;
+    int current = gcode_upload_directory(root, job->storage, job->folder, &st);
+    if (current >= 0) close(current);
+    if (current < 0 || st.st_dev != identity.st_dev || st.st_ino != identity.st_ino) {
+        code=409;status="Conflict";error="Upload folder changed during transfer";
+        reason="file_upload_folder_unavailable";goto done;
+    }
     /* FAT/exFAT USB drives do not support hard links. Atomically reserve the
      * destination name using O_EXCL, then rename the completed temp file. */
-    int reservation=open(destination,O_WRONLY|O_CREAT|O_EXCL,0600);
+    int reservation=openat(directory,job->name,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0600);
     if(reservation<0){
         code=errno==EEXIST?409:507;
         status=code==409?"Conflict":"Insufficient Storage";
         error=code==409?"File already exists":"Cannot reserve uploaded file";goto done;
     }
     close(reservation);
-    if(rename(temporary,destination)!=0){
-        unlink(destination);
+    if(renameat(directory,temporary,directory,job->name)!=0){
+        unlinkat(directory,job->name,0);
         code=507;status="Insufficient Storage";
         error="Cannot publish uploaded file";goto done;
     }
@@ -1118,7 +1214,8 @@ static void *gcode_upload_worker(void *arg){
     code=201;status="Created";
 done:
     if(output>=0)close(output);
-    if(temporary[0])unlink(temporary);
+    if(temporary[0])unlinkat(directory,temporary,0);
+    if(directory>=0)close(directory);
     /* A rejected body is drained while the slot is still held, so only one
      * drain runs at a time; a stalled client (408) is not waited for again. */
     if(code!=201&&code!=408)upload_discard(job,received,chunk,sizeof(chunk));
@@ -1126,6 +1223,7 @@ done:
      * upload as soon as it reads this response. */
     upload_slot_release();
     {char body[220];int n=code==201?snprintf(body,sizeof(body),"{\"uploaded\":true}\n"):
+        reason?snprintf(body,sizeof(body),"{\"error\":\"%s\",\"code\":\"%s\"}\n",error,reason):
         snprintf(body,sizeof(body),"{\"error\":\"%s\"}\n",error?error:"Upload failed");
      respond(job->fd,code,status,"application/json",body,(size_t)n);}
     close(job->fd);free(job);
@@ -1138,9 +1236,10 @@ static int gcode_upload_start(int fd,const char *request,const char *query,
         const char *e="{\"error\":\"Printer must be idle or printing and connected\"}\n";
         respond(fd,409,"Conflict","application/json",e,strlen(e));return 0;
     }
-    char storage[16],name[PATH_MAX_LOCAL];
-    if(!gcode_upload_query(query,storage,name)){
-        const char *e="{\"error\":\"Invalid storage or G-code name\"}\n";
+    char storage[16],name[PATH_MAX_LOCAL],folder[PATH_MAX_LOCAL];
+    if(!gcode_upload_query(query,storage,name,folder)){
+        const char *e="{\"error\":\"Invalid storage, folder or G-code name\","
+                      "\"code\":\"file_upload_invalid_path\"}\n";
         respond(fd,400,"Bad Request","application/json",e,strlen(e));return 0;
     }
     const char *root;
@@ -1153,23 +1252,33 @@ static int gcode_upload_start(int fd,const char *request,const char *query,
         const char *e="{\"error\":\"Invalid upload size (maximum 512 MiB)\"}\n";
         respond(fd,413,"Payload Too Large","application/json",e,strlen(e));return 0;
     }
-    if(!upload_space_or_room(fd,mqtt,root,len,1))return 0;
+    /* Never free old USB imports for a destination that cannot be opened.
+     * The worker reports unsafe or missing folders after draining the body. */
+    struct stat folder_stat;
+    int directory = gcode_upload_directory(root, storage, folder, &folder_stat);
+    if (directory >= 0 && !upload_space_or_room(fd,mqtt,root,len,1)) {
+        close(directory);
+        return 0;
+    }
     if(!upload_slot_acquire()){
+        if(directory>=0)close(directory);
         const char *e="{\"error\":\"Another upload is running\"}\n";
         respond(fd,409,"Conflict","application/json",e,strlen(e));return 0;
     }
     gcode_upload_job *job=calloc(1,sizeof(*job));
-    if(!job){upload_slot_release();return 0;}
+    if(!job){if(directory>=0)close(directory);upload_slot_release();return 0;}
     clock_gettime(CLOCK_MONOTONIC,&job->started);
-    job->fd=fd;job->initial_length=used;job->header_length=header_length;
+    job->fd=fd;job->directory=directory;job->initial_length=used;job->header_length=header_length;
     job->content_length=len;memcpy(job->initial,request,used);
     snprintf(job->storage,sizeof(job->storage),"%s",storage);
     snprintf(job->name,sizeof(job->name),"%s",name);
+    snprintf(job->folder,sizeof(job->folder),"%s",folder);
     struct timeval timeout={20,0};
     setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
     setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout));
     pthread_t worker;
     if(pthread_create(&worker,NULL,gcode_upload_worker,job)!=0){
+        if(directory>=0)close(directory);
         free(job);upload_slot_release();return 0;
     }
     pthread_detach(worker);
@@ -2011,17 +2120,56 @@ static int gcode_scan_cancelled(void) {
     if (gcode_scan_cancel) usb_start_beat_now(); /* only the start worker sets gcode_scan_cancel */
     return gcode_scan_cancel && atomic_load(gcode_scan_cancel);
 }
+/* File browser jobs only. The mandatory start worker has independent TLS and
+ * must finish its own validation. A stopped scan is never EOF for the cache.
+ * Bridge the interval between a successful dispatch and the next MQTT state. */
+static long long analysis_start_until; /* main thread only */
+static atomic_int analysis_preparing;
+enum { OPTIONAL_NONE, OPTIONAL_TEXT, OPTIONAL_IMAGE, OPTIONAL_STOP };
+static _Thread_local int optional_mode;
+static _Thread_local int optional_waited;
+static int optional_stop(void) {
+    if (optional_mode == OPTIONAL_NONE) return 0;
+    if (optional_mode == OPTIONAL_STOP) return 1;
+    if (!atomic_load(&gcode_read_hold)) return 0;
+    /* A short telemetry transition can clear without rereading the file.
+     * Never wait with image buffers, during start preparation, or twice per job. */
+    if (optional_mode == OPTIONAL_TEXT && !optional_waited && !atomic_load(&analysis_preparing)) {
+        optional_waited = 1;
+        atomic_fetch_add(&analysis_paused, 1);
+        for (int i = 0; i < 40 && !atomic_load(&analysis_preparing); ++i) {
+            nanosleep(&(struct timespec){0, 50000000L}, NULL);
+            if (!atomic_load(&gcode_read_hold)) {
+                atomic_fetch_add(&analysis_resumed, 1);
+                return 0;
+            }
+        }
+    }
+    optional_mode = OPTIONAL_STOP;
+    return 1;
+}
+static char *optional_line(char *line, int capacity, FILE *file) {
+    return optional_stop() ? NULL : fgets(line, capacity, file);
+}
+static int optional_char(FILE *file) {
+    return optional_stop() ? EOF : fgetc(file);
+}
+static void analysis_hold_reply(int fd, int stopped) {
+    if (stopped) gcode_read_count_stopped();
+    else gcode_read_count_blocked();
+    layer_path_fail(fd, 503, "Service Unavailable", GCODE_READ_HELD_ERROR);
+}
 static int gcode_detect_tools(const char *root, const char *relative,
                               int tools[GCODE_TOOLS_MAX], size_t *tool_count, double *lengths) {
     char path[PATH_MAX_LOCAL * 2], line[GCODE_TOOLS_LINE];
     if (!gcode_resolved_path(root, relative, path, sizeof(path))) return -1;
-    FILE *file = fopen(path, "r");
+    FILE *file = optional_stop() ? NULL : fopen(path, "r");
     if (!file) return -1;
     int present[GCODE_TOOLS_MAX] = {0};
     if (lengths) for (int tool = 0; tool < GCODE_TOOLS_MAX; ++tool) lengths[tool] = -1;
     atomic_fetch_add(&gcode_scan_passes, 1);
     int failed = 0;
-    while (fgets(line, sizeof(line), file)) {
+    while (optional_line(line, sizeof(line), file)) {
         if (gcode_scan_cancelled()) { failed = 1; break; }
         gcode_tools_line(line, present, lengths);
     }
@@ -2043,11 +2191,11 @@ static void gcode_scan_filaments(FILE *file, size_t budget,
                                  gcode_filament_info info[GCODE_TOOLS_MAX]) {
     char line[4096];
     size_t scanned = 0;
-    while (scanned < budget && fgets(line, sizeof(line), file)) {
+    while (scanned < budget && optional_line(line, sizeof(line), file)) {
         scanned += strlen(line);
         /* Discard truncated lines rather than assigning partial metadata. */
         if (!strchr(line, '\n') && !feof(file)) {
-            int ch; while (scanned < budget && (ch = fgetc(file)) != EOF && ch != '\n') scanned++;
+            int ch; while (scanned < budget && (ch = optional_char(file)) != EOF && ch != '\n') scanned++;
             continue;
         }
         char *cursor = line;
@@ -2088,23 +2236,23 @@ static int gcode_read_filaments(const char *root, const char *relative,
     char path[PATH_MAX_LOCAL * 2];
     memset(info, 0, sizeof(*info) * GCODE_TOOLS_MAX);
     if (!gcode_resolved_path(root, relative, path, sizeof(path))) return -1;
-    FILE *file = fopen(path, "r");
+    FILE *file = optional_stop() ? NULL : fopen(path, "r");
     if (!file) return -1;
     gcode_scan_filaments(file, GCODE_FILAMENT_SCAN_BYTES, info);
     int failed = ferror(file);
     /* Orca/Prusa-style config comments can follow the entire print. Seek to a
      * bounded footer rather than scanning large files again. Later valid values
      * take precedence, and a partial first line is never treated as metadata. */
-    if (!failed && fseeko(file, 0, SEEK_END) == 0) { /* off_t: files over 2 GiB on the 32-bit printer */
+    if (!failed && !optional_stop() && fseeko(file, 0, SEEK_END) == 0) { /* off_t: files over 2 GiB on the 32-bit printer */
         off_t size = ftello(file);
         if (size > GCODE_FILAMENT_SCAN_BYTES) {
             off_t start = size - GCODE_FILAMENT_SCAN_BYTES;
             if (start < GCODE_FILAMENT_SCAN_BYTES) start = GCODE_FILAMENT_SCAN_BYTES;
-            if (fseeko(file, start - 1, SEEK_SET) != 0) failed = 1;
+            if (optional_stop() || fseeko(file, start - 1, SEEK_SET) != 0) failed = 1;
             else {
-                int ch = fgetc(file);
+                int ch = optional_char(file);
                 if (ch != '\n') {
-                    while ((ch = fgetc(file)) != EOF && ch != '\n') {}
+                    while ((ch = optional_char(file)) != EOF && ch != '\n') {}
                 }
                 off_t position = ftello(file);
                 if (position < 0) failed = 1;
@@ -2124,10 +2272,10 @@ static int gcode_read_setup(const char *root, const char *relative, double *bed,
     char path[PATH_MAX_LOCAL * 2], line[4096];
     *bed = -1; *nozzle = -1;
     if (!gcode_resolved_path(root, relative, path, sizeof(path))) return -1;
-    FILE *file = fopen(path, "r");
+    FILE *file = optional_stop() ? NULL : fopen(path, "r");
     if (!file) return -1;
     size_t scanned = 0;
-    while (*bed < 0 && scanned < 4 * 1024 * 1024 && fgets(line, sizeof(line), file)) {
+    while (*bed < 0 && scanned < 4 * 1024 * 1024 && optional_line(line, sizeof(line), file)) {
         scanned += strlen(line);
         const char *p = line;
         while (*p == ' ' || *p == '\t') p++;
@@ -2140,10 +2288,10 @@ static int gcode_read_setup(const char *root, const char *relative, double *bed,
             break;
         }
     }
-    off_t size = fseeko(file, 0, SEEK_END) == 0 ? ftello(file) : -1; /* files over 2 GiB on the 32-bit printer */
-    if (size > 0 && fseeko(file, size > 256 * 1024 ? size - 256 * 1024 : 0, SEEK_SET) == 0) {
-        if (size > 256 * 1024 && !fgets(line, sizeof(line), file)) line[0] = 0; /* skip a partial line */
-        while (fgets(line, sizeof(line), file)) {
+    off_t size = !optional_stop() && fseeko(file, 0, SEEK_END) == 0 ? ftello(file) : -1; /* files over 2 GiB on the 32-bit printer */
+    if (size > 0 && !optional_stop() && fseeko(file, size > 256 * 1024 ? size - 256 * 1024 : 0, SEEK_SET) == 0) {
+        if (size > 256 * 1024 && !optional_line(line, sizeof(line), file)) line[0] = 0; /* skip a partial line */
+        while (optional_line(line, sizeof(line), file)) {
             const char *p = line;
             while (*p == ' ' || *p == '\t') p++;
             if (*p++ != ';') continue;
@@ -2162,12 +2310,12 @@ static int gcode_read_setup(const char *root, const char *relative, double *bed,
 static int gcode_has_adaptive_mesh(const char *root, const char *relative, int *adaptive) {
     char path[PATH_MAX_LOCAL * 2], line[GCODE_MESH_LINE];
     if (!adaptive || !gcode_resolved_path(root, relative, path, sizeof(path))) return -1;
-    FILE *file = fopen(path, "r");
+    FILE *file = optional_stop() ? NULL : fopen(path, "r");
     if (!file) return -1;
     *adaptive = 0;
     atomic_fetch_add(&gcode_scan_passes, 1);
     int failed = 0;
-    while (fgets(line, sizeof(line), file)) {
+    while (optional_line(line, sizeof(line), file)) {
         if (gcode_scan_cancelled()) { failed = 1; break; }
         if (gcode_mesh_line(line)) {
             *adaptive = 1;
@@ -2240,6 +2388,7 @@ typedef struct { int valid; struct stat stamp; char path[PATH_MAX_LOCAL*2]; size
 static analysis_cache analysis_cached[2];
 static _Thread_local analysis_cache *analysis_capture;
 static void analysis_respond(int fd,int code,const char *status,const char *type,const char *body,size_t length) {
+    if (optional_mode == OPTIONAL_STOP) return; /* worker sends 503 once, after cleanup */
     if(analysis_capture && code==200 && length<sizeof(analysis_capture->response)) {
         memcpy(analysis_capture->response,body,length);analysis_capture->length=length;
     }
@@ -2346,12 +2495,14 @@ static int base64_value(unsigned char ch) {
     return -1;
 }
 
-static unsigned char *decode_base64(const char *input, size_t length, size_t *decoded_length) {
-    size_t capacity = length / 4 * 3 + 3, used = 0;
-    unsigned char *output = malloc(capacity ? capacity : 1);
+/* Consume each quartet before writing at most three bytes behind the
+ * cursor. Ownership of the allocation transfers here, including on failure. */
+static unsigned char *decode_base64(char *input, size_t length, size_t *decoded_length) {
+    size_t used = 0;
+    unsigned char *output = (unsigned char *)input;
     int quartet[4]; size_t count = 0;
-    if (!output) return NULL;
     for (size_t index = 0; index < length; ++index) {
+        if ((index & 4095u) == 0 && optional_stop()) { free(output); return NULL; }
         unsigned char ch = (unsigned char)input[index];
         if (isspace(ch)) continue;
         if (ch == '=') quartet[count++] = -2;
@@ -2378,6 +2529,7 @@ static unsigned char *decode_base64(const char *input, size_t length, size_t *de
     return output;
 }
 
+static void analysis_reading_set(const char *root, const char *name);
 static void gcode_thumbnail_response(int fd, const char *body, size_t body_len) {
     char storage[16], filename[PATH_MAX_LOCAL], path[PATH_MAX_LOCAL * 2], line[4096];
     const char *root, *media;
@@ -2388,20 +2540,20 @@ static void gcode_thumbnail_response(int fd, const char *body, size_t body_len) 
         return;
     }
     (void)media;
+    if (optional_stop()) return;
     FILE *file = fopen(path, "rb");
     char *current = NULL, *best = NULL;
+    size_t capacity = 0;
+    int oom = 0;
     size_t current_used = 0, best_used = 0, scanned = 0;
-    unsigned long current_pixels = 0, best_pixels = 0;
+    unsigned long long current_pixels = 0, best_pixels = 0;
     int collecting = 0;
     if (!file) {
         const char *error = "{\"error\":\"Cannot open G-code file\"}\n";
         respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
         return;
     }
-    current = malloc(GCODE_THUMBNAIL_BASE64_MAX + 1);
-    best = malloc(GCODE_THUMBNAIL_BASE64_MAX + 1);
-    if (!current || !best) { fclose(file); free(current); free(best); return; }
-    while (scanned < GCODE_THUMBNAIL_SCAN_MAX && fgets(line, sizeof(line), file)) {
+    while (scanned < GCODE_THUMBNAIL_SCAN_MAX && optional_line(line, sizeof(line), file)) {
         size_t line_length = strlen(line); scanned += line_length;
         unsigned int width = 0, height = 0; unsigned long declared = 0;
         char *text = line;
@@ -2409,15 +2561,17 @@ static void gcode_thumbnail_response(int fd, const char *body, size_t body_len) 
         if (sscanf(text, "thumbnail begin %ux%u %lu", &width, &height, &declared) >= 2 ||
             sscanf(text, "thumbnail_JPG begin %ux%u %lu", &width, &height, &declared) >= 2) {
             (void)declared;
-            collecting = width > 0 && height > 0;
-            current_pixels = (unsigned long)width * (unsigned long)height;
+            current_pixels = (unsigned long long)width * height;
+            collecting = current_pixels > best_pixels;
             current_used = 0;
             continue;
         }
         if (collecting && (strncasecmp(text, "thumbnail end", 13) == 0 ||
                            strncasecmp(text, "thumbnail_JPG end", 17) == 0)) {
             if (current_used && current_pixels > best_pixels) {
-                memcpy(best, current, current_used); best_used = current_used; best_pixels = current_pixels;
+                free(best);
+                best = current; best_used = current_used; best_pixels = current_pixels;
+                current = NULL; capacity = 0;
             }
             collecting = 0; current_used = 0; current_pixels = 0;
             continue;
@@ -2427,21 +2581,41 @@ static void gcode_thumbnail_response(int fd, const char *body, size_t body_len) 
             size_t chunk = strcspn(text, "\r\n");
             if (current_used + chunk > GCODE_THUMBNAIL_BASE64_MAX) {
                 collecting = 0; current_used = 0; current_pixels = 0;
-            } else {
+            } else if (chunk) {
+                /* Do not trust declared sizes. Two candidates at most, both
+                 * bounded. Preserve the last complete image if the next is truncated. */
+                if (current_used + chunk > capacity) {
+                    size_t next = capacity ? capacity : 4096;
+                    while (next < current_used + chunk) next *= 2;
+                    char *grown = realloc(current, next);
+                    if (!grown) { oom = 1; break; }
+                    current = grown; capacity = next;
+                }
                 memcpy(current + current_used, text, chunk); current_used += chunk;
             }
         }
     }
+    int error_reading = ferror(file);
     fclose(file);
+    if (optional_mode != OPTIONAL_NONE) analysis_reading_set(NULL, NULL); /* done before sending the image */
+    free(current);
+    if (optional_stop()) { free(best); return; }
+    if (oom || error_reading) {
+        free(best);
+        if (oom) atomic_fetch_add(&thumbnail_alloc_failed, 1);
+        const char *error = "{\"error\":\"Thumbnail unavailable\"}\n";
+        respond(fd, 503, "Service Unavailable", "application/json", error, strlen(error));
+        return;
+    }
     if (!best_used) {
-        free(current); free(best);
+        free(best);
         const char *error = "{\"error\":\"No embedded thumbnail\"}\n";
         respond(fd, 404, "Not Found", "application/json; charset=utf-8", error, strlen(error));
         return;
     }
     size_t image_length = 0;
     unsigned char *image = decode_base64(best, best_used, &image_length);
-    free(current); free(best);
+    if (optional_stop()) { free(image); return; }
     if (!image || image_length < 8) {
         free(image);
         const char *error = "{\"error\":\"Invalid embedded thumbnail\"}\n";
@@ -2740,7 +2914,7 @@ static int gcode_start_run(int fd, mqtt_client *mqtt, const char *body, size_t b
             return 503;
         }
         if ((!usb->internal || (mqtt->connected && mqtt->registered)) &&
-            (!mqtt->have_machine_status || mqtt->machine_status != 1)) {
+            (!mqtt->have_machine_status || mqtt_effective_status(mqtt) != 1)) {
             const char *error = "{\"accepted\":false,\"error\":\"Starting a file requires an idle printer\"}\n";
             respond(fd, 409, "Conflict", "application/json; charset=utf-8", error, strlen(error));
             return 409;
@@ -2781,7 +2955,7 @@ static int gcode_start_run(int fd, mqtt_client *mqtt, const char *body, size_t b
         respond(fd, 503, "Service Unavailable", "application/json; charset=utf-8", error, strlen(error));
         return 503;
     }
-    if (!mqtt->have_machine_status || mqtt->machine_status != 1) {
+    if (!mqtt->have_machine_status || mqtt_effective_status(mqtt) != 1) {
         const char *error = "{\"accepted\":false,\"error\":\"Starting a file requires an idle printer\"}\n";
         respond(fd, 409, "Conflict", "application/json; charset=utf-8", error, strlen(error));
         return 409;
@@ -2864,6 +3038,9 @@ static int gcode_start_run(int fd, mqtt_client *mqtt, const char *body, size_t b
         respond(fd, 503, "Service Unavailable", "application/json; charset=utf-8", error, strlen(error));
         return 503;
     }
+    feed_request(&filament_monitor, mqtt->last_job_uuid, print_filename, slot_count != 0, monotonic_ms());
+    analysis_start_until = monotonic_ms() + 5000;
+    atomic_store(&gcode_read_hold, 1);
     plates_print_arm(late, print_layout);
     if (large) print_watch_arm(mqtt, print_filename, strcmp(storage, "usb") == 0);
     char watch[48] = "";
@@ -3112,7 +3289,12 @@ static int usb_start_begin_for(int fd, mqtt_client *mqtt, const char *body, size
     int failed = pthread_attr_init(&attr);
     if (!failed) {
         failed = pthread_attr_setstacksize(&attr, 256 * 1024);
-        if (!failed) failed = pthread_create(&thread, &attr, usb_start_worker, NULL);
+        if (!failed) {
+            atomic_store(&analysis_preparing, 1);
+            atomic_store(&gcode_read_hold, 1);
+            failed = pthread_create(&thread, &attr, usb_start_worker, NULL);
+            if (failed) atomic_store(&analysis_preparing, 0);
+        }
         pthread_attr_destroy(&attr);
     }
     if (failed) {
@@ -3302,6 +3484,7 @@ static void usb_start_tick(mqtt_client *mqtt) {
         if (length > 0 && (size_t)length < sizeof(path) && !unlink(path)) layer_store_forget(path);
     }
     usb_start_fd = -1; usb_start_canvas_waiting = 0; usb_start_trays_late = 0;
+    atomic_store(&analysis_preparing, 0);
     close(fd);
     if (usb_start_peer >= 0) close(usb_start_peer);
     usb_start_peer = -1; usb_start_queue_id = usb_start_queue_auto = 0;
@@ -3316,7 +3499,7 @@ static void print_watch_tick(mqtt_client *mqtt) {
     int begun = (mqtt->have_machine_status && mqtt->machine_status == 2 && !strcmp(mqtt->print_state, "printing")) ||
                 (mqtt->uuid[0] && strcmp(mqtt->uuid, print_watch.uuid));
     if (!refused && begun) { print_watch.state = PRINT_WATCH_STARTED; return; }
-    int idle = mqtt->have_machine_status && mqtt->machine_status == 1;
+    int idle = mqtt->have_machine_status && mqtt_effective_status(mqtt) == 1;
     if (!refused && (waited < print_watch_ms || (!idle && waited < print_watch_cap_ms))) return;
     print_watch.state = PRINT_WATCH_FAILED;
     print_watch.code = refused ? mqtt->reply_error_code : 0;
@@ -3328,6 +3511,7 @@ static void print_watch_tick(mqtt_client *mqtt) {
 
 static const char *machine_status_name(int status) {
     static const char *names[]={"Initializing","Idle","Printing","Loading","Unloading","Auto leveling","PID calibration","Resonance test","Self check","Upgrade","Manual homing","File sending","Timelapse generation","Extruding","Emergency stop","Power-loss recovery","Component upgrade","Foreign-object detection"};
+    if(status==CC2_STATUS_STOPPING)return "Stopping";
     if(status<0)return "Offline";
     return status<(int)(sizeof(names)/sizeof(names[0]))?names[status]:"Unknown";
 }
@@ -3392,7 +3576,7 @@ static void gcode_metadata_response(int fd, const char *body, size_t body_len) {
         return;
     }
     (void)media;
-    FILE *file = fopen(path, "r");
+    FILE *file = optional_stop() ? NULL : fopen(path, "r");
     if (!file) {
         const char *error = "{\"error\":\"Cannot open G-code file\"}\n";
         analysis_respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
@@ -3402,7 +3586,7 @@ static void gcode_metadata_response(int fd, const char *body, size_t body_len) {
     double filament = -1.0, nozzle = -1.0, bed = -1.0;
     double first_nozzle = -1.0, first_bed = -1.0;
     double commanded_bed = -1.0, waited_bed = -1.0;
-    while (fgets(line, sizeof(line), file)) {
+    while (optional_line(line, sizeof(line), file)) {
         const char *comment=line;while(isspace((unsigned char)*comment))comment++;
         if(*comment!=';') {
             if (waited_bed < 0) {
@@ -3557,21 +3741,34 @@ static void *analysis_worker(void *unused) {
         const char *root,*media;struct stat before,after;
         int keyed=gcode_request_file(job.body,job.length,storage,name,NULL,NULL,&root,&media) &&
             gcode_resolved_path(root,name,path,sizeof(path)) && stat(path,&before)==0;
-        analysis_cache *cache=&analysis_cached[job.kind];
-        if(keyed && cache->valid && !strcmp(path,cache->path) && analysis_same_file(&before,&cache->stamp)) {
+        /* Thumbnails share the bounded worker but never occupy a text cache slot. */
+        analysis_cache *cache = job.kind == 3 ? NULL : &analysis_cached[job.kind];
+        if (cache && keyed && cache->valid && !strcmp(path,cache->path) && analysis_same_file(&before,&cache->stamp)) {
             respond(job.fd,200,"OK","application/json; charset=utf-8",cache->response,cache->length);
+        } else if (atomic_load(&gcode_read_hold)) {
+            analysis_hold_reply(job.fd, 0);
         } else {
-            /* Under the lock: a USB start reads the inspect cache from its own thread. */
-            pthread_mutex_lock(&analysis_mutex);cache->valid=0;cache->length=0;pthread_mutex_unlock(&analysis_mutex);
-            analysis_capture=cache;
-            if(keyed)analysis_reading_set(root,name);
-            if(job.kind)gcode_metadata_response(job.fd,job.body,job.length);
+            analysis_cache fresh = {0};
+            analysis_priority priority = analysis_priority_lower();
+            optional_mode = cache ? OPTIONAL_TEXT : OPTIONAL_IMAGE;
+            optional_waited = 0;
+            analysis_capture = cache ? &fresh : NULL;
+            if (keyed) analysis_reading_set(root,name);
+            if (!cache) gcode_thumbnail_response(job.fd,job.body,job.length);
+            else if (job.kind) gcode_metadata_response(job.fd,job.body,job.length);
             else gcode_inspect_response(job.fd,job.body,job.length);
-            if(keyed)analysis_reading_set(NULL,NULL);
-            analysis_capture=NULL;
-            if(keyed && cache->length && stat(path,&after)==0 && analysis_same_file(&before,&after)) {
+            if (keyed) analysis_reading_set(NULL,NULL);
+            analysis_capture = NULL;
+            int stopped = optional_mode == OPTIONAL_STOP;
+            optional_mode = OPTIONAL_NONE;
+            analysis_priority_restore(priority);
+            if (stopped) analysis_hold_reply(job.fd, 1);
+            else if (cache && keyed && fresh.length && stat(path,&after)==0 && analysis_same_file(&before,&after)) {
+                snprintf(fresh.path,sizeof(fresh.path),"%s",path);
+                fresh.stamp = after;
+                fresh.valid = 1;
                 pthread_mutex_lock(&analysis_mutex);
-                snprintf(cache->path,sizeof(cache->path),"%s",path);cache->stamp=after;cache->valid=1;
+                *cache = fresh;
                 pthread_mutex_unlock(&analysis_mutex);
             }
         }
@@ -3809,13 +4006,15 @@ static void printer_report_json(char *out,size_t size,unsigned long sequence,int
 
 /* GET /api/printer: the hold time before a screw measurement (screws_soak below). */
 static void screws_soak_json(char *out, size_t cap);
-static void printer_response(int fd, const mqtt_client *mqtt) {
+static const char *query_head_filament(void);
+
+static void printer_response_with_head_filament(int fd, const mqtt_client *mqtt, const char *head_filament) {
     /* Render from the two caches without copying MQTT transport/history buffers. */
     double live;
-    int progress=mqtt->progress,current_layer=mqtt->current_layer;
+    int progress=uds_job_progress(&telemetry,mqtt->filename,mqtt->progress);
+    int current_layer=mqtt->current_layer;
     long duration=mqtt->print_duration;
     if(uds_job_matches(&telemetry,mqtt->filename)){
-        if(uds_value(&telemetry,U_PROGRESS,&live))progress=(int)(live*100);
         if(uds_value(&telemetry,U_LAYER,&live))current_layer=(int)live;
         if(uds_value(&telemetry,U_DURATION,&live))duration=(long)live;
     }
@@ -3908,7 +4107,7 @@ static void printer_response(int fd, const mqtt_client *mqtt) {
     spools_summary(spool_state,sizeof(spool_state));
     int length=snprintf(body,sizeof(body),
         "{\"connected\":%s,\"messages\":%lu,\"last_message_age\":%ld,"
-        "\"extruder\":{\"temperature\":%s,\"target\":%s},"
+        "\"extruder\":{\"temperature\":%s,\"target\":%s},\"head_filament\":%s,"
         "\"heater_bed\":{\"temperature\":%s,\"target\":%s},"
         "\"chamber\":{\"temperature\":%s},"
         "\"fans\":{\"controller\":%s,\"heater\":%s,\"part\":%s,\"aux\":%.1f,\"box\":%.1f},"
@@ -3917,13 +4116,13 @@ static void printer_response(int fd, const mqtt_client *mqtt) {
         "\"motion\":{\"x\":%.3f,\"y\":%.3f,\"z\":%.3f,\"speed\":%.1f,\"speed_mode\":%d,\"homed_axes\":\"%s\"},"
         "\"tuning\":{\"speed_percent\":%s,\"flow_percent\":%s,\"live_velocity\":%s,\"pressure_advance\":%s},"
         "\"z_offset\":{\"value\":%s,\"pending\":%s,\"timed_out\":%s,\"reference\":%s,\"adjustment\":%s},"
-        "\"recovery\":{\"available\":%s,\"reboot_pending\":%s,\"error\":\"%s\"},"
+        "\"recovery\":{\"available\":%s,\"dump\":%s,\"reboot_pending\":%s,\"error\":\"%s\"},"
         "\"hardware\":{\"camera\":%s,\"usb\":%s,\"light\":%d,\"filament_detection\":%s,\"filament_detected\":%s},"
         "\"spools\":%s,\"printer_report\":%s,\"printer_alert\":%s,\"printer_error\":%s,\"print_watch\":%s,\"usb_stall\":%s,\"camera_viewer\":%s,\"motor_mode\":%s,\"experiments\":{\"quiet_motors\":%s,\"canvas_uds\":%s,\"bed_drying\":%s},\"bed_drying\":%s,\"screws_session\":{\"active\":%s,\"xy_homed\":%s,\"bed\":%s},\"screws_soak\":%s,\"screws_after_mesh\":%s}\n",
-        mqtt->connected?"true":"false",mqtt->messages,age,et,eg,bt,bg,ct,cf,hf,pf,
-        mqtt->aux_fan,mqtt->box_fan,mqtt->machine_status,machine_status_name(mqtt->machine_status),mqtt->sub_status,mqtt->sub_status_reason,progress,
+        mqtt->connected?"true":"false",mqtt->messages,age,et,eg,head_filament,bt,bg,ct,cf,hf,pf,
+        mqtt->aux_fan,mqtt->box_fan,mqtt_effective_status(mqtt),machine_status_name(mqtt_effective_status(mqtt)),mqtt_effective_sub_status(mqtt),mqtt->sub_status_reason,progress,
         mqtt->print_enabled?"true":"false",filename,state,uuid,current_layer,total_layers,duration,remaining,remaining_source,mqtt->total_duration,native_job,
-        mqtt->x,mqtt->y,mqtt->z,mqtt->move_speed,mqtt->speed_mode,axes,speed_percent,flow_percent,live_velocity,pressure_advance,zoffset,z_offset_pending?"true":"false",z_offset_timed_out?"true":"false",zreference,zadjustment,recovery_available()?"true":"false",reboot_pending?"true":"false",reboot_error,mqtt->camera?"true":"false",mqtt->u_disk?"true":"false",mqtt->led_status,
+        mqtt->x,mqtt->y,mqtt->z,mqtt->move_speed,mqtt->speed_mode,axes,speed_percent,flow_percent,live_velocity,pressure_advance,zoffset,z_offset_pending?"true":"false",z_offset_timed_out?"true":"false",zreference,zadjustment,recovery_available()?"true":"false",dump_recovery_required?"true":"false",reboot_pending?"true":"false",reboot_error,mqtt->camera?"true":"false",mqtt->u_disk?"true":"false",mqtt->led_status,
         mqtt->filament_detect_enabled?"true":"false",mqtt->filament_detected?"true":"false",spool_state,printer_report,printer_alert,
         printer_error,watch_state,stall_state,viewer,motor_mode,experiments.quiet_motors?"true":"false",telemetry.canvas_enabled?"true":"false",experiments.bed_drying?"true":"false",drying_status,
         control_screws_session_active()?"true":"false",
@@ -3933,11 +4132,17 @@ static void printer_response(int fd, const mqtt_client *mqtt) {
         respond(fd,200,"OK","application/json; charset=utf-8",body,(size_t)length);
 }
 
+static void printer_response(int fd, const mqtt_client *mqtt) {
+    int known = uds_fresh(&telemetry) && telemetry.have_head_filament;
+    printer_response_with_head_filament(fd, mqtt, known ? (telemetry.head_filament ? "true" : "false") : "null");
+}
+
 static void uds_response(int fd){
-    static const char *names[U_FIELDS]={"nozzle_temperature","nozzle_target","bed_temperature","bed_target",
+    static const char *names[]={"nozzle_temperature","nozzle_target","bed_temperature","bed_target",
         "controller_fan","heater_fan","part_fan","fan1","controller_rpm","heater_rpm","part_rpm","fan1_rpm",
         "speed_factor","extrude_factor","live_velocity","progress","current_layer","print_duration","total_elapsed","z_offset",
-        "filament_used","canvas_channel","cavity_temperature_mode","pressure_advance"};
+        "filament_used","canvas_channel","cavity_temperature_mode","pressure_advance","machine_sub_status","print_progress"};
+    _Static_assert(sizeof(names)/sizeof(names[0])==U_FIELDS,"UDS diagnostics must name each field");
     char body[2048];json_builder b={body,0,sizeof(body),0};
     json_builder_printf(&b,"{\"connected\":%s,\"fresh\":%s,\"messages\":%lu,\"connections\":%lu,\"disconnects\":%lu,\"last_disconnect\":\"%s\",\"last_errno\":%d,\"ignored_messages\":%lu,\"values\":{",
         telemetry.fd>=0?"true":"false",uds_fresh(&telemetry)?"true":"false",telemetry.messages,
@@ -4007,7 +4212,7 @@ static void canvas_response(int fd, const mqtt_client *mqtt) {
     json_builder b={body,0,cap,0};
     json_builder_printf(&b,"{\"available\":%s,\"active_tray_id\":%d,\"machine_status\":%d,\"auto_refill\":%s,\"source\":\"%s\",\"slots\":[",
       snapshot_length?"true":"false",mqtt->canvas_uds_ready?telemetry.canvas.active_cid:(mqtt->have_canvas_active_tray?mqtt->canvas_active_tray_id:-1),
-      mqtt->machine_status,mqtt->canvas_uds_ready?(telemetry.canvas.auto_refill?"true":"false"):(mqtt->have_auto_refill?(mqtt->auto_refill?"true":"false"):"null"),mqtt->canvas_uds_ready?"uds":"mqtt");
+      mqtt_effective_status(mqtt),mqtt->canvas_uds_ready?(telemetry.canvas.auto_refill?"true":"false"):(mqtt->have_auto_refill?(mqtt->auto_refill?"true":"false"):"null"),mqtt->canvas_uds_ready?"uds":"mqtt");
     for(int i=0;i<4;i++){
       canvas_slot_view v=canvas_slot_policy(mqtt,i);
       json_builder_printf(&b,"%s{\"slot\":%d,\"state\":\"%s\",\"load\":%s,\"unload\":%s,\"recovery_load\":%s,\"reason_load\":\"%s\",\"reason_unload\":\"%s\"}",
@@ -4243,7 +4448,6 @@ static void exclude_objects_follow_job(const mqtt_client *mqtt) {
     snprintf(exclude_objects_job.filename, sizeof(exclude_objects_job.filename), "%s", filename);
     snprintf(exclude_objects_job.uuid, sizeof(exclude_objects_job.uuid), "%s", uuid);
 }
-
 
 static long long monotonic_ms(void) {
     struct timespec ts;
@@ -4569,6 +4773,8 @@ static void filament_source_response(int fd,console_state *console,mqtt_client *
 static void mesh_response(int fd);
 
 /* Cross-feature SAVE_CONFIG guards are implemented after both file editors. */
+static int purge_pending(void);
+static const char *other_autosave_guard(void);
 static int canvas_unload_pending(void);
 static int canvas_unload_pending_intact(void);
 static int nx_pending(void);
@@ -4697,6 +4903,7 @@ static const char *printer_change_refusal(const char *method, const char *path, 
 #include "crc32.h"
 #include "gzip_check.h"
 #include "canvas_unload.h"
+#include "canvas_purge.h"
 #include "runout.h"
 #include "calibration_tools.h"
 #include "cavity_floor_http.h"
@@ -4779,6 +4986,11 @@ static void mesh_response(int fd) {
 }
 
 static const char *pending_autosave_guard(void) {
+    if (purge_pending()) return "Restart after changing Canvas purge settings before saving other settings";
+    return other_autosave_guard();
+}
+
+static const char *other_autosave_guard(void) {
     if (cell_active()) return "Finish the load-cell calibration session before changing or saving printer settings";
     if (rotation_pending())
         return "A rotation distance change needs a restart; resolve it before calibrating or saving printer settings";
@@ -5389,7 +5601,7 @@ static int theme_valid(const char *code, size_t length) {
 static const char *preferences_theme(void) {
     static char theme[25] = "dark";
     FILE *file = fopen(ui_preferences_path, "rb");
-    if (!file) return theme;
+    if (!file) return "dark";
     char body[160];
     size_t length = fread(body, 1, sizeof(body) - 1, file);
     fclose(file);
@@ -5457,14 +5669,18 @@ static int preferences_camera_persistent(void) {
     return preferences_camera_value(body) == 1;
 }
 
+#include "custom_buttons.h"
+
 static void preferences_get_response(int fd) {
+    free(custom_buttons_load());
     char body[448];
     int length = snprintf(body, sizeof(body),
         "{\"language\":\"%s\",\"theme\":\"%s\",\"quick_actions\":[\"%s\",\"%s\",\"%s\",\"%s\"],\"camera_persistent\":%s,"
-        "\"printer_name\":\"%s\"}\n",
+        "\"printer_name\":\"%s\"%s}\n",
         preferences_language(), preferences_theme(), preferences_quick_action(0),
         preferences_quick_action(1), preferences_quick_action(2), preferences_quick_action(3),
-        preferences_camera_persistent() ? "true" : "false", printer_name_get());
+        preferences_camera_persistent() ? "true" : "false", printer_name_get(),
+        preferences_recovered()?",\"preferences_recovered\":true":"");
     respond(fd, 200, "OK", "application/json; charset=utf-8", body, (size_t)length);
 }
 
@@ -5474,6 +5690,7 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
         respond(fd, 400, "Bad Request", "application/json; charset=utf-8", error, strlen(error));
         return;
     }
+    char *custom = custom_buttons_load();
     char input[513];
     size_t compact_len = 0;
     /* Spaces are dropped outside strings only: the printer name may hold one. */
@@ -5513,18 +5730,13 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
     if ((!has_language && !has_theme && !has_quick && !has_camera && !has_name) || (has_language && !valid_language) ||
         !valid_quick || camera_enabled < 0 || (has_name && !valid_name) ||
         (has_theme && !valid_theme)) {
+        free(custom);
         const char *error = "{\"saved\":false,\"error\":\"Unsupported UI preference\"}\n";
         respond(fd, 400, "Bad Request", "application/json; charset=utf-8", error, strlen(error));
         return;
     }
     const char *language = valid_language ? language_code : preferences_language();
     const char *theme = valid_theme ? theme_code : preferences_theme();
-    char temporary[512];
-    if (snprintf(temporary, sizeof(temporary), "%s.new", ui_preferences_path) >= (int)sizeof(temporary)) {
-        const char *error = "{\"saved\":false,\"error\":\"Preferences path is too long\"}\n";
-        respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
-        return;
-    }
     /* The name last, and only when it is not the default: a file (and a backup) without one is what older versions know. */
     const char *name = valid_name ? name_value : printer_name_get();
     char name_member[PRINTER_NAME_MAX + 24] = "";
@@ -5533,16 +5745,10 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
     int canonical_len = snprintf(canonical, sizeof(canonical),
         "{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s%s}\n",
         language, theme, quick[0], quick[1], quick[2], quick[3], camera_enabled ? "true" : "false", name_member);
-    FILE *file = fopen(temporary, "wb");
-    int failed = !file;
-    if (file) {
-        if (fwrite(canonical, 1, (size_t)canonical_len, file) != (size_t)canonical_len ||
-            fflush(file) != 0 || fclose(file) != 0) failed = 1;
-    }
-    if (!failed && chmod(temporary, S_IRUSR | S_IWUSR) != 0) failed = 1;
-    if (!failed && rename(temporary, ui_preferences_path) != 0) failed = 1;
-    if (failed) {
-        unlink(temporary);
+    int saved = custom && canonical_len > 0 && (size_t)canonical_len < sizeof(canonical) &&
+        preferences_write_custom(canonical, custom);
+    free(custom);
+    if (!saved) {
         const char *error = "{\"saved\":false,\"error\":\"Cannot save preferences\"}\n";
         respond(fd, 500, "Internal Server Error", "application/json; charset=utf-8", error, strlen(error));
         return;
@@ -5594,8 +5800,8 @@ static void console_clear_response(int fd, console_state *console) {
     respond(fd,200,"OK","application/json; charset=utf-8",ok,strlen(ok));
 }
 
-static void console_command_response(int fd, console_state *console, const mqtt_client *mqtt,
-                                     const char *body, size_t body_len) {
+static void console_submit_response(int fd, console_state *console, const mqtt_client *mqtt,
+                                    const char *body, size_t body_len, int strict) {
     char command[CONSOLE_COMMAND_MAX], reason[256];
     while (body_len && isspace((unsigned char)*body)) { body++; body_len--; }
     while (body_len && isspace((unsigned char)body[body_len-1])) body_len--;
@@ -5616,14 +5822,28 @@ static void console_command_response(int fd, console_state *console, const mqtt_
         plates_fail(fd, 409, pending); return;
     }
     if(plates_background_active() && strcmp(command,"M112")){plates_fail(fd,409,"Plate verification is still running");return;}
-    if (!console_command_allowed(console,command,mqtt,reason,sizeof(reason)) ||
-        console_start(console,command,reason,sizeof(reason)) != 0) {
+    int allowed = console_command_allowed(console, command, mqtt, reason, sizeof(reason));
+    if (allowed && strict && strcasecmp(command, "M112")) console_arm_staged(console, NULL, control_axes_homed(mqtt));
+    if (!allowed || console_start(console, command, reason, sizeof(reason)) != 0) {
         char escaped[300],response[420]; json_escape(escaped,sizeof(escaped),reason);
         int n=snprintf(response,sizeof(response),"{\"accepted\":false,\"error\":\"%s\"}\n",escaped);
         respond(fd,409,"Conflict","application/json; charset=utf-8",response,(size_t)n); return;
     }
-    const char *ok="{\"accepted\":true}\n";
-    respond(fd,202,"Accepted","application/json; charset=utf-8",ok,strlen(ok));
+    char accepted[104];
+    if (strict) {
+        console_snapshot snapshot;
+        console_take_snapshot(console, &snapshot);
+        snprintf(accepted, sizeof(accepted), "{\"accepted\":true,\"generation\":%lu,\"instance\":\"%s\"}\n",
+                 snapshot.generation, console->instance);
+    } else {
+        strcpy(accepted, "{\"accepted\":true}\n");
+    }
+    respond(fd,202,"Accepted","application/json; charset=utf-8",accepted,strlen(accepted));
+}
+
+static void console_command_response(int fd, console_state *console, const mqtt_client *mqtt,
+                                     const char *body, size_t body_len) {
+    console_submit_response(fd, console, mqtt, body, body_len, 0);
 }
 
 /* Compact PID readback: reuse console reports without polling the firmware. */
@@ -5728,7 +5948,7 @@ static void screws_marker_restore(int port){
 static void screws_heaters_off_tick(const mqtt_client *mqtt,int busy,int (*send)(const char *script),
                                     int have_bed_target,double bed_target){
     if(!control_screws_heaters_off_pending()){screws_resumed=0;return;}
-    if(busy||!mqtt->connected||!mqtt->registered||!mqtt->have_machine_status||mqtt->machine_status!=1)return;
+    if(busy||!mqtt->connected||!mqtt->registered||!mqtt->have_machine_status||mqtt_effective_status(mqtt)!=1)return;
     if(screws_resumed){
         if(!have_bed_target)return;
         if(fabs(bed_target-screws_resumed_bed)>0.5){control_screws_heaters_off_sent();screws_resumed=0;return;}
@@ -5740,7 +5960,7 @@ static void screws_heaters_off_tick(const mqtt_client *mqtt,int busy,int (*send)
  * a target someone else set is left alone. */
 static void screws_bed_renew_tick(const mqtt_client *mqtt,int busy,time_t now,int (*send)(const char *script),
                                   int have_bed_target,double bed_target){
-    if(!control_screws_bed_renew_due(now)||busy||!mqtt->have_machine_status||mqtt->machine_status!=1)return;
+    if(!control_screws_bed_renew_due(now)||busy||!mqtt->have_machine_status||mqtt_effective_status(mqtt)!=1)return;
     if(!have_bed_target||fabs(bed_target-control_screws_bed())>0.5)return;
     char renew[24];snprintf(renew,sizeof(renew),"M140 S%d",control_screws_bed());
     control_screws_bed_renewed(now,send(renew)==0);
@@ -5801,7 +6021,7 @@ static int screws_soak_active(void) { return screws_soak.stage != SOAK_IDLE; }
 /* The bed heater is the job's while fresh MQTT reports Idle and fresh telemetry shows its target (as plates_cal_owns_bed). */
 static int screws_soak_owns_bed(const mqtt_client *mqtt, int bed) {
     time_t now = time(NULL); double target;
-    return mqtt->connected && mqtt->registered && mqtt->have_machine_status && mqtt->machine_status == 1 &&
+    return mqtt->connected && mqtt->registered && mqtt->have_machine_status && mqtt_effective_status(mqtt) == 1 &&
            mqtt->last_message > 0 && now >= mqtt->last_message && now - mqtt->last_message <= 15 &&
            uds_value(&telemetry, U_BG, &target) && fabs(target - bed) <= 0.5;
 }
@@ -5835,7 +6055,7 @@ static const char *screws_soak_hold(const mqtt_client *mqtt, int have_bed, doubl
     time_t now = time(NULL);
     if (!mqtt->connected || !mqtt->registered || !mqtt->have_machine_status || mqtt->last_message <= 0 ||
         now < mqtt->last_message || now - mqtt->last_message > 15) return "Printer status is stale";
-    if (mqtt->machine_status != 1) return "The printer is not idle";
+    if (mqtt_effective_status(mqtt) != 1) return "The printer is not idle";
     if (!have_bed) return "Bed telemetry is unavailable";
     if (fabs(target - screws_soak.bed) > 0.5 || !screws_soak_at_bed(bed, screws_soak.bed)) return "The bed is not at the temperature";
     return NULL;
@@ -5910,7 +6130,7 @@ static void screws_soak_tick(const mqtt_client *mqtt, console_state *console, in
             return;
         }
     }
-    if (mqtt->have_machine_status && mqtt->machine_status != 1) { screws_soak_end(mqtt, "ended", "The printer is not idle", 0); return; }
+    if (mqtt->have_machine_status && mqtt_effective_status(mqtt) != 1) { screws_soak_end(mqtt, "ended", "The printer is not idle", 0); return; }
     double bed = 0, target = 0;
     int have_bed = uds_value(&telemetry, U_BT, &bed) && uds_value(&telemetry, U_BG, &target);
     if (screws_soak.stage == SOAK_HEATING) {
@@ -5971,15 +6191,25 @@ static void control_reject(int fd, int status, const char *reason) {
     respond(fd, status, status == 400 ? "Bad Request" : "Conflict", "application/json; charset=utf-8", response, (size_t)n);
 }
 
+static int control_action_name(char action[160], const char *body, size_t length) {
+    while(length&&isspace((unsigned char)*body)){body++;length--;}
+    while(length&&isspace((unsigned char)body[length-1]))length--;
+    if(!length||length>=160||memchr(body,'\0',length))return 0;
+    memcpy(action,body,length);action[length]='\0';
+    return 1;
+}
+
+static int control_motion_action(const char *action) {
+    return !strncmp(action,"zoffset:",8)||!strncmp(action,"extrude:",8)||
+        !strncmp(action,"home:",5)||!strncmp(action,"move:",5);
+}
+
 static void control_response(int fd,console_state *console,mqtt_client *mqtt,const char *body,size_t body_len){
     char action[160],script[700],reason[256];
-    while(body_len&&isspace((unsigned char)*body)){body++;body_len--;}
-    while(body_len&&isspace((unsigned char)body[body_len-1]))body_len--;
-    if(!body_len||body_len>=sizeof(action)){
-        const char *error="{\"accepted\":false,\"error\":\"Invalid action\"}\n";
-        respond(fd,400,"Bad Request","application/json; charset=utf-8",error,strlen(error));return;
+    if(!control_action_name(action,body,body_len)){
+        control_reject(fd,400,"Invalid action");
+        return;
     }
-    memcpy(action,body,body_len);action[body_len]='\0';
     if(!strcmp(action,"system:emergency_stop")){
         control_screws_invalidate_for(CONTROL_SCREWS_END_EMERGENCY);
         screws_soak_end(mqtt,"ended","Emergency stop",0);
@@ -6085,6 +6315,10 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
         if(!ready){const char *error="{\"error\":\"Complete a PID calibration before saving\"}\n";respond(fd,409,"Conflict","application/json",error,strlen(error));return;}
     }
     int z_action=!strncmp(action,"zoffset:",8);
+    if(control_motion_action(action)&&telemetry_backlogged(mqtt)){
+        control_reject(fd,409,"Printer telemetry is still being read");
+        return;
+    }
     double z_next=0,z_reference=0;
     if(z_action){
         double current,delta;int end=0;
@@ -6110,7 +6344,7 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
         const char *native_state=uds_print_state(&telemetry);
         int idle=native_state&&(!strcmp(native_state,"standby")||!strcmp(native_state,"complete"));
         int printing_state=native_state&&(!strcmp(native_state,"printing")||!strcmp(native_state,"paused"));
-        if(!((mqtt->machine_status==1&&idle)||(mqtt->machine_status==2&&printing_state))){
+        if(!((mqtt_effective_status(mqtt)==1&&idle)||(mqtt->machine_status==2&&printing_state))){
             const char *error="{\"accepted\":false,\"error\":\"Pressure Advance requires matching fresh native Idle or print state\"}\n";
             respond(fd,409,"Conflict","application/json; charset=utf-8",error,strlen(error));return;
         }
@@ -6133,7 +6367,8 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
         free(reply);
     }
     control_screws_after_mesh(screws_measure_action(action)?screws_after_mesh_bed(console):-1);
-    int built=control_build_script(action,mqtt,script,sizeof(script),reason,sizeof(reason));
+    mqtt->native_job_active=native_job_active();
+    int built=control_build_manual_script(action,mqtt,uds_query_json,script,sizeof(script),reason,sizeof(reason));
     int after_mesh=built&&control_screws_built_direct();
     control_screws_after_mesh(-1);
     mqtt->external_verified=0;
@@ -6181,7 +6416,7 @@ static control_idle_sample idle_motors_observe(const mqtt_client *mqtt,console_s
     s.valid=gcode_idle_for_mutation(mqtt)&&mqtt->have_position&&
         uds_value(&telemetry,U_CF,&s.board_fan)&&uds_value(&telemetry,U_EG,&s.nozzle_target)&&
         uds_value(&telemetry,U_BG,&s.bed_target)&&uds_value(&telemetry,U_LIVE_SPEED,&s.velocity);
-    s.machine_status=mqtt->machine_status;s.print_state=mqtt->print_state;
+    s.machine_status=mqtt_effective_status(mqtt);s.print_state=mqtt->print_state;
     s.x=mqtt->x;s.y=mqtt->y;s.z=mqtt->z;
     s.session=control_screws_session_active();
     pthread_mutex_lock(&console->lock);s.console_busy=console->busy;pthread_mutex_unlock(&console->lock);
@@ -6213,7 +6448,7 @@ static void motor_mode_tick(const mqtt_client *mqtt,console_state *console){
     int quiet=motor_mode_requested&&!strcmp(motor_mode_requested,"quiet")&&
         telemetry.fd>=0&&telemetry.connections==motor_mode_connection;
     if(!quiet||!mqtt->have_machine_status){if(!quiet)motor_mode_seen_print=0;return;}
-    if(!control_motor_mode_restore_due(&motor_mode_seen_print,quiet,mqtt->machine_status,mqtt->print_state))return;
+    if(!control_motor_mode_restore_due(&motor_mode_seen_print,quiet,mqtt_effective_status(mqtt),mqtt->print_state))return;
     pthread_mutex_lock(&console->lock);int busy=console->busy;pthread_mutex_unlock(&console->lock);
     char script[CONSOLE_COMMAND_MAX],reason[160];
     if(busy||!control_build_script("motors:normal",mqtt,script,sizeof(script),reason,sizeof(reason))||
@@ -6226,6 +6461,10 @@ static void motor_mode_tick(const mqtt_client *mqtt,console_state *console){
 
 static int installer_native_status(int canvas_only);
 #include "app_updates.h"
+#include "clock_sync.h"
+/* Browser appearance storage (themes, layouts, widgets and profiles). */
+#include "appearance.h"
+#include "firmware_versions.h"
 #include "app_update_catalog.h"
 #include "bed_drying.h"
 #include "nozzle_expansion.h"
@@ -6249,6 +6488,7 @@ static int screws_soak_blocks_path(const char *path) {
  * always pass. NULL when the request may go on, else the 409 text; *plates_form tells the reply (plates_fail, otherwise
  * app_update_fail). A start that no request carries asks as the request that would have started it (the measurement
  * after a hold time: POST /api/control). */
+static int idle_restart_guard(void);
 static const char *printer_change_refusal(const char *method, const char *path, const char *body, size_t body_len, int *plates_form) {
     int emergency = !strcmp(method, "POST") && !strcmp(path, "/api/control") &&
         body_len == strlen("system:emergency_stop") && !memcmp(body, "system:emergency_stop", body_len);
@@ -6258,6 +6498,8 @@ static const char *printer_change_refusal(const char *method, const char *path, 
         !memcmp(body, "cancel", 6);
     int change = strcmp(method, "GET") && strcmp(method, "HEAD") && !emergency;
     *plates_form = 0;
+    if (reboot_pending && reboot_guard==idle_restart_guard && change && !console_emergency)
+        return "Idle restart pending";
     if (maintenance_request_blocked(method, emergency, console_emergency) && !owned_rfid_cancel)
         return "Installation or native maintenance is running; printer changes are paused";
     if (change && !console_emergency && strcmp(path, "/api/rfid/lifecycle/action") && !owned_rfid_cancel && rn_blocks())
@@ -6297,15 +6539,46 @@ static const char *printer_change_blocked(void) {
     return NULL;
 }
 #include "experiments.h"
+#include "breath_display.h"
 #include "backup.h"
+#include "dump_filament.h"
+
+static const char *query_head_filament(void) {
+    /* Only the HTTP event loop calls this. Even a failed query has a reuse window. */
+    static const char *cached = "null";
+    static long long refresh_after_ms;
+    if (monotonic_ms() < refresh_after_ms) return cached;
+
+    static const char query[] =
+        "{\"id\":208,\"method\":\"objects/query\",\"params\":{\"objects\":{"
+        "\"filament_switch_sensor filament_sensor\":[\"filament_detected\"]}}}\003";
+    char *reply = NULL;
+    size_t length = 0;
+    ng_json json;
+    int known = 0, detected = 0;
+    if (uds_query_json(query, &reply, &length) == 0 && reply &&
+        ng_json_parse(&json, reply, length) && ng_member(&json, 0, "error") < 0) {
+        int status = ng_member(&json, ng_member(&json, 0, "result"), "status");
+        int sensor = ng_member(&json, status, "filament_switch_sensor filament_sensor");
+        known = ng_bool(&json, sensor, "filament_detected", &detected);
+    }
+    free(reply);
+    cached = known ? (detected ? "true" : "false") : "null";
+    refresh_after_ms = monotonic_ms() + 1000;
+    return cached;
+}
 #include "network_status_http.h"
 #include "connections_http.h"
+#include "static_wifi_events.h"
+#include "idle_restart.h"
+#include "rfid_reconcile_http.h"
 
 #define HTTP_PENDING_MAX 8
 typedef struct {
     int fd;
     size_t used;
     struct timespec started;
+    long long motion_deadline;
     char request[REQUEST_MAX+1];
 } http_pending;
 
@@ -6339,8 +6612,8 @@ static int running_print_layer(const mqtt_client *mqtt,const char *file,int *cur
     return 1;
 }
 
-/* The read hold: while the printer homes, levels, probes or starts a print, no G-code file is read for the
- * layer path, the object preview or a picture (seen four times, last on 18.11.2026: a long read on the two
+/* Hold optional inspection, metadata, layer, object and thumbnail reads during start preparation,
+ * dispatch and motion-sensitive states (seen four times, last on 18.11.2026: a long read on the two
  * small cores while the printer homed for a print start, then the MCU's "Timer too close", error 803, and the
  * printer program crashed). One check for every file; it is on while
  * - fresh MQTT reports machine status 5 (Auto leveling), 7 (Resonance test), 8 (Self check) or
@@ -6375,6 +6648,7 @@ static int gcode_read_homing_script(const char *script){
     return 0;
 }
 static int gcode_read_blocked(const mqtt_client *mqtt,console_state *console){
+    if (usb_start_active() || monotonic_ms() < analysis_start_until) return 1;
     if(console){
         pthread_mutex_lock(&console->lock);
         int homing=console->busy&&gcode_read_homing_script(console->command);
@@ -6385,14 +6659,14 @@ static int gcode_read_blocked(const mqtt_client *mqtt,console_state *console){
     time_t now=time(NULL);
     if(!mqtt||!mqtt->connected||!mqtt->registered||!mqtt->have_machine_status||mqtt->last_message<=0||
        now<mqtt->last_message||now-mqtt->last_message>15)return 0;
-    int status=mqtt->machine_status;
+    int status=mqtt_effective_status(mqtt);
     if(status==5||status==7||status==8||status==10)return 1;
     if(status!=2||(strcmp(mqtt->print_state,"printing")&&strcmp(mqtt->print_state,"paused")))return 0;
     double live;int layer=mqtt->current_layer;
     if(uds_job_matches(&telemetry,mqtt->filename)&&uds_value(&telemetry,U_LAYER,&live))layer=(int)live;
     return layer<1;
 }
-/* Answers a request (main thread) and tells running scans: they end at their next line once it is on. */
+/* Main thread publishes the hold. Optional text readers may pause briefly at a line boundary. */
 static int gcode_read_hold_now(const mqtt_client *mqtt,console_state *console){
     int held=gcode_read_blocked(mqtt,console);
     atomic_store(&gcode_read_hold,held);
@@ -6459,6 +6733,38 @@ static void object_preview_print_started(const mqtt_client *mqtt,const uds_clien
     if(!same)object_preview_drop_locked();
     pthread_mutex_unlock(&object_preview_lock);
 }
+static void filament_observe(const mqtt_client *mqtt,const uds_client *u){
+    time_t now=time(NULL);
+    int fresh=mqtt->connected && mqtt->last_message>0 && now>=mqtt->last_message &&
+              now-mqtt->last_message<=15 && uds_fresh(u) && u->have_print_state;
+    int paused=!strcmp(u->print_state,"paused");
+    int printing=paused||!strcmp(u->print_state,"printing");
+    double used=0, channel=-1;
+    int have=uds_value(u,U_FILAMENT_USED,&used);
+    int tray=uds_value(u,U_CANVAS_CHANNEL,&channel)&&channel>=0&&channel<=3&&channel==floor(channel)?(int)channel:-1;
+    struct feed_sample sample={
+        .uuid=mqtt->uuid,.file=mqtt->filename,.now=monotonic_ms(),.reset=u->job_resets,
+        .connection=u->connections,.channel_sample=u->feed_channel_sample,.link_sample=u->feed_link_sample,
+        .active=fresh&&printing&&u->have_filename&&!strcmp(u->filename,mqtt->filename)&&
+                !strcmp(mqtt->print_state,u->print_state)&&!strcmp(mqtt->last_job_uuid,mqtt->uuid),
+        .paused=paused,.end=fresh&&object_preview_idle_state(u->print_state),
+        .channel=tray,.link=u->feed_link,.have_used=have,.used=used
+    };
+    feed_observe(&filament_monitor,&sample);
+}
+static void filament_status(int fd){
+    const struct feed_record *j=&filament_monitor.job;
+    static const char *const names[]={"unknown","external","canvas","conflict"};
+    char uuid[6*sizeof j->uuid+1], body[sizeof uuid+384];
+    json_escape(uuid,sizeof uuid,j->uuid);
+    int length=snprintf(body,sizeof body,
+        "{\"job_uuid\":\"%s\",\"active\":%s,\"source\":\"%s\",\"last_observed_tray\":%d,"
+        "\"panel_intent_matched\":%s,\"link_loss_seen\":%s,\"diagnostic_only\":true}\n",
+        uuid,j->live&&j->fresh?"true":"false",names[j->source],j->tray>=0&&j->uuid[0]?j->tray:-1,
+        j->confirmed_panel_request?"true":"false",j->lost?"true":"false");
+    if(length<0||(size_t)length>=sizeof body){app_update_fail(fd,503,"Status unavailable");return;}
+    respond(fd,200,"OK","application/json; charset=utf-8",body,(size_t)length);
+}
 static void object_preview_follow(const mqtt_client *mqtt,const uds_client *uds){
     static int primed,mqtt_running,uds_running;static unsigned long mqtt_starts,uds_resets;
     int mqtt_now=!strcmp(mqtt->print_state,"printing")||!strcmp(mqtt->print_state,"paused");
@@ -6474,7 +6780,10 @@ static void object_preview_follow(const mqtt_client *mqtt,const uds_client *uds)
     object_preview_expire();
 }
 
-static int handle_client(int fd,char *request,size_t used,const char *web_root,mqtt_client *mqtt,console_state *console){
+enum { HTTP_DEFER_MOTION = 2 };
+
+static int dispatch_client(int fd,char *request,size_t used,const char *web_root,mqtt_client *mqtt,
+                           console_state *console,long long *motion_deadline){
     /* A full initial read may contain a valid header followed by upload bytes.
      * Reject only oversized headers, not a streaming body's first chunk. */
     const char *request_header_end = strstr(request, "\r\n\r\n");
@@ -6499,6 +6808,39 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     size_t body_len=header_end&&used>=(size_t)(body-request)?used-(size_t)(body-request):0;
     /* Every printer change is refused while another session owns the printer; the measurement after a screw hold time
      * asks the same function (screws_measure_check). */
+    int control_post = !strcmp(method, "POST") && !strcmp(path, "/api/control");
+    if (control_post && dump_owner_request(fd, body, body_len)) return 0;
+    if (control_post && body_len == sizeof("dump_filament:cancel") - 1 &&
+        !memcmp(body, "dump_filament:cancel", body_len)) {
+        if (filament_dump.running) filament_dump.cancelled = 1;
+        dump_response(fd, 0);
+        return 0;
+    }
+    if (control_post && body_len == sizeof("dump_filament:retry_completion") - 1 &&
+        !memcmp(body, "dump_filament:retry_completion", body_len)) {
+        dump_retry_response(fd);
+        return 0;
+    }
+    if (dump_recovery_required && control_post && body_len == sizeof("system:heaters_off") - 1 &&
+        !memcmp(body, "system:heaters_off", body_len)) {
+        if (dump_recovery_job_active(mqtt, console))
+            control_reject(fd, 409, "Printer is printing or paused");
+        else if (dump_recovery_backlogged(mqtt, console))
+            control_reject(fd, 409, "Printer telemetry is still being read");
+        else
+            dump_recovery_heaters_off(fd, console);
+        return 0;
+    }
+    if (dump_blocks_motion() && strcmp(method, "GET") && strcmp(method, "HEAD") &&
+        !(dump_recovery_required && !strcmp(method, "POST") && !strcmp(path, "/api/recovery/reboot")) &&
+        !(control_post && body_len == sizeof("system:emergency_stop") - 1 &&
+          !memcmp(body, "system:emergency_stop", body_len)) &&
+        !(!strcmp(method, "POST") && !strcmp(path, "/api/console/command") &&
+          body_len == 4 && !memcmp(body, "M112", 4))) {
+        control_reject(fd, 409, dump_recovery_required ? "Filament dump motion completion is unconfirmed" :
+                       "A filament dump is running");
+        return 0;
+    }
     int plates_form;
     const char *change_refused=printer_change_refusal(method,path,body,body_len,&plates_form);
     if(change_refused){
@@ -6508,7 +6850,12 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     if(!strcmp(method,"GET")&&!strcmp(path,"/api/rfid/lifecycle")) {
         rfid_native_status_response(fd);
     } else if(!strcmp(method,"POST")&&!strcmp(path,"/api/rfid/lifecycle/action")) {
-        rfid_native_action_response(fd,console,body,body_len);
+#ifdef CC2_PANEL_ABI2
+        if(body_len>=9&&!memcmp(body,"reconcile",9))
+            rcn_response(fd,mqtt,console,body,body_len);
+        else
+#endif
+            rfid_native_action_response(fd,console,body,body_len);
     } else if(!strcmp(method,"GET")&&!strcmp(path,"/api/calibration-tools/status")) {
         tools_status(fd);
     } else if(!strcmp(method,"POST")&&!strcmp(path,"/api/calibration-tools/action")) {
@@ -6554,10 +6901,21 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
             const char *reply="{\"verified\":true}\n";
             respond(fd,200,"OK","application/json; charset=utf-8",reply,strlen(reply));
         }
+    } else if (!strcmp(method,"POST") && !strcmp(path,"/api/breath-display")) {
+        breath_display_response(fd,body,body_len);
+    } else if (!strcmp(method,"GET") && !strcmp(path,"/api/breath-binding")) {
+        breath_binding_response(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/experiments")==0) {
         experiments_response(fd,mqtt,console);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/experiments")==0) {
-        experiments_put_response(fd,request,body,body_len,mqtt,console);
+        if(body_len>7 && !memcmp(body,"breath:",7))
+            breath_binding_put(fd,request,body+7,body_len-7,mqtt,console);
+        else if(body_len>=14 && !memcmp(body,"native-popups:",14) && atomic_load(&breath_busy))
+            app_update_fail(fd,409,"Device busy");
+        else {
+            if(body_len>=14 && !memcmp(body,"native-popups:",14))breath_job.ok=0;
+            experiments_put_response(fd,request,body,body_len,mqtt,console);
+        }
     } else if (strcmp(method, "GET") == 0 && strcmp(path, "/api/app-update/status") == 0) {
         app_update_status_response(fd, console);
     } else if (strcmp(method, "POST") == 0 && strcmp(path, "/api/app-update/upload") == 0) {
@@ -6584,10 +6942,18 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         orca_pending_clear_response(fd,body,body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/version")==0) {
         orca_version_response(fd);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/clock")==0) {
+        clock_sync_response(fd, mqtt, console, body, body_len);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/filament-source")==0) {
+        filament_status(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/health")==0) {
         health_response(fd, mqtt);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/firmware/versions")==0) {
+        firmware_versions_response(fd);
     } else if (strcmp(method,"GET")==0 && (strcmp(path,"/api/v1/system/info")==0 || strcmp(path,"/api/system/capabilities")==0)) {
         system_info_response(fd, mqtt);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/v1/events")==0) {
+        pe_respond(fd,&event_feed,query);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/setup")==0) {
         setup_status_response(fd, mqtt);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/setup")==0) {
@@ -6597,7 +6963,15 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/uds")==0) {
         uds_response(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/printer")==0) {
-        printer_response(fd, mqtt);
+        char motion[8];
+        if(http_header(request,"X-CC2-Motion",motion,sizeof(motion))==1&&!strcmp(motion,"1")&&
+           (!mqtt_motion_fresh(mqtt)||time(NULL)-mqtt->motion_snapshot_at>=10))
+            mqtt_refresh_motion_snapshot(mqtt);
+        char head_sensor[8];
+        int read_head_sensor = http_header(request, "X-CC2-Head-Sensor", head_sensor, sizeof(head_sensor)) == 1 &&
+            !strcmp(head_sensor, "1");
+        if (read_head_sensor) printer_response_with_head_filament(fd, mqtt, query_head_filament());
+        else printer_response(fd, mqtt);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/camera/claim")==0) {
         camera_claim_response(fd, body, body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/snapshot")==0) {
@@ -6637,6 +7011,10 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         runout_continue_response(fd,mqtt,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/runout/match-material")==0) {
         runout_setting_response(fd,body,body_len);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/canvas/purge")==0) {
+        purge_response(fd);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/canvas/purge")==0) {
+        purge_save_response(fd,mqtt,body,body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/canvas/unload")==0) {
         canvas_unload_response(fd);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/canvas/unload")==0) {
@@ -6657,10 +7035,28 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         presets_get_response(fd);
     } else if (strcmp(method,"PUT")==0 && strcmp(path,"/api/material-presets")==0) {
         presets_put_response(fd,body,body_len);
+    } else if (!strcmp(path, "/api/console/custom-buttons") && (!strcmp(method, "GET") || !strcmp(method, "PUT"))) {
+        custom_buttons_response(fd, !strcmp(method, "PUT"), body, body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/preferences")==0) {
         preferences_get_response(fd);
     } else if (strcmp(method,"PUT")==0 && strcmp(path,"/api/preferences")==0) {
         preferences_put_response(fd,body,body_len);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/appearance")==0) {
+        ap_get_response(fd);
+    } else if (strcmp(method,"PUT")==0 && strcmp(path,"/api/appearance")==0) {
+        ap_put_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/themes")==0) {
+        ap_theme_put_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/themes/delete")==0) {
+        ap_theme_delete_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/profiles")==0) {
+        ap_profile_put_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/profiles/delete")==0) {
+        ap_profile_delete_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/profiles/apply")==0) {
+        ap_profile_apply_response(fd,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/appearance/reset")==0) {
+        ap_reset_response(fd,body,body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/gcode-files")==0) {
         gcode_files_response(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/gcode-files/page")==0) {
@@ -6674,14 +7070,15 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         if(object_preview_guard(fd,mqtt,query))return 0;
         return gcode_object_preview_begin(fd,query,gcode_read_hold_now(mqtt,console));
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/gcode-files/inspect")==0) {
+        (void)gcode_read_hold_now(mqtt,console);
         return analysis_start(fd,0,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/gcode-files/thumbnail")==0) {
-        /* Up to 4 MB are read on this thread (#352): not while the printer homes, levels or starts a print. */
         if(gcode_read_hold_now(mqtt,console)){
             gcode_read_count_blocked();
             layer_path_fail(fd,503,"Service Unavailable",GCODE_READ_HELD_ERROR);
-        }else gcode_thumbnail_response(fd,body,body_len);
+        } else return analysis_start(fd,3,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/gcode-files/metadata")==0) {
+        (void)gcode_read_hold_now(mqtt,console);
         return analysis_start(fd,1,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/gcode-files/delete")==0) {
         gcode_delete_response(fd,request,mqtt,body,body_len);
@@ -6811,9 +7208,12 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/console/clear")==0) {
         console_clear_response(fd,console);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/console/command")==0) {
-        console_command_response(fd,console,mqtt,body,body_len);
+        if (query && !strcmp(query, "strict=1")) console_submit_response(fd, console, mqtt, body, body_len, 1);
+        else console_command_response(fd,console,mqtt,body,body_len);
+    } else if (!strcmp(method,"POST") && !strcmp(path,"/api/recovery/idle-reboot")) {
+        idle_restart_response(fd,mqtt,console,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/recovery/reboot")==0) {
-        recovery_reboot_response(fd,body,body_len);
+        recovery_reboot_response(fd,body,body_len,mqtt);
     } else if (!strcmp(method,"POST")&&!strcmp(path,"/api/filament-source")) {
         filament_source_response(fd,console,mqtt,body,body_len);
     } else if (!strcmp(method,"GET")&&!strcmp(path,"/api/external-filament")) {
@@ -6822,7 +7222,31 @@ static int handle_client(int fd,char *request,size_t used,const char *web_root,m
         rfid_status_response(fd,mqtt,console);
     } else if (!strcmp(method,"POST")&&!strcmp(path,"/api/rfid/action")) {
         rfid_action_response(fd,mqtt,console,body,body_len);
-    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/control")==0) {
+    } else if (!strcmp(method, "GET") && !strcmp(path, "/api/dump-filament")) {
+        dump_response(fd, 0);
+    } else if (control_post && body_len == sizeof("dump_filament") - 1 && !memcmp(body, "dump_filament", body_len)) {
+        dump_start_response(fd, mqtt, console);
+    } else if (control_post) {
+        char action[160];
+        if(control_action_name(action,body,body_len)&&control_motion_action(action)){
+            if(atomic_load(&console->emergency_sent)){
+                control_reject(fd,409,"An emergency stop was sent: restart the printer before moving");
+                return 0;
+            }
+            int fresh=mqtt_motion_fresh(mqtt),backlogged=telemetry_backlogged(mqtt);
+            if(!fresh||backlogged){
+                int refreshing=!fresh&&mqtt_refresh_motion_snapshot(mqtt);
+                if((refreshing||backlogged)&&motion_deadline&&!*motion_deadline){
+                    *motion_deadline=monotonic_ms()+1000;
+                    return HTTP_DEFER_MOTION;
+                }
+                if(!backlogged&&(refreshing||(motion_deadline&&*motion_deadline))){
+                    const char *error="{\"accepted\":false,\"code\":\"motion_refreshing\",\"error\":\"Refreshing printer state. Try again.\"}\n";
+                    respond(fd,409,"Conflict","application/json; charset=utf-8",error,strlen(error));
+                    return 0;
+                }
+            }
+        }
         control_response(fd,console,mqtt,body,body_len);
     } else if (strcmp(method,"GET")!=0 && strcmp(method,"POST")!=0 && strcmp(method,"PUT")!=0) {
         const char *error="Method not allowed\n";
@@ -6877,6 +7301,15 @@ static int installer_native_observation(int canvas_only,int canvas_transfer){
 static int installer_native_status(int canvas_only){return installer_native_observation(canvas_only,0);}
 
 #include "rfid_app_update_boot.h"
+static int handle_client(int fd,char *request,size_t used,const char *web_root,mqtt_client *mqtt,console_state *console){
+    return dispatch_client(fd,request,used,web_root,mqtt,console,NULL);
+}
+
+static int motion_wait_finished(long long deadline,mqtt_client *mqtt,console_state *console){
+    return atomic_load(&console->emergency_sent)||!mqtt->connected||!mqtt->registered||
+        monotonic_ms()>=deadline||(mqtt_motion_fresh(mqtt)&&!telemetry_backlogged(mqtt));
+}
+
 int main(int argc, char **argv) {
     if(argc>=2&&(!strcmp(argv[1],"--installer-native-idle")||!strcmp(argv[1],"--installer-native-canvas"))){
         if(argc==4&&!strcmp(argv[2],"--uds-socket"))object_query_path=argv[3];
@@ -6919,6 +7352,7 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--spools") == 0 && i + 1 < argc) spools_path = argv[++i];
         else if (strcmp(argv[i], "--queue") == 0 && i + 1 < argc) queue_path = argv[++i];
         else if (strcmp(argv[i], "--autosave") == 0 && i + 1 < argc) printer_autosave_path = argv[++i];
+        else if (strcmp(argv[i], "--firmware-versions") == 0 && i + 1 < argc) firmware_versions_path = argv[++i];
         else if (strcmp(argv[i], "--gcode-internal") == 0 && i + 1 < argc) gcode_internal_root = argv[++i];
         else if (strcmp(argv[i], "--gcode-usb") == 0 && i + 1 < argc) gcode_usb_root = argv[++i];
         else {
@@ -6955,6 +7389,8 @@ int main(int argc, char **argv) {
     plates_load();
     screws_history_init();
     screws_marker_restore(port);
+    snprintf(dump_marker_path,sizeof(dump_marker_path),"/tmp/cc2-control-dump-motion");
+    dump_restore();
     if (!plates_available) fprintf(stderr, "Plate library disabled: %s (%s)\n", plates_error, plates_path);
     printer_name_load();
     spools_load();
@@ -6962,6 +7398,7 @@ int main(int argc, char **argv) {
     (void)gcode_usb_part_cleanup();
     if (!spools_available) fprintf(stderr, "Spool library disabled: %s (%s)\n", spools_error, spools_path);
     mqtt_init(&mqtt);
+    if(pe_init(&event_feed))mqtt.events=telemetry.events=&event_feed;
     if (mqtt_load_config(&mqtt, mqtt_config_path) != 0) {
         setup_mode = 1;
         fprintf(stderr, "MQTT disabled: missing or incomplete config %s\n", mqtt_config_path);
@@ -7006,8 +7443,8 @@ int main(int argc, char **argv) {
     http_pending *pending=calloc(HTTP_PENDING_MAX,sizeof(*pending));
     if(!pending){perror("HTTP receive pool");panda_stop(&panda);close(server);mqtt_close(&mqtt);console_destroy(&console);return 1;}
     for(int i=0;i<HTTP_PENDING_MAX;i++)pending[i].fd=-1;
+    http_pending *motion_wait=NULL;
     while (running) {
-        recovery_tick();
         bk_tick();
         mqtt_tick(&mqtt);
         object_query_path = uds_path;
@@ -7020,7 +7457,7 @@ int main(int argc, char **argv) {
         tools_tick(&mqtt);
         rfid_tick(&mqtt,&console);
         rfid_native_tick(&console);
-        runout_tick(&mqtt);
+        if (!dump_blocks_motion()) runout_tick(&mqtt);
         fd_set read_set;
         FD_ZERO(&read_set); FD_SET(server,&read_set);
         int max_fd=server;
@@ -7030,7 +7467,7 @@ int main(int argc, char **argv) {
         for(int i=0;i<HTTP_PENDING_MAX;i++)if(pending[i].fd>=0){
             FD_SET(pending[i].fd,&read_set);if(pending[i].fd>max_fd)max_fd=pending[i].fd;receiving=1;
         }
-        int short_wait=receiving||plates_background_active()||plates_late_active()||drying.exchange.fd>=0||tools.busy||runout.x.fd>=0||
+        int short_wait=receiving||filament_dump.running||filament_dump.awaiting_completion||plates_background_active()||plates_late_active()||drying.exchange.fd>=0||tools.busy||runout.x.fd>=0||
             (nx.exchange.fd>=0&&nx.stage!=NX_RUNNING)||usb_start_active(); /* the calibration's own reply takes up to hours */
         struct timeval wait={short_wait?0:1,short_wait?100000:0};
         int ready=select(max_fd+1,&read_set,NULL,NULL,&wait);
@@ -7038,9 +7475,11 @@ int main(int argc, char **argv) {
         if(mqtt.fd>=0&&FD_ISSET(mqtt.fd,&read_set)){(void)mqtt_process(&mqtt);active_scan_follow(&mqtt);}
         if(telemetry.fd>=0&&FD_ISSET(telemetry.fd,&read_set))uds_process(&telemetry);
         uds_motion_light(&telemetry,&mqtt);
+        recovery_tick();
+        if (!reboot_pending && reboot_guard==idle_restart_guard) reboot_guard=NULL;
         quiet_disable_tick(&console);
-        idle_motors_tick(&mqtt,&console);
-        motor_mode_tick(&mqtt,&console);
+        if (!dump_blocks_motion()) idle_motors_tick(&mqtt,&console);
+        if (!dump_blocks_motion()) motor_mode_tick(&mqtt,&console);
         {
             console_snapshot snap;
             console_take_snapshot(&console,&snap);
@@ -7077,8 +7516,10 @@ int main(int argc, char **argv) {
             /* Last: a measurement it starts must not clear the console output of a job recorded above. */
             screws_soak_tick(&mqtt,&console,emergency);
         }
+        filament_observe(&mqtt,&telemetry);
         spools_tick(&mqtt);
-        queue_tick(&mqtt);
+        if (!dump_blocks_motion()) queue_tick(&mqtt);
+        dump_tick(&mqtt, &console);
         usb_start_tick(&mqtt);
         print_watch_tick(&mqtt);
         object_preview_follow(&mqtt,&telemetry);
@@ -7089,9 +7530,10 @@ int main(int argc, char **argv) {
             (void)layer_store_prewarm(gcode_internal_root, LAYER_STORE_PREWARM_MAX);
         }
         struct timespec now;clock_gettime(CLOCK_MONOTONIC,&now);
+        sw_tick((long long)now.tv_sec * 1000 + now.tv_nsec / 1000000);
         if (spools_available) spoolman_tick((long long)now.tv_sec * 1000 + now.tv_nsec / 1000000);
         for(int i=0;i<HTTP_PENDING_MAX;i++){
-            http_pending *p=&pending[i];if(p->fd<0)continue;
+            http_pending *p=&pending[i];if(p->fd<0||p==motion_wait)continue;
             double age=(double)(now.tv_sec-p->started.tv_sec)+(now.tv_nsec-p->started.tv_nsec)/1e9;
             /* Probe every pending nonblocking socket before expiring it.
              * Readiness is a scheduling hint: an empty/stale select result
@@ -7111,7 +7553,27 @@ int main(int argc, char **argv) {
             if(complete<0){
                 const char *error="Request body too large\n";
                 respond(fd,413,"Payload Too Large","text/plain; charset=utf-8",error,strlen(error));close(fd);
-            }else if(!handle_client(fd,p->request,p->used,web_root,&mqtt,&console))close(fd);
+            }else if(motion_wait){
+                if(!handle_client(fd,p->request,p->used,web_root,&mqtt,&console))close(fd);
+            }else{
+                int result=dispatch_client(fd,p->request,p->used,web_root,&mqtt,&console,&p->motion_deadline);
+                if(result==HTTP_DEFER_MOTION){p->fd=fd;motion_wait=p;}
+                else if(!result)close(fd);
+            }
+        }
+        /* Keep one socket waiting for telemetry without holding the HTTP event loop.
+         * Check the waiting client and re-run the request gates after handling other clients. */
+        if(motion_wait){
+            char byte;
+            ssize_t peek=recv(motion_wait->fd,&byte,1,MSG_PEEK|MSG_DONTWAIT);
+            if(peek>=0||(errno!=EAGAIN&&errno!=EWOULDBLOCK&&errno!=EINTR)){
+                close(motion_wait->fd);motion_wait->fd=-1;motion_wait=NULL;
+            }else if(motion_wait_finished(motion_wait->motion_deadline,&mqtt,&console)){
+                int fd=motion_wait->fd;
+                if(!dispatch_client(fd,motion_wait->request,motion_wait->used,web_root,&mqtt,&console,
+                                   &motion_wait->motion_deadline))close(fd);
+                motion_wait->fd=-1;motion_wait=NULL;
+            }
         }
         if(first_run_restart_requested){running=0;continue;}
         if(!FD_ISSET(server,&read_set))continue;
@@ -7134,6 +7596,7 @@ int main(int argc, char **argv) {
         }
         if(client>=FD_SETSIZE||flags<0||fcntl(client,F_SETFL,flags|O_NONBLOCK)<0){close(client);continue;}
         pending[slot].fd=client;pending[slot].used=0;pending[slot].request[0]=0;
+        pending[slot].motion_deadline=0;
         clock_gettime(CLOCK_MONOTONIC,&pending[slot].started);
         if (first_run_restart_requested) {
             fprintf(stderr, "First-run configuration saved; requesting a clean CC2 Control restart\n");
