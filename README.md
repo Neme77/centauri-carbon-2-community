@@ -67,14 +67,12 @@
 </tr>
 </table>
 
-[All files and checksums](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-R4.26-RC) · [Download the guide in English and Italian](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-R4.26-RC/CC2-Combo-R4.26-Install-IT-EN.txt) · [Hardware checks](docs/INSTALL_COMBO.md#verifiche--validation)
+[All files and checksums](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-R4.26-RC) · [Download the guide in English and Italian](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-R4.26-RC/CC2-Combo-R4.26-Install-IT-EN.txt) · [Meet the contributors](#built-with-the-community)
 
 > [!WARNING]
 > Restore any optional display style to Community with its own kit and receipt before upgrading. Keep your backups. If a Canvas operation is pending or uncertain, stop and retain the journal. **Before returning to ELEGOO printer firmware, restore and verify the original Canvas firmware if you modified it.** Disabling RFID alone leaves the modified firmware installed.
 
 ## What’s new in Community 4.5
-
-**Validation so far.** Neme77 confirmed installation, LAN and manual Z movement on a classic CC2. Both firmware images passed offline readback. The CC2L L9 image and this exact optional display kit still need hardware confirmation.
 
 ### Connections and startup
 
@@ -220,14 +218,18 @@ Real printer screenshots by **Neme77** using the Swamp theme. Click a picture fo
 
 ## Built with the community
 
-Thank you to **wannabe1st** for documenting the new screen and reporting CC2L installations and Home Assistant results in [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522), **csomortamas1980-eng** for the manual Z report, **DamiBFryta** for the restart suggestion, **k69sknk** for the local events proposal ([#529](https://github.com/Neme77/centauri-carbon-2-community/issues/529)), **Miguelgamito1** for the purge controls report ([#526](https://github.com/Neme77/centauri-carbon-2-community/issues/526)) and **matefon** for the filament logs ([#528](https://github.com/Neme77/centauri-carbon-2-community/issues/528)).
+**Thank you to everyone who tested Community 4.5 on their own printers.** **Jiří** helped us follow an upgrade through to the first successful boot. **Barry** reported connection drops during long prints and checked the network update and subsequent restarts. Their reports helped us investigate separate issues on the classic CC2.
+
+On the CC2L, **wannabe1st** and **csomortamas1980-eng** shared results across several builds in [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522). They checked the new ST7102 screen, printing, network access, MQTT and Canvas. Thank you to **wannabe1st** for [checking live video, RFID and the Home Assistant event sequence](https://github.com/Neme77/centauri-carbon-2-community/issues/522#issuecomment-7968264113), and to **csomortamas1980-eng** for [checking bed levelling and chamber preheating](https://github.com/Neme77/centauri-carbon-2-community/issues/522#issuecomment-7979980060) and [flagging the 30 and 50 mm Z steps](https://github.com/Neme77/centauri-carbon-2-community/issues/522#issuecomment-7981226042).
+
+Thanks to **DamiBFryta** for the restart suggestion, **k69sknk** for the local events proposal ([#529](https://github.com/Neme77/centauri-carbon-2-community/issues/529)), **Miguelgamito1** for the purge controls report ([#526](https://github.com/Neme77/centauri-carbon-2-community/issues/526)) and **matefon** for the filament logs ([#528](https://github.com/Neme77/centauri-carbon-2-community/issues/528)).
 
 Thanks also to **Foddix** for the recovery report ([#491](https://github.com/Neme77/centauri-carbon-2-community/issues/491)), **lpgamerzockt-ops** for the firmware analysis ([#490](https://github.com/Neme77/centauri-carbon-2-community/pull/490)) and **jcswearingin0515-glitch** for the object-exclusion reproductions ([#468](https://github.com/Neme77/centauri-carbon-2-community/issues/468), [#469](https://github.com/Neme77/centauri-carbon-2-community/pull/469)). The classic Home work builds on contributions from **Noahwhite2014**. **Neme77** maintained and integrated this RC with the community. The [changelog](CHANGELOG.md) records implementation and testing credits.
 
 Thanks to **Surfoo**, **beanbo**, **Noahwhite2014**, **lpgamerzockt-ops**,
 **pezso92**, **Skcycos**, the translators, reviewers and everyone who contributed
 ideas, logs and printer time. Special thanks to the people who reproduced the
-upgrade failures and helped verify the recovery paths. 
+upgrade failures and helped verify the recovery paths.
 Original authorship and the wider project history remain in the
 [full credits](docs/CONTRIBUTORS.md) and [changelog](CHANGELOG.md).
 
