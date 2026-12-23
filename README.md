@@ -74,6 +74,8 @@
 
 ### Return to the ELEGOO interface · Classic CC2 only
 
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2_02_02_00_03_CLEAN_SSH_C2_1_REVIEW.zip.sig"><img src="docs/images/downloads/clean.svg" alt="Download Clean C2.1 with SSH for classic CC2 only" width="340"></a>
+
 [Clean C2.1 prerelease and instructions](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) · [Guide IT/EN](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2-Clean-C2.1-IT-EN.txt) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2_02_02_00_03_CLEAN_SSH_C2_1_REVIEW.zip.sig.sha256.txt)
 
 This optional Community image restores the ELEGOO interface and services on base 02.02.00.03. SSH stays enabled and CC2 Control goes away. User data may remain. Follow the Canvas warning above before using **Offline Update**. The CC2L and non-Carbon models are excluded.
