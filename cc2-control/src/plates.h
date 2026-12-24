@@ -2344,6 +2344,7 @@ static unsigned long long plate_blend_signature(const plate_entry *p) {
  * Switched off, the written blends are taken out of the file again; the printer keeps the ones it
  * loaded until its next restart, unused. */
 static void plates_blends_tick(const mqtt_client *mqtt) {
+    if(ncal_wait)return;
     const plate_entry *p = plates_available && plates.current[0] && !plates.pending[0] ? plate_find(plates.current) : NULL;
     if (!plates_match_enabled()) {
         plates_exchange_close(&plates_blends.x);
