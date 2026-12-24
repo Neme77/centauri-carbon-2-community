@@ -53,6 +53,11 @@ static const char extras[]="#*#\n#*# [load_cell_probe]\n#*# tare_counts = 10200\
     "#*#\n#*# [bed_mesh cc2_0123456789abcdef]\n#*# version = 1\n";
 static const char *path="./autosave.cfg";
 int main(void){
+    assert(ncal_firmware_supported(CC2_COMMUNITY_FIRMWARE_VERSION));
+    const char *unsupported[] = {"", "0.0-dev", "4", ".5", "4.", "4.4", "4.6", "5.5", "4.50",
+                                 "04.5", "4.05", " 4.5", "4.5 ", "4.+5", "4.5.0", "4.5-rc"};
+    for (size_t i=0; i<sizeof(unsupported)/sizeof(*unsupported); ++i)
+        assert(!ncal_firmware_supported(unsupported[i]));
     char dir[]="./native-XXXXXX";
     assert(mkdtemp(dir)&&!chdir(dir));
     printer_autosave_path=path;ncal_session="./restart";plates_path="./bed-plates.json";

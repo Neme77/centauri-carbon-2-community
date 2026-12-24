@@ -146,6 +146,19 @@ static unsigned ncal_undo(const char *saved,size_t sn,const char *now,size_t n) 
     int ok=copy&&len==n&&!memcmp(copy,now,n);
     free(copy);return ok?mask:0;
 }
+/* This is the compatibility policy for the native SAVE_CONFIG schema.
+ * The build identifies itself through FIRMWARE_VERSION. Authorize only
+ * a qualified major/minor pair, with no suffix or alternate spelling. */
+static int ncal_firmware_supported(const char *version) {
+    if (!version || *version < '1' || *version > '9') return 0;
+    char *end;
+    unsigned long major = strtoul(version, &end, 10);
+    if (*end != '.') return 0;
+    const char *part = end + 1;
+    if (*part < '0' || *part > '9' || (*part == '0' && part[1])) return 0;
+    unsigned long minor = strtoul(part, &end, 10);
+    return !*end && major == 4 && minor == 5;
+}
 static void ncal_response(int fd,const char *request,const char *body,size_t length,
                         const mqtt_client *mqtt,console_state *console) {
     if(!app_update_authorized(request,mqtt)){plates_fail(fd,401,"LAN code confirmation required");return;}
@@ -155,7 +168,7 @@ static void ncal_response(int fd,const char *request,const char *body,size_t len
         !memcmp(body+6,ncal_plan.token,32)&&isdigit((unsigned char)body[38])&&isdigit((unsigned char)body[39]);
     ncal_plan.expires=0;
     if(!check&&!confirm){plates_fail(fd,409,"Check the native groups again");return;}
-    if(strcmp(CC2_COMMUNITY_FIRMWARE_VERSION,"4.5")){plates_fail(fd,409,"Requires Community 4.5");return;}
+    if(!ncal_firmware_supported(CC2_COMMUNITY_FIRMWARE_VERSION)){plates_fail(fd,409,"Unsupported firmware for native calibration reset");return;}
     unsigned mask=check?0:(unsigned)((body[38]-'0')*10+body[39]-'0');
     bk_tick();
     if(plate_reset.expires<=monotonic_ms())plate_reset.expires=0;
