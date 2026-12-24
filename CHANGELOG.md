@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Back up and reset the entire Community plate library from the Plates menu, then recover profiles with selective restore. Thanks to [wannabe1st](https://github.com/wannabe1st) for raising the need in [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522) and [Neme77](https://github.com/Neme77) for [#537](https://github.com/Neme77/centauri-carbon-2-community/pull/537).
+
 ### Changed
 
 - Refined 27 Hungarian messages for filament recovery, restart prompts, display popups, Canvas purge settings and RFID guidance. Thanks to [pezso92](https://github.com/pezso92) in [#532](https://github.com/Neme77/centauri-carbon-2-community/pull/532).
