@@ -2383,5 +2383,6 @@
   "settings.cover_sensor_confirm": "Reiniciar agora a impressora para aplicar a definição do sensor da tampa? Demora cerca de um minuto e cancela-se se uma impressão começar.",
   "settings.cover_sensor_restart_failed": "Não foi possível reiniciar a impressora. Reinicie-a mais tarde para aplicar a definição.",
   "settings.cover_sensor_conflict": "A impressora reescreveu a configuração e descartou a alteração preparada. Volte a alternar a definição para a guardar.",
-  "settings.cover_sensor_unavailable": "A configuração da impressora não tem os pinos suportados do sensor da tampa, ou autosave.cfg já os substitui de outra forma."
+  "settings.cover_sensor_unavailable": "A configuração da impressora não tem os pinos suportados do sensor da tampa, ou autosave.cfg já os substitui de outra forma.",
+  "settings.cover_sensor_warning": "Aviso: usar esta opção com a tampa original da ventoinha pode danificar o cabeçote de impressão."
 }

@@ -2383,5 +2383,6 @@
   "settings.cover_sensor_confirm": "Riavviare ora la stampante per applicare l’impostazione del sensore del coperchio? Richiede circa un minuto e si annulla se inizia una stampa.",
   "settings.cover_sensor_restart_failed": "Non è stato possibile riavviare la stampante. Riavviala più tardi per applicare l’impostazione.",
   "settings.cover_sensor_conflict": "La stampante ha riscritto la configurazione e ha annullato la modifica preparata. Cambia di nuovo l’impostazione per salvarla.",
-  "settings.cover_sensor_unavailable": "La configurazione della stampante non contiene i pin supportati del sensore del coperchio, oppure autosave.cfg li sovrascrive già diversamente."
+  "settings.cover_sensor_unavailable": "La configurazione della stampante non contiene i pin supportati del sensore del coperchio, oppure autosave.cfg li sovrascrive già diversamente.",
+  "settings.cover_sensor_warning": "Avvertenza: usare questa opzione con la copertura originale della ventola può danneggiare la testina di stampa."
 }

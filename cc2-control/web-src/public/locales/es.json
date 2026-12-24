@@ -2383,5 +2383,6 @@
   "settings.cover_sensor_confirm": "¿Reiniciar ahora la impresora para aplicar la configuración del sensor de la tapa? Tarda alrededor de un minuto y se cancela si empieza una impresión.",
   "settings.cover_sensor_restart_failed": "No se pudo reiniciar la impresora. Reiníciala más tarde para aplicar la configuración.",
   "settings.cover_sensor_conflict": "La impresora reescribió su configuración y descartó el cambio preparado. Cambia la opción de nuevo para guardarla.",
-  "settings.cover_sensor_unavailable": "La configuración de la impresora no tiene los pines compatibles del sensor de la tapa, o autosave.cfg ya los sobrescribe de otra forma."
+  "settings.cover_sensor_unavailable": "La configuración de la impresora no tiene los pines compatibles del sensor de la tapa, o autosave.cfg ya los sobrescribe de otra forma.",
+  "settings.cover_sensor_warning": "Advertencia: usar esta opción con la cubierta del ventilador original puede dañar el cabezal de impresión."
 }

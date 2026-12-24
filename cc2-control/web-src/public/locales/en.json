@@ -2383,5 +2383,6 @@
   "settings.cover_sensor_confirm": "Restart the printer now to apply the cover sensor setting? It takes about a minute and cancels itself if a print starts.",
   "settings.cover_sensor_restart_failed": "The printer could not be restarted. Restart it later to apply the setting.",
   "settings.cover_sensor_conflict": "The printer rewrote its configuration and dropped the staged change. Switch the setting again to save it.",
-  "settings.cover_sensor_unavailable": "The printer configuration does not have the supported cover sensor pins, or autosave.cfg already overrides them differently."
+  "settings.cover_sensor_unavailable": "The printer configuration does not have the supported cover sensor pins, or autosave.cfg already overrides them differently.",
+  "settings.cover_sensor_warning": "Warning: using this option with the stock fan cover may lead to toolhead damage."
 }

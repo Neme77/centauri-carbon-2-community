@@ -2383,5 +2383,6 @@
   "settings.cover_sensor_confirm": "Den Drucker jetzt neu starten, um die Einstellung des Abdeckungssensors anzuwenden? Es dauert etwa eine Minute und bricht ab, falls ein Druck startet.",
   "settings.cover_sensor_restart_failed": "Der Drucker konnte nicht neu gestartet werden. Starte ihn später neu, um die Einstellung anzuwenden.",
   "settings.cover_sensor_conflict": "Der Drucker hat seine Konfiguration neu geschrieben und die vorbereitete Änderung verworfen. Schalte die Einstellung erneut um, um sie zu speichern.",
-  "settings.cover_sensor_unavailable": "Die Druckerkonfiguration enthält nicht die unterstützten Pins des Abdeckungssensors, oder autosave.cfg überschreibt sie bereits anders."
+  "settings.cover_sensor_unavailable": "Die Druckerkonfiguration enthält nicht die unterstützten Pins des Abdeckungssensors, oder autosave.cfg überschreibt sie bereits anders.",
+  "settings.cover_sensor_warning": "Warnung: Die Verwendung dieser Option mit der serienmäßigen Lüfterabdeckung kann zu Schäden am Werkzeugkopf führen."
 }

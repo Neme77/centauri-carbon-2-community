@@ -2383,5 +2383,6 @@
   "settings.cover_sensor_confirm": "立即重启打印机以应用前盖传感器设置吗？大约需要一分钟，如果开始打印会自动取消。",
   "settings.cover_sensor_restart_failed": "无法重启打印机。请稍后重启以应用设置。",
   "settings.cover_sensor_conflict": "打印机重写了配置并丢弃了已暂存的更改。请再次切换该设置以保存。",
-  "settings.cover_sensor_unavailable": "打印机配置中没有受支持的前盖传感器引脚，或 autosave.cfg 已以不同方式覆盖它们。"
+  "settings.cover_sensor_unavailable": "打印机配置中没有受支持的前盖传感器引脚，或 autosave.cfg 已以不同方式覆盖它们。",
+  "settings.cover_sensor_warning": "警告：将此项与标准风扇罩一起使用可能会导致打印头损坏。"
 }

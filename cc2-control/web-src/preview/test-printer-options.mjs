@@ -84,6 +84,9 @@ try {
 
   // Front cover sensor: disabling asks before the guarded printer restart; cancelling keeps the pending notice.
   await page.getByText('Disable it for a printed front cover without a magnet', { exact: false }).waitFor()
+  const warning = page.locator('[data-cover-sensor-warning]')
+  await warning.getByText('Warning: using this option with the stock fan cover may lead to toolhead damage.', { exact: true }).waitFor()
+  assert.ok((await warning.getAttribute('class'))?.includes('text-red'), 'the warning is shown as a red notice')
   await sensor.click()
   const dialog = page.getByRole('dialog')
   await dialog.getByText('Restart the printer now to apply the cover sensor setting?', { exact: false }).waitFor()

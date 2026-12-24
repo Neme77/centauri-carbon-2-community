@@ -124,6 +124,13 @@ const CoverSensor = () => {
       <b>{t('settings.cover_sensor')}</b>
       <div class="grid gap-1.5 text-xs text-muted">
         <p>{t('settings.cover_sensor_hint')}</p>
+        <p
+          role="alert"
+          class="rounded-md border border-red/60 bg-red/10 px-2 py-1.5 text-red"
+          data-cover-sensor-warning
+        >
+          {t('settings.cover_sensor_warning')}
+        </p>
         {!state.editable && <p class="text-amber">{t('settings.cover_sensor_unavailable')}</p>}
         {state.pending_conflict && (
           <p role="alert" class="text-amber">
