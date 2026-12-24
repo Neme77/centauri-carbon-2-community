@@ -20,10 +20,11 @@ web = root / "web"
 KIB = 1024
 
 # The appearance studio added a bounded page and 200+ translated labels. The
-# alarms stay below the limits the backend and the page really enforce, with at
-# least 5 % headroom so the next change fails before the limit is reached.
-INDEX_LIMIT, INDEX_ALARM = 1024 * KIB, 940 * KIB
-LOCALE_LIMIT, LOCALE_ALARM = 256 * KIB, 240 * KIB
+# printer-options settings card (front cover sensor and bed calibration default)
+# added further UI code and strings, including Russian ones. The alarms stay below
+# the limits the backend and the page really enforce, with at least 5 % headroom.
+INDEX_LIMIT, INDEX_ALARM = 1024 * KIB, 960 * KIB
+LOCALE_LIMIT, LOCALE_ALARM = 256 * KIB, 243 * KIB
 HINT = ("serve_index/serve_locale in cc2-control/src/main.c answer a file above the limit with HTTP 500, and "
         "boundedJson in cc2-control/web-src/src/lib/i18n.ts drops a locale above 262144 characters; "
         "shrink the file, deliver it compressed, or raise the limit in all three places and this test together")

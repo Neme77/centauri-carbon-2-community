@@ -103,6 +103,28 @@ int main(void) {
     assert(start(&mqtt, "internal\ncube.gcode\n\nA\nsaved\n0", response, sizeof(response)) == 503);
     assert(!strcmp(events, "clear;1019;"));
 
+    /* Without an explicit leveling line the persisted default decides: adaptive preferred when on. */
+    write_file("autosave.cfg", "[bed_mesh default]\nx_count = 11\ny_count = 11\npoints =\n  0, 0\n");
+    write_file("gcode/adaptive.gcode", "BED_MESH_CALIBRATE MESH_MIN=20,30 MESH_MAX=180,190 FROM_SLICER=1\nG1 X1 E1\n");
+    write_file("prefs.json", "{\"language\":\"\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\","
+                             "\"quick3\":\"system:fans_off\",\"quick4\":\"system:motors_off\",\"camera_persistent\":false,"
+                             "\"adaptive_leveling\":true}\n");
+    ui_preferences_path = "prefs.json";
+    assert(preferences_adaptive_leveling());
+    assert(start(&mqtt, "internal\nadaptive.gcode\n\nA", response, sizeof(response)) == 503);
+    assert(!strcmp(events, "clear;1019;") && strstr(response, "Cannot send the printer start request"));
+    assert(start(&mqtt, "internal\nadaptive.gcode\n\nA\n\n0", response, sizeof(response)) == 503);
+    assert(!strcmp(events, "clear;1019;"));
+    /* An explicit per-print choice always wins over the setting. */
+    assert(start(&mqtt, "internal\nadaptive.gcode\n\nA\nsaved\n0", response, sizeof(response)) == 202);
+    assert(!strcmp(events, "clear;1020:0;"));
+    write_file("prefs.json", "{\"language\":\"\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\","
+                             "\"quick3\":\"system:fans_off\",\"quick4\":\"system:motors_off\",\"camera_persistent\":false}\n");
+    assert(!preferences_adaptive_leveling());
+    assert(start(&mqtt, "internal\nadaptive.gcode\n\nA", response, sizeof(response)) == 202);
+    assert(!strcmp(events, "clear;1020:0;"));
+    ui_preferences_path = "./ui-preferences.json";
+
     /* Requests the earlier guards refuse never reach the printer. */
     mqtt.machine_status = 2;
     assert(start(&mqtt, "internal\ncube.gcode\n\nA\nsaved\n0", response, sizeof(response)) == 409);

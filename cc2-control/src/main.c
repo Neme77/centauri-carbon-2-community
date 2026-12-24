@@ -113,6 +113,7 @@ static volatile sig_atomic_t first_run_restart_requested = 0;
 static const char *material_presets_path = "./material-presets.json";
 static const char *mqtt_config_path = "./cc2-control.conf";
 static const char *ui_preferences_path = "./ui-preferences.json";
+static int preferences_adaptive_leveling(void);
 static const char *plates_path = "./bed-plates.json";
 static const char *spools_path = "./spools.json";
 static const char *queue_path = "./print-queue.json";
@@ -2883,6 +2884,7 @@ static int gcode_start_run(int fd, mqtt_client *mqtt, const char *body, size_t b
         timelapse=video_line[0]=='1';
     }
     char leveling[16] = "saved";
+    if (!level_len && preferences_adaptive_leveling()) snprintf(leveling, sizeof(leveling), "calibrate");
     if (level_len) {
         if (level_len >= sizeof(leveling)) {
             const char *error = "{\"accepted\":false,\"error\":\"Invalid bed leveling mode\"}\n";
@@ -4777,6 +4779,8 @@ static int purge_pending(void);
 static const char *other_autosave_guard(void);
 static int canvas_unload_pending(void);
 static int canvas_unload_pending_intact(void);
+static int cover_sensor_pending(void);
+static int cover_sensor_pending_intact(void);
 static int nx_pending(void);
 static int rotation_pending(void);
 static int rotation_pending_intact(void);
@@ -4906,6 +4910,7 @@ static const char *printer_change_refusal(const char *method, const char *path, 
 #include "canvas_purge.h"
 #include "runout.h"
 #include "calibration_tools.h"
+#include "cover_sensor.h"
 #include "cavity_floor_http.h"
 
 /* GET /api/mesh. The firmware builds `{"bed_mesh":null}` with every stored profile and all its points
@@ -5000,6 +5005,8 @@ static const char *other_autosave_guard(void) {
         return "A plate mesh change needs a restart; resolve it before calibrating or saving printer settings";
     if (nx_pending())
         return "A nozzle expansion change needs a restart; resolve it before calibrating or saving printer settings";
+    if (cover_sensor_pending())
+        return "A cover sensor change needs a restart; resolve it before calibrating or saving printer settings";
     return NULL;
 }
 
@@ -5660,6 +5667,29 @@ static int preferences_camera_value(const char *body) {
     return (*value == ',' || *value == '}') ? enabled : -1;
 }
 
+static int preferences_adaptive_value(const char *body) {
+    const char *value = strstr(body, "\"adaptive_leveling\":");
+    if (!value) return -1;
+    value += strlen("\"adaptive_leveling\":");
+    while (isspace((unsigned char)*value)) value++;
+    int enabled;
+    if (!strncmp(value, "true", 4)) { enabled = 1; value += 4; }
+    else if (!strncmp(value, "false", 5)) { enabled = 0; value += 5; }
+    else return -1;
+    while (isspace((unsigned char)*value)) value++;
+    return (*value == ',' || *value == '}') ? enabled : -1;
+}
+
+/* Calibrate the bed before every print started without an explicit leveling choice. */
+static int preferences_adaptive_leveling(void) {
+    FILE *file = fopen(ui_preferences_path, "rb");
+    if (!file) return 0;
+    char body[1024];
+    size_t length = fread(body, 1, sizeof(body) - 1, file);
+    fclose(file); body[length] = 0;
+    return preferences_adaptive_value(body) == 1;
+}
+
 static int preferences_camera_persistent(void) {
     FILE *file = fopen(ui_preferences_path, "rb");
     if (!file) return 0;
@@ -5673,13 +5703,14 @@ static int preferences_camera_persistent(void) {
 
 static void preferences_get_response(int fd) {
     free(custom_buttons_load());
-    char body[448];
+    char body[512];
     int length = snprintf(body, sizeof(body),
         "{\"language\":\"%s\",\"theme\":\"%s\",\"quick_actions\":[\"%s\",\"%s\",\"%s\",\"%s\"],\"camera_persistent\":%s,"
-        "\"printer_name\":\"%s\"%s}\n",
+        "\"adaptive_leveling\":%s,\"printer_name\":\"%s\"%s}\n",
         preferences_language(), preferences_theme(), preferences_quick_action(0),
         preferences_quick_action(1), preferences_quick_action(2), preferences_quick_action(3),
-        preferences_camera_persistent() ? "true" : "false", printer_name_get(),
+        preferences_camera_persistent() ? "true" : "false",
+        preferences_adaptive_leveling() ? "true" : "false", printer_name_get(),
         preferences_recovered()?",\"preferences_recovered\":true":"");
     respond(fd, 200, "OK", "application/json; charset=utf-8", body, (size_t)length);
 }
@@ -5705,6 +5736,8 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
         printer_name_valid(name_value, strlen(name_value));
     int has_camera = strstr(input, "\"camera_persistent\":") != NULL;
     int camera_enabled = has_camera ? preferences_camera_value(input) : preferences_camera_persistent();
+    int has_adaptive = strstr(input, "\"adaptive_leveling\":") != NULL;
+    int adaptive_enabled = has_adaptive ? preferences_adaptive_value(input) : preferences_adaptive_leveling();
     char language_code[9];
     int has_language = strstr(input, "\"language\":") != NULL;
     int valid_language = has_language &&
@@ -5727,9 +5760,9 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
                 !quick_action_valid(quick[slot])) valid_quick = 0;
         }
     }
-    if ((!has_language && !has_theme && !has_quick && !has_camera && !has_name) || (has_language && !valid_language) ||
-        !valid_quick || camera_enabled < 0 || (has_name && !valid_name) ||
-        (has_theme && !valid_theme)) {
+    if ((!has_language && !has_theme && !has_quick && !has_camera && !has_adaptive && !has_name) ||
+        (has_language && !valid_language) || !valid_quick || camera_enabled < 0 || adaptive_enabled < 0 ||
+        (has_name && !valid_name) || (has_theme && !valid_theme)) {
         free(custom);
         const char *error = "{\"saved\":false,\"error\":\"Unsupported UI preference\"}\n";
         respond(fd, 400, "Bad Request", "application/json; charset=utf-8", error, strlen(error));
@@ -5741,10 +5774,11 @@ static void preferences_put_response(int fd, const char *body, size_t body_len) 
     const char *name = valid_name ? name_value : printer_name_get();
     char name_member[PRINTER_NAME_MAX + 24] = "";
     if (strcmp(name, PRINTER_NAME_DEFAULT)) snprintf(name_member, sizeof(name_member), ",\"printer_name\":\"%s\"", name);
-    char canonical[448];
+    char canonical[512];
     int canonical_len = snprintf(canonical, sizeof(canonical),
-        "{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s%s}\n",
-        language, theme, quick[0], quick[1], quick[2], quick[3], camera_enabled ? "true" : "false", name_member);
+        "{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s%s%s}\n",
+        language, theme, quick[0], quick[1], quick[2], quick[3], camera_enabled ? "true" : "false",
+        adaptive_enabled ? ",\"adaptive_leveling\":true" : "", name_member);
     int saved = custom && canonical_len > 0 && (size_t)canonical_len < sizeof(canonical) &&
         preferences_write_custom(canonical, custom);
     free(custom);
@@ -7021,6 +7055,12 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
         canvas_unload_save_response(fd,mqtt,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/canvas/unload/restart")==0) {
         canvas_unload_restart_response(fd,mqtt,body,body_len);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/cover-sensor")==0) {
+        cover_sensor_response(fd);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/cover-sensor")==0) {
+        cover_sensor_save_response(fd,mqtt,body,body_len);
+    } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/cover-sensor/restart")==0) {
+        cover_sensor_restart_response(fd,mqtt,body,body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/history")==0) {
         history_response(fd, mqtt);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/history/refresh")==0) {

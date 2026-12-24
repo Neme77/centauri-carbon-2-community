@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Integrations → Printer options: **Calibrate bed before every print** pre-selects adaptive or full-bed calibration in the print dialog, the queue and print requests without a leveling choice, with a per-print opt-out in the dialog. **Front cover sensor** disables the shared cover and nozzle-fan-off pins in `autosave.cfg` for printed covers without a magnet (error 707), it asks before saving the change and then offers Restart now or Restart later, with a red warning about the stock fan cover. **HeiderakCZ**.
+
 ### Changed
 
 - Refined 27 Hungarian messages for filament recovery, restart prompts, display popups, Canvas purge settings and RFID guidance. Thanks to [pezso92](https://github.com/pezso92) in [#532](https://github.com/Neme77/centauri-carbon-2-community/pull/532).

@@ -124,6 +124,7 @@ HARNESSES = {
     "test_plate_probe_result.c": BACKEND,
     "test_canvas_purge.c": BACKEND,
     "test_canvas_unload.c": BACKEND,
+    "test_cover_sensor.c": BACKEND,
     "test_pending_autosave.c": BACKEND,
     "test_spools.c": BACKEND,
     "test_spoolman.c": BACKEND,

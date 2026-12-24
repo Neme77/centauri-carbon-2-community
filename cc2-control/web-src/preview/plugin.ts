@@ -237,6 +237,18 @@ export function previewPlugin(): Plugin {
     return m ? Number(m[1]) : 60
   }
   let preferences: Record<string, unknown> = { language: 'en', theme: 'dark', printer_name: 'CC2' }
+  // Settings > Integrations > Printer options: front cover sensor simulation (see GET/POST /api/cover-sensor).
+  let coverSensor = {
+    ok: true,
+    supported: true,
+    editable: true,
+    disabled: false,
+    custom: false,
+    pending_restart: false,
+    pending_conflict: false,
+    pending_value: null as boolean | null,
+    restart: 'none',
+  }
   // The demo keeps appearance profiles in memory, with the same shape the
   // backend validates. Only browser appearance is included.
   const appearanceLayouts = () => [
@@ -814,6 +826,14 @@ export function previewPlugin(): Plugin {
     flow = 100
     autoRefill = false
     unload = { configured: 85, override: null, pending: false, extended: false }
+    coverSensor = {
+      ...coverSensor,
+      disabled: false,
+      pending_restart: false,
+      pending_conflict: false,
+      pending_value: null,
+      restart: 'none',
+    }
     videos = {}
     deleted = new Set()
     cameraViewer = null
@@ -1082,6 +1102,8 @@ export function previewPlugin(): Plugin {
               return reply(printer())
             case '/api/preferences':
               return reply(preferences)
+            case '/api/cover-sensor':
+              return reply(coverSensor)
             case '/api/appearance':
               return reply(appearance)
             case '/api/firmware/versions':
@@ -1177,7 +1199,7 @@ export function previewPlugin(): Plugin {
                       probed_matrix: Array.from({ length: 11 }, (_, y) =>
                         Array.from({ length: 11 }, (_, x) => Math.round((x - y) * 0.02 * 1000) / 1000)
                       ),
-                      profiles: {},
+                      profiles: { default: {}, default1: {} },
                     },
                   },
                 },
@@ -1348,6 +1370,10 @@ export function previewPlugin(): Plugin {
           '/api/canvas/auto-refill',
           '/api/canvas/unload',
           '/api/canvas/unload/restart',
+          '/api/cover-sensor',
+          '/api/cover-sensor/restart',
+          '/api/gcode-files/inspect',
+          '/api/gcode-files/print',
           '/api/history/refresh',
           '/api/history/delete',
           '/api/camera/claim',
@@ -1613,6 +1639,61 @@ export function previewPlugin(): Plugin {
                 return reply({ saved: false, error: 'Unsupported UI preference' }, 400)
               preferences = { ...preferences, ...value }
               return reply(preferences)
+            }
+            if (path === '/api/cover-sensor' && req.method === 'POST') {
+              const action = body.trim()
+              if (action !== 'disable' && action !== 'enable')
+                return reply({ ok: false, error: 'Use disable or enable' }, 400)
+              if (scene !== 'idle') return reply({ ok: false, error: 'The printer must be idle' }, 409)
+              const disabled = action === 'disable'
+              coverSensor = {
+                ...coverSensor,
+                disabled,
+                pending_restart: true,
+                pending_conflict: false,
+                pending_value: disabled,
+              }
+              return reply(coverSensor)
+            }
+            if (path === '/api/cover-sensor/restart' && req.method === 'POST') {
+              if (body.trim() !== 'RESTART')
+                return reply({ ok: false, error: 'Explicit restart confirmation required' }, 400)
+              if (!coverSensor.pending_restart)
+                return reply({ ok: false, error: 'No cover sensor change is waiting for a restart' }, 409)
+              coverSensor = {
+                ...coverSensor,
+                pending_restart: false,
+                pending_conflict: false,
+                pending_value: null,
+                restart: 'none',
+              }
+              return reply({ ok: true, restarting: true, simulated: true }, 202)
+            }
+            if (path === '/api/gcode-files/inspect' && req.method === 'POST') {
+              return reply({
+                tools: [0],
+                multicolour: false,
+                adaptive_mesh: true,
+                filaments: [{ tool: 0, color: '#EF5350', material: 'PLA', mm: 1200 }],
+                bed_temperature: 60,
+                nozzle_diameter: 0.4,
+              })
+            }
+            if (path === '/api/gcode-files/print' && req.method === 'POST') {
+              const lines = body.split('\n')
+              return reply(
+                {
+                  accepted: true,
+                  method: 1020,
+                  storage_media: lines[0] === 'usb' ? 'u-disk' : 'local',
+                  filename: lines[1] || '',
+                  print_layout: lines[3] || 'A',
+                  leveling: lines[4] || (preferences.adaptive_leveling === true ? 'calibrate' : 'saved'),
+                  timelapse: lines[5] === '1',
+                  simulated: true,
+                },
+                202
+              )
             }
             if (path === '/api/appearance' && req.method === 'PUT') {
               const value = JSON.parse(body)

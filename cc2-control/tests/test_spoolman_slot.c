@@ -871,6 +871,18 @@ static void test_printer_name_setting(void) {
     const char *bad_name = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
                            "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"printer_name\":\"a/b\"}";
     assert(!bk_preferences(bad_name, bad_name + strlen(bad_name), out, custom));
+    /* The bed calibration default is carried only when on and must be a boolean. */
+    const char *adaptive_on = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
+                              "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"adaptive_leveling\":true}";
+    assert(bk_preferences(adaptive_on, adaptive_on + strlen(adaptive_on), out, custom) &&
+           strstr(out, "\"adaptive_leveling\":true") && !strstr(out, "printer_name"));
+    const char *adaptive_bad = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
+                               "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"adaptive_leveling\":\"yes\"}";
+    assert(!bk_preferences(adaptive_bad, adaptive_bad + strlen(adaptive_bad), out, custom));
+    assert(prefs_put("{\"adaptive_leveling\":true}") == 200 && preferences_adaptive_leveling());
+    assert(call(prefs_get_handler, "") == 200 && strstr(response, "\"adaptive_leveling\":true"));
+    assert(prefs_put("{\"adaptive_leveling\":false}") == 200 && !preferences_adaptive_leveling() &&
+           !file_has(prefs_path, "adaptive_leveling"));
     /* The retired pairs survive a restart; an old library without them loads with none. */
     assert(spools_save() == 0);
     spools_load();

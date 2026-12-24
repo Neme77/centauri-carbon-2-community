@@ -71,6 +71,17 @@ export const theme = store({ mode: themeId(ls.get('cc2-theme')) })
 export const THEME_CHOICES: { id: string; key?: Key; label?: string }[] = [{ id: 'auto', label: 'System' }, ...THEMES]
 
 export const cameraPreferences = store({ persistent: false })
+// Settings, Printer options: pre-select bed calibration for prints started without an explicit choice.
+export const adaptiveLeveling = store({ enabled: false })
+export async function setAdaptiveLeveling(enabled: boolean) {
+  await request('/api/preferences', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-CC2-Request': '1' },
+    body: JSON.stringify({ adaptive_leveling: enabled }),
+  })
+  preferencesRecovery.set({ recovered: false })
+  adaptiveLeveling.set({ enabled })
+}
 
 // This printer's name (Settings, Appearance), saved on the printer: in the tab title and the header, so several
 // printers can be told apart, and in the Spoolman slot labels. The backend checks it the same way (printer_name_valid).
@@ -206,6 +217,7 @@ export async function loadUiPreferences() {
     const p = await boundedJson('/api/preferences')
     preferencesRecovery.set({ recovered: p.preferences_recovered === true })
     cameraPreferences.set({ persistent: p.camera_persistent === true })
+    adaptiveLeveling.set({ enabled: p.adaptive_leveling === true })
     printerName.set({
       name: typeof p.printer_name === 'string' && p.printer_name ? p.printer_name : PRINTER_NAME_DEFAULT,
     })

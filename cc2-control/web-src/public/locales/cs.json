@@ -2373,5 +2373,21 @@
   "settings.breath_hint": "Zapněte vyskakovací okna na displeji. Podržením teploty komory na domovské obrazovce ovládáte režim Auto. Propojení platí pro celou tiskárnu. Používejte důvěryhodnou síť.",
   "settings.breath_ip": "Nejprve uložte soukromou adresu IPv4 bez portu.",
   "settings.breath_token": "Volitelný token Dragon Breath (uložen v tiskárně, odesílán přes HTTP)",
-  "settings.breath_unlink": "Před změnou integrace odpojte okno komory."
+  "settings.breath_unlink": "Před změnou integrace odpojte okno komory.",
+  "settings.printer_options": "Možnosti tiskárny",
+  "settings.adaptive_leveling": "Kalibrovat podložku před každým tiskem",
+  "settings.adaptive_leveling_hint": "Předvyplní kalibraci podložky v dialogu tisku a ve frontě: adaptivní mesh, pokud ho G-code podporuje, jinak plná síť 11 × 11, která nahradí uloženou síť strany. Pro jeden tisk ji lze v dialogu odškrtnout. Vypnuto použije uložený mesh jako dosud.",
+  "settings.cover_sensor": "Snímač předního krytu",
+  "settings.cover_sensor_hint": "Vypněte ho pro tištěný přední kryt bez magnetu (tiskárna hlásí chybu 707 a pozastaví tisk). Změna se uloží do konfigurace tiskárny a projeví se po restartu tiskárny. Před nasazením originálního krytu s magnetem ho znovu zapněte.",
+  "settings.cover_sensor_pending": "Pro použití nastavení snímače krytu restartujte tiskárnu.",
+  "settings.cover_sensor_confirm": "Restartovat nyní tiskárnu pro použití nastavení snímače krytu? Trvá asi minutu a při spuštění tisku se sám zruší.",
+  "settings.cover_sensor_restart_failed": "Tiskárnu se nepodařilo restartovat. Restartujte ji později pro použití nastavení.",
+  "settings.cover_sensor_conflict": "Tiskárna přepsala svou konfiguraci a připravenou změnu odstranila. Přepněte nastavení znovu pro uložení.",
+  "settings.cover_sensor_unavailable": "Konfigurace tiskárny nemá podporované piny snímače krytu nebo autosave.cfg už tyto piny přepisuje jinak.",
+  "settings.cover_sensor_warning": "Varování: použití této volby s originálním krytem ventilátoru může vést k poškození tiskové hlavy.",
+  "settings.cover_sensor_confirm_disable": "Vypnout snímač předního krytu? Tiskárna uloží přepisy pinů do autosave.cfg; projeví se po restartu tiskárny. Používejte ho jen s tištěným krytem bez magnetu; s originálním krytem ventilátoru může dojít k poškození tiskové hlavy.",
+  "settings.cover_sensor_confirm_enable": "Zapnout snímač předního krytu zpět? Tiskárna odstraní přepisy pinů z autosave.cfg a původní snímač se projeví po restartu tiskárny.",
+  "settings.cover_sensor_saved_restart": "Nastavení snímače krytu je uloženo a projeví se po restartu tiskárny. Restartujte nyní, nebo později z upozornění; restart trvá asi minutu a při spuštění tisku se sám zruší.",
+  "settings.cover_sensor_restart_now": "Restartovat nyní",
+  "settings.cover_sensor_restart_later": "Restartovat později"
 }
