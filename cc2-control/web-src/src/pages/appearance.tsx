@@ -245,7 +245,9 @@ const ThemeEditor = ({ theme, onClose }: { theme: CustomTheme | null; onClose: (
   const [name, setName] = useState(source.name)
   const [tokens, setTokens] = useState<ThemeTokens>({ ...source.tokens })
   const [preset, setPreset] = useState('')
-  const editing = Boolean(theme)
+  // A suggested starting point opens this editor with a draft (no id): it creates a new
+  // theme, it is not an existing custom theme to update.
+  const editing = Boolean(theme?.id)
   const set = (token: ThemeToken, value: string) => setTokens(current => ({ ...current, [token]: value }))
   const applyPreset = (id: string) => {
     setPreset(id)
