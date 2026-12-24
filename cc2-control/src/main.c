@@ -6541,6 +6541,7 @@ static const char *printer_change_blocked(void) {
 #include "experiments.h"
 #include "breath_display.h"
 #include "backup.h"
+#include "plate_reset.h"
 #include "dump_filament.h"
 
 static const char *query_head_filament(void) {
@@ -7102,6 +7103,8 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
         screws_history_clear_response(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/plates")==0) {
         plates_get_response(fd);
+    } else if (strcmp(method,"POST")==0 && (!strcmp(path,"/api/plates/reset/backup") || !strcmp(path,"/api/plates/reset"))) {
+        plate_reset_response(fd,!strcmp(path,"/api/plates/reset/backup"),request,body,body_len,mqtt,console);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/plates/create")==0) {
         plates_create_response(fd,mqtt,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/plates/save")==0) {

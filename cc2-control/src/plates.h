@@ -2351,6 +2351,8 @@ static void plates_blends_tick(const mqtt_client *mqtt) {
         long long now = monotonic_ms();
         if (now < plates_blends.next_ms || plates_printer_ready(mqtt) || plates_cal.stage || plates_late.state) return;
         plates_blends.next_ms = now + 60000;
+        /* A library reset must not cause background editing of autosave.cfg, even after a restart. */
+        if (!plates.count && access(plates_path, F_OK) != 0) return;
         if (plates_blends_in_file(NULL, 0) == 0)
             plates_blends.state = plates_blends_write(NULL, 0) == 0 ? "off" : "write_failed";
         return;

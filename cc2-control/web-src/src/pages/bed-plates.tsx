@@ -4,9 +4,9 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Card, CardHead } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Tag } from '@/components/ui/badge'
-import { Input, Select } from '@/components/ui/field'
+import { Input, PasswordInput, Select } from '@/components/ui/field'
 import { Notice, Warn } from '@/components/shared'
-import { errText, notify } from '@/lib/api'
+import { errText, notify, request } from '@/lib/api'
 import { ask } from '@/lib/confirm'
 import { t, tpl } from '@/lib/i18n'
 import { usePoll } from '@/lib/poll'
@@ -908,6 +908,89 @@ const BlendStatus = ({ lib, busy, act }: { lib: PlateLibrary; busy: boolean; act
   )
 }
 
+const ResetLibrary = ({
+  locked,
+  act,
+  done,
+}: {
+  locked: boolean
+  act: (fn: () => Promise<unknown>) => void
+  done: () => void
+}) => {
+  const [code, setCode] = useState('')
+  const [result, setResult] = useState<'done' | 'unknown' | ''>('')
+  const field = useRef<HTMLDetailsElement>(null)
+  const reset = () =>
+    act(async () => {
+      const headers = { 'X-CC2-LAN': code.trim(), 'Content-Type': 'text/plain' }
+      setResult('')
+      setCode('')
+      const response: unknown = await request('/api/plates/reset/backup', { method: 'POST', headers })
+      if (typeof response !== 'string' || !/^[0-9a-f]{32}\n/.test(response)) throw Error(t('backup.invalid_file'))
+      const text = response.slice(33)
+      // Preserve the exact CRC-covered bytes, excluding the one-time token.
+      const copy = JSON.parse(text)
+      const data = copy?.data?.sections?.plates
+      if (copy.format !== 'cc2-control-backup' || !data || !field.current?.open) throw Error(t('backup.invalid_file'))
+      const question = tpl('plates.reset_confirm', {
+        p: data.plates.length + (data.uncalibrated?.length ?? 0),
+        m: data.measures.length,
+        n: data.nozzles.length,
+      })
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `CC2-Control-plates-${Date.now()}.json`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      if (!(await ask(question, true)) || !field.current?.open) return
+      try {
+        const reply = await request('/api/plates/reset', {
+          method: 'POST',
+          headers,
+          body: `RESET ${response.slice(0, 32)}`,
+        })
+        if (reply?.reset !== true) throw Error(t('plates.reset_check'))
+        chooseMeshProfile('active')
+        plates.set({ data: null, ok: false })
+        done()
+        setResult('done')
+        notify(t('plates.reset_done'))
+      } catch (e) {
+        setResult('unknown')
+        throw e
+      }
+    })
+  return (
+    <details
+      ref={field}
+      class="mt-3 rounded-md border border-edge p-3 text-sm"
+      data-plates-reset
+      onToggle={e => {
+        if (!e.currentTarget.open) setCode('')
+      }}
+    >
+      <summary class="cursor-pointer font-semibold">{t('plates.reset_title')}</summary>
+      <p class="my-2 text-muted">{t('plates.reset_hint')}</p>
+      <label class="block max-w-sm" htmlFor="plate-reset-code">
+        <span class="mb-1 block">{t('settings.lan_access_code')}</span>
+        <PasswordInput
+          id="plate-reset-code"
+          value={code}
+          disabled={locked}
+          onInput={e => setCode(e.currentTarget.value)}
+        />
+      </label>
+      <Button class="mt-2" disabled={locked || !code.trim()} onClick={reset}>
+        {t('backup.download')}
+      </Button>
+      {result && <Warn>{t(result === 'done' ? 'plates.reset_done' : 'plates.reset_check')}</Warn>}
+    </details>
+  )
+}
+
 export const Plates = () => {
   const { data: lib, ok, rebooting } = plates.use()
   const v = view(printer.use().data)
@@ -1023,6 +1106,20 @@ export const Plates = () => {
             {t('plates.adaptive_note')}
           </p>
         </details>
+        <ResetLibrary
+          locked={
+            busy ||
+            rebooting ||
+            !v.idle ||
+            !ok ||
+            !lib?.available ||
+            Boolean(lib.pending) ||
+            lib.calibration.stage !== 'off' ||
+            !(lib.plates.length || lib.nozzles.length || lib.match?.enabled)
+          }
+          act={act}
+          done={() => setAdding(false)}
+        />
       </Card>
     </div>
   )
