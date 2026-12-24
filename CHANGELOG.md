@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Appearance: choosing a suggested starting point opens a new theme draft instead of trying to update a theme that does not exist yet, so saving it no longer fails with an invalid colour value. **HeiderakCZ**.
+
 ## [Clean C2.1 with SSH](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) - 2026-12-23
 
 ### Added
