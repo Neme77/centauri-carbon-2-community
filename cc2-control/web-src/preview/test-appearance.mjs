@@ -84,6 +84,21 @@ try {
   const documentPut = writes.filter(w => w.url.endsWith('/api/appearance') && w.method === 'PUT').pop()
   assert(!documentPut.body.includes('"themes"'), 'the document PUT must not replace the theme library')
 
+  // A suggested starting point opens a new draft, not an Edit of a theme that does not exist yet.
+  await page.getByRole('button', { name: 'Original ELEGOO', exact: true }).click()
+  const presetDialog = page.getByRole('dialog')
+  await presetDialog.waitFor()
+  assert.equal(await presetDialog.getByRole('heading', { name: 'New theme', exact: true }).count(), 1)
+  assert.equal(await presetDialog.getByRole('button', { name: 'Delete', exact: true }).count(), 0)
+  assert.equal(await presetDialog.locator('input').first().inputValue(), 'Original ELEGOO')
+  const presetWrite = page.waitForRequest(r => r.url().endsWith('/api/appearance/themes') && r.method() === 'POST')
+  await presetDialog.getByRole('button', { name: 'Save theme', exact: true }).click()
+  const presetBody = JSON.parse((await presetWrite).postData())
+  assert.equal(presetBody.theme.id, 'custom-original-elegoo')
+  assert.equal(presetBody.theme.name, 'Original ELEGOO')
+  await presetDialog.waitFor({ state: 'hidden' })
+  assert.equal(await page.getByText('This theme contains an invalid colour value.', { exact: true }).count(), 0)
+
   // A long theme name still produces an id inside the 24-character contract.
   await page.getByRole('button', { name: 'New theme', exact: true }).click()
   await page.getByRole('dialog').locator('input').first().fill('A very long custom theme name for the contract')
