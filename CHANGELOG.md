@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Refined 27 Hungarian messages for filament recovery, restart prompts, display popups, Canvas purge settings and RFID guidance. Thanks to [pezso92](https://github.com/pezso92) in [#532](https://github.com/Neme77/centauri-carbon-2-community/pull/532).
+
 ### Fixed
 
 - Appearance: choosing a suggested starting point opens a new theme draft instead of trying to update a theme that does not exist yet, so saving it no longer fails with an invalid colour value. **HeiderakCZ**.
