@@ -2373,5 +2373,15 @@
   "settings.breath_hint": "Włącz okna na ekranie drukarki i przytrzymaj temperaturę komory na ekranie głównym, aby sterować trybem Auto. Połączenie jest wspólne dla drukarki. Używaj zaufanej sieci.",
   "settings.breath_ip": "Najpierw zapisz prywatny adres IPv4 bez portu.",
   "settings.breath_token": "Opcjonalny token Dragon Breath (zapisany na drukarce i wysyłany przez HTTP)",
-  "settings.breath_unlink": "Przed zmianą integracji odłącz okno komory."
+  "settings.breath_unlink": "Przed zmianą integracji odłącz okno komory.",
+  "settings.printer_options": "Opcje drukarki",
+  "settings.adaptive_leveling": "Kalibruj stół przed każdym wydrukiem",
+  "settings.adaptive_leveling_hint": "Wstępnie zaznacza kalibrację stołu w oknie drukowania i w kolejce: adaptacyjną, jeśli G-code ją obsługuje, w przeciwnym razie pełną siatkę 11 × 11, która zastępuje zapisaną siatkę strony. Można ją odznaczyć dla jednego wydruku. Wyłączone używa zapisanej siatki jak dotychczas.",
+  "settings.cover_sensor": "Czujnik przedniej pokrywy",
+  "settings.cover_sensor_hint": "Wyłącz dla wydrukowanej przedniej pokrywy bez magnesu (drukarka zgłasza błąd 707 i wstrzymuje). Zmiana zostanie zapisana w konfiguracji drukarki i zadziała po jej ponownym uruchomieniu. Włącz ponownie przed założeniem oryginalnej pokrywy z magnesem.",
+  "settings.cover_sensor_pending": "Uruchom ponownie drukarkę, aby zastosować ustawienie czujnika pokrywy.",
+  "settings.cover_sensor_confirm": "Uruchomić teraz ponownie drukarkę, aby zastosować ustawienie czujnika pokrywy? Trwa to około minuty i zostaje anulowane, jeśli rozpocznie się wydruk.",
+  "settings.cover_sensor_restart_failed": "Nie udało się ponownie uruchomić drukarki. Uruchom ją później, aby zastosować ustawienie.",
+  "settings.cover_sensor_conflict": "Drukarka zapisała swoją konfigurację od nowa i odrzuciła przygotowaną zmianę. Przełącz ustawienie ponownie, aby je zapisać.",
+  "settings.cover_sensor_unavailable": "Konfiguracja drukarki nie zawiera obsługiwanych pinów czujnika pokrywy lub autosave.cfg nadpisuje je już inaczej."
 }

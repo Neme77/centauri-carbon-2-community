@@ -184,6 +184,9 @@ jobs:
       - name: ElegooSlicer guide in the Integrations settings
         run: npm run test:elegooslicer-guide
 
+      - name: Printer options (bed calibration default and cover sensor) and print dialog
+        run: npm run test:printer-options
+
       - name: Canvas states and explicit recovery loading
         run: npm run test:canvas-states && npm run test:canvas-layout && npm run test:canvas-reset
 

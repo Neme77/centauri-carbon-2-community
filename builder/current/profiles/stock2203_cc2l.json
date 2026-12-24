@@ -1271,43 +1271,43 @@
       "sha256": "08873fbf3045f19d6725caa00292f8f09070bbc3f24f2dc7711b29cc567371fe"
     },
     "panel/slot/web/index.html": {
-      "sha256": "53eb4485325067a94463c5807e0f2e2f813afe5f6bfa7e931ab1a1bfb791a7ef"
+      "sha256": "7cfd8d6951bba202339a878d308b18523d2a3b5ba15b659851e193882868dac7"
     },
     "panel/slot/web/locales/cs.json": {
-      "sha256": "8384f1825261289ba10822ce49429f874fcba25d45298963b0869032790773b9"
+      "sha256": "428852e744dd820f3fbd6b51ac18fd18b8f5abcc9bf160c352946e92de44a6fc"
     },
     "panel/slot/web/locales/de.json": {
-      "sha256": "7ad31c9b2da0d0d5a1b524df438feb9052a18440a92b013ca1a161b1818d3729"
+      "sha256": "894ac540a9378fa57ad85645deb447aac15634f368d410a1014e8426e97283c7"
     },
     "panel/slot/web/locales/en.json": {
-      "sha256": "786895702dae9d9e0bd43d646ffb50bd1084f1091a2649e63c83e49f12cdeb45"
+      "sha256": "16770c6abe4895ffa6126a9a317fa22cc5707042558611ff9f163064b7cf8b30"
     },
     "panel/slot/web/locales/es.json": {
-      "sha256": "1bf02dbb210479ad727c5aab91da6745c1be702bcc14e1850f33301dab3dd137"
+      "sha256": "8b3854f2a96dfd52e247dcd2fe0bb3c86c5fa44a5645339a96e467931a138f4e"
     },
     "panel/slot/web/locales/fr.json": {
-      "sha256": "5d3a1ffbb921472d9efba59fb2205a91ad295b30e85e8b22c8f3882146ed725d"
+      "sha256": "6b9756b7a942d349c0081237f7d89409e412aa086b3c31d83f903bed9d283cd7"
     },
     "panel/slot/web/locales/hu.json": {
-      "sha256": "995da664979ec4eaa7339ddaaa81e6d388a8e6f9468e18d7c23a7ccd0e9e8d3a"
+      "sha256": "2a0fbef6e4a282727d45418a20a7116ec2e49cfa3bdfde804461aa18553549b0"
     },
     "panel/slot/web/locales/it.json": {
-      "sha256": "b08e5598cc8d70544b37237face845dbe796fc093392289fa49a9099178b3416"
+      "sha256": "15e563ac33d9cb53cff165459b492906912d69271803f194bdb3658f79db4d62"
     },
     "panel/slot/web/locales/pl.json": {
-      "sha256": "6eb7bc5416ee9f86533ce52f21982d6fba645cb9e6c2e74b1317b5dd2289c7a8"
+      "sha256": "f6e560e3fae4dfeea50100e183e5e7e8a867b053657df0dd68ae696113a440a9"
     },
     "panel/slot/web/locales/pt.json": {
-      "sha256": "1e59cc11679ebf1849ff25416063430e999b1991d9e6ea6b124a962b123da5b7"
+      "sha256": "d26346a04643e57cdcc37c6dad43a5be7cb5f16c05d20ecdb064fedcc6ecefac"
     },
     "panel/slot/web/locales/ru.json": {
-      "sha256": "37b41dba1c3a9764fbd5362cd80db757c627359f0e80c601893728ffb07eb6e0"
+      "sha256": "f9da7f57293946153003d7eebe27fd8cd4989682a662e1b4e479d197ecc66a67"
     },
     "panel/slot/web/locales/tr.json": {
-      "sha256": "79cc20d0792fa47292a68a829f2570ce85c9aa92b0e1eabbc68d010fbb57c146"
+      "sha256": "d7e23b4e4775b91dc2f21f240d686483cbf630a586297241b756b35ae663c61a"
     },
     "panel/slot/web/locales/zh.json": {
-      "sha256": "dfae78407f1be628a5f2364a8cb479814f9af2459b1a440faba02c75071bb635"
+      "sha256": "5dc046d1f076c59f04c5e1e592c01d9d3141994158faf2538dca79e95ab6623e"
     },
     "r4/auto444": {
       "sha256": "09ba9bd5bb3d84240c5bb1bd33cb7ecacaca8c066048ecb9a52810f49ff1c442"

@@ -2373,5 +2373,15 @@
   "settings.breath_hint": "Activez les fenêtres de l’écran puis maintenez la température de l’enceinte sur l’accueil pour gérer Auto. Ce lien est partagé sur l’imprimante. Utilisez un réseau de confiance.",
   "settings.breath_ip": "Enregistrez une adresse IPv4 privée sans port.",
   "settings.breath_token": "Jeton Dragon Breath facultatif (stocké sur l’imprimante et envoyé par HTTP)",
-  "settings.breath_unlink": "Dissociez la fenêtre de l’enceinte avant de modifier cette intégration."
+  "settings.breath_unlink": "Dissociez la fenêtre de l’enceinte avant de modifier cette intégration.",
+  "settings.printer_options": "Options de l’imprimante",
+  "settings.adaptive_leveling": "Calibrer le plateau avant chaque impression",
+  "settings.adaptive_leveling_hint": "Présélectionne la calibration du plateau dans la boîte d’impression et la file : adaptative si le G-code la prend en charge, sinon un maillage complet 11 × 11 qui remplace le maillage enregistré du côté. Vous pouvez la décocher pour une impression. Désactivé utilise le maillage enregistré comme avant.",
+  "settings.cover_sensor": "Capteur du capot avant",
+  "settings.cover_sensor_hint": "Désactivez-le pour un capot avant imprimé sans aimant (l’imprimante signale l’erreur 707 et met en pause). La modification est enregistrée dans la configuration de l’imprimante et s’applique après un redémarrage. Réactivez-le avant de remonter le capot d’origine avec aimant.",
+  "settings.cover_sensor_pending": "Redémarrez l’imprimante pour appliquer le réglage du capteur du capot.",
+  "settings.cover_sensor_confirm": "Redémarrer maintenant l’imprimante pour appliquer le réglage du capteur du capot ? Cela prend environ une minute et s’annule si une impression démarre.",
+  "settings.cover_sensor_restart_failed": "L’imprimante n’a pas pu redémarrer. Redémarrez-la plus tard pour appliquer le réglage.",
+  "settings.cover_sensor_conflict": "L’imprimante a réécrit sa configuration et abandonné la modification préparée. Basculez à nouveau le réglage pour l’enregistrer.",
+  "settings.cover_sensor_unavailable": "La configuration de l’imprimante ne contient pas les broches compatibles du capteur du capot, ou autosave.cfg les remplace déjà autrement."
 }

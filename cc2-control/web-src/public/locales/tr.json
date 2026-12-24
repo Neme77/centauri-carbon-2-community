@@ -2373,5 +2373,15 @@
   "settings.breath_hint": "Ekran pencerelerini etkinleştirin. Otomatik modu yönetmek için ana ekranda hazne sıcaklığına basılı tutun. Bağlantı yazıcı genelinde paylaşılır. Yalnızca güvenilir ağ kullanın.",
   "settings.breath_ip": "Önce bağlantı noktası olmayan özel bir IPv4 adresi kaydedin.",
   "settings.breath_token": "İsteğe bağlı Dragon Breath belirteci (yazıcıda saklanır ve HTTP ile gönderilir)",
-  "settings.breath_unlink": "Değişiklikten önce hazne penceresinin bağlantısını kesin."
+  "settings.breath_unlink": "Değişiklikten önce hazne penceresinin bağlantısını kesin.",
+  "settings.printer_options": "Yazıcı seçenekleri",
+  "settings.adaptive_leveling": "Her baskıdan önce tablayı kalibre et",
+  "settings.adaptive_leveling_hint": "Baskı iletişim kutusunda ve sırada tabla kalibrasyonunu önceden seçer: G-code destekliyorsa uyarlanabilir, aksi halde kayıtlı kenar ağının yerine geçen tam 11 × 11 ağ. Tek bir baskı için kutusu kaldırılabilir. Kapalıyken önceki gibi kayıtlı ağ kullanılır.",
+  "settings.cover_sensor": "Ön kapak sensörü",
+  "settings.cover_sensor_hint": "Mıknatıssız basılmış ön kapak için devre dışı bırakın (yazıcı 707 hatası verir ve duraklatır). Değişiklik yazıcı yapılandırmasına kaydedilir ve yazıcı yeniden başlatıldıktan sonra uygulanır. Mıknatıslı orijinal kapağı takmadan önce yeniden etkinleştirin.",
+  "settings.cover_sensor_pending": "Kapak sensörü ayarını uygulamak için yazıcıyı yeniden başlatın.",
+  "settings.cover_sensor_confirm": "Kapak sensörü ayarını uygulamak için yazıcı şimdi yeniden başlatılsın mı? Yaklaşık bir dakika sürer ve bir baskı başlarsa kendiliğinden iptal olur.",
+  "settings.cover_sensor_restart_failed": "Yazıcı yeniden başlatılamadı. Ayarı uygulamak için daha sonra yeniden başlatın.",
+  "settings.cover_sensor_conflict": "Yazıcı yapılandırmasını yeniden yazdı ve hazırlanan değişikliği attı. Kaydetmek için ayarı yeniden değiştirin.",
+  "settings.cover_sensor_unavailable": "Yazıcı yapılandırmasında desteklenen kapak sensörü pinleri yok veya autosave.cfg bunları zaten farklı şekilde geçersiz kılıyor."
 }

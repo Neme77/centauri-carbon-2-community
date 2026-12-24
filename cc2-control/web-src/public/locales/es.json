@@ -2373,5 +2373,15 @@
   "settings.breath_hint": "Activa las ventanas del panel y mantén pulsada la temperatura de cámara en Inicio para controlar Auto. El enlace se comparte en la impresora. Usa solo una red de confianza.",
   "settings.breath_ip": "Primero guarda una dirección IPv4 privada sin puerto.",
   "settings.breath_token": "Token opcional de Dragon Breath (guardado en la impresora y enviado por HTTP)",
-  "settings.breath_unlink": "Desvincula la ventana de cámara antes de cambiar esta integración."
+  "settings.breath_unlink": "Desvincula la ventana de cámara antes de cambiar esta integración.",
+  "settings.printer_options": "Opciones de la impresora",
+  "settings.adaptive_leveling": "Calibrar la cama antes de cada impresión",
+  "settings.adaptive_leveling_hint": "Preselecciona la calibración de la cama en el diálogo de impresión y en la cola: adaptativa si el G-code la admite; si no, una malla completa de 11 × 11 que sustituye a la malla guardada del lado. Puede desmarcarse para una impresión concreta. Desactivado usa la malla guardada como antes.",
+  "settings.cover_sensor": "Sensor de la tapa frontal",
+  "settings.cover_sensor_hint": "Desactívalo para una tapa frontal impresa sin imán (la impresora informa del error 707 y pausa). El cambio se guarda en la configuración de la impresora y se aplica tras reiniciarla. Vuelve a activarlo antes de montar la tapa original con imán.",
+  "settings.cover_sensor_pending": "Reinicia la impresora para aplicar la configuración del sensor de la tapa.",
+  "settings.cover_sensor_confirm": "¿Reiniciar ahora la impresora para aplicar la configuración del sensor de la tapa? Tarda alrededor de un minuto y se cancela si empieza una impresión.",
+  "settings.cover_sensor_restart_failed": "No se pudo reiniciar la impresora. Reiníciala más tarde para aplicar la configuración.",
+  "settings.cover_sensor_conflict": "La impresora reescribió su configuración y descartó el cambio preparado. Cambia la opción de nuevo para guardarla.",
+  "settings.cover_sensor_unavailable": "La configuración de la impresora no tiene los pines compatibles del sensor de la tapa, o autosave.cfg ya los sobrescribe de otra forma."
 }

@@ -2373,5 +2373,15 @@
   "settings.breath_hint": "Display-Popups aktivieren und auf der Startseite die Bauraumtemperatur gedrückt halten, um Auto zu steuern. Die Verknüpfung gilt für den Drucker. Nur in einem vertrauenswürdigen LAN nutzen.",
   "settings.breath_ip": "Zuerst eine private IPv4-Adresse ohne Port speichern.",
   "settings.breath_token": "Optionales Dragon Breath-Token (auf dem Drucker gespeichert, über HTTP gesendet)",
-  "settings.breath_unlink": "Vor Änderungen das Bauraum-Popup trennen."
+  "settings.breath_unlink": "Vor Änderungen das Bauraum-Popup trennen.",
+  "settings.printer_options": "Druckeroptionen",
+  "settings.adaptive_leveling": "Druckbett vor jedem Druck kalibrieren",
+  "settings.adaptive_leveling_hint": "Wählt die Bettkalibrierung im Druckdialog und in der Warteschlange vor: adaptiv, wenn der G-code sie unterstützt, sonst ein vollständiges 11-×-11-Bettnetz, das das gespeicherte Seitennetz ersetzt. Für einen einzelnen Druck lässt es sich im Dialog abwählen. Aus verwendet das gespeicherte Netz wie bisher.",
+  "settings.cover_sensor": "Sensor der vorderen Abdeckung",
+  "settings.cover_sensor_hint": "Für eine gedruckte vordere Abdeckung ohne Magneten deaktivieren (der Drucker meldet Fehler 707 und pausiert). Die Änderung wird in der Druckerkonfiguration gespeichert und gilt nach einem Neustart des Druckers. Vor dem Anbringen der Originalabdeckung mit Magneten wieder aktivieren.",
+  "settings.cover_sensor_pending": "Drucker neu starten, um die Einstellung des Abdeckungssensors anzuwenden.",
+  "settings.cover_sensor_confirm": "Den Drucker jetzt neu starten, um die Einstellung des Abdeckungssensors anzuwenden? Es dauert etwa eine Minute und bricht ab, falls ein Druck startet.",
+  "settings.cover_sensor_restart_failed": "Der Drucker konnte nicht neu gestartet werden. Starte ihn später neu, um die Einstellung anzuwenden.",
+  "settings.cover_sensor_conflict": "Der Drucker hat seine Konfiguration neu geschrieben und die vorbereitete Änderung verworfen. Schalte die Einstellung erneut um, um sie zu speichern.",
+  "settings.cover_sensor_unavailable": "Die Druckerkonfiguration enthält nicht die unterstützten Pins des Abdeckungssensors, oder autosave.cfg überschreibt sie bereits anders."
 }

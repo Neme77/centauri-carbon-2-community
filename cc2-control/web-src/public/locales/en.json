@@ -2373,5 +2373,15 @@
   "settings.breath_hint": "Enable display pop-ups, then hold the chamber temperature on Home to control Auto. This link is shared by the printer. Use a trusted LAN only.",
   "settings.breath_ip": "Save a private IPv4 address without a port first.",
   "settings.breath_token": "Optional Dragon Breath token (stored on printer, sent over HTTP)",
-  "settings.breath_unlink": "Unlink the chamber pop-up before changing this integration."
+  "settings.breath_unlink": "Unlink the chamber pop-up before changing this integration.",
+  "settings.printer_options": "Printer options",
+  "settings.adaptive_leveling": "Calibrate bed before every print",
+  "settings.adaptive_leveling_hint": "Pre-selects bed calibration in the print dialog and the queue: adaptive when the G-code supports it, otherwise full 11 × 11 bed mesh, which replaces the saved side mesh. You can still uncheck it for one print. Off uses the saved mesh as before.",
+  "settings.cover_sensor": "Front cover sensor",
+  "settings.cover_sensor_hint": "Disable it for a printed front cover without a magnet (the printer reports error 707 and pauses). The change is saved to the printer configuration and applies after a printer restart. Enable it again before fitting the original cover with a magnet.",
+  "settings.cover_sensor_pending": "Restart the printer to apply the cover sensor setting.",
+  "settings.cover_sensor_confirm": "Restart the printer now to apply the cover sensor setting? It takes about a minute and cancels itself if a print starts.",
+  "settings.cover_sensor_restart_failed": "The printer could not be restarted. Restart it later to apply the setting.",
+  "settings.cover_sensor_conflict": "The printer rewrote its configuration and dropped the staged change. Switch the setting again to save it.",
+  "settings.cover_sensor_unavailable": "The printer configuration does not have the supported cover sensor pins, or autosave.cfg already overrides them differently."
 }

@@ -65,6 +65,8 @@ Settings are organised into **Connection, Integrations, Appearance, About and Up
 
 CC2 Control provides six themes (Dark, Light, Dracula, Nord, Monokai and Solarized Light). Saved appearance preferences are stored on the printer and shared between browsers, including the OrcaSlicer Device view.
 
+**Printer options** (Settings → Integrations) holds two switches. **Calibrate bed before every print** pre-selects bed calibration in the print dialog and the queue: adaptive when the G-code supports it, otherwise a full 11 × 11 mesh (which replaces the side's saved mesh); the dialog checkbox can still be cleared for one print, and off keeps using the saved mesh. **Front cover sensor** disables the cover and nozzle-fan-off pin pair for a printed front cover without a magnet, which otherwise raises error 707 and pauses the print. Its override is written to `autosave.cfg` and applies after a confirmed printer restart; enable the sensor again before fitting the original cover with a magnet.
+
 ## OrcaSlicer Device integration
 
 For the step-by-step connection settings and filament-sync workflow, read [OrcaSlicer and Canvas sync](ORCASLICER.md) ([Italiano](ORCASLICER.it.md)).

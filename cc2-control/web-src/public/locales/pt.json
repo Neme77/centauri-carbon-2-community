@@ -2373,5 +2373,15 @@
   "settings.breath_hint": "Ative as janelas do painel e mantenha premida a temperatura da câmara no início para gerir o modo Auto. A ligação é partilhada na impressora. Use apenas uma rede de confiança.",
   "settings.breath_ip": "Guarde primeiro um IPv4 privado sem porta.",
   "settings.breath_token": "Token opcional do Dragon Breath (guardado na impressora e enviado por HTTP)",
-  "settings.breath_unlink": "Desassocie a janela da câmara antes de alterar esta integração."
+  "settings.breath_unlink": "Desassocie a janela da câmara antes de alterar esta integração.",
+  "settings.printer_options": "Opções da impressora",
+  "settings.adaptive_leveling": "Calibrar a mesa antes de cada impressão",
+  "settings.adaptive_leveling_hint": "Pré-seleciona a calibração da mesa na caixa de impressão e na fila: adaptativa quando o G-code a suporta, caso contrário uma malha completa 11 × 11 que substitui a malha guardada do lado. Pode desmarcá-la para uma impressão. Desligado usa a malha guardada como antes.",
+  "settings.cover_sensor": "Sensor da tampa frontal",
+  "settings.cover_sensor_hint": "Desative-o para uma tampa frontal impressa sem íman (a impressora comunica o erro 707 e pausa). A alteração é guardada na configuração da impressora e aplica-se após um reinício. Volte a ativá-lo antes de montar a tampa original com íman.",
+  "settings.cover_sensor_pending": "Reinicie a impressora para aplicar a definição do sensor da tampa.",
+  "settings.cover_sensor_confirm": "Reiniciar agora a impressora para aplicar a definição do sensor da tampa? Demora cerca de um minuto e cancela-se se uma impressão começar.",
+  "settings.cover_sensor_restart_failed": "Não foi possível reiniciar a impressora. Reinicie-a mais tarde para aplicar a definição.",
+  "settings.cover_sensor_conflict": "A impressora reescreveu a configuração e descartou a alteração preparada. Volte a alternar a definição para a guardar.",
+  "settings.cover_sensor_unavailable": "A configuração da impressora não tem os pinos suportados do sensor da tampa, ou autosave.cfg já os substitui de outra forma."
 }

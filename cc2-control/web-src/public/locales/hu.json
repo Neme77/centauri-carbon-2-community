@@ -2373,5 +2373,15 @@
   "settings.breath_hint": "Engedélyezze a kijelző felugró ablakait, majd tartsa lenyomva a kamra hőmérsékletét a kezdőlapon az Auto mód vezérléséhez. A kapcsolat a teljes nyomtatóra vonatkozik. Csak megbízható hálózatot használjon.",
   "settings.breath_ip": "Először mentsen egy privát IPv4-címet port nélkül.",
   "settings.breath_token": "Opcionális Dragon Breath token (a nyomtató tárolja, HTTP-n továbbítva)",
-  "settings.breath_unlink": "A módosítás előtt válassza le a kamraablakot."
+  "settings.breath_unlink": "A módosítás előtt válassza le a kamraablakot.",
+  "settings.printer_options": "Nyomtató beállításai",
+  "settings.adaptive_leveling": "Tárgyasztal kalibrálása minden nyomtatás előtt",
+  "settings.adaptive_leveling_hint": "Előre bekapcsolja a tárgyasztal-kalibrálást a nyomtatási párbeszédben és a sorban: adaptív, ha a G-code támogatja, különben teljes 11 × 11-es háló, amely lecseréli az oldal mentett hálóját. Egyetlen nyomtatáshoz a párbeszédben kikapcsolható. Kikapcsolva a mentett hálót használja, mint eddig.",
+  "settings.cover_sensor": "Elülső burkolat érzékelője",
+  "settings.cover_sensor_hint": "Kapcsolja ki mágnes nélküli nyomtatott elülső burkolathoz (a nyomtató 707-es hibát jelez és szüneteltet). A módosítás a nyomtató konfigurációjába kerül, és a nyomtató újraindítása után lép érvénybe. Az eredeti, mágneses burkolat felszerelése előtt kapcsolja vissza.",
+  "settings.cover_sensor_pending": "Indítsa újra a nyomtatót a burkolatérzékelő beállításának alkalmazásához.",
+  "settings.cover_sensor_confirm": "Újraindítja most a nyomtatót a burkolatérzékelő beállításának alkalmazásához? Körülbelül egy percig tart, és nyomtatás indulásakor megszakad.",
+  "settings.cover_sensor_restart_failed": "A nyomtatót nem sikerült újraindítani. Indítsa újra később a beállítás alkalmazásához.",
+  "settings.cover_sensor_conflict": "A nyomtató újraírta a konfigurációját, és elvetette az előkészített módosítást. Kapcsolja át ismét a beállítást a mentéshez.",
+  "settings.cover_sensor_unavailable": "A nyomtató konfigurációja nem tartalmazza a támogatott burkolatérzékelő lábakat, vagy az autosave.cfg már másképp írja felül őket."
 }

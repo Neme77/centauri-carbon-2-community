@@ -21,7 +21,7 @@ from final_bindings import verify_runtime_bindings
 BASE = Path(__file__).resolve().parents[1]
 PROFILE = BASE / 'profiles/stock2203.json'
 CC2L_PROFILE = BASE / 'profiles/stock2203_cc2l.json'
-CC2L_PROFILE_SHA256 = '55bec77ca2e0bac65bb31d29c3639b48a1f5f4b536167a3d68861f0e22d9e345'
+CC2L_PROFILE_SHA256 = '801d8c1a8e5e86bcd19e4f20d9b48b3bb5992a2c8394403eaa7fae5a46a02e38'
 
 
 def load_profile(variant):

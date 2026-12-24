@@ -1717,6 +1717,7 @@ static int plates_reboot_guard(void) {
     return m && m->connected && m->registered && m->have_machine_status && mqtt_effective_status(m)==1 &&
         m->last_message>0 && now>=m->last_message && now-m->last_message<=15 && uds_fresh(&telemetry) &&
         plates_pending_intact() && canvas_unload_pending_intact() && rotation_pending_intact() &&
+        cover_sensor_pending_intact() &&
         !plates_console_busy() && !atomic_load(&upload_busy) && !atomic_load(&active_downloads) && !z_offset_pending;
 }
 

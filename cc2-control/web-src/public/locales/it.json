@@ -2373,5 +2373,15 @@
   "settings.breath_hint": "Attiva i popup del display, poi tieni premuta la temperatura della camera nella Home per gestire Auto. Il collegamento vale per tutta la stampante. Usa solo una rete fidata.",
   "settings.breath_ip": "Salva prima un indirizzo IPv4 privato senza porta.",
   "settings.breath_token": "Token Dragon Breath facoltativo (salvato sulla stampante, inviato via HTTP)",
-  "settings.breath_unlink": "Scollega il popup della camera prima di modificare questa integrazione."
+  "settings.breath_unlink": "Scollega il popup della camera prima di modificare questa integrazione.",
+  "settings.printer_options": "Opzioni stampante",
+  "settings.adaptive_leveling": "Calibra il piano prima di ogni stampa",
+  "settings.adaptive_leveling_hint": "Preseleziona la calibrazione del piano nella finestra di stampa e in coda: adattiva se il G-code la supporta, altrimenti una mesh completa 11 × 11 che sostituisce la mesh salvata del lato. Per una singola stampa è possibile deselezionarla. Disattivato usa la mesh salvata come prima.",
+  "settings.cover_sensor": "Sensore del coperchio anteriore",
+  "settings.cover_sensor_hint": "Disattivalo per un coperchio anteriore stampato senza magnete (la stampante segnala l’errore 707 e mette in pausa). La modifica viene salvata nella configurazione della stampante e si applica dopo un riavvio. Riattivalo prima di rimontare il coperchio originale con magnete.",
+  "settings.cover_sensor_pending": "Riavvia la stampante per applicare l’impostazione del sensore del coperchio.",
+  "settings.cover_sensor_confirm": "Riavviare ora la stampante per applicare l’impostazione del sensore del coperchio? Richiede circa un minuto e si annulla se inizia una stampa.",
+  "settings.cover_sensor_restart_failed": "Non è stato possibile riavviare la stampante. Riavviala più tardi per applicare l’impostazione.",
+  "settings.cover_sensor_conflict": "La stampante ha riscritto la configurazione e ha annullato la modifica preparata. Cambia di nuovo l’impostazione per salvarla.",
+  "settings.cover_sensor_unavailable": "La configurazione della stampante non contiene i pin supportati del sensore del coperchio, oppure autosave.cfg li sovrascrive già diversamente."
 }

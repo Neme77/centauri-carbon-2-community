@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Integrations → Printer options: **Calibrate bed before every print** pre-selects adaptive or full-bed calibration in the print dialog, the queue and print requests without a leveling choice, with a per-print opt-out in the dialog. **Front cover sensor** disables the shared cover and nozzle-fan-off pins in `autosave.cfg` for printed covers without a magnet (error 707), with a confirmed printer restart. **HeiderakCZ**.
+
 ## [Clean C2.1 with SSH](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) - 2026-12-23
 
 ### Added

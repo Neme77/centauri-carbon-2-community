@@ -2373,5 +2373,15 @@
   "settings.breath_hint": "启用触摸屏弹窗后，长按主页的腔温即可控制自动模式。此关联对整台打印机生效。请仅在可信局域网中使用。",
   "settings.breath_ip": "请先保存不带端口的私有 IPv4 地址。",
   "settings.breath_token": "可选的 Dragon Breath 令牌（保存在打印机上，通过 HTTP 发送）",
-  "settings.breath_unlink": "更改集成前请先解除腔温弹窗关联。"
+  "settings.breath_unlink": "更改集成前请先解除腔温弹窗关联。",
+  "settings.printer_options": "打印机选项",
+  "settings.adaptive_leveling": "每次打印前校准热床",
+  "settings.adaptive_leveling_hint": "在打印对话框和队列中预选热床校准：G-code 支持时使用自适应网格，否则使用会替换已保存侧面网格的完整 11 × 11 网格。单次打印仍可在对话框中取消勾选。关闭时照旧使用已保存的网格。",
+  "settings.cover_sensor": "前盖传感器",
+  "settings.cover_sensor_hint": "用于没有磁铁的打印前盖时请关闭（打印机会报 707 错误并暂停）。更改会写入打印机配置，并在打印机重启后生效。装回带磁铁的原装前盖前请重新开启。",
+  "settings.cover_sensor_pending": "重启打印机以应用前盖传感器设置。",
+  "settings.cover_sensor_confirm": "立即重启打印机以应用前盖传感器设置吗？大约需要一分钟，如果开始打印会自动取消。",
+  "settings.cover_sensor_restart_failed": "无法重启打印机。请稍后重启以应用设置。",
+  "settings.cover_sensor_conflict": "打印机重写了配置并丢弃了已暂存的更改。请再次切换该设置以保存。",
+  "settings.cover_sensor_unavailable": "打印机配置中没有受支持的前盖传感器引脚，或 autosave.cfg 已以不同方式覆盖它们。"
 }

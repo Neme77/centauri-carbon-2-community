@@ -142,6 +142,16 @@ name only when it is not `CC2`: a backup without one restores on older versions,
 that do not know the key. A changed name (saved, or restored from a backup) retires the old name's Spoolman slot labels
 (see *Spoolman sync*).
 
+## Default bed calibration before prints
+
+`PUT /api/preferences` with `{"adaptive_leveling":true}` makes `GET /api/preferences` report
+`"adaptive_leveling":true`. The print dialog and queue then pre-select bed calibration: for an adaptive G-code
+(one with `BED_MESH_CALIBRATE` bounds, as listed under *G-code file list and uploads*) the firmware runs its adaptive
+mesh, otherwise a full 11 × 11 mesh at 60 °C into the side slot (`calibrate` mode). The operator can still uncheck the
+box for one print; an explicit `saved` in a print request is never overridden. A print or queue request without a
+leveling field uses this preference too (`calibrate` when true, `saved` otherwise). The file and backups carry
+`"adaptive_leveling":true` only when it is on, so a default file or backup stays readable by older versions.
+
 ## Compatibility contract
 
 - `api_version` is the discovery schema version. New optional fields may be added within v1.
@@ -373,6 +383,30 @@ edits the vendor configuration. The firmware's SAVE_CONFIG keeps that section.
 - `POST /api/canvas/unload/restart` with body `RESTART` reboots the printer to apply a pending change. It is
   guarded like a build-plate mount: the reboot is cancelled if the printer is no longer idle when it would
   start.
+
+## Front cover sensor
+
+Error 707 (`CANVAS_FAN_OFF` in the printer program) comes from `[cover_switch_sensor] switch_pin` and
+`[canvas_dev] nozzle_fan_off_pin`, which share `toolhead:PB0`; the firmware's pin registry requires the same
+polarity for a shared pin. For a printed front cover without a magnet, CC2 Control inverts both values together
+as overrides in the SAVE_CONFIG block of `autosave.cfg`; the vendor `printer_dsp.cfg` is never edited. The
+override pair is detected from the base configuration pins, so an unexpected or foreign override (`custom`) is
+refused instead of edited.
+
+- `GET /api/cover-sensor` returns `{"ok":true,"supported":bool,"editable":bool,"disabled":bool,"custom":bool,
+  "pending_restart":bool,"pending_conflict":bool,"pending_value":bool|null,"restart":"none"|"restarting"|
+  "printer_busy"|"launch_failed"|"reboot_failed"}`. `disabled` means both overrides are present and equal the
+  inverted stock pins; `editable` requires the vendor pins to match and `autosave.cfg` to have the canonical
+  SAVE_CONFIG block without a conflicting override. A failed restart is reported once.
+- `POST /api/cover-sensor` with body `disable` writes both overrides (setting the sensor aside) and with `enable`
+  removes them. It answers `400` for another body and `409` unless the printer is idle with fresh telemetry,
+  the layout is editable and no other pending configuration change is waiting. The old file is kept as
+  `autosave_backup.cfg`; the reply is the new state. The change stays `pending_restart` until the next boot,
+  and other CC2-side SAVE_CONFIG paths are refused while it waits. A native SAVE_CONFIG that regenerated
+  `autosave.cfg` from its boot memory without the staged override is reported as `pending_conflict`; saving
+  again repairs it.
+- `POST /api/cover-sensor/restart` with body `RESTART` reboots the printer to load the staged override,
+  guarded like a build-plate mount and cancelled if the staged pair is no longer in `autosave.cfg`.
 
 ## Canvas purge defaults
 
@@ -782,6 +816,10 @@ before the start; a measurement that is neither the side slot nor stored in the 
 not mounted on that side, is refused with 409. Calibrated starts ignore the measurement.
 An optional ninth field `large_ok` confirms a file of 2 GiB (2147483648 bytes) or more; any other value is
 refused with 400. See *Files of 2 GiB or more* below.
+
+An omitted or empty leveling field uses the persisted `adaptive_leveling` preference (`calibrate` when on,
+`saved` otherwise), as described under *Default bed calibration before prints*; an explicit `saved` keeps the
+saved side mesh and `calibrate` runs the adaptive or full-bed calibration.
 
 Saved-mesh starts include the flag as native method 1020 `config.delay_video`.
 Calibrated starts first send method 1019 with `params.config.delay_video` and a unique request ID.
