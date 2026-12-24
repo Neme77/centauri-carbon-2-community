@@ -2384,5 +2384,10 @@
   "settings.cover_sensor_restart_failed": "Nie udało się ponownie uruchomić drukarki. Uruchom ją później, aby zastosować ustawienie.",
   "settings.cover_sensor_conflict": "Drukarka zapisała swoją konfigurację od nowa i odrzuciła przygotowaną zmianę. Przełącz ustawienie ponownie, aby je zapisać.",
   "settings.cover_sensor_unavailable": "Konfiguracja drukarki nie zawiera obsługiwanych pinów czujnika pokrywy lub autosave.cfg nadpisuje je już inaczej.",
-  "settings.cover_sensor_warning": "Ostrzeżenie: używanie tej opcji z oryginalną osłoną wentylatora może uszkodzić głowicę drukującą."
+  "settings.cover_sensor_warning": "Ostrzeżenie: używanie tej opcji z oryginalną osłoną wentylatora może uszkodzić głowicę drukującą.",
+  "settings.cover_sensor_confirm_disable": "Wyłączyć czujnik przedniej pokrywy? Drukarka zapisze nadpisania pinów w autosave.cfg; zaczną obowiązywać po ponownym uruchomieniu drukarki. Używaj tylko z wydrukowaną pokrywą bez magnesu; z oryginalną osłoną wentylatora może to uszkodzić głowicę drukującą.",
+  "settings.cover_sensor_confirm_enable": "Włączyć ponownie czujnik przedniej pokrywy? Drukarka usunie nadpisania pinów z autosave.cfg, a oryginalny czujnik zacznie obowiązywać po ponownym uruchomieniu drukarki.",
+  "settings.cover_sensor_saved_restart": "Ustawienie czujnika pokrywy zostało zapisane i zacznie obowiązywać po ponownym uruchomieniu drukarki. Uruchom ponownie teraz albo później z powiadomienia; restart trwa około minuty i zostaje anulowany, jeśli rozpocznie się wydruk.",
+  "settings.cover_sensor_restart_now": "Uruchom ponownie teraz",
+  "settings.cover_sensor_restart_later": "Uruchom ponownie później"
 }

@@ -2384,5 +2384,10 @@
   "settings.cover_sensor_restart_failed": "A nyomtatót nem sikerült újraindítani. Indítsa újra később a beállítás alkalmazásához.",
   "settings.cover_sensor_conflict": "A nyomtató újraírta a konfigurációját, és elvetette az előkészített módosítást. Kapcsolja át ismét a beállítást a mentéshez.",
   "settings.cover_sensor_unavailable": "A nyomtató konfigurációja nem tartalmazza a támogatott burkolatérzékelő lábakat, vagy az autosave.cfg már másképp írja felül őket.",
-  "settings.cover_sensor_warning": "Figyelem: ennek a beállításnak a használata az eredeti ventilátorburkolattal a nyomtatófej károsodásához vezethet."
+  "settings.cover_sensor_warning": "Figyelem: ennek a beállításnak a használata az eredeti ventilátorburkolattal a nyomtatófej károsodásához vezethet.",
+  "settings.cover_sensor_confirm_disable": "Kikapcsolja az elülső burkolat érzékelőjét? A nyomtató elmenti a tűátírásokat az autosave.cfg fájlba; ezek a nyomtató újraindítása után lépnek érvénybe. Csak mágnes nélküli nyomtatott burkolathoz használja; az eredeti ventilátorburkolattal a nyomtatófej károsodásához vezethet.",
+  "settings.cover_sensor_confirm_enable": "Visszakapcsolja az elülső burkolat érzékelőjét? A nyomtató eltávolítja a tűátírásokat az autosave.cfg fájlból, és az eredeti érzékelő a nyomtató újraindítása után lép érvénybe.",
+  "settings.cover_sensor_saved_restart": "A burkolatérzékelő beállítása el van mentve, és a nyomtató újraindítása után lép érvénybe. Indítsa újra most, vagy később az értesítésből; az újraindítás körülbelül egy percig tart, és megszakad, ha nyomtatás indul.",
+  "settings.cover_sensor_restart_now": "Újraindítás most",
+  "settings.cover_sensor_restart_later": "Újraindítás később"
 }

@@ -2384,5 +2384,10 @@
   "settings.cover_sensor_restart_failed": "Non è stato possibile riavviare la stampante. Riavviala più tardi per applicare l’impostazione.",
   "settings.cover_sensor_conflict": "La stampante ha riscritto la configurazione e ha annullato la modifica preparata. Cambia di nuovo l’impostazione per salvarla.",
   "settings.cover_sensor_unavailable": "La configurazione della stampante non contiene i pin supportati del sensore del coperchio, oppure autosave.cfg li sovrascrive già diversamente.",
-  "settings.cover_sensor_warning": "Avvertenza: usare questa opzione con la copertura originale della ventola può danneggiare la testina di stampa."
+  "settings.cover_sensor_warning": "Avvertenza: usare questa opzione con la copertura originale della ventola può danneggiare la testina di stampa.",
+  "settings.cover_sensor_confirm_disable": "Disattivare il sensore del coperchio anteriore? La stampante salva le sostituzioni dei pin in autosave.cfg; si applicano dopo un riavvio della stampante. Usalo solo con un coperchio stampato senza magnete; con la copertura originale della ventola può danneggiare la testina di stampa.",
+  "settings.cover_sensor_confirm_enable": "Riattivare il sensore del coperchio anteriore? La stampante rimuove le sostituzioni dei pin da autosave.cfg e il sensore originale si applica dopo un riavvio della stampante.",
+  "settings.cover_sensor_saved_restart": "L’impostazione del sensore del coperchio è salvata e si applica dopo un riavvio della stampante. Riavvia ora, o più tardi dall’avviso; un riavvio richiede circa un minuto e si annulla se inizia una stampa.",
+  "settings.cover_sensor_restart_now": "Riavvia ora",
+  "settings.cover_sensor_restart_later": "Riavvia più tardi"
 }

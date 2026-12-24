@@ -2384,5 +2384,10 @@
   "settings.cover_sensor_restart_failed": "L’imprimante n’a pas pu redémarrer. Redémarrez-la plus tard pour appliquer le réglage.",
   "settings.cover_sensor_conflict": "L’imprimante a réécrit sa configuration et abandonné la modification préparée. Basculez à nouveau le réglage pour l’enregistrer.",
   "settings.cover_sensor_unavailable": "La configuration de l’imprimante ne contient pas les broches compatibles du capteur du capot, ou autosave.cfg les remplace déjà autrement.",
-  "settings.cover_sensor_warning": "Avertissement : utiliser cette option avec le capot de ventilateur d’origine peut endommager la tête d’impression."
+  "settings.cover_sensor_warning": "Avertissement : utiliser cette option avec le capot de ventilateur d’origine peut endommager la tête d’impression.",
+  "settings.cover_sensor_confirm_disable": "Désactiver le capteur du capot avant ? L’imprimante enregistre les remplacements de broches dans autosave.cfg ; ils s’appliquent après un redémarrage de l’imprimante. À n’utiliser qu’avec un capot imprimé sans aimant ; avec le capot de ventilateur d’origine, cela peut endommager la tête d’impression.",
+  "settings.cover_sensor_confirm_enable": "Réactiver le capteur du capot avant ? L’imprimante retire les remplacements de broches d’autosave.cfg, et le capteur d’origine s’applique après un redémarrage de l’imprimante.",
+  "settings.cover_sensor_saved_restart": "Le réglage du capteur du capot est enregistré et s’applique après un redémarrage de l’imprimante. Redémarrez maintenant, ou plus tard depuis la notification ; un redémarrage prend environ une minute et s’annule si une impression démarre.",
+  "settings.cover_sensor_restart_now": "Redémarrer maintenant",
+  "settings.cover_sensor_restart_later": "Redémarrer plus tard"
 }

@@ -2384,5 +2384,10 @@
   "settings.cover_sensor_restart_failed": "Tiskárnu se nepodařilo restartovat. Restartujte ji později pro použití nastavení.",
   "settings.cover_sensor_conflict": "Tiskárna přepsala svou konfiguraci a připravenou změnu odstranila. Přepněte nastavení znovu pro uložení.",
   "settings.cover_sensor_unavailable": "Konfigurace tiskárny nemá podporované piny snímače krytu nebo autosave.cfg už tyto piny přepisuje jinak.",
-  "settings.cover_sensor_warning": "Varování: použití této volby s originálním krytem ventilátoru může vést k poškození tiskové hlavy."
+  "settings.cover_sensor_warning": "Varování: použití této volby s originálním krytem ventilátoru může vést k poškození tiskové hlavy.",
+  "settings.cover_sensor_confirm_disable": "Vypnout snímač předního krytu? Tiskárna uloží přepisy pinů do autosave.cfg; projeví se po restartu tiskárny. Používejte ho jen s tištěným krytem bez magnetu; s originálním krytem ventilátoru může dojít k poškození tiskové hlavy.",
+  "settings.cover_sensor_confirm_enable": "Zapnout snímač předního krytu zpět? Tiskárna odstraní přepisy pinů z autosave.cfg a původní snímač se projeví po restartu tiskárny.",
+  "settings.cover_sensor_saved_restart": "Nastavení snímače krytu je uloženo a projeví se po restartu tiskárny. Restartujte nyní, nebo později z upozornění; restart trvá asi minutu a při spuštění tisku se sám zruší.",
+  "settings.cover_sensor_restart_now": "Restartovat nyní",
+  "settings.cover_sensor_restart_later": "Restartovat později"
 }

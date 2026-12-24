@@ -2384,5 +2384,10 @@
   "settings.cover_sensor_restart_failed": "The printer could not be restarted. Restart it later to apply the setting.",
   "settings.cover_sensor_conflict": "The printer rewrote its configuration and dropped the staged change. Switch the setting again to save it.",
   "settings.cover_sensor_unavailable": "The printer configuration does not have the supported cover sensor pins, or autosave.cfg already overrides them differently.",
-  "settings.cover_sensor_warning": "Warning: using this option with the stock fan cover may lead to toolhead damage."
+  "settings.cover_sensor_warning": "Warning: using this option with the stock fan cover may lead to toolhead damage.",
+  "settings.cover_sensor_confirm_disable": "Disable the front cover sensor? The printer saves the pin overrides to autosave.cfg; they apply after a printer restart. Use it only with a printed cover without a magnet; with the stock fan cover it may lead to toolhead damage.",
+  "settings.cover_sensor_confirm_enable": "Enable the front cover sensor again? The printer removes the pin overrides from autosave.cfg, and the stock sensor applies after a printer restart.",
+  "settings.cover_sensor_saved_restart": "The cover sensor setting is saved and applies after a printer restart. Restart now, or later from the pending notice; a restart takes about a minute and cancels itself if a print starts.",
+  "settings.cover_sensor_restart_now": "Restart now",
+  "settings.cover_sensor_restart_later": "Restart later"
 }

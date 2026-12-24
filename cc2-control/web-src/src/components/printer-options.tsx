@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from '@/components/ui/button'
 import { Card, CardHead } from '@/components/ui/card'
+import { Dialog, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/field'
 import { errText, notify, post, request } from '@/lib/api'
 import { ask } from '@/lib/confirm'
@@ -56,6 +57,7 @@ const CoverSensor = () => {
   const [state, setState] = useState<CoverState | null>(null)
   const [busy, setBusy] = useState(false)
   const [restarting, setRestarting] = useState(false)
+  const [restartPrompt, setRestartPrompt] = useState(false)
   const saveInFlight = useRef(false)
   const restartInFlight = useRef(false)
   const mutation = useRef(0)
@@ -85,13 +87,13 @@ const CoverSensor = () => {
       if (generation === mutation.current && next && typeof next.supported === 'boolean') show(next)
     }, 4000)
   }, [waiting])
-  const restart = async () => {
+  const restart = async (confirmFirst: boolean) => {
     if (restartInFlight.current) return
     restartInFlight.current = true
     mutation.current++
     setRestarting(true)
     try {
-      if (!(await ask(t('settings.cover_sensor_confirm'), true))) return
+      if (confirmFirst && !(await ask(t('settings.cover_sensor_confirm'), true))) return
       await post('/api/cover-sensor/restart', 'RESTART')
       notify(t('canvas.unload_restarting'))
     } catch (e) {
@@ -104,12 +106,20 @@ const CoverSensor = () => {
   const save = async (disable: boolean) => {
     if (saveInFlight.current || restartInFlight.current) return
     saveInFlight.current = true
-    mutation.current++
     setBusy(true)
     try {
+      // Ask before writing autosave.cfg: cancelling leaves the previous setting intact.
+      if (
+        !(await ask(
+          t(disable ? 'settings.cover_sensor_confirm_disable' : 'settings.cover_sensor_confirm_enable'),
+          disable
+        ))
+      )
+        return
+      mutation.current++
       const next: CoverState = await post('/api/cover-sensor', disable ? 'disable' : 'enable')
       show(next)
-      if (next.pending_restart) await restart()
+      if (next.pending_restart) setRestartPrompt(true)
     } catch (e) {
       notify(tpl('common.rejected_error', { error: errText(e) }), 'error')
     } finally {
@@ -144,7 +154,7 @@ const CoverSensor = () => {
             </p>
             <Button
               disabled={!state.editable || busy || restarting || state.restart === 'restarting'}
-              onClick={() => void restart()}
+              onClick={() => void restart(true)}
             >
               {t('canvas.unload_restart')}
             </Button>
@@ -156,6 +166,28 @@ const CoverSensor = () => {
         label={t('settings.cover_sensor')}
         onClick={locked ? undefined : () => void save(!state.disabled)}
       />
+      {restartPrompt && (
+        <Dialog label={t('settings.cover_sensor')} onClose={() => setRestartPrompt(false)} width={440}>
+          <DialogTitle class="mb-2">{t('settings.cover_sensor')}</DialogTitle>
+          <p class="text-muted" data-cover-sensor-restart-text>
+            {t('settings.cover_sensor_saved_restart')}
+          </p>
+          <div class="mt-5 flex flex-wrap justify-end gap-2.5">
+            <Button autofocus onClick={() => setRestartPrompt(false)}>
+              {t('settings.cover_sensor_restart_later')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setRestartPrompt(false)
+                void restart(false)
+              }}
+            >
+              {t('settings.cover_sensor_restart_now')}
+            </Button>
+          </div>
+        </Dialog>
+      )}
     </div>
   )
 }

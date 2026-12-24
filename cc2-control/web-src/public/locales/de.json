@@ -2384,5 +2384,10 @@
   "settings.cover_sensor_restart_failed": "Der Drucker konnte nicht neu gestartet werden. Starte ihn später neu, um die Einstellung anzuwenden.",
   "settings.cover_sensor_conflict": "Der Drucker hat seine Konfiguration neu geschrieben und die vorbereitete Änderung verworfen. Schalte die Einstellung erneut um, um sie zu speichern.",
   "settings.cover_sensor_unavailable": "Die Druckerkonfiguration enthält nicht die unterstützten Pins des Abdeckungssensors, oder autosave.cfg überschreibt sie bereits anders.",
-  "settings.cover_sensor_warning": "Warnung: Die Verwendung dieser Option mit der serienmäßigen Lüfterabdeckung kann zu Schäden am Werkzeugkopf führen."
+  "settings.cover_sensor_warning": "Warnung: Die Verwendung dieser Option mit der serienmäßigen Lüfterabdeckung kann zu Schäden am Werkzeugkopf führen.",
+  "settings.cover_sensor_confirm_disable": "Den Sensor der vorderen Abdeckung deaktivieren? Der Drucker speichert die Pin-Überschreibungen in autosave.cfg; sie werden nach einem Neustart des Druckers wirksam. Nur mit einer gedruckten Abdeckung ohne Magneten verwenden; bei der serienmäßigen Lüfterabdeckung kann es zu Schäden am Werkzeugkopf kommen.",
+  "settings.cover_sensor_confirm_enable": "Den Sensor der vorderen Abdeckung wieder aktivieren? Der Drucker entfernt die Pin-Überschreibungen aus autosave.cfg, und der serienmäßige Sensor wird nach einem Neustart des Druckers wirksam.",
+  "settings.cover_sensor_saved_restart": "Die Einstellung des Abdeckungssensors ist gespeichert und wird nach einem Neustart des Druckers wirksam. Jetzt oder später über den Hinweis neu starten; ein Neustart dauert etwa eine Minute und bricht ab, falls ein Druck startet.",
+  "settings.cover_sensor_restart_now": "Jetzt neu starten",
+  "settings.cover_sensor_restart_later": "Später neu starten"
 }
