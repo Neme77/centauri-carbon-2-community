@@ -1,6 +1,8 @@
 # Centauri Carbon 2 Community Firmware
 
-**[Community 4.5 RC R4.26](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-R4.26-RC) · CC2 Control 1.2.37 · ELEGOO 02.02.00.03 · SSH**
+**[Community 4.5 RC R4.26](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-R4.26-RC) · Combo includes CC2 Control 1.2.37 · ELEGOO 02.02.00.03 · SSH**
+
+**Already on R4.26? [Update CC2 Control to 1.2.40](#panel-update-1240)** · [Guida italiana](README.it.md#panel-update-1240)
 
 **One firmware download for both Centauri Carbon 2 models.** The Combo carries two individually signed images. The printer’s updater selects the image for your hardware, including the newer **CC2L with the ST7102 display**.
 
@@ -71,6 +73,34 @@
 
 > [!WARNING]
 > Restore any optional display style to Community with its own kit and receipt before upgrading. Keep your backups. If a Canvas operation is pending or uncertain, stop and retain the journal. **Before returning to ELEGOO printer firmware, restore and verify the original Canvas firmware if you modified it.** Disabling RFID alone leaves the modified firmware installed.
+
+### Panel Update 1.2.40
+
+**For Community 4.5 RC R4.26 with the original CC2 Control 1.2.37.** Choose **one** file for your model. The first update is manual because 1.2.37 cannot tell the models apart in the online catalog. Your firmware, touchscreen, Canvas firmware and saved calibrations stay in place.
+
+| **CC2** · Centauri Carbon 2 | **CC2L** · Centauri Carbon 2 L · ST7102 (L9) |
+| :---: | :---: |
+| <a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/CC2_Control_1.2.40_R426_Auto_Panel_Update.cc2update"><img src="docs/images/downloads/panel-cc2.svg" alt="Download CC2 Panel Update 1.2.40" width="340"></a> | <a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/CC2L_Control_1.2.40_R426_Auto_Panel_Update.cc2update"><img src="docs/images/downloads/panel-cc2l.svg" alt="Download CC2L Panel Update 1.2.40" width="340"></a> |
+| [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/CC2_Control_1.2.40_R426_Auto_Panel_Update.cc2update.sha256.txt) | [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/CC2L_Control_1.2.40_R426_Auto_Panel_Update.cc2update.sha256.txt) |
+
+**First update from a computer**
+
+1. Save your backups. Let the printer cool down with heaters off, an empty queue and no operations in progress. Pause live view and keep power stable.
+2. Check the filename and SHA-256 for your model. Open **CC2 Control → Settings → Updates** in a browser. Check **Installed version** is **1.2.37** and enter your LAN code locally.
+3. Expand **Upload a signed package from your computer**, select the `.cc2update` file and confirm **Verify local package**. Use the browser for this step, without a USB drive.
+4. Proceed only when **Package verified** appears and **Selected version** is **1.2.40**. Confirm **Install verified update** once. Wait for Control to restart, refresh the page and check the version and model. If the slicer shows the old page, open a fresh private browser window.
+
+If verification fails, stop and keep the message. Private 1.2.38, 1.2.39 and 1.2.40 builds, including FULL539, need a separate upgrade path.
+
+**What’s new**
+
+- **Model detection and bell notifications** for future compatible releases. You choose when to download and install.
+- **Canvas RFID** can archive a verified leftover marker in phase 9 while preserving the original backup and journal. Thanks to [ken4157](https://github.com/Neme77/centauri-carbon-2-community/issues/539).
+- **Themes and printing** by Jiří ([HeiderakCZ](https://github.com/HeiderakCZ)). Save themes from suggested starting points and optionally preselect bed calibration for every print. Compatible jobs use adaptive mesh. Other jobs replace the saved mesh for that side with a full 11 × 11 mesh.
+- **Build plates & nozzles** offers a backed-up reset of the plate library and separate resets for selected native calibrations with conditional undo. Recalibrate affected groups before printing. Thanks to wannabe1st for the feedback.
+- **Hungarian** translation updates by [pezso92](https://github.com/pezso92) and shorter Russian labels.
+
+[Release notes and credits](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.40-R4.26) · [English guide](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/Panel-1.2.40-EN.md) · [Guida italiana](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/Panel-1.2.40-IT.md) · [Checksums](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/SHA256SUMS.txt)
 
 ### Return to the ELEGOO interface · Classic CC2 only
 
