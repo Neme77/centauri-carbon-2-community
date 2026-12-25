@@ -21,7 +21,7 @@ from final_bindings import verify_runtime_bindings
 BASE = Path(__file__).resolve().parents[1]
 PROFILE = BASE / 'profiles/stock2203.json'
 CC2L_PROFILE = BASE / 'profiles/stock2203_cc2l.json'
-CC2L_PROFILE_SHA256 = '3246ba3f4dcf2fbdbdc9706746da8676c5f02325caff4d9507a81b5ec96deea1'
+CC2L_PROFILE_SHA256 = '55bec77ca2e0bac65bb31d29c3639b48a1f5f4b536167a3d68861f0e22d9e345'
 
 
 def load_profile(variant):
@@ -96,13 +96,28 @@ class Inputs:
         return data
 
 
+# The frozen Combo contains the original panel. Later standalone Panel Updates
+# must never change the signed Combo inputs or its source of record.
+COMBO_SOURCE = BASE / 'components/cc2-control/source/combo.zip'
+COMBO_SOURCE_SHA256 = '53a877eed7bd359a7bf04a2af9a4c9ef34364baa8c09021ccb107f4b919e7300'
+
+
+def combo_source():
+    data = COMBO_SOURCE.read_bytes()
+    if hashlib.sha256(data).hexdigest() != COMBO_SOURCE_SHA256:
+        raise ValueError('Combo source snapshot digest mismatch')
+    return zipfile.ZipFile(io.BytesIO(data))
+
+
 def snapshot_versions():
     # Read both canonical versions from the same verified bytes. Keep stdout
     # reserved for the JSON result of --verify-inputs.
     data = (BASE / 'components/cc2-control/source/source.zip').read_bytes()
     if hashlib.sha256(data).hexdigest() != fw.CC2_CONTROL_SOURCE_SHA256:
         raise ValueError('CC2 Control source snapshot digest mismatch')
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+    with zipfile.ZipFile(io.BytesIO(data)) as current, combo_source() as archive:
+        if current.read('FIRMWARE_VERSION').strip() != archive.read('FIRMWARE_VERSION').strip():
+            raise ValueError('Panel and Combo firmware families differ')
         return (archive.read('FIRMWARE_VERSION').decode('ascii').strip(),
                 archive.read('VERSION').decode('ascii').strip())
 
