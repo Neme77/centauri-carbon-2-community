@@ -60,6 +60,8 @@ uintptr_t test_resolve(uintptr_t a){
 }
 }
 using namespace bridge;
+// Stand-in for the vendor exception type: only its mangled name N6elegoo6common12CommandErrorE matters to the bridge.
+namespace elegoo{namespace common{struct CommandError:std::runtime_error{using std::runtime_error::runtime_error;};struct CommandErrorOther:std::runtime_error{using std::runtime_error::runtime_error;};}}
 #ifdef CC2_NATIVE_CO
 struct NativeRun {Callback *callback;bool threw;};
 static void *native_worker(void *arg){
@@ -153,10 +155,96 @@ int main(){
   pause_action=[](void*,double){return 1.0;};cc2_wait(out,&c,1,fallback);assert(*reinterpret_cast<int*>(out)==9&&c.waiting.empty());destroy_json(out);
  }
  assert(alive==0&&json_alive==0);
+ // Toolhead shutdown: only can_pause changes; the lookahead slot (+36) and all other bytes stay untouched.
+ {
+  alignas(16) byte toolhead[0x400];for(size_t i=0;i<sizeof(toolhead);i++)toolhead[i]=static_cast<byte>(i*7+1);
+  byte *can_pause=static_cast<byte*>(at(toolhead,0x90));*can_pause=1;
+  byte expected[sizeof(toolhead)];std::memcpy(expected,toolhead,sizeof(toolhead));expected[can_pause-toolhead]=0;
+  cc2_toolhead_shutdown(toolhead);assert(std::memcmp(expected,toolhead,sizeof(toolhead))==0);
+ }
+ // Toolhead shutdown against a model of the vendor look-ahead queue (read from 02.01.01.13):
+ // ToolHead +36 shared_ptr<LookAheadQueue>, queue vector<Move*>; flush() copies the queue,
+ // calls _process_moves(copy) (the reactor can run the shutdown handler there, as in drip_move),
+ // then deletes and erases its own moves; check_busy() reads queue.empty(); drip_move's
+ // end-signal catch calls LookAheadQueue::reset(). CC2_SHOW_VENDOR_SHUTDOWN swaps in the vendor
+ // handler (shared_ptr reset) to show the use-after-free under ASan.
+ {
+  struct M{static int &live(){static int n=0;return n;}M(){++live();}~M(){--live();}};
+  struct Q{std::vector<M*> q;~Q(){for(auto m:q)delete m;}};
+  const size_t la=sizeof(void*)==4?36:40;
+  alignas(16) byte th[0x400]{};
+  auto &sp=*new(at(th,la))std::shared_ptr<Q>(std::make_shared<Q>());
+  Q *const original=sp.get();
+  static void (*shutdown)(void*)=nullptr;
+#ifdef CC2_SHOW_VENDOR_SHUTDOWN
+  shutdown=[](void *t){*static_cast<byte*>(at(t,0x90))=0;static_cast<std::shared_ptr<Q>*>(at(t,sizeof(void*)==4?36:40))->reset();};
+#else
+  shutdown=&cc2_toolhead_shutdown;
+#endif
+  auto add=[&](int n){for(int i=0;i<n;i++)sp->q.push_back(new M);};
+  auto flush=[&](bool shut_inside){Q *self=sp.get();std::vector<M*> copy=self->q;if(shut_inside)shutdown(th);(void)copy;for(auto m:self->q)delete m;self->q.clear();};
+  auto check_busy=[&](){return sp->q.empty();};
+  auto drip_end=[&](){for(auto m:sp->q)delete m;sp->q.clear();};
+  // 1. shutdown while flush() is inside _process_moves: no use-after-free, no double free
+  *static_cast<byte*>(at(th,0x90))=1;add(5);flush(true);
+  assert(sp.get()==original&&*static_cast<byte*>(at(th,0x90))==0&&sp->q.empty()&&M::live()==0);
+  // 2. later check_busy() from the idle timeouts reads the kept, valid queue
+  for(int i=0;i<3;i++)assert(check_busy());
+  // 3. repeated shutdown, also with moves still queued and no flush running
+  add(4);for(int i=0;i<3;i++)shutdown(th);
+  assert(sp.get()==original&&sp->q.size()==4&&M::live()==4&&!check_busy());
+  // 4. the kept moves are consumed once by the next flush or by drip_move's end-signal reset
+  flush(false);assert(M::live()==0&&check_busy());
+  add(3);shutdown(th);drip_end();assert(M::live()==0&&check_busy());
+  // 5. no growth: many shutdown/flush rounds leave nothing behind
+  for(int r=0;r<100;r++){add(2);flush(true);shutdown(th);}
+  assert(M::live()==0&&sp->q.empty()&&sp.get()==original);
+  // 6. Partial flush with a remainder (flush(true) keeps the tail): shutdown inside the flush and a move added
+  //    meanwhile; the real flush deletes and erases only its first flush_count moves, so the rest stays queued.
+  auto flush_part=[&](size_t count,bool shut_inside,int added_inside){Q *self=sp.get();std::vector<M*> copy(self->q.begin(),self->q.begin()+count);if(shut_inside)shutdown(th);for(int i=0;i<added_inside;i++)self->q.push_back(new M);(void)copy;for(auto it=self->q.begin();it!=self->q.begin()+count;++it)delete *it;self->q.erase(self->q.begin(),self->q.begin()+count);};
+  add(6);flush_part(4,true,1);
+  assert(sp.get()==original&&sp->q.size()==3&&M::live()==3&&!check_busy());
+  shutdown(th);assert(sp.get()==original&&sp->q.size()==3&&M::live()==3);
+  flush_part(3,false,0);assert(M::live()==0&&check_busy());
+  add(5);flush_part(2,true,0);drip_end();assert(M::live()==0&&check_busy()&&sp.get()==original);
+  // 7. MODEL of the bed idle-timeout handler after the shutdown. The handler asks check_busy() (now a valid queue),
+  //    then runs "M140 S0", which the vendor code rejects with elegoo::common::CommandError in the shutdown state.
+  //    The vendor type is modelled by a struct with the same mangled name (N6elegoo6common12CommandErrorE).
+  //    cc2_timers() drops that one error, and only after the shutdown; everything else propagates unchanged.
+  {
+   auto timers=[&](std::function<double(double)> fn,int *calls,double *wake,double *next){
+    Owner o;next_timer(o.data)=0;auto t=new Timer();Shared st=own(t,[t]{delete t;});t->wake=0;t->fn=[=](double e){++*calls;return fn(e);};
+    auto u=new Timer();Shared su=own(u,[u]{delete u;});u->wake=0;int ucalls=0;u->fn=[&](double){++ucalls;return 100.0;};
+    o.refs(16).push_back(st);o.refs(16).push_back(su);
+    unsigned long before=exception_count;bool thrown=false;
+    try{cc2_timers(o.data,1,false);}catch(const std::runtime_error&){thrown=true;}
+    *wake=t->wake;*next=next_timer(o.data);
+    return std::make_pair(thrown,std::make_pair(exception_count-before,ucalls));
+   };
+   auto idle_handler=[&](double){if(!check_busy())return 1.0;throw elegoo::common::CommandError("M140 S0 in shutdown");};
+   int calls;double wake,next;
+   // 7a. before any shutdown a timer error propagates as before
+   test_reset_shutdown_seen();calls=0;
+   auto r=timers(idle_handler,&calls,&wake,&next);assert(calls==1&&r.first&&r.second.first==0);
+   // 7b. after the shutdown the CommandError is dropped, noted once, the timer is off, the next timer still runs
+   shutdown(th);calls=0;
+   r=timers(idle_handler,&calls,&wake,&next);
+   assert(calls==1&&!r.first&&r.second.first==1&&wake==never&&r.second.second==1&&next==100.0&&sp.get()==original&&check_busy());
+   // 7c. after the shutdown any other exception, also a CommandError subclass, still propagates
+   calls=0;r=timers([](double)->double{throw std::runtime_error("other");},&calls,&wake,&next);assert(calls==1&&r.first&&r.second.first==0);
+   struct Derived:elegoo::common::CommandError{using CommandError::CommandError;};
+   calls=0;r=timers([](double)->double{throw Derived("derived");},&calls,&wake,&next);assert(calls==1&&r.first&&r.second.first==0);
+   calls=0;r=timers([](double)->double{throw elegoo::common::CommandErrorOther("other vendor error with the same name prefix");},&calls,&wake,&next);assert(calls==1&&r.first&&r.second.first==0);
+   // 7d. a normal return after the shutdown is unchanged
+   calls=0;r=timers([](double){return 5.0;},&calls,&wake,&next);assert(calls==1&&!r.first&&r.second.first==0&&wake==5.0&&next==5.0);
+  }
+  assert(alive==0);
+  sp.~shared_ptr();assert(M::live()==0);
+ }
 #ifdef CC2_NATIVE_CO
  if(!floating_cycles())return 42;
  native_cycles();
 #endif
- std::cout<<"PASS: replacement bridge callback/timer/poll/wait logic, refcounts, exception cleanup, reallocation and fd removal\n";
+ std::cout<<"PASS: replacement bridge callback/timer/poll/wait/toolhead-shutdown logic, refcounts, exception cleanup, reallocation and fd removal\n";
  std::cout<<"LIMIT: vendor entry calls mocked; original ARM function binding is separately fingerprint-audited and requires runtime testing.\n";
 }
