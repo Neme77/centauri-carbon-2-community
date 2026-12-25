@@ -20,7 +20,7 @@ import { errText, notify, post, request, toast } from '@/lib/api'
 import { ask } from '@/lib/confirm'
 import { largeFileWarning } from '@/lib/large-file-warning'
 import { LARGE_OK, tooLargeForPrinter } from '@/lib/printer-file-limit'
-import { t, tpl } from '@/lib/i18n'
+import { adaptiveLeveling, t, tpl } from '@/lib/i18n'
 import { canvasModel } from '@/lib/canvas'
 import { meshRoot } from '@/lib/mesh'
 import { poll } from '@/lib/poll'
@@ -212,7 +212,7 @@ const Form = ({ job }: { job: Pending }) => {
     return Object.fromEntries(job.tools.map(tool => [tool, matchingSlot(job.trays, filament(tool))]))
   })
   const [side, setSide] = useState<'A' | 'B'>('A')
-  const [calibrate, setCalibrate] = useState(false)
+  const [calibrate, setCalibrate] = useState(() => adaptiveLeveling.get().enabled)
   const [timelapse, setTimelapse] = useState(false)
   // Start now, or keep the job with these choices in the print queue (copies are separate prints).
   const [launch, setLaunch] = useState<'now' | 'queue'>('now')

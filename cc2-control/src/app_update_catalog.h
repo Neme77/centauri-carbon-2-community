@@ -67,6 +67,50 @@ static void app_catalog_store(int fd, const char *body, size_t length) {
     app_catalog_get(fd);
 }
 
+/* Validate the selected entry as a unit. A stale page cannot request the URL
+ * of the other model, even if both URLs occur in the same signed catalog. */
+static int app_catalog_for_panel(const char *json, const char *url, const char *model, time_t now) {
+    if (strcmp(model, "cc2") && strcmp(model, "cc2l")) return 0;
+    const char *channel = !strcmp(model, "cc2") ? "stable-r426-cc2" : "stable-r426-cc2l";
+    ngl_json *doc = malloc(sizeof(*doc));
+    if (!doc) return 0;
+    double schema, expires;
+    int ok = 0, count = 0, list;
+    if (!ngl_json_parse(doc, json, strlen(json)) || doc->v[0].type != '{' ||
+        !ngl_number(doc, 0, "schema", &schema) || schema != 1 ||
+        !ngl_number(doc, 0, "expires", &expires) || expires <= (double)now ||
+        expires != floor(expires) || expires > 9007199254740991.0 ||
+        (list = ngl_member(doc, 0, "releases")) < 0 || doc->v[list].type != '[') goto done;
+    for (int i = list + 1; i < doc->v[list].next; i = doc->v[i].next) {
+        if (doc->v[i].type != '{') continue;
+        const char *link = ngl_string(doc, i, "url");
+        if (!link || strcmp(link, url)) continue;
+        count++;
+        const char *fw = ngl_string(doc, i, "firmware"), *from = ngl_string(doc, i, "from");
+        const char *ch = ngl_string(doc, i, "channel"), *ver = ngl_string(doc, i, "version");
+        const char *base = strrchr(link, '/');
+        double bytes;
+        if (!fw || strcmp(fw, CC2_COMMUNITY_FIRMWARE_VERSION) || !ch || strcmp(ch, channel) ||
+            !from || strcmp(from, CC2_CONTROL_VERSION) || !ver || !base ||
+            !ngl_number(doc, i, "size", &bytes) || bytes != floor(bytes) ||
+            bytes < 1108 || bytes > APP_UPDATE_MAX || app_update_version_reached(ver)) continue;
+        unsigned dots = 0, digits = 0;
+        const char *p = ver;
+        for (; *p; p++) {
+            if (*p == '.' && digits && dots < 2) { dots++; digits = 0; }
+            else if (!isdigit((unsigned char)*p) || ++digits > 6) break;
+        }
+        if (*p || dots != 2 || !digits) continue;
+        char name[96];
+        snprintf(name, sizeof(name), "%s_Control_%s_R426_Panel_Update.cc2update",
+                 !strcmp(model, "cc2") ? "CC2" : "CC2L", ver);
+        ok = !strcmp(base + 1, name);
+    }
+done:
+    free(doc);
+    return count == 1 && ok;
+}
+
 static int app_catalog_download(int fd, const char *request, const char *body, size_t length,
     const mqtt_client *mqtt, console_state *console) {
     char path[600], json[8193], selected[1100], exact[1130];
@@ -81,6 +125,10 @@ static int app_catalog_download(int fd, const char *request, const char *body, s
         !app_update_read(path, json, sizeof(json))) goto invalid;
     snprintf(exact, sizeof(exact), "\"url\":\"%s\"", selected);
     if (!strstr(json, exact)) goto invalid;
+    /* Only the legacy family accepts an unqualified stable feed. */
+    if (strcmp(CC2_COMMUNITY_FIRMWARE_VERSION, "4.4") &&
+        !app_catalog_for_panel(json, selected, app_panel_model_at(app_update_verifier, 1), time(NULL)))
+        goto invalid;
     return app_update_upload_start(fd, request, 0, 0, mqtt, console, selected);
 invalid:
     app_update_fail(fd, 400, "Select a package from the verified GitHub index"); return 0;

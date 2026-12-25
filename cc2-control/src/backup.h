@@ -108,9 +108,10 @@ static int bk_capture(char *data[4],size_t lengths[4]) {
     char *custom=custom_buttons_load();
     if(!custom)return 0;
     char prefs[512];
-    int n=snprintf(prefs,sizeof(prefs),"{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s}\n",
+    const char *adaptive_member=preferences_adaptive_leveling()?",\"adaptive_leveling\":true":"";
+    int n=snprintf(prefs,sizeof(prefs),"{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s%s}\n",
         preferences_language(),preferences_theme(),preferences_quick_action(0),preferences_quick_action(1),
-        preferences_quick_action(2),preferences_quick_action(3),preferences_camera_persistent()?"true":"false");
+        preferences_quick_action(2),preferences_quick_action(3),preferences_camera_persistent()?"true":"false",adaptive_member);
     const char *array_end=custom+strlen(custom);
     int empty=*json_skip_space(custom+1,array_end)==']';
     if(n>0&&(size_t)n<sizeof(prefs))data[0]=preferences_with_custom(prefs,empty?"[]":custom,0);

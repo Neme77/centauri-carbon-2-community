@@ -1123,6 +1123,7 @@
   "updates.check": "Rechercher les mises à jour",
   "updates.checking": "Vérification de GitHub…",
   "updates.available": "Mise à jour compatible disponible",
+  "updates.unknown_model": "Modèle inconnu. Mises à jour en ligne suspendues. Import local disponible.",
   "updates.no_update": "Aucune mise à jour compatible plus récente publiée.",
   "updates.check_failed": "Échec de la vérification GitHub. Vérifiez Internet puis réessayez.",
   "updates.bootstrap": "Installez une fois depuis votre ordinateur le paquet CC2 Control intégrant la mise à jour.",
@@ -2359,6 +2360,9 @@
   "tilt.map_label": "Le plateau vu de dessus avec les quatre vis numérotées de 1 à 4 ; les flèches indiquent le sens de rotation de chaque vis",
   "rfid.reconcile": "Réconcilier le RFID",
   "rfid.reconcile_hint": "Lecture suspendue. Vérifiez le journal et la sauvegarde originale .44. Cette vérification laisse le Canvas intact.",
+  "rfid.reconcile_archive": "Archiver le marqueur",
+  "rfid.reconcile_removal_confirm": "La vérification finale reste à faire (phase 9). Archiver uniquement le marqueur d’activation restant ? Le journal, la sauvegarde et le micrologiciel Canvas resteront intacts. La lecture RFID restera en pause. Il faudra redémarrer l’imprimante manuellement pour la vérification.",
+  "rfid.reconcile_code": "Code d’assistance {code}",
   "rfid.reconcile_confirm": "Le journal indique une restauration terminée. Archiver le marqueur d’activation restant ? Le journal et le firmware Canvas resteront intacts. Un redémarrage manuel sera nécessaire.",
   "rfid.reconcile_reboot": "Marqueur archivé. Redémarrez l’imprimante froide et inactive pour vérifier le RFID.",
   "rfid.reconcile_hold": "Données insuffisantes. Conservez le journal et la sauvegarde. Lecture toujours suspendue.",
@@ -2381,5 +2385,8 @@
   "settings.breath_hint": "Activez les fenêtres de l’écran puis maintenez la température de l’enceinte sur l’accueil pour gérer Auto. Ce lien est partagé sur l’imprimante. Utilisez un réseau de confiance.",
   "settings.breath_ip": "Enregistrez une adresse IPv4 privée sans port.",
   "settings.breath_token": "Jeton Dragon Breath facultatif (stocké sur l’imprimante et envoyé par HTTP)",
-  "settings.breath_unlink": "Dissociez la fenêtre de l’enceinte avant de modifier cette intégration."
+  "settings.breath_unlink": "Dissociez la fenêtre de l’enceinte avant de modifier cette intégration.",
+  "settings.printer_options": "Options de l’imprimante",
+  "settings.adaptive_leveling": "Calibrer le plateau avant chaque impression",
+  "settings.adaptive_leveling_hint": "Présélectionne la calibration du plateau dans la boîte d’impression et la file : adaptative si le G-code la prend en charge, sinon un maillage complet 11 × 11 qui remplace le maillage enregistré du côté. Vous pouvez la décocher pour une impression. Désactivé utilise le maillage enregistré comme avant."
 }

@@ -1080,6 +1080,7 @@
   "updates.check": "Verificar atualizações",
   "updates.checking": "A verificar o GitHub…",
   "updates.available": "Atualização compatível disponível",
+  "updates.unknown_model": "Modelo desconhecido. Atualizações online suspensas. Pode carregar um ficheiro local.",
   "updates.no_update": "Nenhuma atualização compatível mais recente publicada.",
   "updates.check_failed": "Falha na verificação do GitHub. Verifique a ligação à Internet e tente novamente.",
   "updates.bootstrap": "Instale uma vez, a partir do seu computador, o pacote do CC2 Control com o atualizador.",
@@ -2359,6 +2360,9 @@
   "settings.camera_url_hint": "Introduza um caminho como /camera/ ou o URL de uma câmara. Numa página HTTPS, o URL deve usar HTTPS. Deixe em branco para usar o valor predefinido.",
   "rfid.reconcile": "Reconciliar RFID",
   "rfid.reconcile_hint": "Leitura suspensa. Verifique o registo e a cópia original .44. A verificação não altera o Canvas.",
+  "rfid.reconcile_archive": "Arquivar marcador",
+  "rfid.reconcile_removal_confirm": "Falta a verificação final (fase 9). Arquivar apenas o marcador de ativação restante? O registo, a cópia de segurança e o firmware do Canvas ficarão intactos. A leitura RFID continuará suspensa. Para a verificação será necessário reiniciar a impressora manualmente.",
+  "rfid.reconcile_code": "Código de suporte {code}",
   "rfid.reconcile_confirm": "O registo indica que a restauração terminou. Arquivar o marcador de ativação restante? O registo e o firmware do Canvas ficarão intactos. Será necessário reiniciar manualmente.",
   "rfid.reconcile_reboot": "Marcador arquivado. Reinicie a impressora fria e inativa para verificar o RFID.",
   "rfid.reconcile_hold": "Dados insuficientes. Guarde o registo e a cópia. A leitura permanece suspensa.",
@@ -2381,5 +2385,8 @@
   "settings.breath_hint": "Ative as janelas do painel e mantenha premida a temperatura da câmara no início para gerir o modo Auto. A ligação é partilhada na impressora. Use apenas uma rede de confiança.",
   "settings.breath_ip": "Guarde primeiro um IPv4 privado sem porta.",
   "settings.breath_token": "Token opcional do Dragon Breath (guardado na impressora e enviado por HTTP)",
-  "settings.breath_unlink": "Desassocie a janela da câmara antes de alterar esta integração."
+  "settings.breath_unlink": "Desassocie a janela da câmara antes de alterar esta integração.",
+  "settings.printer_options": "Opções da impressora",
+  "settings.adaptive_leveling": "Calibrar a mesa antes de cada impressão",
+  "settings.adaptive_leveling_hint": "Pré-seleciona a calibração da mesa na caixa de impressão e na fila: adaptativa quando o G-code a suporta, caso contrário uma malha completa 11 × 11 que substitui a malha guardada do lado. Pode desmarcá-la para uma impressão. Desligado usa a malha guardada como antes."
 }
