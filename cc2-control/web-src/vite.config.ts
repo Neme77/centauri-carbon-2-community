@@ -23,10 +23,21 @@ const bundledEnglish = (): Plugin => ({
     const words = new Map<string, number>()
     for (const key of Object.keys(source)) {
       for (const word of key.slice(key.indexOf('.') + 1).split('_')) {
-        if (!words.has(word)) words.set(word, words.size)
+        words.set(word, (words.get(word) ?? 0) + 1)
       }
     }
-    const width = (words.size - 1).toString(36).length
+    // One character for frequent words. The remaining prefixes take a second character.
+    const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$'
+    const dictionary = [...words.keys()].sort((a, b) => Number(words.get(b)) - Number(words.get(a)))
+    const cutoff = 44
+    if (dictionary.length > cutoff + (64 - cutoff) * 64 || dictionary.some(word => word.includes('|')))
+      throw new Error('Review English key dictionary')
+    const codes = new Map(
+      dictionary.map((word, i) => {
+        const n = i - cutoff
+        return [word, n < 0 ? alphabet[i] : alphabet[cutoff + Math.floor(n / 64)] + alphabet[n % 64]]
+      })
+    )
     for (const [key, value] of Object.entries(source)) {
       const split = key.indexOf('.') + 1
       const prefix = key.slice(0, split)
@@ -34,17 +45,29 @@ const bundledEnglish = (): Plugin => ({
       const encoded = key
         .slice(split)
         .split('_')
-        .map(word => Number(words.get(word)).toString(36).padStart(width, '0'))
+        .map(word => codes.get(word))
         .join('')
-      groups[prefix][`k${encoded}`] = value
+      if (!encoded || encoded in groups[prefix]) throw new Error('Invalid English key')
+      groups[prefix][encoded] = value
     }
+    // Store suffixes together to avoid a field prefix and object-key quoting for every label.
+    const packed = Object.entries(groups).map(([prefix, group]) => [
+      prefix,
+      Object.keys(group).join('|'),
+      Object.values(group),
+    ])
     return `const en = Object.create(null)
-      const words = ${JSON.stringify([...words.keys()])}
-      for (const [prefix, group] of Object.entries(${JSON.stringify(groups)})) {
-        for (const [code, text] of Object.entries(group)) {
+      const alphabet = ${JSON.stringify(alphabet)}
+      const words = ${JSON.stringify(dictionary.join('|'))}.split('|')
+      for (const [prefix, codes, values] of ${JSON.stringify(packed)}) {
+        let offset = 0
+        for (const code of codes.split('|')) {
           const suffix = []
-          for (let i = 1; i < code.length; i += ${width}) suffix.push(words[parseInt(code.slice(i, i + ${width}), 36)])
-          en[prefix + suffix.join('_')] = text
+          for (let i = 0; i < code.length;) {
+            const p = alphabet.indexOf(code[i++])
+            suffix.push(words[p < ${cutoff} ? p : ${cutoff} + (p - ${cutoff}) * 64 + alphabet.indexOf(code[i++])])
+          }
+          en[prefix + suffix.join('_')] = values[offset++]
         }
       }
       export default en`

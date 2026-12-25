@@ -17,6 +17,7 @@ HARNESSES = {
     "test_rfid_runtime_abi.c": [],
     "test_rfid_lifecycle.c": [],
     "test_backup.c": BACKEND,
+    "test_native_groups.c": BACKEND,
     "test_backup_compatibility.c": BACKEND,
     "test_external_filament.c": [ROOT / "src/control.c"],
     "test_canvas_state.c": [ROOT / "src/control.c"],

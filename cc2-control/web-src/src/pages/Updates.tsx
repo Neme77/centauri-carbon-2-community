@@ -10,8 +10,9 @@ import { i18n, t, tpl } from '@/lib/i18n'
 import { usePoll } from '@/lib/poll'
 import {
   checkUpdates,
-  compatible,
   newer,
+  panelModel,
+  panelRelease,
   refresh,
   releaseNotes,
   requiredFirmware,
@@ -33,7 +34,8 @@ export const Updates = () => {
   const [showProgress, setShowProgress] = useState(false)
   const mounted = useRef(true),
     selection = useRef(0)
-  const release = compatible(index, state?.firmware || '', 'stable')[0]
+  const model = panelModel(state)
+  const release = panelRelease(index, state)
   const available = release && newer(release.version, state?.installed || '')
   const notes = available ? releaseNotes(release, language) : null
   const busy = working || Boolean(state?.busy)
@@ -68,9 +70,11 @@ export const Updates = () => {
     }
   }, [])
   const prepare = async (local: boolean) => {
-    if (!state?.ready || !code.trim() || busy || (local ? !file : !available)) return
+    const payload = local ? file : release?.url
+    if (!payload || !state?.ready || !code.trim() || busy || (!local && !available)) return
     if (!(await ask(t('updates.prepare_confirm')))) return
     const chosen = selection.current
+    if (!local && panelRelease(updateCatalog.get().index, status.get().data)?.url !== payload) return
     setWorking(true)
     setError('')
     try {
@@ -78,7 +82,7 @@ export const Updates = () => {
       await lanRequest(local ? '/api/app-update/upload' : '/api/app-update/download', code, {
         method: 'POST',
         headers: { 'Content-Type': 'application/octet-stream' },
-        body: local ? file : release.url,
+        body: payload,
         signal: AbortSignal.timeout(300000),
       })
       await refresh()
@@ -122,7 +126,10 @@ export const Updates = () => {
           <span class="text-muted">{t('updates.installed')}</span>
           <b class="mt-1 block">{state?.installed || '—'}</b>
         </div>
-        <p class="text-muted">{t('experiments.channel_stable')}</p>
+        <p class="text-muted">
+          {model && <b data-panel-model={model}>{model.toUpperCase()} · R4.26 · </b>}
+          {t('experiments.channel_stable')}
+        </p>
       </div>
       <div class="my-4 flex flex-wrap items-center gap-3">
         <Button disabled={checking || busy || !state?.enabled} onClick={() => void runCheck()}>
@@ -133,7 +140,9 @@ export const Updates = () => {
             ? t('updates.checking')
             : available
               ? `${t('updates.available')}: ${release.version}`
-              : t('updates.no_update')}
+              : state?.firmware === '4.5' && !model
+                ? t('updates.unknown_model')
+                : t('updates.no_update')}
         </span>
       </div>
       {notes?.text && (

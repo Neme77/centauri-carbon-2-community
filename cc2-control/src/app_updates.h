@@ -285,6 +285,8 @@ static void app_update_progress_log(const char *token, char *out, size_t capacit
     fclose(log);
 }
 
+#include "panel_model.h"
+
 static void app_update_status_response(int fd, console_state *console) {
     char token[33] = "", path[600], state[256], phase[24] = "none", version[32] = "", verified[256];
     char progress[2048] = "";
@@ -311,9 +313,13 @@ static void app_update_status_response(int fd, console_state *console) {
         if (!running && (!strcmp(phase, "complete") || !strcmp(phase, "failed") || !strcmp(phase, "interrupted"))) app_update_cleanup(token);
     }
     char body[2700];
-    int length = snprintf(body, sizeof(body), "{\"enabled\":%s,\"ready\":%s,\"busy\":%s,\"installed\":\"%s\",\"firmware\":\"%s\",\"job\":\"%s\",\"phase\":\"%s\",\"version\":\"%s\",\"progress_log\":\"%s\"}\n",
+    int length = snprintf(body, sizeof(body), "{\"enabled\":%s,\"ready\":%s,\"busy\":%s,\"installed\":\"%s\",\"firmware\":\"%s\",\"model\":\"%s\",\"job\":\"%s\",\"phase\":\"%s\",\"version\":\"%s\",\"progress_log\":\"%s\"}\n",
         app_update_enabled() ? "true" : "false", app_update_local_available(console) ? "true" : "false", running ? "true" : "false",
-        CC2_CONTROL_VERSION, CC2_COMMUNITY_FIRMWARE_VERSION, token, phase, version, progress);
+        CC2_CONTROL_VERSION, CC2_COMMUNITY_FIRMWARE_VERSION, app_panel_model_at(app_update_verifier, 0), token, phase, version, progress);
+    if (length < 0 || (size_t)length >= sizeof(body)) {
+        app_update_fail(fd, 503, "Update status unavailable");
+        return;
+    }
     respond(fd, 200, "OK", "application/json", body, (size_t)length);
 }
 

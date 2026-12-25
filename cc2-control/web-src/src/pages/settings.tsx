@@ -60,6 +60,7 @@ import { forgetLanCode, rememberedLan, lanRequest, useLanCode } from '@/lib/lan-
 import { Updates } from './Updates'
 import { Backup } from './Backup'
 import { Experiments } from './Experiments'
+import { PrinterOptions } from '@/components/printer-options'
 import { Network } from './Network'
 import { ElegooSlicerGuide } from './elegooslicer-guide'
 
@@ -381,6 +382,7 @@ const RfidReconcile = () => {
   const { data } = rfidLifecycle.use()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Parameters<typeof t>[0] | ''>('')
+  const [reason, setReason] = useState('')
   const mounted = useRef(true)
   const lock = useRef(false)
   useEffect(() => {
@@ -406,19 +408,24 @@ const RfidReconcile = () => {
     lock.current = true
     setBusy(true)
     setMessage('')
+    setReason('')
     let applied = false
     try {
       const offer = await post('/api/rfid/lifecycle/action', 'reconcile-check')
       let status = offer?.status
-      if (status === 'ready') {
+      const removing = status === 'removal_ready'
+      if (status === 'ready' || removing) {
         if (!here() || typeof offer.token !== 'string' || !/^[0-9a-f]{32}$/.test(offer.token)) {
           setMessage('rfid.reconcile_hold')
           return
         }
-        if (!(await ask(t('rfid.reconcile_confirm'), true, undefined, t('rfid.reconcile')))) return
+        const prompt = removing ? t('rfid.reconcile_removal_confirm') : t('rfid.reconcile_confirm')
+        const label = removing ? t('rfid.reconcile_archive') : t('rfid.reconcile')
+        if (!(await ask(prompt, true, undefined, label))) return
         if (!here()) return
         applied = true
-        const result = await post('/api/rfid/lifecycle/action', 'reconcile-apply:' + offer.token)
+        const command = removing ? 'reconcile-archive:' : 'reconcile-apply:'
+        const result = await post('/api/rfid/lifecycle/action', command + offer.token)
         status = result?.status
       }
       if (!mounted.current) return
@@ -427,7 +434,10 @@ const RfidReconcile = () => {
       else if (status === 'interrupted') setMessage('rfid.reconcile_interrupted')
       else if (status === 'backup') setMessage('rfid.reconcile_backup')
       else if (applied && status === 'uncertain') setMessage('rfid.reconcile_uncertain')
-      else setMessage('rfid.reconcile_hold')
+      else if (['history', 'pending', 'profile', 'collision', 'unresolved', 'unsupported'].includes(status)) {
+        setMessage('rfid.reconcile_hold')
+        setReason(status.toUpperCase())
+      } else setMessage(applied ? 'rfid.reconcile_uncertain' : 'rfid.reconcile_hold')
     } catch (e) {
       if (mounted.current) {
         setMessage(applied ? 'rfid.reconcile_uncertain' : 'rfid.reconcile_hold')
@@ -446,6 +456,7 @@ const RfidReconcile = () => {
     <div data-rfid-reconciliation class="grid justify-items-start gap-3">
       <p role="status" data-rfid-lifecycle class="text-sm text-muted">
         {t(pending ? 'rfid.reconcile_reboot' : message || 'rfid.reconcile_hint')}
+        {!pending && reason && <span class="block">{tpl('rfid.reconcile_code', { code: reason })}</span>}
       </p>
       {!pending && message !== 'rfid.reconcile_uncertain' && (
         <Button data-rfid-reconcile disabled={busy || data?.busy || data?.reboot_required} onClick={() => void check()}>
@@ -993,6 +1004,7 @@ export const Settings = () => {
           {tab === 1 && (
             <>
               <Integrations />
+              <PrinterOptions />
               <Experiments />
             </>
           )}

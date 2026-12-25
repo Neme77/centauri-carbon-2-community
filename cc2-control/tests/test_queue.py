@@ -254,6 +254,16 @@ def main():
             assert payload["policy"] == {"after": "wait", "delay": 60, "remove_done": False}
             status, reply = server.call("/api/queue/add", add_body("other.gcode"))
             assert status == 201 and reply["id"] == 5
+            # An omitted leveling field follows the saved "calibrate before every print" preference; explicit saved wins.
+            (root / "ui-preferences.json").write_text(
+                '{"language":"","theme":"dark","quick1":"home:ALL","quick2":"system:heaters_off","quick3":"system:fans_off",'
+                '"quick4":"system:motors_off","camera_persistent":false,"adaptive_leveling":true}\n', encoding="utf-8")
+            status, reply = server.call("/api/queue/add", "internal\nother.gcode\n\nA\n\n0\n\n\n2")
+            assert status == 201 and reply["ok"], (status, reply)
+            assert next(i for i in server.get()["items"] if i["id"] == reply["id"])["leveling"] == "calibrate"
+            status, reply = server.call("/api/queue/add", "internal\nother.gcode\n\nA\nsaved\n0\n\n\n2")
+            assert status == 201 and reply["ok"], (status, reply)
+            assert next(i for i in server.get()["items"] if i["id"] == reply["id"])["leveling"] == "saved"
         finally:
             server.stop()
 

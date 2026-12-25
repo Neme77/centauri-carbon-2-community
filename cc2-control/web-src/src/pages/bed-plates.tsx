@@ -4,9 +4,9 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Card, CardHead } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Tag } from '@/components/ui/badge'
-import { Input, Select } from '@/components/ui/field'
+import { Input, PasswordInput, Select } from '@/components/ui/field'
 import { Notice, Warn } from '@/components/shared'
-import { errText, notify } from '@/lib/api'
+import { errText, notify, request } from '@/lib/api'
 import { ask } from '@/lib/confirm'
 import { t, tpl } from '@/lib/i18n'
 import { usePoll } from '@/lib/poll'
@@ -908,6 +908,209 @@ const BlendStatus = ({ lib, busy, act }: { lib: PlateLibrary; busy: boolean; act
   )
 }
 
+const NativeGroups = ({ locked, act }: { locked: boolean; act: (fn: () => Promise<unknown>) => void }) => {
+  const [code, setCode] = useState('')
+  const [plan, setPlan] = useState<{ present: number; undo: number; token: string }>()
+  const [mask, setMask] = useState(0)
+  const [done, setDone] = useState(false)
+  const box = useRef<HTMLDetailsElement>(null)
+  const names = [
+    t('bed.side_a_default'),
+    t('bed.side_b_default1'),
+    t('bed.adaptive_mesh_adaptive'),
+    t('control.shaper_title'),
+    t('nozzle.title'),
+  ]
+  const clear = () => {
+    setCode('')
+    setPlan(undefined)
+    setMask(0)
+  }
+  const send = (cmd: string) =>
+    request('/api/plates/native', {
+      method: 'POST',
+      headers: { 'X-CC2-LAN': code.trim(), 'Content-Type': 'text/plain' },
+      body: cmd,
+    })
+  const check = () =>
+    act(async () => {
+      const r = await send('CHECK')
+      if (
+        r?.native !== 1 ||
+        !/^[0-9a-f]{32}$/.test(r.token) ||
+        ![r.present, r.undo].every(v => Number.isInteger(v) && v >= 0 && v < 32)
+      )
+        throw Error(t('plates.native_title'))
+      if (box.current?.open) setPlan(r)
+    })
+  const run = (undo: boolean) =>
+    act(async () => {
+      if (!plan) return
+      const m = undo ? plan.undo : mask
+      const action = t(undo ? 'backup.restore' : 'common.delete')
+      if (
+        !m ||
+        !(await ask(
+          [action, names.filter((_, i) => m & (1 << i)).join(', '), t('plates.native_warning')].join('\n'),
+          true
+        )) ||
+        !box.current?.open
+      )
+        return
+      clear()
+      const reply = await send((undo ? 'UNDO! ' : 'RESET ') + plan.token + String(m).padStart(2, '0'))
+      if (reply?.native !== 1 || reply.restart_required !== true) throw Error(t('plates.native_warning'))
+      setDone(true)
+      notify(t('plates.native_warning'))
+    })
+  return (
+    <details
+      ref={box}
+      class="mt-3 rounded-md border border-edge p-3 text-sm"
+      data-native-groups
+      onToggle={e => {
+        if (!e.currentTarget.open) clear()
+      }}
+    >
+      <summary class="cursor-pointer font-semibold">{t('plates.native_title')}</summary>
+      <p class="my-2 text-muted">{t('plates.native_help')}</p>
+      <Warn>{t('plates.native_warning')}</Warn>
+      {!done && (
+        <>
+          <label class="my-2 block max-w-sm" htmlFor="nc-code">
+            {t('settings.lan_access_code')}
+            <PasswordInput
+              id="nc-code"
+              value={code}
+              disabled={locked}
+              onInput={e => {
+                clear()
+                setCode(e.currentTarget.value)
+              }}
+            />
+          </label>
+          <Button
+            disabled={locked || !code.trim()}
+            onClick={() => {
+              setMask(0)
+              setPlan(undefined)
+              check()
+            }}
+          >
+            {t('settings.verify')}
+          </Button>
+          {plan && (
+            <div class="mt-3 grid gap-2">
+              {names.map((name, i) => (
+                <label class="flex items-center gap-2" key={name}>
+                  <input
+                    type="checkbox"
+                    disabled={locked || !(plan.present & (1 << i))}
+                    checked={!!(mask & (1 << i))}
+                    onChange={() => setMask(mask ^ (1 << i))}
+                  />
+                  {name}
+                </label>
+              ))}
+              <Button variant="danger" disabled={locked || !mask} onClick={() => run(false)}>
+                {t('common.delete')}
+              </Button>
+              {!!plan.undo && (
+                <Button disabled={locked} onClick={() => run(true)}>
+                  {t('backup.restore')}
+                </Button>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </details>
+  )
+}
+
+const ResetLibrary = ({
+  locked,
+  act,
+  done,
+}: {
+  locked: boolean
+  act: (fn: () => Promise<unknown>) => void
+  done: () => void
+}) => {
+  const [code, setCode] = useState('')
+  const [result, setResult] = useState<'done' | 'unknown' | ''>('')
+  const field = useRef<HTMLDetailsElement>(null)
+  const reset = () =>
+    act(async () => {
+      const headers = { 'X-CC2-LAN': code.trim(), 'Content-Type': 'text/plain' }
+      setResult('')
+      setCode('')
+      const response: unknown = await request('/api/plates/reset/backup', { method: 'POST', headers })
+      if (typeof response !== 'string' || !/^[0-9a-f]{32}\n/.test(response)) throw Error(t('backup.invalid_file'))
+      const text = response.slice(33)
+      // Preserve the exact CRC-covered bytes, excluding the one-time token.
+      const copy = JSON.parse(text)
+      const data = copy?.data?.sections?.plates
+      if (copy.format !== 'cc2-control-backup' || !data || !field.current?.open) throw Error(t('backup.invalid_file'))
+      const question = tpl('plates.reset_confirm', {
+        p: data.plates.length + (data.uncalibrated?.length ?? 0),
+        m: data.measures.length,
+        n: data.nozzles.length,
+      })
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `CC2-Control-plates-${Date.now()}.json`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      if (!(await ask(question, true)) || !field.current?.open) return
+      try {
+        const reply = await request('/api/plates/reset', {
+          method: 'POST',
+          headers,
+          body: `RESET ${response.slice(0, 32)}`,
+        })
+        if (reply?.reset !== true) throw Error(t('plates.reset_check'))
+        chooseMeshProfile('active')
+        plates.set({ data: null, ok: false })
+        done()
+        setResult('done')
+        notify(t('plates.reset_done'))
+      } catch (e) {
+        setResult('unknown')
+        throw e
+      }
+    })
+  return (
+    <details
+      ref={field}
+      class="mt-3 rounded-md border border-edge p-3 text-sm"
+      data-plates-reset
+      onToggle={e => {
+        if (!e.currentTarget.open) setCode('')
+      }}
+    >
+      <summary class="cursor-pointer font-semibold">{t('plates.reset_title')}</summary>
+      <p class="my-2 text-muted">{t('plates.reset_hint')}</p>
+      <label class="block max-w-sm" htmlFor="plate-reset-code">
+        <span class="mb-1 block">{t('settings.lan_access_code')}</span>
+        <PasswordInput
+          id="plate-reset-code"
+          value={code}
+          disabled={locked}
+          onInput={e => setCode(e.currentTarget.value)}
+        />
+      </label>
+      <Button class="mt-2" disabled={locked || !code.trim()} onClick={reset}>
+        {t('backup.download')}
+      </Button>
+      {result && <Warn>{t(result === 'done' ? 'plates.reset_done' : 'plates.reset_check')}</Warn>}
+    </details>
+  )
+}
+
 export const Plates = () => {
   const { data: lib, ok, rebooting } = plates.use()
   const v = view(printer.use().data)
@@ -1023,6 +1226,32 @@ export const Plates = () => {
             {t('plates.adaptive_note')}
           </p>
         </details>
+        <NativeGroups
+          locked={
+            busy ||
+            rebooting ||
+            !v.idle ||
+            !ok ||
+            !lib?.available ||
+            Boolean(lib.current || lib.pending) ||
+            lib.calibration.stage !== 'off'
+          }
+          act={act}
+        />
+        <ResetLibrary
+          locked={
+            busy ||
+            rebooting ||
+            !v.idle ||
+            !ok ||
+            !lib?.available ||
+            Boolean(lib.pending) ||
+            lib.calibration.stage !== 'off' ||
+            !(lib.plates.length || lib.nozzles.length || lib.match?.enabled)
+          }
+          act={act}
+          done={() => setAdding(false)}
+        />
       </Card>
     </div>
   )
