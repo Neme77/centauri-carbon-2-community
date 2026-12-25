@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogTitle } from '@/components/ui/dialog'
 import { t, tpl } from '@/lib/i18n'
 import { health, openSettings } from '@/lib/state'
-import { compatible, newer, status, updateCatalog } from '@/lib/updates'
+import { newer, panelRelease, status, updateCatalog } from '@/lib/updates'
 import { cn } from '@/lib/utils'
 
 export const UpdateNotice = () => {
@@ -13,7 +13,7 @@ export const UpdateNotice = () => {
   const { index } = updateCatalog.use()
   const current = health.use().data?.version || ''
   const installed = newer(current, state?.installed || '') ? current : state?.installed || ''
-  const release = state?.enabled ? compatible(index, state.firmware, 'stable')[0] : undefined
+  const release = panelRelease(index, state)
   const available = release && newer(release.version, installed)
   const label = available ? tpl('updates.notice_available', { version: release.version }) : t('updates.notifications')
   const visit = () => {

@@ -1123,6 +1123,7 @@
   "updates.check": "Güncellemeleri denetle",
   "updates.checking": "GitHub denetleniyor…",
   "updates.available": "Uyumlu güncelleme mevcut",
+  "updates.unknown_model": "Model bilinmiyor. Çevrimiçi güncellemeler duraklatıldı. Yerel dosya yüklenebilir.",
   "updates.no_update": "Yayınlanmış daha yeni uyumlu güncelleme yok.",
   "updates.check_failed": "GitHub denetimi başarısız. İnternet bağlantınızı kontrol edip tekrar deneyin.",
   "updates.bootstrap": "Güncelleyicili CC2 Control paketini bilgisayarınızdan bir kez kurun.",
@@ -2359,6 +2360,9 @@
   "tilt.map_label": "Yukarıdan görülen tabla ve 1-4 arası numaralı dört vida; oklar her vidanın çevrilme yönünü gösterir",
   "rfid.reconcile": "RFID durumunu uzlaştır",
   "rfid.reconcile_hint": "Tarama duraklatıldı. Günlüğü ve orijinal .44 yedeğini kontrol edin. Kontrol Canvas’ı değiştirmez.",
+  "rfid.reconcile_archive": "İşareti arşivle",
+  "rfid.reconcile_removal_confirm": "Son doğrulama bekleniyor (aşama 9). Yalnızca kalan etkinleştirme işareti arşivlensin mi? Günlük, yedek ve Canvas ürün yazılımı değişmeyecek. RFID taraması duraklatılmış olarak kalacak. Doğrulama için yazıcıyı elle yeniden başlatmanız gerekecek.",
+  "rfid.reconcile_code": "Destek kodu {code}",
   "rfid.reconcile_confirm": "Günlükte geri yükleme tamamlanmış görünüyor. Kalan etkinleştirme işareti arşivlensin mi? Günlük ve Canvas yazılımı değişmez. Elle yeniden başlatma gerekir.",
   "rfid.reconcile_reboot": "İşaret arşivlendi. RFID kontrolü için soğuk ve boşta olan yazıcıyı yeniden başlatın.",
   "rfid.reconcile_hold": "Veriler yetersiz. Günlüğü ve yedeği saklayın. Tarama duraklatıldı.",
@@ -2381,5 +2385,8 @@
   "settings.breath_hint": "Ekran pencerelerini etkinleştirin. Otomatik modu yönetmek için ana ekranda hazne sıcaklığına basılı tutun. Bağlantı yazıcı genelinde paylaşılır. Yalnızca güvenilir ağ kullanın.",
   "settings.breath_ip": "Önce bağlantı noktası olmayan özel bir IPv4 adresi kaydedin.",
   "settings.breath_token": "İsteğe bağlı Dragon Breath belirteci (yazıcıda saklanır ve HTTP ile gönderilir)",
-  "settings.breath_unlink": "Değişiklikten önce hazne penceresinin bağlantısını kesin."
+  "settings.breath_unlink": "Değişiklikten önce hazne penceresinin bağlantısını kesin.",
+  "settings.printer_options": "Yazıcı seçenekleri",
+  "settings.adaptive_leveling": "Her baskıdan önce tablayı kalibre et",
+  "settings.adaptive_leveling_hint": "Baskı iletişim kutusunda ve sırada tabla kalibrasyonunu önceden seçer: G-code destekliyorsa uyarlanabilir, aksi halde kayıtlı kenar ağının yerine geçen tam 11 × 11 ağ. Tek bir baskı için kutusu kaldırılabilir. Kapalıyken önceki gibi kayıtlı ağ kullanılır."
 }

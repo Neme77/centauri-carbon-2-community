@@ -662,7 +662,8 @@ static void queue_add_response(int fd, const mqtt_client *mqtt, const char *body
     char scratch[4096]; char *line[QUEUE_ADD_LINES + GCODE_TOOLS_MAX + 1];
     int n = queue_lines(extra, extra_len, scratch, sizeof(scratch), line, QUEUE_ADD_LINES + GCODE_TOOLS_MAX + 1);
     if (n < 0) { queue_fail(fd, 400, "Invalid queue request"); return; }
-    const char *mapping = line[0] ? line[0] : "", *side = line[1] ? line[1] : "A", *leveling = line[2] && *line[2] ? line[2] : "saved";
+    const char *mapping = line[0] ? line[0] : "", *side = line[1] ? line[1] : "A",
+        *leveling = line[2] && *line[2] ? line[2] : (preferences_adaptive_leveling() ? "calibrate" : "saved");
     const char *video = line[3] && *line[3] ? line[3] : "0", *measure = line[4] ? line[4] : "", *nozzle = line[5] ? line[5] : "";
     const char *copies_text = line[6], *position = line[7] && *line[7] ? line[7] : "end";
     const char *seconds_text = line[8] ? line[8] : "", *grams_text = line[9] ? line[9] : "";

@@ -4,6 +4,7 @@ import { store, ls } from './store'
 
 export type Release = {
   version: string
+  from?: string
   firmware: string
   channel: string
   url: string
@@ -26,6 +27,7 @@ export const requiredFirmware = (firmware?: string) => {
 }
 export type Catalog = { schema: number; expires: number; releases: Release[] }
 export type Status = {
+  model?: string
   enabled: boolean
   ready: boolean
   busy: boolean
@@ -77,8 +79,10 @@ export const compatible = (index: Catalog | null, firmware: string, channel: str
   return index.releases
     .filter(
       r =>
-        r.firmware === firmware &&
+        r?.firmware === firmware &&
         r.channel === channel &&
+        typeof r.version === 'string' &&
+        typeof r.url === 'string' &&
         validVersion.test(r.version) &&
         urlPattern.test(r.url) &&
         Number.isSafeInteger(r.size) &&
@@ -88,6 +92,29 @@ export const compatible = (index: Catalog | null, firmware: string, channel: str
         r.notes.length <= 2048
     )
     .sort((a, b) => (newer(a.version, b.version) ? -1 : newer(b.version, a.version) ? 1 : 0))
+}
+
+// 1.2.37 only reads 'stable'. Never expose an R4.26 model-specific package there.
+export const panelModel = (state: Status | null) =>
+  state?.firmware === '4.5' && (state.model === 'cc2' || state.model === 'cc2l') ? state.model : ''
+
+export const panelRelease = (index: Catalog | null, state: Status | null): Release | undefined => {
+  if (!state?.enabled) return
+  if (state.firmware !== '4.5') return compatible(index, state.firmware, 'stable')[0]
+  const model = panelModel(state)
+  if (!model || !index) return
+  const choices = compatible(index, state.firmware, 'stable-r426-' + model).filter(
+    r =>
+      r.from === state.installed &&
+      r.url.endsWith('/' + model.toUpperCase() + '_Control_' + r.version + '_R426_Panel_Update.cc2update')
+  )
+  const selected = choices[0]
+  if (
+    selected &&
+    choices[1]?.version !== selected.version &&
+    index.releases.filter(r => r?.url === selected.url).length === 1
+  )
+    return selected
 }
 
 async function checkIndex() {
@@ -143,11 +170,12 @@ export function checkUpdates(force = false): Promise<Catalog | null> {
       return updateCatalog.get().index
     }
     const cached = await request('/api/app-update/catalog')
-    const age = Date.now() - Number(ls.get('cc2-update-checked') || 0)
+    const cacheKey = 'cc2-update-checked-' + current.installed + '-' + panelModel(current)
+    const age = Date.now() - Number(ls.get(cacheKey) || 0)
     const useCache = !force && age >= 0 && age < UPDATE_CHECK_INTERVAL && cached?.expires > Date.now() / 1000
     const result: Catalog | null = useCache ? cached : await checkIndex()
     updateCatalog.set({ index: result })
-    if (result && !useCache) ls.set('cc2-update-checked', String(Date.now()))
+    if (result && !useCache) ls.set(cacheKey, String(Date.now()))
     nextAutomatic =
       Date.now() + (useCache ? UPDATE_CHECK_INTERVAL - age : result ? UPDATE_CHECK_INTERVAL : UPDATE_RETRY_INTERVAL)
     return result

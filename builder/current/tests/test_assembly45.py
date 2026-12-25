@@ -44,6 +44,9 @@ class Assembly45Tests(unittest.TestCase):
     def test_profile_requires_the_pinned_snapshot_and_both_versions(self):
         release = profile()
         self.assertEqual(assembly.snapshot_versions(), (release['firmware'], release['panel_version']))
+        with patch.object(assembly, 'COMBO_SOURCE_SHA256', '0' * 64):
+            with self.assertRaisesRegex(ValueError, 'Combo source snapshot digest'):
+                assembly.validate_profile(release)
         with patch.object(assembly.fw, 'CC2_CONTROL_SOURCE_SHA256', '0' * 64):
             with self.assertRaisesRegex(ValueError, 'snapshot digest'):
                 assembly.validate_profile(release)

@@ -1,5 +1,6 @@
 """Cross-check the source counterparts of prepared inputs without a key or toolchain."""
 import hashlib
+import zipfile
 import json
 from pathlib import Path
 import re
@@ -10,6 +11,8 @@ BASE = Path(__file__).resolve().parents[1]
 ROOT = BASE.parents[1]
 sys.path.insert(0, str(BASE))
 import qualified_sources
+sys.path.insert(0, str(BASE / "core"))
+import assemble_stock2203 as assembly
 PROFILE = json.loads((BASE / 'profiles/stock2203.json').read_bytes())
 
 
@@ -163,11 +166,18 @@ class AssemblySources(unittest.TestCase):
         web = ROOT / 'cc2-control/web'
         names = {path.relative_to(web.parent).as_posix() for path in web.rglob('*') if path.is_file()}
         self.assertIn('web/index.html', names)
+        with assembly.combo_source() as combo:
+            frozen = {name: hashlib.sha256(combo.read(name)).hexdigest()
+                      for name in combo.namelist() if name.startswith('web/') and not name.endswith('/')}
+        self.assertEqual(set(frozen), names)
+        with zipfile.ZipFile(BASE / 'components/cc2-control/source/source.zip') as current:
+            for name in names:
+                self.assertEqual(hashlib.sha256(current.read(name)).hexdigest(), digest(web.parent / name), name)
         for profile in (PROFILE, large):
             self.assertEqual({name for name in profile['panel']['slot'] if name.startswith('web/')}, names)
             with self.subTest(model=profile.get('variant', 'cc2')):
                 for name in names:
-                    self.assertEqual(slot(profile, name), digest(web.parent / name), name)
+                    self.assertEqual(slot(profile, name), frozen[name], name)
                 key = profile['rootfs_files']['opt/inst/cc2-control/cc2-control']['input']
                 self.assertEqual(profile['inputs'][key]['sha256'], slot(profile, 'cc2-control'))
 

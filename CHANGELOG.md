@@ -6,7 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [CC2 Control 1.2.40] - 2026-12-25
+
+The first Panel Update for Community 4.5 RC R4.26 uses a separate signed file for each model. Install it manually from the original Control 1.2.37. The Combo and touchscreen stay unchanged.
+
 ### Added
+
+- Control identifies CC2 or CC2L from the installed verifier. The bell can offer compatible future updates by model and starting version. Installation still requires confirmation. **Neme77**.
+- Optionally preselect bed calibration in the print dialog and queue. Supported jobs use an adaptive mesh. Other jobs replace the saved mesh for that side with a full 11 × 11 mesh. Thanks to Jiří ([HeiderakCZ](https://github.com/HeiderakCZ)) for the calibration part of [#534](https://github.com/Neme77/centauri-carbon-2-community/pull/534). Cover and fan controls are unchanged.
 
 - Choose which native bed meshes, vibration settings and nozzle expansion data to clear, and undo the last reset if the file is unchanged. Proposed by [Neme77](https://github.com/Neme77) following [wannabe1st’s request](https://github.com/Neme77/centauri-carbon-2-community/issues/522#issuecomment-8030916415). [#538](https://github.com/Neme77/centauri-carbon-2-community/pull/538) builds on [#537](https://github.com/Neme77/centauri-carbon-2-community/pull/537).
 - Back up and reset the entire Community plate library from the Plates menu, then recover profiles with selective restore. Thanks to [wannabe1st](https://github.com/wannabe1st) for raising the need in [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522) and [Neme77](https://github.com/Neme77) for [#537](https://github.com/Neme77/centauri-carbon-2-community/pull/537).
@@ -17,7 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Appearance: choosing a suggested starting point opens a new theme draft instead of trying to update a theme that does not exist yet, so saving it no longer fails with an invalid colour value. **HeiderakCZ**.
+- Canvas RFID can offer to archive a stale activation marker after validating a phase 9 journal and original backup. The journal and Canvas firmware are preserved. Thanks to [ken4157](https://github.com/ken4157) for reporting and testing [#539](https://github.com/Neme77/centauri-carbon-2-community/issues/539).
+- Appearance: choosing a suggested starting point opens a new theme draft instead of trying to update a theme that does not exist yet, so saving it no longer fails with an invalid colour value. **HeiderakCZ** ([#535](https://github.com/Neme77/centauri-carbon-2-community/pull/535)).
 
 ## [Clean C2.1 with SSH](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) - 2026-12-23
 
@@ -831,7 +839,8 @@ Standalone update. The internal service version remains 1.1.31, and it does not 
 
 Earlier release details remain available through GitHub Releases, tags and Git history.
 
-[Unreleased]: https://github.com/Neme77/centauri-carbon-2-community/compare/V4.5-R4.26-RC...HEAD
+[Unreleased]: https://github.com/Neme77/centauri-carbon-2-community/compare/CC2-Control-1.2.40-R4.26...HEAD
+[CC2 Control 1.2.40]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.40-R4.26
 [Community 4.5 RC R4.26]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-R4.26-RC
 [CC2 Control 1.2.23]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.23-V4.4
 [CC2 Control 1.2.19]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.19-V4.4

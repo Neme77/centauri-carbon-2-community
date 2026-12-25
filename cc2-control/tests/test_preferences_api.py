@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
         for _ in range(30):
             try:
                 with urllib.request.urlopen(endpoint, timeout=1) as response:
-                    assert json.load(response) == {"language": "", "theme": "dark", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False, "printer_name": "CC2"}
+                    assert json.load(response) == {"language": "", "theme": "dark", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False, "adaptive_leveling": False, "printer_name": "CC2"}
                 break
             except OSError:
                 time.sleep(0.1)
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
         assert preferences.read_text(encoding="ascii") == '{"language":"it","theme":"dark","quick1":"home:ALL","quick2":"system:heaters_off","quick3":"system:fans_off","quick4":"system:motors_off","camera_persistent":false}\n'
         assert preferences.stat().st_mode & 0o777 == 0o600
         with urllib.request.urlopen(endpoint, timeout=1) as response:
-            assert json.load(response) == {"language": "it", "theme": "dark", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False, "printer_name": "CC2"}
+            assert json.load(response) == {"language": "it", "theme": "dark", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False, "adaptive_leveling": False, "printer_name": "CC2"}
 
         request = urllib.request.Request(
             endpoint, data=b'{"language":"it","theme":"light"}', method="PUT",
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
             assert json.load(response) == {"saved": True}
         assert preferences.read_text(encoding="ascii") == '{"language":"it","theme":"light","quick1":"home:ALL","quick2":"system:heaters_off","quick3":"system:fans_off","quick4":"system:motors_off","camera_persistent":false}\n'
         with urllib.request.urlopen(endpoint, timeout=1) as response:
-            assert json.load(response) == {"language": "it", "theme": "light", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False, "printer_name": "CC2"}
+            assert json.load(response) == {"language": "it", "theme": "light", "quick_actions": ["home:ALL", "system:heaters_off", "system:fans_off", "system:motors_off"], "camera_persistent": False, "adaptive_leveling": False, "printer_name": "CC2"}
 
         request = urllib.request.Request(
             endpoint, data=b'{"quick1":"page:files","quick2":"light:toggle","quick3":"home:Z","quick4":"page:canvas"}', method="PUT",
@@ -95,7 +95,7 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
         with urllib.request.urlopen(request, timeout=1) as response:
             assert json.load(response) == {"saved": True}
         with urllib.request.urlopen(endpoint, timeout=1) as response:
-            assert json.load(response) == {"language": "fr", "theme": "light", "quick_actions": ["page:files", "light:toggle", "home:Z", "page:canvas"], "camera_persistent": False, "printer_name": "CC2"}
+            assert json.load(response) == {"language": "fr", "theme": "light", "quick_actions": ["page:files", "light:toggle", "home:Z", "page:canvas"], "camera_persistent": False, "adaptive_leveling": False, "printer_name": "CC2"}
 
         # Themes are identifiers too (the frontend owns the palettes): lowercase words joined by hyphens.
         for theme in ("dracula", "solarized-light"):
@@ -165,6 +165,22 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
                 raise AssertionError("invalid camera option accepted")
             except urllib.error.HTTPError as error:
                 assert error.code == 400
+        # The default bed calibration option: persisted, validated and carried across a restart.
+        update = urllib.request.Request(endpoint, data=json.dumps({"adaptive_leveling": True}).encode(), method="PUT",
+            headers={"X-CC2-Request": "1", "Content-Type": "application/json"})
+        with urllib.request.urlopen(update, timeout=1) as response:
+            assert json.load(response) == {"saved": True}
+        with urllib.request.urlopen(endpoint, timeout=1) as response:
+            assert json.load(response)["adaptive_leveling"] is True
+        assert json.loads(preferences.read_text())["adaptive_leveling"] is True
+        for invalid in ('"true"', '1', 'null', 'truex'):
+            update = urllib.request.Request(endpoint, data=('{"adaptive_leveling":' + invalid + '}').encode(), method="PUT",
+                headers={"X-CC2-Request": "1", "Content-Type": "application/json"})
+            try:
+                urllib.request.urlopen(update, timeout=1)
+                raise AssertionError("invalid adaptive leveling option accepted")
+            except urllib.error.HTTPError as error:
+                assert error.code == 400
         process.terminate(); process.wait(timeout=3)
         process = subprocess.Popen([str(binary), "--port", str(port), "--panda-port", "0",
             "--web-root", str(root), "--config", str(root / "missing.conf"), "--preferences", str(preferences),
@@ -173,7 +189,9 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
         for _ in range(30):
             try:
                 with urllib.request.urlopen(endpoint, timeout=1) as response:
-                    assert json.load(response)["camera_persistent"] is True
+                    restored_preferences = json.load(response)
+                    assert restored_preferences["camera_persistent"] is True
+                    assert restored_preferences["adaptive_leveling"] is True
                 break
             except OSError: time.sleep(0.1)
         else: raise AssertionError("camera preference not restored after restart")
@@ -212,6 +230,11 @@ with tempfile.TemporaryDirectory(prefix="cc2-preferences-") as temporary:
         else: raise AssertionError("printer name not restored after restart")
         with urllib.request.urlopen(put({"printer_name": "CC2"}), timeout=1): pass
         assert "printer_name" not in json.loads(preferences.read_text())
+        with urllib.request.urlopen(put({"adaptive_leveling": False}), timeout=1) as response:
+            assert json.load(response) == {"saved": True}
+        assert "adaptive_leveling" not in json.loads(preferences.read_text())
+        with urllib.request.urlopen(endpoint, timeout=1) as response:
+            assert json.load(response)["adaptive_leveling"] is False
         print("PASS: persistent UI language, theme, camera and printer name API")
     finally:
         process.terminate()

@@ -1123,6 +1123,7 @@
   "updates.check": "Nach Updates suchen",
   "updates.checking": "GitHub wird geprüft…",
   "updates.available": "Kompatibles Update verfügbar",
+  "updates.unknown_model": "Modell unbekannt. Online-Updates pausiert. Lokaler Upload möglich.",
   "updates.no_update": "Kein neueres kompatibles Update veröffentlicht.",
   "updates.check_failed": "GitHub-Prüfung fehlgeschlagen. Internetverbindung prüfen und erneut versuchen.",
   "updates.bootstrap": "Das Updater-fähige CC2-Control-Paket einmalig von deinem Computer installieren.",
@@ -2359,6 +2360,9 @@
   "tilt.map_label": "Das Druckbett von oben mit den vier Schrauben, nummeriert von 1 bis 4; die Pfeile zeigen die Drehrichtung jeder Schraube",
   "rfid.reconcile": "RFID abgleichen",
   "rfid.reconcile_hint": "Scan pausiert. Protokoll und Originalsicherung .44 prüfen. Die Prüfung verändert Canvas nicht.",
+  "rfid.reconcile_archive": "Markierung archivieren",
+  "rfid.reconcile_removal_confirm": "Die abschließende Prüfung steht noch aus (Phase 9). Nur die verbliebene Aktivierungsmarkierung archivieren? Protokoll, Sicherung und Canvas-Firmware bleiben unverändert. Der RFID-Scan bleibt pausiert. Zur Prüfung ist ein manueller Neustart des Druckers erforderlich.",
+  "rfid.reconcile_code": "Supportcode {code}",
   "rfid.reconcile_confirm": "Das Protokoll bestätigt den Abschluss der Wiederherstellung. Verbliebene Aktivierungsmarkierung archivieren? Protokoll und Canvas-Firmware bleiben unverändert. Ein manueller Neustart ist erforderlich.",
   "rfid.reconcile_reboot": "Markierung archiviert. Den kalten Drucker im Leerlauf neu starten, um RFID erneut zu prüfen.",
   "rfid.reconcile_hold": "Angaben für den Abgleich unzureichend. Protokoll und Sicherung behalten. Scan bleibt pausiert.",
@@ -2381,5 +2385,8 @@
   "settings.breath_hint": "Display-Popups aktivieren und auf der Startseite die Bauraumtemperatur gedrückt halten, um Auto zu steuern. Die Verknüpfung gilt für den Drucker. Nur in einem vertrauenswürdigen LAN nutzen.",
   "settings.breath_ip": "Zuerst eine private IPv4-Adresse ohne Port speichern.",
   "settings.breath_token": "Optionales Dragon Breath-Token (auf dem Drucker gespeichert, über HTTP gesendet)",
-  "settings.breath_unlink": "Vor Änderungen das Bauraum-Popup trennen."
+  "settings.breath_unlink": "Vor Änderungen das Bauraum-Popup trennen.",
+  "settings.printer_options": "Druckeroptionen",
+  "settings.adaptive_leveling": "Druckbett vor jedem Druck kalibrieren",
+  "settings.adaptive_leveling_hint": "Wählt die Bettkalibrierung im Druckdialog und in der Warteschlange vor: adaptiv, wenn der G-code sie unterstützt, sonst ein vollständiges 11-×-11-Bettnetz, das das gespeicherte Seitennetz ersetzt. Für einen einzelnen Druck lässt es sich im Dialog abwählen. Aus verwendet das gespeicherte Netz wie bisher."
 }

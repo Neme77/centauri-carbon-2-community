@@ -1123,6 +1123,7 @@
   "updates.check": "Zkontrolovat aktualizace",
   "updates.checking": "Kontrola GitHubu…",
   "updates.available": "Dostupná kompatibilní aktualizace",
+  "updates.unknown_model": "Neznámý model. Online aktualizace pozastaveny. Lze nahrát místní soubor.",
   "updates.no_update": "Novější kompatibilní aktualizace není zveřejněna.",
   "updates.check_failed": "Kontrola GitHubu selhala. Ověřte připojení k Internetu a zkuste to znovu.",
   "updates.bootstrap": "Nejprve z počítače nainstalujte balíček CC2 Control s aktualizačním modulem.",
@@ -2359,6 +2360,9 @@
   "tilt.map_label": "Podložka shora se čtyřmi šrouby očíslovanými 1 až 4; šipky ukazují směr otáčení každého šroubu",
   "rfid.reconcile": "Sladit stav RFID",
   "rfid.reconcile_hint": "Čtení pozastaveno. Zkontrolujte záznam a původní zálohu .44. Kontrola nemění Canvas.",
+  "rfid.reconcile_archive": "Archivovat značku",
+  "rfid.reconcile_removal_confirm": "Zbývá závěrečné ověření (fáze 9). Archivovat pouze zbývající aktivační značku? Protokol, záloha a firmware Canvas zůstanou beze změny. Čtení RFID zůstane pozastavené. Pro ověření bude nutné tiskárnu ručně restartovat.",
+  "rfid.reconcile_code": "Kód pro podporu {code}",
   "rfid.reconcile_confirm": "Záznam uvádí dokončenou obnovu. Archivovat zbylou značku aktivace? Záznam a firmware Canvas zůstanou beze změny. Bude nutný ruční restart.",
   "rfid.reconcile_reboot": "Značka archivována. Pro kontrolu RFID restartujte vychladlou tiskárnu v klidu.",
   "rfid.reconcile_hold": "Nedostatek údajů. Uchovejte záznam a zálohu. Čtení zůstává pozastaveno.",
@@ -2381,5 +2385,8 @@
   "settings.breath_hint": "Zapněte vyskakovací okna na displeji. Podržením teploty komory na domovské obrazovce ovládáte režim Auto. Propojení platí pro celou tiskárnu. Používejte důvěryhodnou síť.",
   "settings.breath_ip": "Nejprve uložte soukromou adresu IPv4 bez portu.",
   "settings.breath_token": "Volitelný token Dragon Breath (uložen v tiskárně, odesílán přes HTTP)",
-  "settings.breath_unlink": "Před změnou integrace odpojte okno komory."
+  "settings.breath_unlink": "Před změnou integrace odpojte okno komory.",
+  "settings.printer_options": "Možnosti tiskárny",
+  "settings.adaptive_leveling": "Kalibrovat podložku před každým tiskem",
+  "settings.adaptive_leveling_hint": "Předvyplní kalibraci podložky v dialogu tisku a ve frontě: adaptivní mesh, pokud ho G-code podporuje, jinak plná síť 11 × 11, která nahradí uloženou síť strany. Pro jeden tisk ji lze v dialogu odškrtnout. Vypnuto použije uložený mesh jako dosud."
 }
