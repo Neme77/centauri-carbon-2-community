@@ -908,6 +908,126 @@ const BlendStatus = ({ lib, busy, act }: { lib: PlateLibrary; busy: boolean; act
   )
 }
 
+const NativeGroups = ({ locked, act }: { locked: boolean; act: (fn: () => Promise<unknown>) => void }) => {
+  const [code, setCode] = useState('')
+  const [plan, setPlan] = useState<{ present: number; undo: number; token: string }>()
+  const [mask, setMask] = useState(0)
+  const [done, setDone] = useState(false)
+  const box = useRef<HTMLDetailsElement>(null)
+  const names = [
+    t('bed.side_a_default'),
+    t('bed.side_b_default1'),
+    t('bed.adaptive_mesh_adaptive'),
+    t('control.shaper_title'),
+    t('nozzle.title'),
+  ]
+  const clear = () => {
+    setCode('')
+    setPlan(undefined)
+    setMask(0)
+  }
+  const send = (cmd: string) =>
+    request('/api/plates/native', {
+      method: 'POST',
+      headers: { 'X-CC2-LAN': code.trim(), 'Content-Type': 'text/plain' },
+      body: cmd,
+    })
+  const check = () =>
+    act(async () => {
+      const r = await send('CHECK')
+      if (
+        r?.native !== 1 ||
+        !/^[0-9a-f]{32}$/.test(r.token) ||
+        ![r.present, r.undo].every(v => Number.isInteger(v) && v >= 0 && v < 32)
+      )
+        throw Error(t('plates.native_title'))
+      if (box.current?.open) setPlan(r)
+    })
+  const run = (undo: boolean) =>
+    act(async () => {
+      if (!plan) return
+      const m = undo ? plan.undo : mask
+      const action = t(undo ? 'backup.restore' : 'common.delete')
+      if (
+        !m ||
+        !(await ask(
+          [action, names.filter((_, i) => m & (1 << i)).join(', '), t('plates.native_warning')].join('\n'),
+          true
+        )) ||
+        !box.current?.open
+      )
+        return
+      clear()
+      const reply = await send((undo ? 'UNDO! ' : 'RESET ') + plan.token + String(m).padStart(2, '0'))
+      if (reply?.native !== 1 || reply.restart_required !== true) throw Error(t('plates.native_warning'))
+      setDone(true)
+      notify(t('plates.native_warning'))
+    })
+  return (
+    <details
+      ref={box}
+      class="mt-3 rounded-md border border-edge p-3 text-sm"
+      data-native-groups
+      onToggle={e => {
+        if (!e.currentTarget.open) clear()
+      }}
+    >
+      <summary class="cursor-pointer font-semibold">{t('plates.native_title')}</summary>
+      <p class="my-2 text-muted">{t('plates.native_help')}</p>
+      <Warn>{t('plates.native_warning')}</Warn>
+      {!done && (
+        <>
+          <label class="my-2 block max-w-sm" htmlFor="nc-code">
+            {t('settings.lan_access_code')}
+            <PasswordInput
+              id="nc-code"
+              value={code}
+              disabled={locked}
+              onInput={e => {
+                clear()
+                setCode(e.currentTarget.value)
+              }}
+            />
+          </label>
+          <Button
+            disabled={locked || !code.trim()}
+            onClick={() => {
+              setMask(0)
+              setPlan(undefined)
+              check()
+            }}
+          >
+            {t('settings.verify')}
+          </Button>
+          {plan && (
+            <div class="mt-3 grid gap-2">
+              {names.map((name, i) => (
+                <label class="flex items-center gap-2" key={name}>
+                  <input
+                    type="checkbox"
+                    disabled={locked || !(plan.present & (1 << i))}
+                    checked={!!(mask & (1 << i))}
+                    onChange={() => setMask(mask ^ (1 << i))}
+                  />
+                  {name}
+                </label>
+              ))}
+              <Button variant="danger" disabled={locked || !mask} onClick={() => run(false)}>
+                {t('common.delete')}
+              </Button>
+              {!!plan.undo && (
+                <Button disabled={locked} onClick={() => run(true)}>
+                  {t('backup.restore')}
+                </Button>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </details>
+  )
+}
+
 const ResetLibrary = ({
   locked,
   act,
@@ -1106,6 +1226,18 @@ export const Plates = () => {
             {t('plates.adaptive_note')}
           </p>
         </details>
+        <NativeGroups
+          locked={
+            busy ||
+            rebooting ||
+            !v.idle ||
+            !ok ||
+            !lib?.available ||
+            Boolean(lib.current || lib.pending) ||
+            lib.calibration.stage !== 'off'
+          }
+          act={act}
+        />
         <ResetLibrary
           locked={
             busy ||

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Choose which native bed meshes, vibration settings and nozzle expansion data to clear, and undo the last reset if the file is unchanged. Proposed by [Neme77](https://github.com/Neme77) following [wannabe1st’s request](https://github.com/Neme77/centauri-carbon-2-community/issues/522#issuecomment-8030916415). [#538](https://github.com/Neme77/centauri-carbon-2-community/pull/538) builds on [#537](https://github.com/Neme77/centauri-carbon-2-community/pull/537).
 - Back up and reset the entire Community plate library from the Plates menu, then recover profiles with selective restore. Thanks to [wannabe1st](https://github.com/wannabe1st) for raising the need in [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522) and [Neme77](https://github.com/Neme77) for [#537](https://github.com/Neme77/centauri-carbon-2-community/pull/537).
 
 ### Changed
