@@ -76,7 +76,7 @@
 
 ### Panel Update 1.2.40
 
-**For Community 4.5 RC R4.26 with the original CC2 Control 1.2.37.** Choose **one** file for your model. The first update is manual because 1.2.37 cannot tell the models apart in the online catalog. Your firmware, touchscreen, Canvas firmware and saved calibrations stay in place.
+**Update the official CC2 Control 1.2.37 included in Community 4.5 RC R4.26 to version 1.2.40.** Choose **one** file for your model. The first update is manual because 1.2.37 cannot tell the models apart in the online catalog. Your firmware, touchscreen, Canvas firmware and saved calibrations stay in place.
 
 | **CC2** · Centauri Carbon 2 | **CC2L** · Centauri Carbon 2 L · ST7102 (L9) |
 | :---: | :---: |
@@ -90,7 +90,7 @@
 3. Expand **Upload a signed package from your computer**, select the `.cc2update` file and confirm **Verify local package**. Use the browser for this step, without a USB drive.
 4. Proceed only when **Package verified** appears and **Selected version** is **1.2.40**. Confirm **Install verified update** once. Wait for Control to restart, refresh the page and check the version and model. If the slicer shows the old page, open a fresh private browser window.
 
-If verification fails, stop and keep the message. Private 1.2.38, 1.2.39 and 1.2.40 builds, including FULL539, need a separate upgrade path.
+If verification fails, stop and keep the error message.
 
 **What’s new**
 

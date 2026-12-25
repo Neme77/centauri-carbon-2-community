@@ -6,7 +6,7 @@ Usa lo stesso Combo per CC2 classica e CC2L con display ST7102. La CC2L mantiene
 
 ## Panel Update 1.2.40
 
-**Solo per Community 4.5 RC R4.26 con CC2 Control 1.2.37 originale.** Scarica il file del tuo modello. Il Combo, il display, il firmware del Canvas e le calibrazioni rimangono invariati.
+**Aggiorna CC2 Control dalla versione ufficiale 1.2.37 inclusa in Community 4.5 RC R4.26 alla 1.2.40.** Scarica il file del tuo modello. Il Combo, il display, il firmware del Canvas e le calibrazioni rimangono invariati.
 
 | **CC2** · Centauri Carbon 2 | **CC2L** · Centauri Carbon 2 L · ST7102 (L9) |
 | :---: | :---: |
@@ -20,7 +20,7 @@ Usa lo stesso Combo per CC2 classica e CC2L con display ST7102. La CC2L mantiene
 3. Apri la sezione per caricare un pacchetto firmato dal computer, scegli il file `.cc2update` e conferma la verifica locale. La verifica da sola non installa nulla.
 4. Solo se il pacchetto risulta verificato e la versione selezionata è **1.2.40**, conferma una volta l’installazione. Attendi il riavvio di Control, aggiorna la pagina e controlla modello e versione. Se lo slicer mostra la vecchia pagina, apri una nuova finestra privata del browser.
 
-In caso di errore fermati e conserva il messaggio. Chi usa una versione privata 1.2.38, 1.2.39 o 1.2.40, compresa FULL539, deve attendere un aggiornamento dedicato.
+Se la verifica fallisce, fermati e conserva il messaggio di errore.
 
 ### Novità
 
