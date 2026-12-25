@@ -135,7 +135,9 @@ static char *api_call(const char *path,const char *extra,const char *body,size_t
     assert(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));
     char request[1024];
     snprintf(request,sizeof(request),"POST %s HTTP/1.1\r\nHost: localhost\r\n%s\r\n",path,extra);
-    bk_response(pair[0],path,request,body,length,mqtt,console);
+    if(!strncmp(path,"/api/plates/reset",17))
+        plate_reset_response(pair[0],!strcmp(path,"/api/plates/reset/backup"),request,body,length,mqtt,console);
+    else bk_response(pair[0],path,request,body,length,mqtt,console);
     shutdown(pair[0],SHUT_WR);
     char *reply=calloc(1,BK_MAX+4096);
     assert(reply);
@@ -149,6 +151,55 @@ static char *api_call(const char *path,const char *extra,const char *body,size_t
     close(pair[1]);
     return reply;
 }
+static void reset_cases(mqtt_client *mqtt,console_state *console) {
+    const char *path="/api/plates/reset/backup", *auth="X-CC2-LAN: TEST-CODE\r\n";
+    free(api_call(path,"","",0,mqtt,console,401));
+    free(api_call("/api/plates/reset",auth,"RESET",5,mqtt,console,409));
+    plates_cal.stage=CAL_PROBING;
+    free(api_call(path,auth,"",0,mqtt,console,409));
+    plates_cal.stage=0;
+    plates_late.state=1;
+    free(api_call(path,auth,"",0,mqtt,console,409));
+    plates_late.state=0;
+    plates.pending[0]='x';
+    free(api_call(path,auth,"",0,mqtt,console,409));
+    plates.pending[0]=0;
+    assert(!link(plates_path,"plates.alias"));
+    free(api_call(path,auth,"",0,mqtt,console,409));
+    assert(!unlink("plates.alias"));
+    char *before=read_target(2);
+    char body[39]="RESET ";
+    for(int pass=0;pass<5;pass++) {
+        char *reply=api_call(path,auth,"",0,mqtt,console,200);
+        char *line=strstr(reply,"\r\n\r\n")+4;
+        assert(line[32]=='\n');
+        memcpy(body+6,line,32);
+        backup_data *copy=calloc(1,sizeof(*copy));
+        assert(copy&&bk_parse(line+33,strlen(line+33),copy));
+        assert(copy->sections==BK_PLATES && copy->plate_data.count==2 && copy->plate_data.measure_count==1);
+        assert(copy->plate_data.nozzle_count==1 && copy->plate_data.measures[0].has_prior);
+        free(copy);free(reply);
+        if(pass==0)plate_reset.expires=monotonic_ms()-1;
+        if(pass==1)mqtt->bed_target=50;
+        if(pass==2){plates.match=!plates.match;assert(!plates_save());}
+        if(pass==3){assert(!rename(plates_path,"held"));assert(!symlink("held",plates_path));}
+        free(api_call("/api/plates/reset",auth,body,38,mqtt,console,pass==4?200:409));
+        if(pass==1)mqtt->bed_target=0;
+        if(pass==2){plates.match=!plates.match;assert(!plates_save());}
+        if(pass==3){assert(!unlink(plates_path));assert(!rename("held",plates_path));}
+        if(pass!=4){char *now=read_target(2);assert(!strcmp(before,now));free(now);}
+    }
+    free(before);
+    assert(access(plates_path,F_OK)&&errno==ENOENT);
+    assert(plates_available&&!plates.count&&!plates.nozzle_count&&!plates.measure_count&&!plates.match);
+    assert(!plates.current[0]&&!plates.nozzle[0]&&!plates_z_valid&&!plates_cal.work_ready);
+    assert(!plates_background_active()&&!plates_late_active()&&plates_blends.x.fd==-1);
+    free(api_call("/api/plates/reset",auth,body,38,mqtt,console,409));
+    plates_load();
+    assert(plates_available&&!plates.count&&!plates.current[0]&&rpcs==0);
+    puts("PASS plate reset: LAN, pending, links, timeout, cold guard, edits, portable backup, reload, no RPC");
+}
+
 static void api_guards_and_preview(const char *backup,size_t length) {
     mqtt_client mqtt;
     mqtt_init(&mqtt);
@@ -249,6 +300,7 @@ static void api_guards_and_preview(const char *backup,size_t length) {
     backup_pending.expires=monotonic_ms()-1;
     bk_tick();
     assert(!backup_pending.upload);
+    reset_cases(&mqtt,&console);
     uds_close(&telemetry);
     close(pair[1]);
     console_destroy(&console);

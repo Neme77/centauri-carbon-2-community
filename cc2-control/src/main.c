@@ -117,6 +117,8 @@ static const char *plates_path = "./bed-plates.json";
 static const char *spools_path = "./spools.json";
 static const char *queue_path = "./print-queue.json";
 static const char *printer_autosave_path = "/opt/usr/cfg/autosave.cfg";
+static const char *ncal_session = "/tmp/cc2-native-calibration-restart";
+static int ncal_wait;
 static const char *gcode_internal_root = GCODE_INTERNAL_ROOT;
 static const char *gcode_usb_root = GCODE_USB_ROOT;
 static int setup_mode = 0;
@@ -6498,6 +6500,11 @@ static const char *printer_change_refusal(const char *method, const char *path, 
         !memcmp(body, "cancel", 6);
     int change = strcmp(method, "GET") && strcmp(method, "HEAD") && !emergency;
     *plates_form = 0;
+    if(ncal_wait && change && !console_emergency &&
+       (!strncmp(path,"/api/plates/",12) || !strcmp(path,"/api/gcode-files/print") ||
+        !strcmp(path,"/api/queue/start") || !strcmp(path,"/api/console/command") ||
+        !strcmp(path,"/api/calibration-tools/action") || !strcmp(path,"/api/backup/import/start")))
+        return "Restart the printer after changing native calibration, then recalibrate before printing";
     if (reboot_pending && reboot_guard==idle_restart_guard && change && !console_emergency)
         return "Idle restart pending";
     if (maintenance_request_blocked(method, emergency, console_emergency) && !owned_rfid_cancel)
@@ -6531,6 +6538,7 @@ static const char *printer_change_refusal(const char *method, const char *path, 
 
 /* The refusals of handle_client for a start that no request carries, and a print start being prepared. */
 static const char *printer_change_blocked(void) {
+    if(ncal_wait)return "Restart after native calibration changes";
     int plates_form;
     const char *blocked = printer_change_refusal("POST", "", "", 0, &plates_form);
     if (blocked) return blocked;
@@ -6541,6 +6549,7 @@ static const char *printer_change_blocked(void) {
 #include "experiments.h"
 #include "breath_display.h"
 #include "backup.h"
+#include "plate_reset.h"
 #include "dump_filament.h"
 
 static const char *query_head_filament(void) {
@@ -6571,6 +6580,7 @@ static const char *query_head_filament(void) {
 #include "connections_http.h"
 #include "static_wifi_events.h"
 #include "idle_restart.h"
+#include "native_groups.h"
 #include "rfid_reconcile_http.h"
 
 #define HTTP_PENDING_MAX 8
@@ -7102,6 +7112,10 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
         screws_history_clear_response(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/plates")==0) {
         plates_get_response(fd);
+    } else if (strcmp(method,"POST")==0 && !strcmp(path,"/api/plates/native")) {
+        ncal_response(fd,request,body,body_len,mqtt,console);
+    } else if (strcmp(method,"POST")==0 && (!strcmp(path,"/api/plates/reset/backup") || !strcmp(path,"/api/plates/reset"))) {
+        plate_reset_response(fd,!strcmp(path,"/api/plates/reset/backup"),request,body,body_len,mqtt,console);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/plates/create")==0) {
         plates_create_response(fd,mqtt,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/plates/save")==0) {
@@ -7386,6 +7400,7 @@ int main(int argc, char **argv) {
     if(!bk_recover()){fprintf(stderr,"Application restore recovery failed; refusing to load mixed libraries\n");console_destroy(&console);return 1;}
     drying_load();
     nx_load();
+    ncal_wait=bk_safe_file(ncal_session,0);
     plates_load();
     screws_history_init();
     screws_marker_restore(port);
