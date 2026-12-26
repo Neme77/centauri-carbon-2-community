@@ -97,11 +97,13 @@ def main():
         # Older snapshots embed their translations in index.html; newer ones
         # fetch /i18n/<code>.json and must ship web/locales alongside it.
         locales = tree / 'dist/cc2-control/web/locales'
-        if '/i18n/' in (tree / 'web/index.html').read_text(encoding='utf-8') and not (locales / 'en.json').is_file():
+        translations = sorted(locales.glob('*.json')) + sorted(locales.glob('*.json.gz'))
+        if '/i18n/' in (tree / 'web/index.html').read_text(encoding='utf-8') and not any(
+                p.name in ('en.json', 'en.json.gz') and p.is_file() for p in translations):
             raise RuntimeError('CC2 Control UI loads /i18n/ but dist has no web/locales/en.json')
         if locales.is_dir():
             (OUTPUT / 'web/locales').mkdir()
-            for locale in sorted(locales.glob('*.json')):
+            for locale in translations:
                 shutil.copy2(locale, OUTPUT / 'web/locales' / locale.name)
                 (OUTPUT / 'web/locales' / locale.name).chmod(0o644)
         shutil.copy2(tree / 'firmware-integration/overlay/opt/inst/cc2-control/defaults/material-presets.json',

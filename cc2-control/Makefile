@@ -22,7 +22,7 @@ HTTPS_DOWNLOAD := $(BUILD)/cc2-https-download
 TLS := $(BUILD)/tls/mbedtls-3.6.7
 UDS_PROBE := $(BUILD)/cc2-uds-probe
 
-.PHONY: all clean dist uds-probe test test-app-update-boot test-native-payload web
+.PHONY: all clean dist uds-probe test test-app-update-boot test-native-payload web dist-web
 
 all: dist
 
@@ -69,11 +69,19 @@ uds-probe: $(UDS_PROBE)
 web:
 	cd web-src && npm ci && npm run build
 
-$(BUILD)/index.html.gz: web/index.html | $(BUILD)
+LOCALE_GZ := $(patsubst web/%.json,$(BUILD)/%.json.gz,$(wildcard web/locales/*.json))
+
+$(BUILD)/%.gz: web/%
+	mkdir -p $(@D)
 	gzip -n -9 -c $< > $@.tmp.$$$$ && mv $@.tmp.$$$$ $@ || { rm -f $@.tmp.$$$$; exit 1; }
 
-dist: $(BUILD)/index.html.gz $(TARGET) $(UPDATE_WORKER) $(HTTPS_DOWNLOAD)
+dist-web: $(BUILD)/index.html.gz $(LOCALE_GZ)
 	mkdir -p $(DIST)/web/locales
+	cp $(BUILD)/index.html.gz $(DIST)/web/index.html.gz
+	rm -f $(DIST)/web/index.html $(DIST)/web/locales/*.json $(DIST)/web/locales/*.json.gz
+	cp $(LOCALE_GZ) $(DIST)/web/locales/
+
+dist: dist-web $(TARGET) $(UPDATE_WORKER) $(HTTPS_DOWNLOAD)
 	cp $(TARGET) $(DIST)/cc2-control
 	cp $(UPDATE_WORKER) $(DIST)/cc2-update-worker
 	cp $(HTTPS_DOWNLOAD) $(DIST)/cc2-https-download
@@ -81,9 +89,6 @@ dist: $(BUILD)/index.html.gz $(TARGET) $(UPDATE_WORKER) $(HTTPS_DOWNLOAD)
 	cp scripts/update-runner.sh $(DIST)/update-runner.sh
 	cp updater/trusted-key.json $(DIST)/updater-trusted-key.json
 	cat third-party/monocypher/LICENCE.md third-party/mbedtls-3.6.7.tar.LICENSE third-party/HTTPS-NOTICE.md > $(DIST)/THIRD_PARTY_NOTICES.txt
-	cp $(BUILD)/index.html.gz $(DIST)/web/index.html.gz
-	rm -f $(DIST)/web/index.html
-	cp web/locales/*.json $(DIST)/web/locales/
 	cp scripts/start.sh $(DIST)/start.sh
 	cp scripts/launch.sh $(DIST)/launch.sh
 	cp scripts/cc2-control.init $(DIST)/cc2-control.init
