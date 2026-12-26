@@ -168,13 +168,22 @@ cp "$STAGE/start.sh" "$TARGET/start.sh"
 cp "$STAGE/launch.sh" "$TARGET/launch.sh"
 cp "$STAGE/cc2-control.init" "$INIT"
 mkdir -p "$TARGET/web/locales"
-cp "$STAGE/web/index.html" "$TARGET/web/index.html"
+INDEX_FILE=index.html
+if [ '@INDEX_FORMAT@' = gzip ]; then INDEX_FILE=index.html.gz; fi
+cp "$STAGE/web/index.html" "$TARGET/web/$INDEX_FILE.new"
+chmod 644 "$TARGET/web/$INDEX_FILE.new"
+mv "$TARGET/web/$INDEX_FILE.new" "$TARGET/web/$INDEX_FILE"
+[ "$(sha256sum "$STAGE/web/index.html" | awk '{print $1}')" = "$(sha256sum "$TARGET/web/$INDEX_FILE" | awk '{print $1}')" ] ||
+    { echo 'Installed checksum mismatch: start page' >&2; exit 1; }
+if [ "$INDEX_FILE" = index.html.gz ]; then
+    rm -f "$TARGET/web/index.html" "$TARGET/web/index.html.new"
+fi
 cp "$STAGE/web/locales/"*.json "$TARGET/web/locales/"
 cp "$STAGE/build-info.json" "$TARGET/build-info.json"
 chmod 755 "$TARGET/update-runner.sh" "$TARGET/start.sh" "$TARGET/launch.sh" "$INIT"
-chmod 644 "$TARGET/web/index.html" "$TARGET/web/locales/"*.json "$TARGET/build-info.json"
+chmod 644 "$TARGET/web/locales/"*.json "$TARGET/build-info.json"
 # Configuration, material presets, UI preferences, the plate library and the spool library are never replaced.
-for file in cc2-control cc2-update-worker cc2-https-download ca-bundle.pem update-runner.sh updater-trusted-key.json THIRD_PARTY_NOTICES.txt start.sh launch.sh web/index.html build-info.json; do
+for file in cc2-control cc2-update-worker cc2-https-download ca-bundle.pem update-runner.sh updater-trusted-key.json THIRD_PARTY_NOTICES.txt start.sh launch.sh build-info.json; do
     BEFORE=$(sha256sum "$STAGE/$file" | awk '{print $1}')
     AFTER=$(sha256sum "$TARGET/$file" | awk '{print $1}')
     [ "$BEFORE" = "$AFTER" ] || { echo "Installed checksum mismatch: $file" >&2; exit 1; }
@@ -185,12 +194,15 @@ for locale in "$STAGE/web/locales/"*.json; do
     after=$(sha256sum "$TARGET/web/locales/$name" | awk '{print $1}')
     [ "$before" = "$after" ] || { echo "Installed locale checksum mismatch: $name" >&2; exit 1; }
 done
-# gzip copies of the start page and the locale files for browsers that accept gzip. The service sends a copy
+# Optional gzip copies of locales and legacy plain start pages. The service sends a copy
 # only while its gzip trailer names the CRC-32 and length of the installed file, so a copy left by another
 # version is never used. Best effort: without gzip, on an error or on a full disk no copy is left and the
 # plain files are sent; the installation never fails here.
 web_gzip_copies() {
-    rm -f "$TARGET/web/index.html.gz" "$TARGET/web/index.html.gz.new" "$TARGET/web/locales/"*.json.gz "$TARGET/web/locales/"*.json.gz.new
+    if [ "$INDEX_FILE" = index.html ]; then
+        rm -f "$TARGET/web/index.html.gz" "$TARGET/web/index.html.gz.new"
+    fi
+    rm -f "$TARGET/web/locales/"*.json.gz "$TARGET/web/locales/"*.json.gz.new
     command -v gzip >/dev/null 2>&1 || return 0
     for web_file in "$TARGET/web/index.html" "$TARGET/web/locales/"*.json; do
         [ -f "$web_file" ] || continue

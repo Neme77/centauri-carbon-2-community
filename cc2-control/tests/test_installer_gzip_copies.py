@@ -43,14 +43,17 @@ def locale(code, label):
     return ('{"common.ok":"' + (code + ' ' + label + ' ') * 2000 + '"}\n').encode()
 
 
-def build_package(base, label):
+def build_package(base, label, packed_index=False):
     """A package as installer/package.py writes it, with this checkout's installer and the given web files."""
     prepared = base / ('prepared-' + label)
     (prepared / 'web/locales').mkdir(parents=True)
     arm = bytearray(64); arm[:6] = b'\x7fELF\x01\x01'; arm[18] = 40
     for name in ('cc2-control', 'cc2-https-download', 'cc2-update-worker'):
         (prepared / name).write_bytes(bytes(arm))
-    (prepared / 'web/index.html').write_bytes(page(label))
+    if packed_index:
+        (prepared / 'web/index.html.gz').write_bytes(gzip.compress(page(label), mtime=0))
+    else:
+        (prepared / 'web/index.html').write_bytes(page(label))
     for code in LOCALES:
         (prepared / 'web/locales' / (code + '.json')).write_bytes(locale(code, label))
     (prepared / 'ca-bundle.pem').write_bytes((ROOT / 'updater/ca-bundle.pem').read_bytes())
@@ -64,7 +67,7 @@ def build_package(base, label):
         payload = next(z.read(n) for n in z.namelist() if n.endswith('cc2-control-payload.tar.gz'))
     with tarfile.open(fileobj=io.BytesIO(payload), mode='r:gz') as t:
         names = [m.name for m in t.getmembers()]
-    assert not any(n.endswith('.gz') for n in names), 'The package must carry no gzip copy: ' + repr(names)
+    assert not any(n.endswith('.gz') for n in names), 'The package must use the legacy start page member name: ' + repr(names)
     return payload, bytes(arm)
 
 
@@ -228,6 +231,22 @@ with tempfile.TemporaryDirectory(prefix='cc2-install-gzip-') as temporary:
     base = pathlib.Path(temporary)
     new, _ = build_package(base, 'new')
     older, _ = build_package(base, 'older')
+
+    # Downgrade from a gzip-only package to a plain package whose older installer
+    # leaves the new page's gzip member in place.
+    compressed, _ = build_package(base, 'gzip-only', packed_index=True)
+    printer = Printer(base / 'gzip-only-downgrade')
+    printer.install(compressed)
+    web = printer.target / 'web'
+    assert not (web / 'index.html').exists()
+    installed_gzip = (web / 'index.html.gz').read_bytes()
+    assert gzip.decompress(installed_gzip) == page('gzip-only')
+    served(printer, 'gzip-only install', 'gzip-only', packed=True)
+
+    printer.install(older, older_installer=True)
+    assert (web / 'index.html').read_bytes() == page('older')
+    assert (web / 'index.html.gz').read_bytes() == installed_gzip
+    served(printer, 'gzip-only to plain downgrade', 'older', packed=False)
 
     # Upgrade over an installation from before the copies (two releases back or more, no copy at all), with
     # a stale copy and half-written copies left over: every copy is the gzip form of the installed file.

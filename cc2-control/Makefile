@@ -69,7 +69,10 @@ uds-probe: $(UDS_PROBE)
 web:
 	cd web-src && npm ci && npm run build
 
-dist: $(TARGET) $(UPDATE_WORKER) $(HTTPS_DOWNLOAD)
+$(BUILD)/index.html.gz: web/index.html | $(BUILD)
+	gzip -n -9 -c $< > $@.tmp.$$$$ && mv $@.tmp.$$$$ $@ || { rm -f $@.tmp.$$$$; exit 1; }
+
+dist: $(BUILD)/index.html.gz $(TARGET) $(UPDATE_WORKER) $(HTTPS_DOWNLOAD)
 	mkdir -p $(DIST)/web/locales
 	cp $(TARGET) $(DIST)/cc2-control
 	cp $(UPDATE_WORKER) $(DIST)/cc2-update-worker
@@ -78,7 +81,8 @@ dist: $(TARGET) $(UPDATE_WORKER) $(HTTPS_DOWNLOAD)
 	cp scripts/update-runner.sh $(DIST)/update-runner.sh
 	cp updater/trusted-key.json $(DIST)/updater-trusted-key.json
 	cat third-party/monocypher/LICENCE.md third-party/mbedtls-3.6.7.tar.LICENSE third-party/HTTPS-NOTICE.md > $(DIST)/THIRD_PARTY_NOTICES.txt
-	cp web/index.html $(DIST)/web/index.html
+	cp $(BUILD)/index.html.gz $(DIST)/web/index.html.gz
+	rm -f $(DIST)/web/index.html
 	cp web/locales/*.json $(DIST)/web/locales/
 	cp scripts/start.sh $(DIST)/start.sh
 	cp scripts/launch.sh $(DIST)/launch.sh

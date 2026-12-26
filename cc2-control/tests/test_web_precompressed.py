@@ -31,11 +31,11 @@ binary = Path(sys.argv[1]).resolve()
 runner = shlex.split(os.environ.get("CC2_TEST_RUNNER", ""))
 
 
-def fetch(port, path="/", headers=()):
+def fetch(port, path="/", headers=(), method="GET"):
     """Raw request so Accept-Encoding and duplicates are sent exactly as given (none unless listed)."""
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     try:
-        connection.putrequest("GET", path, skip_host=False, skip_accept_encoding=True)
+        connection.putrequest(method, path, skip_host=False, skip_accept_encoding=True)
         for name, value in headers:
             connection.putheader(name, value)
         connection.endheaders()
@@ -210,6 +210,60 @@ with tempfile.TemporaryDirectory(prefix="cc2-gzip-") as temporary:
         index_gz.write_bytes(packed(big))
         status, got, data = fetch(port, "/", GZIP)
         assert status == 500 and "content-encoding" not in got, f"oversized page with copy: {status} {got}"
+        index.unlink()
+        for headers in (GZIP, ()):
+            status, got, data = fetch(port, "/", headers)
+            assert status == 500 and "1 MiB" in data.decode(), (status, got)
+        index_gz.write_bytes(b"\x00" * (1024 * 1024 + 1))
+        status, _, data = fetch(port, "/", GZIP)
+        assert status == 500 and b"1 MiB" in data
+        # A torn member can happen to end with bytes that look like an oversized ISIZE.
+        for torn in (packed(PAGE)[:-4] + len(big).to_bytes(4, "little"), packed(big)[:-9] + packed(big)[-8:]):
+            index_gz.write_bytes(torn)
+            for headers in (GZIP, ()):
+                status, _, data = fetch(port, "/", headers)
+                assert status == 503 and b"being replaced" in data, (status, data)
+
+        index_gz.write_bytes(damaged_in_the_middle(PAGE))
+        for headers in (GZIP, ()):
+            status, _, data = fetch(port, "/", headers)
+            assert status == 503 and b"being replaced" in data
+
+        index_gz.write_bytes(gz)
+        for path in ("/", "/index.html"):
+            expect_gzip(port, path, PAGE, gz, GZIP, "gzip-only install")
+            for value in ("identity", "gzip;q=0", ""):
+                expect_plain(port, path, PAGE, (("Accept-Encoding", value),), "gzip-only identity")
+            for headers, body, encoding in ((GZIP, gz, "gzip"), ((), PAGE, None)):
+                status, got, data = fetch(port, path, headers, method="HEAD")
+                assert status == 200 and data == b"", got
+                assert got.get("content-encoding") == encoding and got["content-length"] == str(len(body)), got
+                assert got["etag"] == tag(body) and got["vary"] == "Accept-Encoding" and got["cache-control"] == "no-cache", got
+                for method in ("GET", "HEAD"):
+                    status, got, data = fetch(port, path, headers + (("If-None-Match", tag(body)),), method)
+                    assert status == 304 and data == b"" and got["etag"] == tag(body), got
+                    assert got["vary"] == "Accept-Encoding" and got["cache-control"] == "no-cache", got
+            # http.client discards a HEAD body, so also check what the server put on the wire.
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+                client.sendall(f"HEAD {path} HTTP/1.1\r\nHost: localhost\r\nAccept-Encoding: gzip\r\n\r\n".encode())
+                with client.makefile("rb") as response:
+                    header, body = response.read().split(b"\r\n\r\n", 1)
+                assert header.startswith(b"HTTP/1.1 200") and body == b""
+
+        # Warm the cache via gzip, then validate and fetch identity. A same-length
+        # replacement must invalidate the old digest, and rolling back restores it.
+        replacement = packed(changed)
+        assert len(changed) == len(PAGE)
+        for member, body, previous in ((replacement, changed, PAGE), (gz, PAGE, changed)):
+            index_gz.write_bytes(member)
+            expect_gzip(port, "/", body, member, GZIP, "prime identity cache via gzip")
+            status, got, data = fetch(port, "/", (("If-None-Match", tag(previous)),), method="HEAD")
+            assert status == 200 and got["etag"] == tag(body) and data == b"", (status, got)
+            status, got, data = fetch(port, "/", (("If-None-Match", tag(body)),))
+            assert status == 304 and got["etag"] == tag(body) and data == b"", (status, got)
+            got = expect_plain(port, "/", body, (), "identity after gzip replacement")
+            assert got["etag"] == tag(body), got
+
         big_locale = b'{"a":"' + b"b" * 262144 + b'"}'
         locale.write_bytes(big_locale)
         locale_gz.write_bytes(packed(big_locale))

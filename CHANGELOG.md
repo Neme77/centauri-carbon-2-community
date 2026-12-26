@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Store the CC2 Control start page pre-compressed and stream plain HTML for clients that need it (#543, **AJIADb9**).
+
 ## [CC2 Control 1.2.40] - 2026-12-25
 
 The first Panel Update for Community 4.5 RC R4.26 uses a separate signed file for each model. Install it manually from the original Control 1.2.37. The Combo and touchscreen stay unchanged.
