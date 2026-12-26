@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Store the CC2 Control start page pre-compressed and stream plain HTML for clients that need it. **AJIADb9**.
+- Store the CC2 Control start page pre-compressed and stream plain HTML for clients that need it (#543, **AJIADb9**).
 
 ## [CC2 Control 1.2.40] - 2026-12-25
 
