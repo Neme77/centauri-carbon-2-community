@@ -26,6 +26,21 @@ evidence required by CONTRIBUTING.md before a change is selected for release.
 5. CI is green on the release commit: host tests, sanitizers, ARM build, builder tests.
 6. Fill in the real-printer checklist in [`docs/TESTING.md`](docs/TESTING.md) for this exact build: firmware hash, source commit, printer base version, date, tester, pass or fail per item. Keep it with the release notes.
 
+## Panel catalog for the two Carbon models
+
+Run `node cc2-control/installer/sign-catalog.mjs INDEX.json --check` before signing. Run `node cc2-control/tests/test_catalog_45se.mjs` to check the mixed catalog with a disposable key. The live catalog stays under `cc2-control/update-channel.cc2catalog` on `develop`.
+
+| Installed base | Model | Channel | Earliest source | Required asset name |
+| --- | --- | --- | --- | --- |
+| Stable Edition | CC2 | `stable-45se-cc2` | 1.2.45 | `CC2_Control_<version>_45SE_Panel_Update.cc2update` |
+| Stable Edition | CC2L | `stable-45se-cc2l` | 1.2.45 | `CC2L_Control_<version>_45SE_Panel_Update.cc2update` |
+| R4.26 | CC2 | `stable-r426-cc2` | 1.2.40 | `CC2_Control_<version>_R426_Panel_Update.cc2update` |
+| R4.26 | CC2L | `stable-r426-cc2l` | 1.2.40 | `CC2L_Control_<version>_R426_Panel_Update.cc2update` |
+
+For each qualified source, set `firmware` to `4.5`, `from` to the exact installed version and `version` to a higher version. Give each row its own release URL. The two existing 4.4 Universal rows may continue sharing their original asset when only their channels differ. Keep the index within eight entries and 8192 UTF-8 bytes before signing.
+
+Verify the downloaded release assets, byte counts, package signatures, model rejection and source fingerprints before signing the catalog. Check the signed catalog on both target verifiers before updating the live file. The browser checks for notifications automatically. Download and installation each require operator confirmation.
+
 ## Tagging and publishing
 
 1. Merge the checked release branch into `develop`, then merge `develop` into `main`. Create the release tag on the resulting `main` commit, never on a `develop`-only commit. Verify that the checked application tree and source snapshot are unchanged before tagging.
