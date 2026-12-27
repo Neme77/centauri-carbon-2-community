@@ -4377,7 +4377,9 @@ static void orca_lane_data_response(int fd, const mqtt_client *mqtt) {
 }
 
 static void canvas_refresh_response(int fd, mqtt_client *mqtt) {
-    if(mqtt_sync_canvas(mqtt)!=0) {
+    /* During dump recovery, Sync must not reset job discovery or its timers. */
+    int result=dump_recovery_required ? mqtt_request_canvas(mqtt) : mqtt_sync_canvas(mqtt);
+    if(result!=0) {
         const char *body="{\"accepted\":false,\"error\":\"MQTT API client is not ready\"}\n";
         respond(fd,503,"Service Unavailable","application/json; charset=utf-8",body,strlen(body));return;
     }
@@ -6958,8 +6960,9 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
     }
     if (dump_recovery_required && control_post && body_len == sizeof("system:heaters_off") - 1 &&
         !memcmp(body, "system:heaters_off", body_len)) {
-        if (dump_recovery_job_active(mqtt, console))
-            control_reject(fd, 409, "Printer is printing or paused");
+        int job = dump_recovery_job_active(mqtt, console);
+        if (job)
+            control_reject(fd, 409, job == DUMP_JOB_UNKNOWN ? DUMP_JOB_UNKNOWN_MESSAGE : "Printer is printing or paused");
         else if (dump_recovery_backlogged(mqtt, console))
             control_reject(fd, 409, "Printer telemetry is still being read");
         else
@@ -6967,7 +6970,8 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
         return 0;
     }
     if (dump_blocks_motion() && strcmp(method, "GET") && strcmp(method, "HEAD") &&
-        !(dump_recovery_required && !strcmp(method, "POST") && !strcmp(path, "/api/recovery/reboot")) &&
+        !(dump_recovery_required && !strcmp(method, "POST") &&
+          (!strcmp(path, "/api/recovery/reboot") || !strcmp(path, "/api/canvas/refresh"))) &&
         !(control_post && body_len == sizeof("system:emergency_stop") - 1 &&
           !memcmp(body, "system:emergency_stop", body_len)) &&
         !(!strcmp(method, "POST") && !strcmp(path, "/api/console/command") &&
@@ -7376,8 +7380,11 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
             if(!fresh||backlogged){
                 int refreshing=!fresh&&mqtt_refresh_motion_snapshot(mqtt);
                 if((refreshing||backlogged)&&motion_deadline&&!*motion_deadline){
-                    *motion_deadline=monotonic_ms()+1000;
-                    return HTTP_DEFER_MOTION;
+                    long long now=monotonic_ms();
+                    if(backlogged||mqtt->snapshot_wait_until_ms>now){
+                        *motion_deadline=backlogged?now+1000:mqtt->snapshot_wait_until_ms;
+                        return HTTP_DEFER_MOTION;
+                    }
                 }
                 if(!backlogged&&(refreshing||(motion_deadline&&*motion_deadline))){
                     const char *error="{\"accepted\":false,\"code\":\"motion_refreshing\",\"error\":\"Refreshing printer state. Try again.\"}\n";
