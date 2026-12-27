@@ -24,7 +24,7 @@ static const char *rcn_request(const mqtt_client *mqtt,console_state *console,co
                  !memcmp(body+size,rcn_offer.token,32);
     rcn_offer.token[0]=0;
     if(!check&&!accepted)return "changed";
-    rfid_runtime mode=rfid_runtime_get(1);
+    rfid_runtime mode=rfid_runtime_get(2);
     if(r418_down(mode.phase)||!rn_review(mode))return "changed";
     if(rcn_waiting)return "reboot";
     if(!rn_restore_available(console)||rn_blocks())return "busy";

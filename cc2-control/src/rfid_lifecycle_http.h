@@ -40,7 +40,7 @@ static int rn_strict_mapped(void){
 }
 static int rn_start(const char *action){
     if(rfid_native_job.child)return 0;
-    rfid_runtime mode=rfid_runtime_get(1);if(mode.mode!=1)return 0;
+    rfid_runtime mode=rfid_runtime_get(2);if(mode.mode!=1)return 0;
     char path[512],program[512];int n=snprintf(program,sizeof(program),"%s/coordinator",CC2_BASE_API_ROOT);
     if(n<1||(size_t)n>=sizeof(program))return 0;
     int helper=open(program,O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);struct stat st;char digest[65];
@@ -131,7 +131,7 @@ static void rfid_native_status_response(int fd){
     respond(fd,200,"OK","application/json; charset=utf-8",body,(size_t)n);
 }
 static void rfid_native_action_response(int fd,console_state *console,const char *body,size_t length){
-    rfid_runtime mode=rfid_runtime_get(1);const char *action=NULL;
+    rfid_runtime mode=rfid_runtime_get(2);const char *action=NULL;
     if(length==8&&!memcmp(body,"activate",8)&&(mode.phase==-1||mode.phase==1||mode.phase==10))action="--stage-host";
     if(length==6&&!memcmp(body,"resume",6)){
         action=rn_automatic(mode,mode.phase==1?rn_strict_mapped():0);

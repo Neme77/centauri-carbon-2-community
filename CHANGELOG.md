@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Share the one-second MQTT refresh wait across motion retries. During filament dump recovery, report stale active jobs as unknown and allow Canvas Sync without lifting the job veto (#548, **AJIADb9**).
+- Stop hashing the CC2 Control program seven times for every RFID status check. On printers with the Canvas RFID component this took about half a second per check, every 5 seconds and for every open page, and delayed other requests. RFID actions still verify the program again (#548, **AJIADb9**).
 
 ## [CC2 Control 1.2.40] - 2026-12-25
 
