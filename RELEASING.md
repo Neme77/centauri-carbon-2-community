@@ -11,20 +11,7 @@ evidence required by CONTRIBUTING.md before a change is selected for release.
 
 ## Where the version lives
 
-`cc2-control/VERSION` is the only place the CC2 Control version is written, and `cc2-control/FIRMWARE_VERSION` the application updater compatibility-family identifier (currently `4.4`), not the full firmware patch-release label. The Makefile passes both to the compiler, `installer/package.py` and `builder/current/prepare.py` read it, and `tests/test_version_static.py` fails if a copy appears in code. The release tag (`V4.2-R5`), the README download links and the changelog name a release and are edited by hand.
-
-## Before tagging
-
-1. Change `cc2-control/VERSION` if CC2 Control changes version. Change `cc2-control/FIRMWARE_VERSION` only when the application updater compatibility family changes; it is not the full firmware patch-release label.
-2. Update `CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format): rename `## [Unreleased]` to `## [<release name>] - YYYY-MM-DD`, check that every user-visible change since the previous release has an entry, add a new empty `## [Unreleased]` above it, and update the link references at the bottom (`[Unreleased]` compares the new tag with `HEAD`, and the new release links to its GitHub release).
-3. Refresh the builder snapshot, which must contain exactly the committed `cc2-control/` tree (`test_cc2_control_source_snapshot.py` fails otherwise). Commit everything else first, then on a clean tree run:
-   ```sh
-   python3 experimental/pr128-integration/sync_source.py
-   ```
-   It rewrites `builder/current/components/cc2-control/source/source.zip` and the pins in `builder/current/prepare.py` and `core/firmware_builder.py` (`SOURCE_COMMIT`, `SOURCE_SHA256`, `CC2_CONTROL_SOURCE_COMMIT`, `CC2_CONTROL_SOURCE_SHA256`), and the `BUILDER_SHA256` of `core/firmware_builder.py` in `builder/current/launch_helpers/run_build.py`. It pins `HEAD`, so commit the result as the last commit of the release branch and do not add commits that touch `cc2-control/` afterwards. Rebuild `cc2-control/web/` first if `web-src/` changed (see `AGENTS.md`).
-4. Check the result: `python3 -m unittest discover -s builder/current/tests -p 'test_*.py'`.
-5. CI is green on the release commit: host tests, sanitizers, ARM build, builder tests.
-6. Fill in the real-printer checklist in [`docs/TESTING.md`](docs/TESTING.md) for this exact build: firmware hash, source commit, printer base version, date, tester, pass or fail per item. Keep it with the release notes.
+`cc2-control/VERSION` is the only place the CC2 Control version is written, and `cc2-control/FIRMWARE_VERSION` the application updater compatibility-family identifier (currently `4.5`), not the full firmware patch-release label. The Makefile passes both to the compiler, `installer/package.py` and `builder/current/prepare.py` read it, and `tests/test_version_static.py` fails if a copy appears in code. The release tag (`V4.2-R5`), the README download links and the changelog name a release and are edited by hand.
 
 ## Checking files before upload
 
@@ -44,6 +31,19 @@ validity or readiness to publish. Verify the source snapshot, builder, signing
 receipts and model-specific checks separately. Keep the tool a prerelease
 until its own hardware review is complete. Retain the current public links
 until the corresponding GitHub assets and their checksums can be verified.
+
+## Before tagging
+
+1. Change `cc2-control/VERSION` if CC2 Control changes version. Change `cc2-control/FIRMWARE_VERSION` only when the application updater compatibility family changes; it is not the full firmware patch-release label.
+2. Update `CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format): rename `## [Unreleased]` to `## [<release name>] - YYYY-MM-DD`, check that every user-visible change since the previous release has an entry, add a new empty `## [Unreleased]` above it, and update the link references at the bottom (`[Unreleased]` compares the new tag with `HEAD`, and the new release links to its GitHub release).
+3. Refresh the builder snapshot, which must contain exactly the committed `cc2-control/` tree (`test_cc2_control_source_snapshot.py` fails otherwise). Commit everything else first, then on a clean tree run:
+   ```sh
+   python3 experimental/pr128-integration/sync_source.py
+   ```
+   It rewrites `builder/current/components/cc2-control/source/source.zip` and the pins in `builder/current/prepare.py` and `core/firmware_builder.py` (`SOURCE_COMMIT`, `SOURCE_SHA256`, `CC2_CONTROL_SOURCE_COMMIT`, `CC2_CONTROL_SOURCE_SHA256`), and the `BUILDER_SHA256` of `core/firmware_builder.py` in `builder/current/launch_helpers/run_build.py`. It pins `HEAD`, so commit the result as the last commit of the release branch and do not add commits that touch `cc2-control/` afterwards. Rebuild `cc2-control/web/` first if `web-src/` changed (see `AGENTS.md`).
+4. Check the result: `python3 -m unittest discover -s builder/current/tests -p 'test_*.py'`.
+5. CI is green on the release commit: host tests, sanitizers, ARM build, builder tests.
+6. Fill in the real-printer checklist in [`docs/TESTING.md`](docs/TESTING.md) for this exact build: firmware hash, source commit, printer base version, date, tester, pass or fail per item. Keep it with the release notes.
 
 ## Tagging and publishing
 
