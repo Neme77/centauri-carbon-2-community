@@ -4,33 +4,27 @@
 
 Usa lo stesso Combo per CC2 classica e CC2L con display ST7102. La CC2L mantiene il display originale ELEGOO. Il kit semioriginale è riservato alla classica. Sono escluse le Centauri 2 e 2 L non Carbon.
 
-## Panel Update 1.2.40
+## Community 4.5 Stable Edition · CC2 Control 1.2.45
 
-**Aggiorna CC2 Control dalla versione ufficiale 1.2.37 inclusa in Community 4.5 RC R4.26 alla 1.2.40.** Scarica il file del tuo modello. Il Combo, il display, il firmware del Canvas e le calibrazioni rimangono invariati.
+La Stable Edition include Control 1.2.45 e SSH sulla base ELEGOO 02.02.00.03. Apri [Releases](https://github.com/Neme77/centauri-carbon-2-community/releases) e scegli il nome esatto riportato nella [guida con le impronte SHA-256](docs/INSTALL_COMBO.md#italiano). Se manca il pacchetto, attendi la pubblicazione.
 
-| **CC2** · Centauri Carbon 2 | **CC2L** · Centauri Carbon 2 L · ST7102 (L9) |
-| :---: | :---: |
-| <a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/CC2_Control_1.2.40_R426_Auto_Panel_Update.cc2update"><img src="docs/images/downloads/panel-cc2.svg" alt="Download CC2 Panel Update 1.2.40" width="340"></a> | <a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/CC2L_Control_1.2.40_R426_Auto_Panel_Update.cc2update"><img src="docs/images/downloads/panel-cc2l.svg" alt="Download CC2L Panel Update 1.2.40" width="340"></a> |
-| [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/CC2_Control_1.2.40_R426_Auto_Panel_Update.cc2update.sha256.txt) | [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/CC2L_Control_1.2.40_R426_Auto_Panel_Update.cc2update.sha256.txt) |
+| Pacchetto | Quando usarlo |
+| --- | --- |
+| [Combo per CC2 e CC2L](docs/INSTALL_COMBO.md#preparazione-e-aggiornamento) | Copia il file `.combo.zip.sig` integro sulla chiavetta FAT32. Dal display scegli **Offline Update**. Control è già incluso. |
+| [Display semioriginale](docs/INSTALL_COMBO.md#display-semioriginale) | Solo per la classica, dopo aver verificato il Combo. Serve l’installatore abbinato. Conserva cartella e ricevuta. |
+| [CC2 Assist 7.5.0 RC8](docs/INSTALL_COMBO.md#aggiornamenti-del-pannello-e-assist) | Anteprima separata per Windows. Per la prova usa solo **Salva vecchi archivi** e conserva il rapporto prima di qualsiasi pulizia. |
 
-### Primo aggiornamento manuale
-
-1. Salva i backup sul PC. Attendi che la stampante sia fredda e inattiva, con riscaldamento spento e coda vuota. Metti in pausa la diretta e mantieni stabile l’alimentazione.
-2. Controlla nome del file e SHA-256. Nel browser apri **CC2 Control → Impostazioni → Aggiornamenti**, verifica che la versione installata sia **1.2.37** e inserisci il codice LAN.
-3. Apri la sezione per caricare un pacchetto firmato dal computer, scegli il file `.cc2update` e conferma la verifica locale. La verifica da sola non installa nulla.
-4. Solo se il pacchetto risulta verificato e la versione selezionata è **1.2.40**, conferma una volta l’installazione. Attendi il riavvio di Control, aggiorna la pagina e controlla modello e versione. Se lo slicer mostra la vecchia pagina, apri una nuova finestra privata del browser.
-
-Se la verifica fallisce, fermati e conserva il messaggio di errore.
+Ripristina l’eventuale grafica semioriginale con la cartella e la ricevuta del kit precedente prima dell’aggiornamento. Conserva i backup. Se un’operazione Canvas è sospesa o ha esito incerto, fermati e conserva il registro.
 
 ### Novità
 
-La 1.2.37 richiede la scelta manuale del modello. Dalla 1.2.40 la campanella segnala i futuri aggiornamenti compatibili con la macchina. Download e installazione richiedono conferma.
+- La campanella segnala gli aggiornamenti di Control compatibili con il modello e la base installata. Scegli tu quando scaricarli e installarli.
+- Puoi attivare MQTT Discovery per Home Assistant e proteggere il pannello con password su HTTPS dopo aver configurato il certificato. Entrambe le opzioni sono disattivate all’avvio della prima configurazione.
+- Il Combo corregge l’errore 408 di ElegooSlicer in modalità LAN Only ([#544](https://github.com/Neme77/centauri-carbon-2-community/issues/544)) e riconosce i registri RFID compatibili durante il passaggio alla Stable.
+- Grazie ad AJIADb9 per la compressione della [pagina iniziale](https://github.com/Neme77/centauri-carbon-2-community/pull/543) e delle [traduzioni](https://github.com/Neme77/centauri-carbon-2-community/pull/547), per le attese ridotte durante i nuovi tentativi di movimento e per la gestione dello stato di stampa dopo la perdita di una risposta MQTT ([#548](https://github.com/Neme77/centauri-carbon-2-community/pull/548)).
+- Il menu dei piatti offre una conferma separata e un backup prima di correggere i permessi riconosciuti del file nativo. Ripeti le calibrazioni azzerate prima di stampare.
 
-Arrivano anche la correzione RFID per il registro in fase 9, il salvataggio dei temi suggeriti, la calibrazione facoltativa prima di ogni stampa e gli aggiornamenti delle traduzioni. La calibrazione usa la mesh adattiva quando il G-code lo consente. Negli altri casi sostituisce la mesh salvata per quel lato con una griglia completa 11 × 11.
-
-Il menu dei piatti separa il ripristino della libreria con backup dall’azzeramento selettivo delle calibrazioni native. Dopo un azzeramento ripeti le calibrazioni interessate prima di stampare.
-
-[Guida italiana](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/Panel-1.2.40-IT.md) · [Novità e ringraziamenti](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.40-R4.26) · [Impronte SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.40-R4.26/SHA256SUMS.txt)
+Restano disponibili anche la correzione RFID per il registro in fase 9, il salvataggio dei temi suggeriti, la calibrazione facoltativa prima di ogni stampa e gli aggiornamenti delle traduzioni. La calibrazione usa la mesh adattiva quando il G-code lo consente. Negli altri casi sostituisce la mesh salvata per quel lato con una griglia completa 11 × 11.
 
 ## Ritorno all’interfaccia ELEGOO · Solo CC2 classica
 

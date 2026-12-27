@@ -6,9 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Prepare the Community 4.5 Stable Edition Combo with Control 1.2.45 for classic CC2 and CC2L ST7102, including optional Home Assistant MQTT discovery and password protection over HTTPS (#552, **Neme77**).
+- Prepare the separate CC2 Assist 7.5.0 RC8 preview with model-specific archive reports and reasons for holding unrecognized files (#552, **Neme77**).
+
 ### Changed
 
+- Ship pre-compressed translations alongside the start page (#547, **AJIADb9**). Shorten motion retry waits, distinguish stale job state after MQTT loss and reduce RFID status work (#548, **AJIADb9**).
+
 - Store the CC2 Control start page pre-compressed and stream plain HTML for clients that need it (#543, **AJIADb9**).
+
+### Fixed
+
+- Address the ElegooSlicer LAN Only upload failure in the full firmware (#544, reported by **awpjnederpelt-hash**, integrated by **Neme77** in #552).
+- Preserve recognized RFID migration records and offer a confirmed, backed-up permission repair for supported native calibration files (#552, **Neme77**).
 
 ## [CC2 Control 1.2.40] - 2026-12-25
 

@@ -26,6 +26,25 @@ evidence required by CONTRIBUTING.md before a change is selected for release.
 5. CI is green on the release commit: host tests, sanitizers, ARM build, builder tests.
 6. Fill in the real-printer checklist in [`docs/TESTING.md`](docs/TESTING.md) for this exact build: firmware hash, source commit, printer base version, date, tester, pass or fail per item. Keep it with the release notes.
 
+## Checking files before upload
+
+Keep the firmware and the Windows maintenance tool in separate staging directories.
+Put each named file next to its `.sha256.txt` sidecar. From the repository root run
+
+```sh
+python3 tools/release/check_downloads.py /path/to/firmware /path/to/assist
+```
+
+This checks only the file names, byte counts and hashes listed in the
+[installation guide](docs/INSTALL_COMBO.md#sha-256). It also checks the
+embedded Windows executable against its checksum and ties the optional
+display kit to the exact Combo. It never executes a package or contacts a
+printer. A match does not establish hardware support, cryptographic signature
+validity or readiness to publish. Verify the source snapshot, builder, signing
+receipts and model-specific checks separately. Keep the tool a prerelease
+until its own hardware review is complete. Retain the current public links
+until the corresponding GitHub assets and their checksums can be verified.
+
 ## Tagging and publishing
 
 1. Merge the checked release branch into `develop`, then merge `develop` into `main`. Create the release tag on the resulting `main` commit, never on a `develop`-only commit. Verify that the checked application tree and source snapshot are unchanged before tagging.

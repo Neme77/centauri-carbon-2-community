@@ -1,12 +1,18 @@
-# Community 4.5 RC R4.26 · CC2 Control 1.2.37
+# Community 4.5 Stable Edition · CC2 Control 1.2.45
 
 **Centauri Carbon 2 · Centauri Carbon 2 L (ST7102)**
 ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SHA-256](#sha-256)
 
+> [!IMPORTANT]
+> Use only files published for this edition in [Releases](https://github.com/Neme77/centauri-carbon-2-community/releases). If a file is missing, wait for publication.
+> Usa solo i file pubblicati per questa edizione in [Releases](https://github.com/Neme77/centauri-carbon-2-community/releases). Se un file manca, attendi la pubblicazione.
+
 | File | Destinazione / Destination | Byte |
 | --- | --- | ---: |
-| `cc2_02.02.00.03_Community_4_5_R4_26_L9_RC.combo.zip.sig` | Firmware completo · Full firmware · CC2 + CC2L L9 | 238845050 |
-| `CC2-SemiOriginal-Display-4.5-R4.26-1.2.37-RC.zip` | Stile opzionale · Optional style · CC2 Classic · Windows + OpenSSH | 3459599 |
+| `cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig` | Firmware completo · Full firmware · CC2 + CC2L | 240983180 |
+| `CC2-SemiOriginal-Display-4.5-Stable-1.2.45.zip` | Opzionale · Optional · Classic CC2 · Windows + OpenSSH | 3479438 |
+| `CC2-Control-1.2.45-Stable-source.zip` | Sorgenti di Control · Control sources · PC | 10971839 |
+| `CC2-Assist-V7.5.0-RC8-Windows-x64.zip` | Strumento separato in anteprima · Separate preview tool · Windows x64 | 335014400 |
 
 ## Italiano
 
@@ -18,7 +24,7 @@ ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SH
 2. Conserva sul PC i backup disponibili di rete, calibrazioni, mesh, profili e Control. L’esportazione di Control copre solo i dati dell’app. Conserva registro RFID e backup originale .44 se presenti. Fermati se una scrittura ha esito incerto, se il Canvas collegato non viene riconosciuto o se restano operazioni pendenti.
 3. Verifica il file, copialo senza estrarlo nella radice di una USB FAT32 e verifica la copia. A stampante fredda e inattiva con obiettivi a zero, apri **Impostazioni → Controlla aggiornamenti → Offline Update** sul display. Le etichette possono variare. Se il file manca o viene rifiutato, fermati. Panel Update accetta solo aggiornamenti del pannello.
 4. Conferma una sola volta e mantieni alimentazione e USB collegate fino al termine dell’aggiornamento e del riavvio. Il primo avvio può richiedere più tempo.
-5. Apri `http://IP-STAMPANTE:8081`. Controlla versione 1.2.37, dati aggiornati, temperature, rete, calibrazioni e Canvas se collegato. Se mancano le temperature, il Canvas lampeggia senza fermarsi o Control rimane in attesa, evita di avviare stampe, riscaldamento o ulteriori tentativi. Conserva messaggi e rapporti.
+5. Apri `http://IP-STAMPANTE:8081`. Controlla versione 1.2.45, dati aggiornati, temperature, rete, calibrazioni e Canvas se collegato. Se mancano le temperature, il Canvas lampeggia senza fermarsi o Control rimane in attesa, evita di avviare stampe, riscaldamento o ulteriori tentativi. Conserva messaggi e rapporti.
 
 ### Canvas e ritorno al firmware ELEGOO
 
@@ -30,9 +36,15 @@ Il normale aggiornamento a Community 4.5 non richiede il ripristino del Canvas. 
 
 ### Display semioriginale
 
-Solo per la CC2 classica. Prima verifica il funzionamento della grafica Community sulla R4.26. Estrai lo ZIP separato sul PC e leggi `README-FIRST.txt`. Conserva la cartella e la ricevuta per il ripristino. Questa coppia di file del display è stata verificata sul PC. Manca una prova fisica del kit sulla R4.26.
+Solo per la CC2 classica. Verifica prima il funzionamento della grafica Community sulla Stable Edition. Il kit richiede anche il programma di stampa e Control della versione indicata. Non riutilizzare un installatore precedente. Estrai lo ZIP separato sul PC e leggi `README-FIRST.txt`. Conserva la cartella e la ricevuta per il ripristino.
 
 Esegui prima `Check.cmd`. Procedi con `Install.cmd` solo se il controllo è superato e riconosci la stampante. Per tornare allo stile Community usa `Restore.cmd` dalla stessa cartella. In caso di STOP conserva il rapporto e fermati.
+
+### Aggiornamenti del pannello e Assist
+
+La campanella segnala gli aggiornamenti di Control compatibili con il modello e la base della stampante. Download e installazione richiedono conferma. Non serve installare un altro pannello dopo il Combo.
+
+Assist è separato. Per la prova di RC8 verifica ed estrai lo ZIP sul PC, leggi `READ-FIRST-IT-EN.txt` e scegli il modello fisico e la cartella privata dei backup. Usa solo **Salva vecchi archivi** a stampante fredda e inattiva con obiettivi a zero e nessuna operazione pendente. Se cambia la chiave SSH, fermati. Conserva il rapporto e fermati prima di **Pulisci**.
 
 ## English
 
@@ -44,7 +56,7 @@ Esegui prima `Check.cmd`. Procedi con `Install.cmd` solo se il controllo è supe
 2. Keep available backups of network settings, calibration, meshes, profiles and Control on the PC. Control exports only its own application data. Keep the RFID journal and original .44 backup if present. Stop if a write has an uncertain outcome, the attached Canvas is unrecognized or an operation remains pending.
 3. Check the digest, copy the intact file to the root of a FAT32 USB drive, then verify the copy. With the printer idle and cool and targets at zero, open **Settings → Check for updates → Offline Update** on the touchscreen. Labels may vary. Stop if the file is missing or rejected. Panel Update accepts panel updates only.
 4. Confirm once. Keep power and USB connected through the update and reboot. The first boot may take longer.
-5. Open `http://PRINTER-IP:8081`. Check version 1.2.37, live telemetry, temperatures, network, calibration and Canvas if attached. If temperatures are missing, the Canvas keeps flashing or Control remains pending, avoid printing, heating or retrying. Keep messages and reports.
+5. Open `http://PRINTER-IP:8081`. Check version 1.2.45, live telemetry, temperatures, network, calibration and Canvas if attached. If temperatures are missing, the Canvas keeps flashing or Control remains pending, avoid printing, heating or retrying. Keep messages and reports.
 
 ### Canvas and return to ELEGOO firmware
 
@@ -56,26 +68,27 @@ Normal Community 4.5 upgrades do not require a Canvas restore. Neither the host 
 
 ### Optional semi-original display
 
-Classic CC2 only. Verify normal operation on the R4.26 Community graphics first. Extract the separate ZIP on the PC and read `README-FIRST.txt`. Keep the folder and receipt for restoration. The display pair has been checked on a PC. Hardware validation of this exact R4.26 kit is pending.
+Classic CC2 only. First confirm that the Community display works on Stable Edition. The installer checks the printer software and Control build as well as the graphics. Use the matching kit above. Extract it on the PC and read `README-FIRST.txt`. Keep the folder and receipt for restoration.
 
 Run `Check.cmd` first. Use `Install.cmd` only after the check passes and you confirm the printer identity. To return to Community style run `Restore.cmd` from the same folder. On STOP, keep the report and halt.
 
-## Verifiche / Validation
+### Panel updates and Assist
 
-- **CC2** · Neme77 ha confermato installazione, LAN e Z manuale. Mancano dati separati per direzione e ampiezza del passo. / Neme77 confirmed installation, LAN and manual Z. Individual step sizes and directions were not recorded separately.
-- **CC2L L9** · Verificata offline. Manca il riscontro fisico su questa revisione. / Verified offline. Hardware confirmation is pending on this revision.
-- **Display CC2** · I file del kit sono stati controllati sul PC. / This exact kit has only been checked offline.
+The bell announces Control updates compatible with your printer model and firmware base. You choose when to download and install them. The Combo already contains Control.
+
+Assist is separate. To review RC8, verify and extract the ZIP on the PC, read `READ-FIRST-IT-EN.txt` and select the physical model and private backup folder. With a cold, idle printer, all heater targets at zero and no pending operations, use only **Save old archives**. Stop if the SSH host key changes. Keep the report and stop before **Clean**.
 
 ## SHA-256
 
-PowerShell · dalla cartella dei file / from the download folder
+PowerShell · dalla cartella dei file, per il solo file scelto / in the downloads folder, for the selected file only
 
 ~~~powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\cc2_02.02.00.03_Community_4_5_R4_26_L9_RC.combo.zip.sig'
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\CC2-SemiOriginal-Display-4.5-R4.26-1.2.37-RC.zip'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig'
 ~~~
 
 ~~~text
-b01cc05cfa53c9fbf62f06f90ab2b630c4fe4d7d89b33626cf319de41792e1d5  cc2_02.02.00.03_Community_4_5_R4_26_L9_RC.combo.zip.sig
-a4c75cd13f23335c800ee43dff8d6ce1bae992fad43cac2afb0243f0ff3feee2  CC2-SemiOriginal-Display-4.5-R4.26-1.2.37-RC.zip
+1daa534b5c3c43c3b2e80d2f7891bf4bb1af026f15bf42d33e14333aeba13c12  cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig
+6bea567a320e7e767aae4e1f2c370ae572cd481d080639e97c8b3193eafdcc27  CC2-SemiOriginal-Display-4.5-Stable-1.2.45.zip
+cb8be5e52c473c9b3ac99f66e3e93f64dade1ca993d6782f7e60d6931b479e54  CC2-Control-1.2.45-Stable-source.zip
+2fbdda2ef9318991395d623c533838fe04938529777b2772faa553d49bcab436  CC2-Assist-V7.5.0-RC8-Windows-x64.zip
 ~~~
