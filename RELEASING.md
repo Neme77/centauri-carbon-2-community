@@ -28,8 +28,9 @@ embedded Windows executable against its checksum and ties the optional
 display kit to the exact Combo. It never executes a package or contacts a
 printer. A match does not establish hardware support, cryptographic signature
 validity or readiness to publish. Verify the source snapshot, builder, signing
-receipts and model-specific checks separately. Keep the tool a prerelease
-until its own hardware review is complete. Retain the current public links
+receipts and model-specific checks separately. Record the Assist ZIP and EXE checksums,
+verify the scope of each model and document any blocked operations before
+publishing Assist. Retain the current public links
 until the corresponding GitHub assets and their checksums can be verified.
 
 ## Before tagging

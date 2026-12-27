@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Prepare the Community 4.5 Stable Edition Combo with Control 1.2.45 for classic CC2 and CC2L ST7102, including optional Home Assistant MQTT discovery and password protection over HTTPS (#552, **Neme77**).
-- Prepare the separate CC2 Assist 7.5.0 RC8 preview with model-specific archive reports and reasons for holding unrecognized files (#552, **Neme77**).
+- Prepare CC2 Assist 7.5.0 for Windows x64 with separate firmware and panel identification, model-specific archive reports and an explicit cleanup confirmation (#552, **Neme77**).
 
 ### Changed
 

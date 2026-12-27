@@ -12,7 +12,7 @@ La Stable Edition include Control 1.2.45 e SSH sulla base ELEGOO 02.02.00.03. Ap
 | --- | --- |
 | [Combo per CC2 e CC2L](docs/INSTALL_COMBO.md#preparazione-e-aggiornamento) | Copia il file `.combo.zip.sig` integro sulla chiavetta FAT32. Dal display scegli **Offline Update**. Control è già incluso. |
 | [Display semioriginale](docs/INSTALL_COMBO.md#display-semioriginale) | Solo per la classica, dopo aver verificato il Combo. Serve l’installatore abbinato. Conserva cartella e ricevuta. |
-| [CC2 Assist 7.5.0 RC8](docs/INSTALL_COMBO.md#aggiornamenti-del-pannello-e-assist) | Anteprima separata per Windows. Per la prova usa solo **Salva vecchi archivi** e conserva il rapporto prima di qualsiasi pulizia. |
+| [CC2 Assist 7.5.0](docs/INSTALL_COMBO.md#aggiornamenti-del-pannello-e-assist) | Per Windows x64. Controlla separatamente firmware e pannello. Salva gli archivi e verifica le esclusioni prima di confermare la pulizia. |
 
 Ripristina l’eventuale grafica semioriginale con la cartella e la ricevuta del kit precedente prima dell’aggiornamento. Conserva i backup. Se un’operazione Canvas è sospesa o ha esito incerto, fermati e conserva il registro.
 

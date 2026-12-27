@@ -12,7 +12,7 @@ ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SH
 | `cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig` | Firmware completo · Full firmware · CC2 + CC2L | 240983180 |
 | `CC2-SemiOriginal-Display-4.5-Stable-1.2.45.zip` | Opzionale · Optional · Classic CC2 · Windows + OpenSSH | 3479438 |
 | `CC2-Control-1.2.45-Stable-source.zip` | Sorgenti di Control · Control sources · PC | 10971839 |
-| `CC2-Assist-V7.5.0-RC8-Windows-x64.zip` | Strumento separato in anteprima · Separate preview tool · Windows x64 | 335014400 |
+| `CC2-Assist-V7.5.0-Windows-x64.zip` | Strumento separato · Standalone tool · Windows x64 | 335020224 |
 
 ## Italiano
 
@@ -44,7 +44,13 @@ Esegui prima `Check.cmd`. Procedi con `Install.cmd` solo se il controllo è supe
 
 La campanella segnala gli aggiornamenti di Control compatibili con il modello e la base della stampante. Download e installazione richiedono conferma. Non serve installare un altro pannello dopo il Combo.
 
-Assist è separato. Per la prova di RC8 verifica ed estrai lo ZIP sul PC, leggi `READ-FIRST-IT-EN.txt` e scegli il modello fisico e la cartella privata dei backup. Usa solo **Salva vecchi archivi** a stampante fredda e inattiva con obiettivi a zero e nessuna operazione pendente. Se cambia la chiave SSH, fermati. Conserva il rapporto e fermati prima di **Pulisci**.
+**CC2 Assist 7.5.0 per Windows x64** è separato dal Combo. Verifica lo ZIP, estrailo in una nuova cartella e leggi `READ-FIRST-IT-EN.txt`. Controlla l’impronta dell’eseguibile. Scegli il modello fisico e una cartella privata per i backup della stampante. Fermati se cambia la chiave SSH.
+
+- **F1 → Verifica file** controlla un pacchetto sul PC. **Firmware 4.5 → Controlla sorgente attuale** legge via SSH la base e la versione del pannello. Un aggiornamento separato può cambiare il pannello attivo.
+- Attendi che la stampante sia fredda e inattiva con obiettivi a zero, coda vuota e nessuna operazione pendente. Su CC2 scegli **Pulizia → Salva vecchi archivi**. Su CC2L scegli **Piatti · CC2L → Salva archivi**.
+- `ARCHIVES_VERIFIED_NO_DELETION` conferma la copia senza cancellazioni. Controlla `targets.txt` e `anomalie.txt`. Solo se vuoi rimuovere tutte le voci ammesse, nella stessa sessione scegli **Pulisci archivi salvati** su CC2 o **Pulisci salvati** su CC2L e conferma.
+- Conserva il backup sul PC. Attendi `REVIEWED_ARCHIVES_CLEANUP_COMPLETE`. Con pulsante disabilitato, STOP, HOLD o errore conserva il rapporto e fermati. Non ripetere una pulizia dall’esito incerto.
+- Il ripristino manuale del Canvas .44 da Assist rimane sospeso sulla Stable 1.2.45. Con HOLD_45 conserva il registro e il backup. Non ripetere il controllo per sbloccare il pulsante.
 
 ## English
 
@@ -76,9 +82,17 @@ Run `Check.cmd` first. Use `Install.cmd` only after the check passes and you con
 
 The bell announces Control updates compatible with your printer model and firmware base. You choose when to download and install them. The Combo already contains Control.
 
-Assist is separate. To review RC8, verify and extract the ZIP on the PC, read `READ-FIRST-IT-EN.txt` and select the physical model and private backup folder. With a cold, idle printer, all heater targets at zero and no pending operations, use only **Save old archives**. Stop if the SSH host key changes. Keep the report and stop before **Clean**.
+**CC2 Assist 7.5.0 for Windows x64** is separate from the Combo. Verify the ZIP, extract it to a new folder and read `READ-FIRST-IT-EN.txt`. Check the executable checksum. Select the physical model and a private backup folder for this printer. Stop if the SSH host key changes.
+
+- **F1 → Check file** checks a package on the PC. **Firmware 4.5 → Check current source** reads the firmware base and panel version over SSH. A separate update may have changed the active panel.
+- Wait for a cold, idle printer with all heater targets at zero, an empty queue and no pending operations. On CC2 choose **Cleanup → Back up old archives**. On CC2L choose **Plates · CC2L → Save archives**.
+- `ARCHIVES_VERIFIED_NO_DELETION` confirms the backup without deleting anything. Review `targets.txt` and `anomalie.txt`. Only if you want to delete all eligible items, choose **Clean backed-up archives** on CC2 or **Clean saved** on CC2L in the same session and confirm.
+- Keep the PC backup. Wait for `REVIEWED_ARCHIVES_CLEANUP_COMPLETE`. If the button stays disabled or you see STOP, HOLD or an error, keep the report and stop. Never retry a cleanup with an uncertain outcome.
+- Manual Canvas .44 restore from Assist is on hold for Stable 1.2.45. On HOLD_45 keep the journal and backup. Do not retry the check to unlock the button.
 
 ## SHA-256
+
+`CC2-Assist-V7.5.0.exe` · SHA-256 · `620c0f8d4e5b36989cc846acbe057b14bf7586b6a5890b1945741c353d546d6f`
 
 PowerShell · dalla cartella dei file, per il solo file scelto / in the downloads folder, for the selected file only
 
@@ -90,5 +104,5 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\cc2_02.02.00.03_Community_4_5_Sta
 1daa534b5c3c43c3b2e80d2f7891bf4bb1af026f15bf42d33e14333aeba13c12  cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig
 6bea567a320e7e767aae4e1f2c370ae572cd481d080639e97c8b3193eafdcc27  CC2-SemiOriginal-Display-4.5-Stable-1.2.45.zip
 cb8be5e52c473c9b3ac99f66e3e93f64dade1ca993d6782f7e60d6931b479e54  CC2-Control-1.2.45-Stable-source.zip
-2fbdda2ef9318991395d623c533838fe04938529777b2772faa553d49bcab436  CC2-Assist-V7.5.0-RC8-Windows-x64.zip
+ce4e96f7240a82619dc9b81bb07408d6c7444531d46e4975d2aafa6888c1160f  CC2-Assist-V7.5.0-Windows-x64.zip
 ~~~

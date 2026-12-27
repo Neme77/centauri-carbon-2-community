@@ -52,11 +52,11 @@
 
 ### CC2 Assist for Windows
 
-<a href="docs/INSTALL_COMBO.md#panel-updates-and-assist"><img src="docs/images/downloads/assist.svg" alt="Review the CC2 Assist archive procedure" width="340"></a>
+<a href="docs/INSTALL_COMBO.md#panel-updates-and-assist"><img src="docs/images/downloads/assist.svg" alt="Read the CC2 Assist guide" width="340"></a>
 
-**7.5.0 RC8 · Separate preview.** Inspect old archives, see why a folder was excluded and keep your recovery files. Recognition alone never authorizes deletion. [Archive trial](docs/INSTALL_COMBO.md#panel-updates-and-assist)
+**7.5.0 · Windows x64.** Check the installed firmware and panel separately. Back up eligible archives and review exclusions before confirming any cleanup. [Assist instructions](docs/INSTALL_COMBO.md#panel-updates-and-assist)
 
-`CC2-Assist-V7.5.0-RC8-Windows-x64.zip`
+`CC2-Assist-V7.5.0-Windows-x64.zip`
 
 [Files](https://github.com/Neme77/centauri-carbon-2-community/releases) · [SHA-256](docs/INSTALL_COMBO.md#sha-256)
 
