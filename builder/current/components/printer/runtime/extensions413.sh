@@ -30,15 +30,15 @@ native_fallback() {
     for evidence in "$marker" "$journal" "$pending"; do
         [ ! -e "$evidence" ] && [ ! -L "$evidence" ] || stop
     done
-    matches /opt/bin/elegoo_printer 2109aa394eabd07727e45c6217936b480fd116989a86ecc9319fa1faa9074711 || stop
+    matches /opt/bin/elegoo_printer 4d54ee7c0a408a16894d3bb6236a7966b4f73adbfbe115e7679a497ec6d14d35 || stop
     cc2_boot_note extensions 'FALLBACK=verified_native_source runtime_image_refused'
     exec /opt/bin/elegoo_printer "$@"
 }
-matches "$native" 2109aa394eabd07727e45c6217936b480fd116989a86ecc9319fa1faa9074711 || native_fallback "$@"
+matches "$native" 4d54ee7c0a408a16894d3bb6236a7966b4f73adbfbe115e7679a497ec6d14d35 || native_fallback "$@"
 reactor=$base/libcc2-reactor-v2.so
 matches "$reactor" 05f6be9de1a6bf0f216fc4b0c27f6bcd3662f1a265edf7b0a00ab0b50ac5ba17 || stop
 cavity=$source/libcc2-cavity-floor-r1.so
-matches "$cavity" 44fbb955abc75f45d9680970ad24e013974daa33526db478f01cabe4e6a763a2 || stop
+matches "$cavity" 1ac951a11ad1659ddae0c0344654b625d2820b79aae4d8fd98809a6d3d24851d || stop
 preloads=$reactor:$cavity
 hold=/tmp/cc2-r413-isolated
 held(){ [ -e "$hold" ] || [ -L "$hold" ]; }
@@ -90,13 +90,13 @@ rfid_route(){
     # Bound every mutable input before hashing or asking the policy worker.
     private_rfid_file "$journal" 192 || return 1
     private_rfid_file "$dir/recovery-profile" 697 || return 1
-    matches "$dir/recovery-profile" dcbfa9261d69bd25ec0367bdf15ab6adf57670709ea0b5f7d7d8d9b34b930534 || return 1
+    matches "$dir/recovery-profile" 3b251f9d6b5b5583718eb756feaa3a2177e96503e78ff014e7014c45b6d215ea || return 1
     private_rfid_file "$dir/original-stock-44.bin" 51472 || return 1
     if [ -e "$marker" ] || [ -L "$marker" ];then
         private_rfid_file "$marker" 19 || return 1
     fi
     recovery_worker=$source/recover-worker
-    matches "$recovery_worker" b05dadfc65409e6329b2ee281501fea51335248f5dbe298946f8be6c4180d420 || return 1
+    matches "$recovery_worker" 891950e670d0e9c28ae7f5edf005a5875872deafd1dc88c9e04f3d2170a0b358 || return 1
     local previous verdict
     previous=$(/bin/busybox sha256sum "$journal") || return 1
     previous=${previous%% *}
@@ -122,7 +122,7 @@ rfid_route(){
         matches "$marker" 994bd35c57c8ed9f10ca1e2f847c47315846e9b644562e1ad36d2336076556c8 || return 1
         guard=/opt/usr/cc2-rfid/libcc2-rfid.so
         private_rfid_file "$guard" 20124 || return 1
-        matches "$guard" f8f731bd44550739c8773089df3b15b7e155c298df2737b4b2a12132fa6f6f96 || return 1
+        matches "$guard" 2c66dbcb2c343575ea638733aa29283bb35437cae1a484cecddd620e5dbb5fad || return 1
         route=active;;
       *) return 1;;
     esac
@@ -150,7 +150,7 @@ modules_ok(){
     done
 }
 if [ "$route" = active ];then
-    if matches /rom/opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so 03abdd1f5757fe85d258a778a45d5683e70a50dbef90ccb7b6c302958589381e;then
+    if matches /rom/opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so 2c227c93e0faee179af2e7192308b3a77152b7c96bbf5cbb3b8fd005e7240b5c;then
         preloads=$baseline:/rom/opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so
         modules_ok || route=review
     else route=review;fi
@@ -165,7 +165,7 @@ case "$route" in
         # enabled, the backup, or the journal. Never expose foreign frames
         # to the vendor-only decoder, even on an interrupted migration.
         passive=/rom/opt/inst/cc2-rfid-base-migration/isolate.so
-        matches "$passive" 840feee0f5854c8c59d7dd53cfbbb49ee3cd67dba72f2fc8754311489662e95b || stop
+        matches "$passive" 36f9432617d5ac18915c94060bbe6091616a048b9807885dce694e7a14375a5c || stop
         preloads=$baseline:$passive
         modules_ok || stop
         echo CC2_CANVAS_REVIEW_NATIVE_PROTECTED || :

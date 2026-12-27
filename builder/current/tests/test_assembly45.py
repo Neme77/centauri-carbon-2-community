@@ -1,4 +1,5 @@
 """Only new public assembly wiring; no retained native/Canvas matrix or image build."""
+import gzip
 import hashlib
 import io
 import json
@@ -21,7 +22,7 @@ def sha(data):
 
 
 def profile():
-    return dict(schema=1, firmware='4.5', vendor_version='02.02.00.03', panel_version='1.2.37',
+    return dict(schema=1, firmware='4.5', vendor_version='02.02.00.03', panel_version='1.2.45',
                 package_stem='CC2_4_5_FIXTURE', inputs={'native/control': {'sha256': sha(b'control')}},
                 rootfs_files={'opt/bin/control': {'input': 'native/control', 'mode': 0o755}},
                 generated={}, links={'etc/rc.d/S98cc2-control': '../init.d/cc2-control'},
@@ -31,11 +32,32 @@ def profile():
 
 
 class Assembly45Tests(unittest.TestCase):
+    def test_compressed_web_matches_each_frozen_source_and_rejects_substitutions(self):
+        class Fixture:
+            def read(self, key):
+                return items[key]
+
+        for variant in ('cc2', 'cc2l'):
+            release = assembly.load_profile(variant)
+            slot = release['panel']['slot']
+            with assembly.combo_source() as source:
+                items = {slot[name]: gzip.compress(source.read(name), mtime=0)
+                         for name in slot if name.startswith('web/')}
+            assembly.verify_web_payload(Fixture(), release)
+            for bad in (b'plain text', gzip.compress(b'other contents', mtime=0)):
+                with self.subTest(model=variant, data=bad[:4]):
+                    items[slot['web/index.html']] = bad
+                    with self.assertRaisesRegex(ValueError, 'gzip header|web content'):
+                        assembly.verify_web_payload(Fixture(), release)
+            del slot['web/index.html']
+            with self.assertRaisesRegex(ValueError, 'web file set'):
+                assembly.verify_web_payload(Fixture(), release)
+
     def test_release_lock_and_runtime_templates_are_self_contained(self):
         release = json.loads(assembly.PROFILE.read_bytes())
         assembly.validate_profile(release)
-        self.assertEqual(len(release['inputs']), 808)
-        self.assertEqual(len(release['expected_delta']), 831)
+        self.assertEqual(len(release['inputs']), 809)
+        self.assertEqual(len(release['expected_delta']), 832)
         for name, expected in release['runtime_sources'].items():
             self.assertEqual(assembly.digest(BASE / name), expected, name)
         self.assertEqual(release['links']['etc/rc.d/S24cc2-exhaust-prepare'], '../init.d/cc2-exhaust-prepare')
@@ -53,7 +75,7 @@ class Assembly45Tests(unittest.TestCase):
         with patch.object(assembly, 'snapshot_versions', return_value=('4.5', '1.2.34')):
             with self.assertRaisesRegex(ValueError, 'Unsupported'):
                 assembly.validate_profile(release)
-        with patch.object(assembly, 'snapshot_versions', return_value=('4.6', '1.2.37')):
+        with patch.object(assembly, 'snapshot_versions', return_value=('4.6', '1.2.45')):
             with self.assertRaisesRegex(ValueError, 'Unsupported'):
                 assembly.validate_profile(release)
 
@@ -159,13 +181,13 @@ class Assembly45Tests(unittest.TestCase):
             entry.size = 3
             tar.addfile(entry, io.BytesIO(b'app'))
         data = raw.getvalue()
-        fields = dict(scope='panel-only', panel_api='1', version='1.2.37', firmware='4.5',
+        fields = dict(scope='panel-only', panel_api='1', version='1.2.45', firmware='4.5',
                       printer='a' * 64, daemon='b' * 64, size=str(len(data)),
                       sha512=hashlib.sha512(data).hexdigest())
         manifest = ''.join(key + '=' + value + '\n' for key, value in fields.items()).encode()
         sealed = b'CC2ABI1\n' + struct.pack('>IQ', len(manifest), len(data)) + b'0' * 64 + manifest + data
         release = dict(panel={'slot': {'.release.cc2abi': 'sealed', 'cc2-control': 'app'}},
-                       panel_version='1.2.37', firmware='4.5', printer_sha256='a' * 64, daemon_sha256='b' * 64)
+                       panel_version='1.2.45', firmware='4.5', printer_sha256='a' * 64, daemon_sha256='b' * 64)
         class FixtureInputs:
             blobs = {'sealed': sealed, 'app': b'app'}
             def read(self, key):
