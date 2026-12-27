@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "Dissociez la fenêtre de l’enceinte avant de modifier cette intégration.",
   "settings.printer_options": "Options de l’imprimante",
   "settings.adaptive_leveling": "Calibrer le plateau avant chaque impression",
-  "settings.adaptive_leveling_hint": "Présélectionne la calibration du plateau dans la boîte d’impression et la file : adaptative si le G-code la prend en charge, sinon un maillage complet 11 × 11 qui remplace le maillage enregistré du côté. Vous pouvez la décocher pour une impression. Désactivé utilise le maillage enregistré comme avant."
+  "settings.adaptive_leveling_hint": "Présélectionne la calibration du plateau dans la boîte d’impression et la file : adaptative si le G-code la prend en charge, sinon un maillage complet 11 × 11 qui remplace le maillage enregistré du côté. Vous pouvez la décocher pour une impression. Désactivé utilise le maillage enregistré comme avant.",
+  "common.calibrations": "Étalonnages",
+  "calibrations.sub": "Input shaping et réglage PID"
 }

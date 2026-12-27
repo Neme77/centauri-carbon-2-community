@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "Desassocie a janela da câmara antes de alterar esta integração.",
   "settings.printer_options": "Opções da impressora",
   "settings.adaptive_leveling": "Calibrar a mesa antes de cada impressão",
-  "settings.adaptive_leveling_hint": "Pré-seleciona a calibração da mesa na caixa de impressão e na fila: adaptativa quando o G-code a suporta, caso contrário uma malha completa 11 × 11 que substitui a malha guardada do lado. Pode desmarcá-la para uma impressão. Desligado usa a malha guardada como antes."
+  "settings.adaptive_leveling_hint": "Pré-seleciona a calibração da mesa na caixa de impressão e na fila: adaptativa quando o G-code a suporta, caso contrário uma malha completa 11 × 11 que substitui a malha guardada do lado. Pode desmarcá-la para uma impressão. Desligado usa a malha guardada como antes.",
+  "common.calibrations": "Calibrações",
+  "calibrations.sub": "Input shaping e ajuste de PID"
 }

@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "Desvincula la ventana de cámara antes de cambiar esta integración.",
   "settings.printer_options": "Opciones de la impresora",
   "settings.adaptive_leveling": "Calibrar la cama antes de cada impresión",
-  "settings.adaptive_leveling_hint": "Preselecciona la calibración de la cama en el diálogo de impresión y en la cola: adaptativa si el G-code la admite; si no, una malla completa de 11 × 11 que sustituye a la malla guardada del lado. Puede desmarcarse para una impresión concreta. Desactivado usa la malla guardada como antes."
+  "settings.adaptive_leveling_hint": "Preselecciona la calibración de la cama en el diálogo de impresión y en la cola: adaptativa si el G-code la admite; si no, una malla completa de 11 × 11 que sustituye a la malla guardada del lado. Puede desmarcarse para una impresión concreta. Desactivado usa la malla guardada como antes.",
+  "common.calibrations": "Calibraciones",
+  "calibrations.sub": "Input shaping y sintonización PID"
 }

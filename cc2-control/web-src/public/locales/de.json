@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "Vor Änderungen das Bauraum-Popup trennen.",
   "settings.printer_options": "Druckeroptionen",
   "settings.adaptive_leveling": "Druckbett vor jedem Druck kalibrieren",
-  "settings.adaptive_leveling_hint": "Wählt die Bettkalibrierung im Druckdialog und in der Warteschlange vor: adaptiv, wenn der G-code sie unterstützt, sonst ein vollständiges 11-×-11-Bettnetz, das das gespeicherte Seitennetz ersetzt. Für einen einzelnen Druck lässt es sich im Dialog abwählen. Aus verwendet das gespeicherte Netz wie bisher."
+  "settings.adaptive_leveling_hint": "Wählt die Bettkalibrierung im Druckdialog und in der Warteschlange vor: adaptiv, wenn der G-code sie unterstützt, sonst ein vollständiges 11-×-11-Bettnetz, das das gespeicherte Seitennetz ersetzt. Für einen einzelnen Druck lässt es sich im Dialog abwählen. Aus verwendet das gespeicherte Netz wie bisher.",
+  "common.calibrations": "Kalibrierungen",
+  "calibrations.sub": "Input Shaping und PID-Abstimmung"
 }

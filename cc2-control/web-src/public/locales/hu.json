@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "A módosítás előtt válassza le a kamraablakot.",
   "settings.printer_options": "Nyomtató beállításai",
   "settings.adaptive_leveling": "Tárgyasztal kalibrálása minden nyomtatás előtt",
-  "settings.adaptive_leveling_hint": "Előre bekapcsolja a tárgyasztal-kalibrálást a nyomtatási párbeszédben és a sorban: adaptív, ha a G-code támogatja, különben teljes 11 × 11-es háló, amely lecseréli az oldal mentett hálóját. Egyetlen nyomtatáshoz a párbeszédben kikapcsolható. Kikapcsolva a mentett hálót használja, mint eddig."
+  "settings.adaptive_leveling_hint": "Előre bekapcsolja a tárgyasztal-kalibrálást a nyomtatási párbeszédben és a sorban: adaptív, ha a G-code támogatja, különben teljes 11 × 11-es háló, amely lecseréli az oldal mentett hálóját. Egyetlen nyomtatáshoz a párbeszédben kikapcsolható. Kikapcsolva a mentett hálót használja, mint eddig.",
+  "common.calibrations": "Kalibrálások",
+  "calibrations.sub": "Input shaping és PID-hangolás"
 }

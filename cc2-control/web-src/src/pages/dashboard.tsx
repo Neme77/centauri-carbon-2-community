@@ -78,7 +78,7 @@ const Slot = ({ action, idle, lightOn }: { action: string; idle: boolean; lightO
     }
     if (action.startsWith('calibration:')) {
       calibrationFocus.set(s => ({ target: action.slice(12), revision: s.revision + 1 }))
-      return openPage('control')
+      return openPage('calibrations')
     }
     if (action.startsWith('page:')) return openPage(action.slice(5) as Page)
     if (isLight) {

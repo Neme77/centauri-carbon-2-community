@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "Przed zmianą integracji odłącz okno komory.",
   "settings.printer_options": "Opcje drukarki",
   "settings.adaptive_leveling": "Kalibruj stół przed każdym wydrukiem",
-  "settings.adaptive_leveling_hint": "Wstępnie zaznacza kalibrację stołu w oknie drukowania i w kolejce: adaptacyjną, jeśli G-code ją obsługuje, w przeciwnym razie pełną siatkę 11 × 11, która zastępuje zapisaną siatkę strony. Można ją odznaczyć dla jednego wydruku. Wyłączone używa zapisanej siatki jak dotychczas."
+  "settings.adaptive_leveling_hint": "Wstępnie zaznacza kalibrację stołu w oknie drukowania i w kolejce: adaptacyjną, jeśli G-code ją obsługuje, w przeciwnym razie pełną siatkę 11 × 11, która zastępuje zapisaną siatkę strony. Można ją odznaczyć dla jednego wydruku. Wyłączone używa zapisanej siatki jak dotychczas.",
+  "common.calibrations": "Kalibracje",
+  "calibrations.sub": "Input shaping i strojenie PID"
 }

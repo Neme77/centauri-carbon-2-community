@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "Перед изменениями отвяжите окно камеры.",
   "settings.printer_options": "Параметры принтера",
   "settings.adaptive_leveling": "Калибровать стол перед печатью",
-  "settings.adaptive_leveling_hint": "Если G-code позволяет, используется адаптивная сетка. Иначе 11 × 11 заменит сетку стороны. Можно отключить на одну печать."
+  "settings.adaptive_leveling_hint": "Если G-code позволяет, используется адаптивная сетка. Иначе 11 × 11 заменит сетку стороны. Можно отключить на одну печать.",
+  "common.calibrations": "Калибровки",
+  "calibrations.sub": "Input shaping и настройка PID"
 }

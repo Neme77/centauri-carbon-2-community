@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "Unlink the chamber pop-up before changing this integration.",
   "settings.printer_options": "Printer options",
   "settings.adaptive_leveling": "Calibrate bed before every print",
-  "settings.adaptive_leveling_hint": "Pre-selects bed calibration in the print dialog and the queue: adaptive when the G-code supports it, otherwise full 11 × 11 bed mesh, which replaces the saved side mesh. You can still uncheck it for one print. Off uses the saved mesh as before."
+  "settings.adaptive_leveling_hint": "Pre-selects bed calibration in the print dialog and the queue: adaptive when the G-code supports it, otherwise full 11 × 11 bed mesh, which replaces the saved side mesh. You can still uncheck it for one print. Off uses the saved mesh as before.",
+  "common.calibrations": "Calibrations",
+  "calibrations.sub": "Input shaping and PID tuning"
 }

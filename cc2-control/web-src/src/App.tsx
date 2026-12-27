@@ -22,6 +22,7 @@ import { Files } from '@/pages/files'
 import { Queue } from '@/pages/queue'
 import { History } from '@/pages/history'
 import { Bed } from '@/pages/bed'
+import { Calibrations } from '@/pages/calibrations'
 import { Canvas } from '@/pages/canvas'
 import { Spools } from '@/pages/spools'
 import { PandaBreath } from '@/pages/pandabreath'
@@ -37,6 +38,7 @@ const pages = {
   queue: Queue,
   history: History,
   bed: Bed,
+  calibrations: Calibrations,
   canvas: Canvas,
   spools: Spools,
   pandabreath: PandaBreath,

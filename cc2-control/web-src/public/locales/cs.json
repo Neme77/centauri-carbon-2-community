@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "Před změnou integrace odpojte okno komory.",
   "settings.printer_options": "Možnosti tiskárny",
   "settings.adaptive_leveling": "Kalibrovat podložku před každým tiskem",
-  "settings.adaptive_leveling_hint": "Předvyplní kalibraci podložky v dialogu tisku a ve frontě: adaptivní mesh, pokud ho G-code podporuje, jinak plná síť 11 × 11, která nahradí uloženou síť strany. Pro jeden tisk ji lze v dialogu odškrtnout. Vypnuto použije uložený mesh jako dosud."
+  "settings.adaptive_leveling_hint": "Předvyplní kalibraci podložky v dialogu tisku a ve frontě: adaptivní mesh, pokud ho G-code podporuje, jinak plná síť 11 × 11, která nahradí uloženou síť strany. Pro jeden tisk ji lze v dialogu odškrtnout. Vypnuto použije uložený mesh jako dosud.",
+  "common.calibrations": "Kalibrace",
+  "calibrations.sub": "Kalibrace vibrací a PID"
 }

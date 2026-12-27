@@ -20,6 +20,10 @@ The dashboard combines the live camera, print state and progress, temperatures, 
 
 Protected actions include jogging and homing, live Z-offset adjustment, temperature and fan targets, pause/resume/cancel, light, speed, flow, extrusion, motors, heaters and emergency stop. State checks reject inappropriate actions while the printer is busy.
 
+## Calibrations
+
+The **Calibrations** sidebar page holds **Input Shaper** vibration calibration and **PID calibration** for the nozzle and heated bed. Both need fresh idle telemetry; Input Shaper also needs homed axes. Calibration and saving keep their confirmations and printer-side limits. The dashboard Quick Actions for Input Shaper, Hotend PID and Bed PID open this page with the matching control in view; they send no command by themselves.
+
 ## Bed Levelling workflow
 
 CC2 Control retains the unified Bed Mesh, saved Side A / Side B profiles, active mesh state and four-screw measurement under one **Bed Levelling** workflow.

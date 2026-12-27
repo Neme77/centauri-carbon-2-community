@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "Scollega il popup della camera prima di modificare questa integrazione.",
   "settings.printer_options": "Opzioni stampante",
   "settings.adaptive_leveling": "Calibra il piano prima di ogni stampa",
-  "settings.adaptive_leveling_hint": "Preseleziona la calibrazione del piano nella finestra di stampa e in coda: adattiva se il G-code la supporta, altrimenti una mesh completa 11 × 11 che sostituisce la mesh salvata del lato. Per una singola stampa è possibile deselezionarla. Disattivato usa la mesh salvata come prima."
+  "settings.adaptive_leveling_hint": "Preseleziona la calibrazione del piano nella finestra di stampa e in coda: adattiva se il G-code la supporta, altrimenti una mesh completa 11 × 11 che sostituisce la mesh salvata del lato. Per una singola stampa è possibile deselezionarla. Disattivato usa la mesh salvata come prima.",
+  "common.calibrations": "Calibrazioni",
+  "calibrations.sub": "Input shaping e taratura PID"
 }

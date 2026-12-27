@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "Değişiklikten önce hazne penceresinin bağlantısını kesin.",
   "settings.printer_options": "Yazıcı seçenekleri",
   "settings.adaptive_leveling": "Her baskıdan önce tablayı kalibre et",
-  "settings.adaptive_leveling_hint": "Baskı iletişim kutusunda ve sırada tabla kalibrasyonunu önceden seçer: G-code destekliyorsa uyarlanabilir, aksi halde kayıtlı kenar ağının yerine geçen tam 11 × 11 ağ. Tek bir baskı için kutusu kaldırılabilir. Kapalıyken önceki gibi kayıtlı ağ kullanılır."
+  "settings.adaptive_leveling_hint": "Baskı iletişim kutusunda ve sırada tabla kalibrasyonunu önceden seçer: G-code destekliyorsa uyarlanabilir, aksi halde kayıtlı kenar ağının yerine geçen tam 11 × 11 ağ. Tek bir baskı için kutusu kaldırılabilir. Kapalıyken önceki gibi kayıtlı ağ kullanılır.",
+  "common.calibrations": "Kalibrasyonlar",
+  "calibrations.sub": "Input shaping ve PID ayarı"
 }

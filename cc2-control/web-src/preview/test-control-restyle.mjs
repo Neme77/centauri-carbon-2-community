@@ -29,18 +29,18 @@ try {
  const errors=[];page.on('pageerror',error=>errors.push(error.message))
  await page.goto(demo.url+'#control')
  await page.locator('.cc2-rotation-tools').waitFor()
- assert.equal(await page.locator('.cc2-movement .cc2-shaper').count(),1)
+ assert.equal(await page.locator('.cc2-shaper').count(),0,'Input Shaper moved to the Calibrations page')
+ assert.equal(await page.locator('.cc2-pid').count(),0,'PID calibration moved to the Calibrations page')
  assert.equal(await page.locator('.cc2-tuning .cc2-rotation-tools').count(),1)
  assert.equal(await page.getByRole('button',{name:'Apply temporarily',exact:true}).isVisible(),true,'the complete rotation calculator stays visible')
- const aligned=await page.evaluate(()=>{const b=s=>document.querySelector(s).getBoundingClientRect();return {movement:b('.cc2-movement').bottom,fans:b('.cc2-fans').bottom,tuning:b('.cc2-tuning').bottom,temperature:b('.cc2-temperatures').bottom,offset:b('.cc2-live-offset').bottom,shaper:b('.cc2-shaper').height}})
+ const aligned=await page.evaluate(()=>{const b=s=>document.querySelector(s).getBoundingClientRect();return {movement:b('.cc2-movement').bottom,fans:b('.cc2-fans').bottom,tuning:b('.cc2-tuning').bottom,temperature:b('.cc2-temperatures').bottom,offset:b('.cc2-live-offset').bottom}})
  assert.ok(Math.max(aligned.movement,aligned.fans,aligned.tuning)-Math.min(aligned.movement,aligned.fans,aligned.tuning)<2,'main control cards share their lower edge')
  assert.ok(Math.abs(aligned.temperature-aligned.offset)<2,'temperature and offset rows align')
- assert.ok(aligned.shaper>=190&&aligned.shaper<300,'Input Shaper has a moderate height without a large empty area')
  assert.ok(await page.locator('.cc2-movement').getByText('Motion requires homing. Commands are disabled until the printer is ready.',{exact:true}).count()===1,'homing guidance is visible while axes are not ready')
  assert.equal(await page.locator('.cc2-motion-pad button:enabled').count(),0,'motion buttons remain disabled before homing')
  assert.equal(await page.getByRole('button',{name:'Read load cell',exact:true}).count(),0)
- const row=await Promise.all(['.cc2-extruder','.cc2-pid','.cc2-machine'].map(s=>page.locator(s).boundingBox()))
- assert.ok(row[0].x<row[1].x&&row[1].x<row[2].x,'extruder replaces the old Shaper card')
+ const row=await Promise.all(['.cc2-extruder','.cc2-machine'].map(s=>page.locator(s).boundingBox()))
+ assert.ok(row[0].x<row[1].x,'extrusion and machine share the bottom row')
  const profiles=await page.locator('.cc2-material-presets').boundingBox()
  const columns=await page.locator('.cc2-control-columns').boundingBox()
  assert.ok(Math.abs(profiles.width-columns.width)<2,'profiles use the full page width')
@@ -54,9 +54,12 @@ try {
   await copyFile(new URL(demo.url),path.join(output,'Preview.html'))
  }
  await page.evaluate(()=>window.__RESTYLE.homed='xyz')
- await page.waitForFunction(()=>!document.querySelector('.cc2-shaper button').disabled)
+ await page.waitForFunction(()=>!document.querySelector('.cc2-motion-pad button')?.disabled)
  assert.equal(await page.locator('.cc2-movement').getByText('Motion requires homing. Commands are disabled until the printer is ready.',{exact:true}).count(),0,'homing guidance clears only when the axes are ready')
- const shaper=page.locator('.cc2-movement .cc2-shaper').getByRole('button')
+ await page.goto(demo.url+'#calibrations')
+ await page.locator('.cc2-shaper').waitFor()
+ await page.waitForFunction(()=>!document.querySelector('.cc2-shaper button')?.disabled)
+ const shaper=page.locator('.cc2-shaper').getByRole('button')
  await shaper.click();await page.getByRole('button',{name:'Cancel',exact:true}).click()
  assert.deepEqual(await page.evaluate(()=>window.__CONSOLE),[])
  await shaper.click();await page.getByRole('button',{name:'Confirm',exact:true}).click()
@@ -99,7 +102,7 @@ try {
  if(output)await page.screenshot({path:path.join(output,'dashboard-desktop.png'),fullPage:true})
  for(const width of [1920,1280,1024,768,390]){
   await page.setViewportSize({width,height:1100})
-  for(const route of ['control','bed/cell','bed/nozzle','job','dashboard']){
+  for(const route of ['control','calibrations','bed/cell','bed/nozzle','job','dashboard']){
    await page.goto(demo.url+'#'+route);await page.waitForTimeout(180)
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),route+' overflows at '+width)
    if(width===390&&output&&route==='control')await page.screenshot({path:path.join(output,'control-mobile.png'),fullPage:true})
@@ -109,7 +112,7 @@ try {
  try {
   for(const width of [1440,390]){
    await page.setViewportSize({width,height:1100})
-   for(const route of ['control','bed/cell','bed/nozzle','job','dashboard']){
+   for(const route of ['control','calibrations','bed/cell','bed/nozzle','job','dashboard']){
     await page.goto(italian.url+'#'+route);await page.waitForTimeout(250)
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Italian '+route+' overflows at '+width)
    }

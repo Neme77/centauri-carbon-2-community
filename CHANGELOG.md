@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Calibrations** page in the sidebar gathers **Input Shaper** vibration calibration and heater **PID calibration** (nozzle and bed); the dashboard calibration shortcuts open it. The existing guards, confirmations and save steps are unchanged. **HeiderakCZ**.
+
 ### Changed
 
 - Store the CC2 Control start page pre-compressed and stream plain HTML for clients that need it (#543, **AJIADb9**).

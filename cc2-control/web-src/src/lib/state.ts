@@ -13,6 +13,7 @@ export type Page =
   | 'queue'
   | 'history'
   | 'bed'
+  | 'calibrations'
   | 'canvas'
   | 'spools'
   | 'pandabreath'
@@ -27,6 +28,7 @@ const PAGES: Page[] = [
   'queue',
   'history',
   'bed',
+  'calibrations',
   'canvas',
   'spools',
   'pandabreath',

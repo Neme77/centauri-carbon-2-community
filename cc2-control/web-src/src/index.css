@@ -894,6 +894,7 @@ input[type=range], input[type=checkbox], input[type=radio], progress { accent-co
 .cc2-rotation-tools pre { max-height: 6rem; }
 .cc2-cell-tools { max-width: 56rem; }
 .cc2-profile-fields > * { min-width: 0; }
+.cc2-calibrations-grid > * { min-width: 0; }
 .cc2-job-temperatures small { overflow-wrap: anywhere; }
 
 /* Keep the reviewed management heading and divider fixed; lower only its
@@ -914,9 +915,6 @@ input[type=range], input[type=checkbox], input[type=radio], progress { accent-co
     .cc2-control-columns .cc2-fan-controls { padding-top: 1.915rem; }
     .cc2-control-columns .cc2-camera-fan-management { margin-top: 2.25rem; }
     .cc2-control-columns .cc2-tuning { grid-column: 3; grid-row: 2; }
-    .cc2-movement .cc2-shaper { min-height: 190px; flex: 0 0 auto; padding-top: 14px; margin-top: 14px; }
-    .cc2-movement .cc2-shaper > button { min-height: 44px; margin-top: 8px; }
-    .cc2-movement .cc2-shaper > p { line-height: 1.5; }
   }
 }
 

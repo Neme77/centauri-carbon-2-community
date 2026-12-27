@@ -2388,5 +2388,7 @@
   "settings.breath_unlink": "更改集成前请先解除腔温弹窗关联。",
   "settings.printer_options": "打印机选项",
   "settings.adaptive_leveling": "每次打印前校准热床",
-  "settings.adaptive_leveling_hint": "在打印对话框和队列中预选热床校准：G-code 支持时使用自适应网格，否则使用会替换已保存侧面网格的完整 11 × 11 网格。单次打印仍可在对话框中取消勾选。关闭时照旧使用已保存的网格。"
+  "settings.adaptive_leveling_hint": "在打印对话框和队列中预选热床校准：G-code 支持时使用自适应网格，否则使用会替换已保存侧面网格的完整 11 × 11 网格。单次打印仍可在对话框中取消勾选。关闭时照旧使用已保存的网格。",
+  "common.calibrations": "校准",
+  "calibrations.sub": "输入整形与 PID 调校"
 }
