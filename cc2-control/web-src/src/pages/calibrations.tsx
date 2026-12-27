@@ -6,6 +6,7 @@ import { Notice } from '@/components/shared'
 import { control, errText, notify, post, request } from '@/lib/api'
 import { ask } from '@/lib/confirm'
 import { t, tpl } from '@/lib/i18n'
+import { CalibrationTools } from './calibration-tools'
 import { calibrationFocus } from '@/lib/quick'
 import { usePoll } from '@/lib/poll'
 import { printer, refreshPrinter, view } from '@/lib/state'
@@ -221,6 +222,9 @@ export const Calibrations = () => {
       <div class="cc2-calibrations-grid grid items-stretch gap-3.5 cc2-lg:grid-cols-2">
         <InputShaper d={d} v={v} />
         <PidCalibration d={d} />
+      </div>
+      <div class="cc2-calibrations-native mt-3.5">
+        <CalibrationTools />
       </div>
     </Page>
   )

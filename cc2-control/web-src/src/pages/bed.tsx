@@ -1,4 +1,3 @@
-import { CalibrationTools } from './calibration-tools'
 import { SimpleTilt } from './bed-simple-tilt'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ask, type ConfirmText } from '@/lib/confirm'
@@ -582,7 +581,6 @@ const MeshCard = () => {
           <span>{scale.toFixed(1)}×</span>
         </label>
       </div>
-      <CalibrationTools panel="cell" inline />
       {meshBeforeScrews && (
         <div class="mb-2" data-mesh-before-screws>
           <Warn>{tpl('bed.mesh_before_screws', { time: new Date(lastScrewTime * 1000).toLocaleString() })}</Warn>
@@ -2778,7 +2776,7 @@ export const Bed = () => {
       ) : bed === 'nozzle' ? (
         <NozzleExpansion />
       ) : (
-        // Mesh tab; the load cell (the sensor that measures the mesh) sits at the bottom of its card. Old #bed/cell links land here.
+        // Mesh tab; native calibration tools now live on the Calibrations page. Old #bed/cell links land here.
         <MeshCard />
       )}
     </Page>

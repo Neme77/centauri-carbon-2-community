@@ -257,7 +257,7 @@ export const CalibrationTools = ({
           </div>
         )}
         {panel !== 'cell' && (
-          <div class="cc2-rotation space-y-2">
+          <div class="cc2-rotation cc2-rotation-tools space-y-2">
             <h3 class="text-base font-semibold">Rotation Distance</h3>
             <dl class="grid grid-cols-3 gap-2 text-xs">
               <div>
@@ -390,7 +390,9 @@ export const CalibrationTools = ({
     )
   return panel === 'rotation' ? (
     <div class="cc2-native-tools cc2-rotation-tools mt-3 border-t border-edge pt-3">{content}</div>
-  ) : (
+  ) : panel === 'cell' ? (
     <Card class="cc2-native-tools cc2-cell-tools">{content}</Card>
+  ) : (
+    <Card class="cc2-native-tools">{content}</Card>
   )
 }

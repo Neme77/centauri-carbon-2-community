@@ -46,7 +46,7 @@ try {
   assert.ok(twice.x >= mode.x + mode.width && twice.y < mode.y + mode.height, 'the probing choice is right of the ways, on their row')
   assert.ok(start.y >= mode.y + mode.height, 'the start button is below them')
 
-  // The tabs of Bed levelling: mesh, bed alignment, simple screw tilt, build plates and nozzles, nozzle expansion (the load cell lives in the mesh tab).
+  // The tabs of Bed levelling: mesh, bed alignment, simple screw tilt, build plates and nozzles, nozzle expansion (the load cell tools now live on the Calibrations page).
   const tabs = await page.locator('[role="tab"]').allInnerTexts()
   assert.equal(tabs.length, 5)
   assert.deepEqual(

@@ -2,7 +2,6 @@ import { ExternalFilament } from './external-filament'
 import { BedDrying } from './bed-drying'
 import { ExhaustGrille } from './exhaust-grille'
 import { CavityFanFloor } from './cavity-fan-floor'
-import { CalibrationTools } from './calibration-tools'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { ArrowBigDown, ArrowBigLeft, ArrowBigRight, ArrowBigUp, RefreshCw } from 'lucide-preact'
 import { Card, CardHead, Page } from '@/components/ui/card'
@@ -787,9 +786,7 @@ export const Control = () => {
         </div>
         <div class="grid content-start gap-3.5 cc2-lg:col-span-2 cc2-lg:grid-cols-2 cc2-xl:col-span-1 cc2-xl:grid-cols-1 ">
           <ZOffset />
-          <PrintTuning compact sliders pressureAdvance>
-            <CalibrationTools panel="rotation" />
-          </PrintTuning>
+          <PrintTuning compact sliders pressureAdvance />
         </div>
       </div>
       <div class="cc2-control-calibrations mt-3.5 grid items-stretch gap-3.5 cc2-xl:grid-cols-2">

@@ -1,6 +1,6 @@
-// The Bed levelling page after the reordering: four tabs (the old #bed/cell link lands in the Mesh tab), the load cell as a folded
-// block in the Mesh card, the note of the loaded mesh in the card head, the nozzle expansion in two columns, the plate and nozzle
-// library with its "…" menus and bounded lists (also with many entries), and no sideways scrolling at 390 px and 150 %.
+// The Bed levelling page after the reordering: five tabs (the old #bed/cell link lands in the Mesh tab), the note of the
+// loaded mesh in the card head, the nozzle expansion in two columns, the plate and nozzle library with its "…" menus and
+// bounded lists (also with many entries), and no sideways scrolling at 390 px and 150 %.
 // Many entries: the test serves its own library with 9 plates, one with 14 measurements, and 9 nozzles (see `library` below).
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
@@ -60,20 +60,14 @@ try {
     return route.fulfill({ json: { cleared } })
   })
 
-  // Four tabs; the old link to the load cell lands in the Mesh tab, which holds the folded load cell block.
+  // Five tabs; the old link to the load cell lands in the Mesh tab, while the load cell tools moved to Calibrations.
   await page.goto(`${origin}/#bed/cell`)
   await tabs().first().waitFor()
   assert.equal(await tabs().count(), 5)
   assert.deepEqual(await tabs().allInnerTexts(), ['Mesh & Saved Profiles', 'Bed alignment', 'Simple screw tilt', 'Build plates & nozzles', 'Nozzle expansion'])
   assert.equal(await tabs().first().getAttribute('aria-selected'), 'true', '#bed/cell leads to the Mesh tab')
-  const cell = page.locator('[data-bed-cell]')
-  await cell.waitFor()
-  assert.equal(await cell.evaluate(e => e.open), false, 'the load cell block is folded')
-  assert.match(await cell.locator('summary').innerText(), /^Load cell\s+read the sensor, diagnosis, tare, guided calibration$/)
-  assert.equal(await page.getByRole('heading', { name: 'Load cell' }).count(), 0, 'no card head of its own')
-  await cell.locator('summary').click()
-  assert.equal(await cell.evaluate(e => e.open), true)
-  await cell.locator('summary').click()
+  assert.equal(await page.locator('[data-bed-cell]').count(), 0, 'the load cell block is no longer in the Mesh card')
+  assert.equal(await page.getByRole('button', { name: 'Read load cell', exact: true }).count(), 0)
   // The note of the loaded mesh sits in the card head, without a full stop; the bottom has only the buttons.
   const note = page.locator('[data-mesh-note]')
   await note.waitFor()
@@ -261,7 +255,7 @@ try {
     }
   }
   assert.deepEqual(errors, [])
-  console.log('PASS bed levelling layout: five tabs, load cell block, mesh note, nozzle columns, library lists and ⋯ menus with many entries, 390 px and 150 %')
+  console.log('PASS bed levelling layout: five tabs, load cell moved out of the mesh card, mesh note, nozzle columns, library lists and ⋯ menus with many entries, 390 px and 150 %')
 } finally {
   await browser?.close()
   await server.close()

@@ -24,7 +24,7 @@ const browser=await chromium.launch(launchOptions)
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1200}}),errors=[]
  page.on('pageerror',e=>errors.push(e.message))
- await page.goto(demo.url+'#control')
+ await page.goto(demo.url+'#calibrations')
  const card=page.locator('.cc2-native-tools')
  const button=name=>card.getByRole('button',{name,exact:true})
  const actions=()=>page.evaluate(()=>window.__TOOL_ACTIONS)
@@ -76,8 +76,7 @@ try{
  await page.evaluate(()=>Object.assign(window.__TOOLS,{busy:false,active:27.36,pending_conflict:true}))
  await page.waitForFunction(()=>document.querySelector('.cc2-native-tools').textContent.includes('saved value changed'))
  assert.equal(await button('Restart printer').isDisabled(),true)
- await page.goto(demo.url+'#bed/cell')
- await page.locator('[data-bed-cell] > summary').click() // the load cell block of the Mesh card is folded
+ await page.goto(demo.url+'#calibrations')
  await button('Run diagnosis').click()
  await page.waitForFunction(()=>window.__TOOL_ACTIONS.at(-1)==='cell:diagnostic')
  await page.evaluate(()=>Object.assign(window.__TOOLS,{busy:false,error:'Native tool command refused',reports:['<script>not HTML</script>']}))

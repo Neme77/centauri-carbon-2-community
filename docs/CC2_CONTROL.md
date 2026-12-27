@@ -22,7 +22,7 @@ Protected actions include jogging and homing, live Z-offset adjustment, temperat
 
 ## Calibrations
 
-The **Calibrations** sidebar page holds **Input Shaper** vibration calibration and **PID calibration** for the nozzle and heated bed. Both need fresh idle telemetry; Input Shaper also needs homed axes. Calibration and saving keep their confirmations and printer-side limits. The dashboard Quick Actions for Input Shaper, Hotend PID and Bed PID open this page with the matching control in view; they send no command by themselves.
+The **Calibrations** sidebar page holds **Input Shaper** vibration calibration, **PID calibration** for the nozzle and heated bed, and the **Native calibration tools**: **load cell** readout, diagnosis, tare and guided calibration, plus **Rotation Distance** (extrusion) read, calculator, temporary apply and save. These controls need fresh idle telemetry; Input Shaper also needs homed axes, and the load-cell calibration needs cold heaters. Calibration and saving keep their confirmations and printer-side limits. The old `#bed/cell` link still opens the Mesh tab of Bed Levelling, which no longer folds the load cell tools. The dashboard Quick Actions for Input Shaper, Hotend PID and Bed PID open the Calibrations page with the matching control in view; they send no command by themselves.
 
 ## Bed Levelling workflow
 

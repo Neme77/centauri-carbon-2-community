@@ -895,6 +895,7 @@ input[type=range], input[type=checkbox], input[type=radio], progress { accent-co
 .cc2-cell-tools { max-width: 56rem; }
 .cc2-profile-fields > * { min-width: 0; }
 .cc2-calibrations-grid > * { min-width: 0; }
+.cc2-calibrations-native > * { min-width: 0; }
 .cc2-job-temperatures small { overflow-wrap: anywhere; }
 
 /* Keep the reviewed management heading and divider fixed; lower only its

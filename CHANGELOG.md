@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **Calibrations** page in the sidebar gathers **Input Shaper** vibration calibration and heater **PID calibration** (nozzle and bed); the dashboard calibration shortcuts open it. The existing guards, confirmations and save steps are unchanged. **HeiderakCZ**.
+- **Calibrations** page in the sidebar gathers **Input Shaper** vibration calibration, heater **PID calibration** (nozzle and bed), **load cell** tools and **Rotation Distance** (extrusion) calibration; the dashboard calibration shortcuts open it. These controls moved out of Control and the Bed Levelling Mesh tab; their guards, confirmations and save steps are unchanged. **HeiderakCZ**.
 
 ### Changed
 
