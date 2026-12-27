@@ -12,7 +12,7 @@ ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SH
 | `cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig` | Firmware completo · Full firmware · CC2 + CC2L | 240983180 |
 | `CC2-SemiOriginal-Display-4.5-Stable-1.2.45.zip` | Opzionale · Optional · Classic CC2 · Windows + OpenSSH | 3479438 |
 | `CC2-Control-1.2.45-Stable-source.zip` | Sorgenti di Control · Control sources · PC | 10971839 |
-| `CC2-Assist-V7.5.0-Windows-x64.zip` | Strumento separato · Standalone tool · Windows x64 | 335020224 |
+| `CC2-Assist-V7.5.0-Windows-x64.zip` | Strumento separato · Standalone tool · Windows x64 | 335271059 |
 
 ## Italiano
 
@@ -50,7 +50,17 @@ La campanella segnala gli aggiornamenti di Control compatibili con il modello e 
 - Attendi che la stampante sia fredda e inattiva con obiettivi a zero, coda vuota e nessuna operazione pendente. Su CC2 scegli **Pulizia → Salva vecchi archivi**. Su CC2L scegli **Piatti · CC2L → Salva archivi**.
 - `ARCHIVES_VERIFIED_NO_DELETION` conferma la copia senza cancellazioni. Controlla `targets.txt` e `anomalie.txt`. Solo se vuoi rimuovere tutte le voci ammesse, nella stessa sessione scegli **Pulisci archivi salvati** su CC2 o **Pulisci salvati** su CC2L e conferma.
 - Conserva il backup sul PC. Attendi `REVIEWED_ARCHIVES_CLEANUP_COMPLETE`. Con pulsante disabilitato, STOP, HOLD o errore conserva il rapporto e fermati. Non ripetere una pulizia dall’esito incerto.
-- Il ripristino manuale del Canvas .44 da Assist rimane sospeso sulla Stable 1.2.45. Con HOLD_45 conserva il registro e il backup. Non ripetere il controllo per sbloccare il pulsante.
+
+**Ripristino del Canvas originale con Stable 1.2.45**
+
+Lascia CC2 Control attivo sulla stampante. Puoi eseguire il ripristino da Assist senza aprire il pannello nel browser. Su CC2 apri **SSH e backup**, su CC2L **Piatti · CC2L**. Imposta la connessione e la cartella sul PC. Conferma che la stampante è inattiva e non ci sono operazioni RFID o aggiornamenti in corso.
+
+Apri **Canvas → Controlla Canvas**. Assist verifica modello, sessione, registro e backup originale. Se vuoi solo controllare lo stato, fermati qui. Nessun firmware viene trasferito in questa fase. La lettura non certifica il contenuto fisico della memoria.
+
+1. Solo se vuoi rimuovere la modifica RFID e Assist conferma la fase 5, a stampante fredda e inattiva spunta la conferma, seleziona **Ripristina Canvas .44** entro tre minuti e conferma una volta. Mantieni alimentazione e connessione. Non avviare altre operazioni.
+2. Attendi l’esito positivo di fase 7 prima del riavvio manuale. Lascia completare a Control la verifica. Poi torna in Assist e controlla lo stato.
+3. In fase 8 conferma separatamente **Ripristina avvio originale**. Il passaggio riguarda solo la scheda madre. Dopo conferma della fase 9 riavvia manualmente e attendi la fase 10. Conserva registro, rapporti e backup.
+4. Se l’esito è incerto o la connessione cade, non ripetere il trasferimento e non riavviare. Usa solo **Leggi stato Canvas** o riapri la stessa operazione da **Apri operazione Canvas**.
 
 ## English
 
@@ -88,11 +98,21 @@ The bell announces Control updates compatible with your printer model and firmwa
 - Wait for a cold, idle printer with all heater targets at zero, an empty queue and no pending operations. On CC2 choose **Cleanup → Back up old archives**. On CC2L choose **Plates · CC2L → Save archives**.
 - `ARCHIVES_VERIFIED_NO_DELETION` confirms the backup without deleting anything. Review `targets.txt` and `anomalie.txt`. Only if you want to delete all eligible items, choose **Clean backed-up archives** on CC2 or **Clean saved** on CC2L in the same session and confirm.
 - Keep the PC backup. Wait for `REVIEWED_ARCHIVES_CLEANUP_COMPLETE`. If the button stays disabled or you see STOP, HOLD or an error, keep the report and stop. Never retry a cleanup with an uncertain outcome.
-- Manual Canvas .44 restore from Assist is on hold for Stable 1.2.45. On HOLD_45 keep the journal and backup. Do not retry the check to unlock the button.
+
+**Restore the original Canvas on Stable 1.2.45**
+
+Keep CC2 Control running on the printer. You can perform the restore in Assist without opening the web panel. On CC2 open **SSH & backup**. On CC2L open **Plates · CC2L**. Set up the connection and the PC folder. Confirm the printer is idle with no RFID operation or update in progress.
+
+Open **Canvas → Check Canvas**. Assist checks the model, session, journal and original backup. If you only want to check the status, stop here. No firmware is transferred at this stage. The check cannot verify the physical contents of the flash.
+
+1. Only if you want to remove the RFID modification and Assist confirms phase 5, wait for a cold, idle printer, tick the confirmation, choose **Restore Canvas .44** within three minutes and confirm once. Keep power and the connection on. Do not start other operations.
+2. Wait for a successful phase 7 result before rebooting manually. Give Control time to verify the result. Then check the state in Assist.
+3. In phase 8 confirm **Restore original startup** separately. This changes only the host startup profile. After a successful phase 9 result, reboot manually and wait for phase 10. Keep the journal, reports and backups.
+4. If the connection drops or the outcome is uncertain, do not repeat the transfer or reboot. Use **Read Canvas status** only, or reopen the same operation with **Open Canvas operation**.
 
 ## SHA-256
 
-`CC2-Assist-V7.5.0.exe` · SHA-256 · `620c0f8d4e5b36989cc846acbe057b14bf7586b6a5890b1945741c353d546d6f`
+`CC2-Assist-V7.5.0.exe` · SHA-256 · `7c7a54e96b91e28e48a41954f4eb7dce8580c31794b6364aeff1651f82d9cd6f`
 
 PowerShell · dalla cartella dei file, per il solo file scelto / in the downloads folder, for the selected file only
 
@@ -104,5 +124,5 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\cc2_02.02.00.03_Community_4_5_Sta
 1daa534b5c3c43c3b2e80d2f7891bf4bb1af026f15bf42d33e14333aeba13c12  cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig
 6bea567a320e7e767aae4e1f2c370ae572cd481d080639e97c8b3193eafdcc27  CC2-SemiOriginal-Display-4.5-Stable-1.2.45.zip
 cb8be5e52c473c9b3ac99f66e3e93f64dade1ca993d6782f7e60d6931b479e54  CC2-Control-1.2.45-Stable-source.zip
-ce4e96f7240a82619dc9b81bb07408d6c7444531d46e4975d2aafa6888c1160f  CC2-Assist-V7.5.0-Windows-x64.zip
+4b29e7a54f803cc353dc3851acb5cd6e1b950dc04f3edda7607e373f4ab17b47  CC2-Assist-V7.5.0-Windows-x64.zip
 ~~~
