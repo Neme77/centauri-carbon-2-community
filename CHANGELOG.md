@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Share the one-second MQTT refresh wait across motion retries. During filament dump recovery, report stale active jobs as unknown and allow Canvas Sync without lifting the job veto (**AJIADb9**).
+- Share the one-second MQTT refresh wait across motion retries. During filament dump recovery, report stale active jobs as unknown and allow Canvas Sync without lifting the job veto (#548, **AJIADb9**).
 
 ## [CC2 Control 1.2.40] - 2026-12-25
 
