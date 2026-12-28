@@ -12,7 +12,7 @@ ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SH
 | `cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig` | Firmware completo · Full firmware · CC2 + CC2L | 240983180 |
 | `CC2-SemiOriginal-Display-4.5-Stable-1.2.45.zip` | Opzionale · Optional · Classic CC2 · Windows + OpenSSH | 3479438 |
 | `CC2-Control-1.2.45-Stable-source.zip` | Sorgenti di Control · Control sources · PC | 10971839 |
-| `CC2-Assist-V7.5.0-Windows-x64.zip` | Strumento separato · Standalone tool · Windows x64 | 335271059 |
+| `CC2-Assist-V7.5.0-Windows-x64.zip` | Strumento separato · Standalone tool · Windows x64 | 335276501 |
 
 ## Italiano
 
@@ -56,6 +56,8 @@ La campanella segnala gli aggiornamenti di Control compatibili con il modello e 
 Lascia CC2 Control attivo sulla stampante. Puoi eseguire il ripristino da Assist senza aprire il pannello nel browser. Su CC2 apri **SSH e backup**, su CC2L **Piatti · CC2L**. Imposta la connessione e la cartella sul PC. Conferma che la stampante è inattiva e non ci sono operazioni RFID o aggiornamenti in corso.
 
 Apri **Canvas → Controlla Canvas**. Assist verifica modello, sessione, registro e backup originale. Se vuoi solo controllare lo stato, fermati qui. Nessun firmware viene trasferito in questa fase. La lettura non certifica il contenuto fisico della memoria.
+
+Se il controllo mostra il codice 125, fermati e conserva il rapporto. Lascia invariati i permessi. Assist riconosce la configurazione ELEGOO di `/opt` con permessi `0775` e proprietario e gruppo `root`. Verifica anche il montaggio di UDISK e mantiene i controlli sulle sottocartelle.
 
 1. Solo se vuoi rimuovere la modifica RFID e Assist conferma la fase 5, a stampante fredda e inattiva spunta la conferma, seleziona **Ripristina Canvas .44** entro tre minuti e conferma una volta. Mantieni alimentazione e connessione. Non avviare altre operazioni.
 2. Attendi l’esito positivo di fase 7 prima del riavvio manuale. Lascia completare a Control la verifica. Poi torna in Assist e controlla lo stato.
@@ -105,6 +107,8 @@ Keep CC2 Control running on the printer. You can perform the restore in Assist w
 
 Open **Canvas → Check Canvas**. Assist checks the model, session, journal and original backup. If you only want to check the status, stop here. No firmware is transferred at this stage. The check cannot verify the physical contents of the flash.
 
+If the check returns code 125, stop and keep the report. Leave permissions unchanged. Assist recognizes the ELEGOO `/opt` directory with mode `0775` when both owner and group are `root`. It also checks the UDISK mount and keeps all checks on subdirectories.
+
 1. Only if you want to remove the RFID modification and Assist confirms phase 5, wait for a cold, idle printer, tick the confirmation, choose **Restore Canvas .44** within three minutes and confirm once. Keep power and the connection on. Do not start other operations.
 2. Wait for a successful phase 7 result before rebooting manually. Give Control time to verify the result. Then check the state in Assist.
 3. In phase 8 confirm **Restore original startup** separately. This changes only the host startup profile. After a successful phase 9 result, reboot manually and wait for phase 10. Keep the journal, reports and backups.
@@ -112,7 +116,7 @@ Open **Canvas → Check Canvas**. Assist checks the model, session, journal and 
 
 ## SHA-256
 
-`CC2-Assist-V7.5.0.exe` · SHA-256 · `7c7a54e96b91e28e48a41954f4eb7dce8580c31794b6364aeff1651f82d9cd6f`
+`CC2-Assist-V7.5.0.exe` · SHA-256 · `44a2fabc601f165dc0bcceb207c9ee19e9ab906599ee90a0dd6a00808ed8f866`
 
 PowerShell · dalla cartella dei file, per il solo file scelto / in the downloads folder, for the selected file only
 
@@ -124,5 +128,5 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\cc2_02.02.00.03_Community_4_5_Sta
 1daa534b5c3c43c3b2e80d2f7891bf4bb1af026f15bf42d33e14333aeba13c12  cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig
 6bea567a320e7e767aae4e1f2c370ae572cd481d080639e97c8b3193eafdcc27  CC2-SemiOriginal-Display-4.5-Stable-1.2.45.zip
 cb8be5e52c473c9b3ac99f66e3e93f64dade1ca993d6782f7e60d6931b479e54  CC2-Control-1.2.45-Stable-source.zip
-4b29e7a54f803cc353dc3851acb5cd6e1b950dc04f3edda7607e373f4ab17b47  CC2-Assist-V7.5.0-Windows-x64.zip
+0e63bd1e39105720a3ac08cf030bf516bb765e897ae84ba4d12da56d4ebf09c8  CC2-Assist-V7.5.0-Windows-x64.zip
 ~~~
