@@ -866,6 +866,9 @@
   "plates.save_plate": "Guardar Placa",
   "plates.native_title": "Calibraciones nativas",
   "plates.native_help": "Con la impresora fría e inactiva, deselecciona la placa. Cada borrado sustituye la última copia en la impresora. Solo se puede restaurar si los datos no han cambiado.",
+  "plates.permissions_fix": "Guardar copia y corregir permisos",
+  "plates.permissions_confirm": "¿Guardar y verificar una copia privada de autosave.cfg en la impresora y cambiar los permisos de 777 a 644? Se conservarán las calibraciones.",
+  "plates.permissions_done": "Copia verificada y permisos corregidos. Verifica de nuevo para elegir grupos.",
   "plates.native_warning": "Antes de imprimir, reinicia la impresora y repite las calibraciones afectadas.",
   "plates.reset_title": "Vaciar biblioteca de placas",
   "plates.reset_hint": "Elimina placas, mediciones, boquillas, correcciones Z y selección por temperatura. Conserva las calibraciones nativas. Solo con la impresora fría e inactiva.",
@@ -2388,5 +2391,10 @@
   "settings.breath_unlink": "Desvincula la ventana de cámara antes de cambiar esta integración.",
   "settings.printer_options": "Opciones de la impresora",
   "settings.adaptive_leveling": "Calibrar la cama antes de cada impresión",
-  "settings.adaptive_leveling_hint": "Preselecciona la calibración de la cama en el diálogo de impresión y en la cola: adaptativa si el G-code la admite; si no, una malla completa de 11 × 11 que sustituye a la malla guardada del lado. Puede desmarcarse para una impresión concreta. Desactivado usa la malla guardada como antes."
+  "settings.adaptive_leveling_hint": "Preselecciona la calibración de la cama en el diálogo de impresión y en la cola: adaptativa si el G-code la admite; si no, una malla completa de 11 × 11 que sustituye a la malla guardada del lado. Puede desmarcarse para una impresión concreta. Desactivado usa la malla guardada como antes.",
+  "ha.share": "Solo comparte estado, progreso y temperaturas de la boquilla y la cama. No acepta comandos.",
+  "ha.open": "Red local anónima, sin cifrar",
+  "ha.profile": "Se necesita un perfil TLS privado",
+  "ha.retry": "Servidor MQTT inaccesible. Se reintentará automáticamente",
+  "ha.clock": "Esperando la sincronización del reloj"
 }

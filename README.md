@@ -99,7 +99,7 @@ This optional Community image restores the ELEGOO interface and services on base
 - **Home Assistant** can discover printer sensors through your MQTT broker. Discovery is off until you enable it.
 - **Panel access** offers optional password protection over HTTPS. Configure the certificate before enabling protection. This setting is independent of SSH.
 - **LAN Only** includes the fix for the ElegooSlicer upload error 408 reported in [#544](https://github.com/Neme77/centauri-carbon-2-community/issues/544). The fix ships in the complete firmware.
-- **Faster responses** thanks to [AJIADb9](https://github.com/AJIADb9). The panel ships the [start page](https://github.com/Neme77/centauri-carbon-2-community/pull/543) and [translations](https://github.com/Neme77/centauri-carbon-2-community/pull/547) compressed. [#548](https://github.com/Neme77/centauri-carbon-2-community/pull/548) shortens waits on motion retries, clarifies job state after a lost MQTT reply and reduces work on RFID status checks.
+- **Faster responses** thanks to [AJIADb9](https://github.com/AJIADb9). The panel ships the [start page](https://github.com/Neme77/centauri-carbon-2-community/pull/543) and [translations](https://github.com/Neme77/centauri-carbon-2-community/pull/547) compressed. [#548](https://github.com/Neme77/centauri-carbon-2-community/pull/548) shortens waits on motion retries and clarifies job state after a lost MQTT reply.
 - **Canvas** carries forward recognized RFID records when upgrading. If scanning pauses, keep the journal and original backup and check the status before taking action.
 - **Native calibration** offers a separate confirmation and backup before repairing supported file permissions. Reset only the groups you need and recalibrate before printing.
 

@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Ship pre-compressed translations alongside the start page (#547, **AJIADb9**). Shorten motion retry waits, distinguish stale job state after MQTT loss and reduce RFID status work (#548, **AJIADb9**).
+- Ship pre-compressed translations alongside the start page (#547, **AJIADb9**). Shorten motion retry waits and distinguish stale job state after MQTT loss (#548, **AJIADb9**).
 
 - Store the CC2 Control start page pre-compressed and stream plain HTML for clients that need it (#543, **AJIADb9**).
 

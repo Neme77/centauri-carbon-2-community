@@ -866,6 +866,9 @@
   "plates.save_plate": "Salva piatto",
   "plates.native_title": "Calibrazioni native",
   "plates.native_help": "A stampante fredda e inattiva, deseleziona il piatto. Ogni azzeramento sostituisce l’ultimo backup sulla stampante. Ripristino possibile solo a dati invariati.",
+  "plates.permissions_fix": "Salva copia e correggi permessi",
+  "plates.permissions_confirm": "Salvare e verificare una copia privata di autosave.cfg sulla stampante e cambiare i permessi da 777 a 644? Le calibrazioni restano invariate.",
+  "plates.permissions_done": "Copia verificata e permessi corretti. Premi di nuovo Verifica per scegliere i gruppi.",
   "plates.native_warning": "Prima di stampare riavvia la stampante e rifai le calibrazioni interessate.",
   "plates.reset_title": "Azzera libreria piatti",
   "plates.reset_hint": "Rimuove piatti, misure, ugelli, correzioni Z e abbinamento per temperatura. Conserva le calibrazioni native. Solo a stampante fredda e inattiva.",
@@ -2388,5 +2391,10 @@
   "settings.breath_unlink": "Scollega il popup della camera prima di modificare questa integrazione.",
   "settings.printer_options": "Opzioni stampante",
   "settings.adaptive_leveling": "Calibra il piano prima di ogni stampa",
-  "settings.adaptive_leveling_hint": "Preseleziona la calibrazione del piano nella finestra di stampa e in coda: adattiva se il G-code la supporta, altrimenti una mesh completa 11 × 11 che sostituisce la mesh salvata del lato. Per una singola stampa è possibile deselezionarla. Disattivato usa la mesh salvata come prima."
+  "settings.adaptive_leveling_hint": "Preseleziona la calibrazione del piano nella finestra di stampa e in coda: adattiva se il G-code la supporta, altrimenti una mesh completa 11 × 11 che sostituisce la mesh salvata del lato. Per una singola stampa è possibile deselezionarla. Disattivato usa la mesh salvata come prima.",
+  "ha.share": "Condivide solo stato, avanzamento e temperature di ugello e piatto. Non accetta comandi.",
+  "ha.open": "LAN anonima, senza cifratura",
+  "ha.profile": "Serve un profilo TLS privato",
+  "ha.retry": "Broker non raggiungibile. Nuovo tentativo automatico",
+  "ha.clock": "In attesa dell’ora corretta"
 }

@@ -74,12 +74,33 @@ def touch(path, seconds):
     os.utime(path, (seconds, seconds))
 
 
+def backend_inputs(work):
+    """Provide the login page and model the TLS prerequisites in the fake compiler's tree."""
+    (work / "access").mkdir()
+    for name in ("embed.py", "page.html"):
+        shutil.copy(ROOT / "access" / name, work / "access" / name)
+    # The stand-in compiler needs the dependency graph but never reads a TLS library.
+    archive, = (ROOT / "third-party").glob("mbedtls-*.tar.bz2")
+    (work / "third-party").mkdir()
+    (work / "third-party" / archive.name).touch()
+    (work / "updater").mkdir()
+    (work / "updater/prepare-tls.py").write_text(
+        "from pathlib import Path\n"
+        "archive, = Path('third-party').glob('mbedtls-*.tar.bz2')\n"
+        "lib = Path('build/tls') / archive.name.removesuffix('.tar.bz2') / 'library'\n"
+        "lib.mkdir(parents=True, exist_ok=True)\n"
+        "lib.joinpath('Makefile').write_text('static:\\n\\t@touch libmbedtls.a libmbedx509.a libmbedcrypto.a\\n')\n"
+        "Path('build/tls/.ready').touch()\n"
+    )
+
+
 def fresh(base):
     work = Path(tempfile.mkdtemp(prefix="deps-", dir=base))
     shutil.copy(ROOT / "Makefile", work / "Makefile")
     shutil.copy(ROOT / "VERSION", work / "VERSION")
     shutil.copy(ROOT / "FIRMWARE_VERSION", work / "FIRMWARE_VERSION")
     (work / "src").mkdir()
+    backend_inputs(work)
     for name in SOURCES:
         (work / "src" / f"{name}.c").write_text("/* stand-in */\n")
     for header in HEADERS:
@@ -103,6 +124,14 @@ def bump(work, header, _unused=None):
         touch(deps, NOW - 5_001)
     if binary.exists():
         touch(binary, NOW - 5_000)
+    # Age generated prerequisites too, so only the selected header can trigger a rebuild.
+    for name in ("access/page.html", "access/embed.py", "updater/prepare-tls.py",
+                 "build/tls/.ready", "build/tls/.built", "src/panel_pages.h"):
+        path = work / name
+        if path.is_file():
+            touch(path, NOW - 7_000 if name.startswith(("build/", "src/")) else NOW - 8_000)
+    for archive in (work / "third-party").glob("mbedtls-*.tar.bz2"):
+        touch(archive, NOW - 8_000)
     touch(work / header, NOW - 100)
 
 
@@ -116,6 +145,7 @@ def main():
         make(work)
         assert count(work, "compile") == 1, calls(work)
         assert (work / "build/cc2-control.d").is_file(), "no dependency file after a build"
+        assert (work / "src/panel_pages.h").is_file() and (work / "build/tls/.built").is_file()
         reset_calls(work)
         make(work)
         assert calls(work) == [], f"an unchanged build did work: {calls(work)}"
