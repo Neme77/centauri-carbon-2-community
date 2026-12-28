@@ -19,7 +19,8 @@
 #define RCN_DIR (O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW)
 #define RCN_FILE (O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_NOFOLLOW)
 struct rcn_plan {
-    char journal[65], archive[96];
+    char journal[65], archive[96], migration[65];
+    ino_t proof_dir, handoff_dir;
     dev_t device;
     ino_t directory,marker;
     unsigned phase;
@@ -50,10 +51,99 @@ static int rcn_later_boot(const struct cl_record *record){
     id[36]=0;
     return ok&&cl_boot_id_valid((const char *)id)&&memcmp(id,record->boot,36);
 }
-/* Uncommitted journal files and in-flight migrations need separate review.
- * The existing completed-restore policy remains independent. */
-static int rcn_removal_clear(int parent,int d){
-    if(!rcn_absent(parent,".cc2-rfid-handoff45")||!rcn_absent(d,"base45-migration"))return 0;
+/* These are precisely the ACTIVE sources accepted by the Stable host
+ * bridge. A known digest never substitutes for the committed chain. */
+#define RCN_FROM_EARLY45 "7ff907e12f03b539aedbba1c1b7da590dd62c6e3dd3021c88f15d60762cee9d5"
+#define RCN_FROM_444 "32354677decfa0bf435e1d3c5d4b1d514d793e387a277cb3b3fe0449b1e2bbdf"
+#define RCN_FROM_R426 "dcbfa9261d69bd25ec0367bdf15ab6adf57670709ea0b5f7d7d8d9b34b930534"
+static int rcn_rootdir(int d,dev_t device,ino_t *inode){
+    struct stat s;
+    if(d<0||!cl_private(d,1,0)||fstat(d,&s)||s.st_gid||s.st_dev!=device||
+       (s.st_mode&07777)!=0700)return 0;
+    *inode=s.st_ino;
+    return 1;
+}
+static int rcn_proof_file(int d,const char *name,off_t size,dev_t device,char digest[65]){
+    struct stat s;
+    int fd=openat(d,name,RCN_FILE);
+    int ok=fd>=0&&cl_private(fd,0,size)&&!fstat(fd,&s)&&s.st_dev==device&&!s.st_gid&&
+           (s.st_mode&07777)==0600&&sha256_fd(fd,digest);
+    if(fd>=0)close(fd);
+    return ok;
+}
+static int rcn_proof_names(int d){
+    int fd=openat(d,".",RCN_DIR);
+    if(fd<0)return 0;
+    DIR *list=fdopendir(fd);
+    if(!list){close(fd);return 0;}
+    int clean=0;
+    for(;;){
+        errno=0;
+        struct dirent *e=readdir(list);
+        if(!e){clean=!errno;break;}
+        const char *n=e->d_name;
+        if(strcmp(n,".")&&strcmp(n,"..")&&strcmp(n,"origin-profile")&&
+           strcmp(n,"origin-lifecycle")&&strcmp(n,"committed"))break;
+    }
+    closedir(list);
+    return clean;
+}
+/* Inspect a retained handoff. A completed automatic migration may leave
+ * the empty bundle and the original backup. Neither is consumed here. */
+static int rcn_migration_idle(int parent,dev_t device){
+    struct stat s;
+    if(!rcn_absent(parent,".cc2-rfid-stage45")||!rcn_absent(parent,".cc2-rfid-handoff45.next"))return 0;
+    if(!rcn_absent(parent,".cc2-rfid-before45")&&
+       (fstatat(parent,".cc2-rfid-before45",&s,AT_SYMLINK_NOFOLLOW)||!S_ISDIR(s.st_mode)||
+        s.st_uid||s.st_gid||s.st_dev!=device||(s.st_mode&077)))return 0;
+    if(rcn_absent(parent,".cc2-rfid-auto45"))return 1;
+    int a=openat(parent,".cc2-rfid-auto45",RCN_DIR);
+    ino_t ino;
+    int ok=rcn_rootdir(a,device,&ino)&&rcn_absent(a,".cc2-rfid-stage45")&&
+           rcn_absent(a,".cc2-rfid-handoff45");
+    if(a>=0)close(a);
+    return ok;
+}
+/* Phase 9 only. Recheck under the existing locks at confirmation. Bind
+ * the offer to the received anchor, source and destination via committed.
+ * No generation, flash result or boot evidence is reconstructed. */
+static int rcn_migrated_removal(int parent,struct cl_store *view,const struct cl_record *record,
+                                const char *source,struct rcn_plan *plan){
+    int direct=!strcmp(source,RCN_FROM_R426);
+    struct stat live;
+    if((!direct&&strcmp(source,RCN_FROM_EARLY45)&&strcmp(source,RCN_FROM_444))||
+       fstat(view->directory,&live)||live.st_gid||!rcn_migration_idle(parent,live.st_dev))return 0;
+    /* A direct R4.26 ACTIVE import can lack an earlier handoff. The
+     * historical and 4.4.4 paths always require the completed handoff. */
+    if(!rcn_absent(parent,".cc2-rfid-handoff45")){
+        int hand=openat(parent,".cc2-rfid-handoff45",RCN_DIR);
+        struct stat done;
+        int valid=rcn_rootdir(hand,live.st_dev,&plan->handoff_dir)&&
+            rcn_digest(hand,"done",65,"079f8a32037ad090c991a10735b5130c61b61095e0e251a0c7b335fe5995c7af",&done)&&
+            !done.st_gid&&done.st_dev==live.st_dev&&rcn_absent(hand,"done.next");
+        if(hand>=0)close(hand);
+        if(!valid)return 0;
+    }else if(!direct)return 0;
+    int d=openat(view->directory,"base45-migration",RCN_DIR);
+    if(d<0)return 0;
+    uint64_t anchor=0;
+    char origin[65],profile[65],again[65];
+    struct stat current;
+    int ok=rcn_rootdir(d,live.st_dev,&plan->proof_dir)&&rcn_proof_names(d)&&
+        rcn_proof_file(d,"origin-profile",697,live.st_dev,profile)&&!strcmp(profile,source)&&
+        rcn_proof_file(d,"origin-lifecycle",CL_RECORD_SIZE,live.st_dev,origin)&&
+        rcn_proof_file(d,"committed",224,live.st_dev,plan->migration)&&
+        cl_migrated_profile_generation(view,record,RCN_TARGET,&anchor)&&anchor>=CL_ACTIVE&&
+        anchor<=record->generation&&record->generation-anchor>=(uint64_t)(CL_HOST_REMOVE_INTENT-CL_ACTIVE)&&
+        rcn_proof_file(d,"committed",224,live.st_dev,again)&&!strcmp(again,plan->migration)&&
+        rcn_proof_file(d,"origin-lifecycle",CL_RECORD_SIZE,live.st_dev,again)&&!strcmp(again,origin)&&
+        !fstatat(view->directory,"base45-migration",&current,AT_SYMLINK_NOFOLLOW)&&
+        S_ISDIR(current.st_mode)&&current.st_dev==live.st_dev&&current.st_ino==plan->proof_dir;
+    close(d);
+    return ok;
+}
+static int rcn_removal_clear(int d){
+
     /* Match the launcher's private_rfid_file ownership requirement. */
     const char *names[]={"lifecycle","recovery-profile","libcc2-rfid.so","original-stock-44.bin"};
     for(size_t i=0;i<sizeof(names)/sizeof(names[0]);i++){
@@ -122,12 +212,12 @@ static const char *rcn_inspect(int parent,int d,struct rcn_plan *plan){
     char source[65];cl_plan_hex(&record,source);
     if(!strcmp(source,RCN_TARGET)&&!rcn_absent(d,"base45-migration"))return "profile";
     if(removing){
-        /* Require at least the generation count of a normal 1..9 path.
-         * Earlier phases, legacy migrations and same-boot requests stay held.
-         * The marker may be archived, never advance or recreate the journal. */
-        if(strcmp(source,RCN_TARGET)||record.generation<CL_HOST_REMOVE_INTENT||
-           record.generation==UINT64_MAX||!rcn_later_boot(&record))return "history";
-        if(!rcn_removal_clear(parent,d))return "pending";
+        if(record.generation<CL_HOST_REMOVE_INTENT||record.generation==UINT64_MAX||
+           !rcn_later_boot(&record))return "history";
+        if(strcmp(source,RCN_TARGET)){
+            if(!rcn_migrated_removal(parent,&view,&record,source,plan))return "history";
+        }else if(!rcn_absent(parent,".cc2-rfid-handoff45"))return "pending";
+        if(!rcn_removal_clear(d))return "pending";
     }
     int rom=open(RCN_ROM,RCN_DIR);
     if(rom<0)return "backup";
@@ -186,7 +276,8 @@ static const char *rcn_process(struct rcn_plan *plan,int apply){
     }
     result="changed";
     if(plan->phase!=now.phase||plan->generation!=now.generation||
-       strcmp(plan->journal,now.journal)||now.device!=plan->device||
+       strcmp(plan->migration,now.migration)||plan->proof_dir!=now.proof_dir||
+       plan->handoff_dir!=now.handoff_dir||strcmp(plan->journal,now.journal)||now.device!=plan->device||
        now.directory!=plan->directory||now.marker!=plan->marker)goto done;
     int d=store.directory;
     if(fstatat(d,"enabled",&s,AT_SYMLINK_NOFOLLOW)||s.st_ino!=now.marker||s.st_dev!=now.device)goto done;
