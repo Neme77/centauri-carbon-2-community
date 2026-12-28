@@ -6,6 +6,7 @@
 #define main unused_panel_main
 #define CC2_MAINTENANCE_LOCK "fixture-maintenance"
 #define CC2_RFID_NATIVE_ROOT "fixture-no-rfid"
+#define NCAL_STOCK_PATH "./autosave.cfg"
 #include "../src/main.c"
 #undef main
 #include <assert.h>
@@ -52,6 +53,64 @@ static const char extras[]="#*#\n#*# [load_cell_probe]\n#*# tare_counts = 10200\
     "#*#\n#*# [canvas_dev]\n#*# unload_fila_dist = 560\n"
     "#*#\n#*# [bed_mesh cc2_0123456789abcdef]\n#*# version = 1\n";
 static const char *path="./autosave.cfg";
+static void permission_plan(char op[48]){
+    assert(call(auth,"CHECK",0)==200&&strstr(answer,"\"mode_repair\":true"));
+    assert(!strstr(answer,"\"present\"")&&!strstr(answer,"\"undo\""));
+    char *start=strstr(answer,"\"token\":\"");assert(start);
+    memcpy(token,start+9,32);
+    assert(snprintf(op,48,"REPAIR %s",token)==39);
+}
+static void permissions(const char *data,size_t n){
+    struct stat before,after;
+    char op[48],hash[65],backup[180];
+    ncal_digest(data,n,hash);
+    snprintf(backup,sizeof(backup),"%s.cc2-mode-%s",path,hash);
+    assert(bk_write_new(path,data,n)&&chmod(path,0777)==0);
+    assert(!lstat(path,&before)&&call("", "CHECK",0)==401);
+    permission_plan(op);
+    assert(!lstat(path,&after)&&ncal_same_file(&before,&after,0777)&&ncal_missing(backup));
+    assert(apply(0,1,0)==409&&call(auth,op,0)==409);
+    permission_plan(op);ncal_plan.expires=0;
+    assert(call(auth,op,0)==409&&ncal_missing(backup));
+    permission_plan(op);op[7]=op[7]=='1'?'2':'1';
+    assert(call(auth,op,0)==409&&ncal_missing(backup));
+    permission_plan(op);mc.bed_target=50;assert(call(auth,op,0)==409);mc.bed_target=0;
+    assert(ncal_missing(backup));
+    permission_plan(op);assert(!rename(path,"old")&&bk_write_new(path,data,n)&&!chmod(path,0777));
+    assert(call(auth,op,0)==409&&ncal_missing(backup)&&!unlink("old"));
+    permission_plan(op);assert(!link(path,"alias")&&call(auth,op,0)==409&&!unlink("alias"));
+    assert(!rename(path,"old")&&!symlink("old",path)&&call(auth,"CHECK",0)==409);
+    assert(!unlink(path)&&!rename("old",path)&&ncal_missing(backup));
+    assert(!chmod(path,0666)&&call(auth,"CHECK",0)==409);
+    assert(!chmod(path,0755)&&call(auth,"CHECK",0)==409);
+    assert(!chmod(path,04777)&&call(auth,"CHECK",0)==409);
+    assert(!chmod(path,0777)&&bk_write_new(backup,"wrong",5));
+    permission_plan(op);assert(call(auth,op,0)==409&&ncal_still(backup,"wrong",5));
+    assert(!unlink(backup)&&!symlink(path,backup));
+    permission_plan(op);assert(call(auth,op,0)==409&&!unlink(backup));
+    permission_plan(op);assert(bk_write_new("./autosave.cfg.cc2-new","x",1));
+    assert(call(auth,op,0)==409&&ncal_missing(backup)&&!unlink("./autosave.cfg.cc2-new"));
+    assert(!lstat(path,&before)&&(before.st_mode&07777)==0777);
+    permission_plan(op);assert(call(auth,op,50)==409);
+    assert(!lstat(path,&after)&&ncal_same_file(&before,&after,0777));
+    permission_plan(op);assert(call(auth,op,0)==200);
+    assert(strstr(answer,"\"permissions_repaired\":true")&&strstr(answer,"\"backup_verified\":true"));
+    assert(strstr(answer,hash)&&!strstr(answer,"restart_required")&&!ncal_wait);
+    assert(!lstat(path,&after)&&ncal_same_file(&before,&after,0644)&&ncal_still(path,data,n));
+    assert(!lstat(backup,&after)&&(after.st_mode&07777)==0600&&ncal_still(backup,data,n));
+    assert(ncal_missing("./autosave.cfg.cc2-native-prev")&&ncal_missing(ncal_session));
+    assert(call(auth,op,0)==409);
+    check(31,0);
+    assert(snprintf(op,sizeof(op),"REPAIR %s",token)==39&&call(auth,op,0)==409);
+    check(31,0);
+    assert(apply(0,1,0)==200&&ncal_wait&&ncal_still(backup,data,n));
+    assert(!unlink(ncal_session));ncal_wait=0;
+    check(30,1);
+    assert(apply(1,1,0)==200&&ncal_still(path,data,n)&&ncal_still(backup,data,n));
+    assert(!unlink(ncal_session));ncal_wait=0;
+    assert(!unlink("./autosave.cfg.cc2-native-prev")&&!unlink(path)&&!unlink(backup));
+    puts("NCAL_MODE_OK: read-only preview, isolation, races, verified copy, 0777 to 0644, new reset and undo");
+}
 int main(void){
     assert(ncal_firmware_supported(CC2_COMMUNITY_FIRMWARE_VERSION));
     const char *unsupported[] = {"", "0.0-dev", "4", ".5", "4.", "4.4", "4.6", "5.5", "4.50",
@@ -83,6 +142,10 @@ int main(void){
         "#*# nozzle_calibrate_start = 130\n#*# nozzle_calibrate_diff = 10\n#*# nozzle_calibrate_datas = 0.1, 0.2, 0.3\n",
         a,b,extras,adaptive);
     assert(size>0&&size<(int)sizeof(data));
+    permissions(data,(size_t)size);
+#ifdef NCAL_MODE_FIXTURE_ONLY
+    return 0;
+#endif
     size_t n=(size_t)size; ncal_sections map;
     assert(ncal_scan(data,n,&map)&&map.present==31);
     for(unsigned mask=1;mask<=31;mask++){

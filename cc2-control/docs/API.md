@@ -307,12 +307,16 @@ clear it via the appropriate printer unload procedure before attempting ordinary
 
 ## Canvas refresh
 
-`POST /api/canvas/refresh` asks the printer for its Canvas state again (MQTT method 2005) and restarts the
-automatic discovery attempts. It carries no Canvas data itself: read the result with `GET /api/canvas`. It answers
-`202` with `{"accepted":true,"method":2005}`, or `503` with `{"accepted":false,"error":"MQTT API client is not
-ready"}` when there is no MQTT connection or the printer serial is not known. While the application is not yet
-registered with the printer no 2005 request is sent: the reply is still `202`, and the registration and Canvas
-discovery start again instead.
+`POST /api/canvas/refresh` (Sync) requests Canvas state over MQTT method 2005.
+Read the result with `GET /api/canvas`. The response is `202` with
+`{"accepted":true,"method":2005}` on acceptance. A missing MQTT connection,
+unknown printer serial or failed send gives `503` with
+`{"accepted":false,"error":"MQTT API client is not ready"}`.
+
+| Sync | Normal operation | Filament dump recovery |
+| --- | --- | --- |
+| Registered | Send method 2005 and restart automatic discovery. | Send method 2005 only. |
+| Connected with a known serial but unregistered | Return `202` and restart discovery without sending method 2005. | Return `503` and leave registration attempts unchanged. |
 
 ## Runout: continue from another Canvas slot
 
@@ -1973,8 +1977,9 @@ None of these changes anything, and none asks for a LAN code.
 
 - `GET /api/snapshot` returns the printer's last MQTT information reply (method 1002) as the printer sent it, or
   `{"available":false}` when none has been stored. A reply that does not fit the buffer is not stored.
-- `GET /api/mqtt-diagnostic` returns plain text: the Canvas discovery state (`disconnected`, `settling`,
-  `discovering`, `complete` or `exhausted; use Sync`) with the MQTT connection and request counters, followed by the
+- `GET /api/mqtt-diagnostic` returns the Canvas discovery state (`disconnected`, `settling`,
+  `discovering`, `complete`, `registration exhausted (Sync outside dump recovery)` or `exhausted; use Sync`)
+  with the MQTT connection and request counters in plain text, followed by the
   most recent MQTT messages the service kept, one per line. The kept messages start again when their buffer is full.
 - `GET /api/rfid/lifecycle/scan-readiness`, `GET /api/rfid/lifecycle/restore-readiness` and
   `GET /api/rfid/lifecycle/host-restore-readiness` answer `200` with `{"ready":true}` or `{"ready":false}`, for the
@@ -2013,20 +2018,39 @@ Screw pitch and alignment settings: `POST /api/experiments` accepts `mesh-align-
 
 Homing, jogging, extrusion and live Z offset require a validated snapshot from
 Control's own MQTT session. Rejected telemetry invalidates that snapshot for
-motion. If the snapshot is stale, `POST /api/control` requests a fresh one and
-waits up to one second before checking the motion gates. If the refresh is
-still pending, it returns HTTP 409 with code `motion_refreshing`. Every UI page
-sends `X-CC2-Motion: 1` on its normal `GET /api/printer` poll. That poll requests
-a refresh once the snapshot reaches 10 seconds old or motion freshness is lost.
-These requests are limited to one per 10 seconds. Homing restores the nozzle
-target observed in the same validated session.
+motion. Homing restores the nozzle target observed in the same validated session.
+
+A motion command to `POST /api/control` can request a fresh snapshot over MQTT
+method 1002. The one-second wait starts when Control sends the request. A motion
+command that arrives during that second can wait only for the remaining time.
+If the snapshot stays stale, Control returns HTTP 409 with code `motion_refreshing`.
+A retry during the 10-second throttle gets this response immediately once the
+second expires or if another command is already waiting. Queued telemetry has
+a separate allowance of up to one second to drain.
+
+Every UI page sends `X-CC2-Motion: 1` on its normal `GET /api/printer` poll.
+That poll requests a refresh once the snapshot reaches 10 seconds old or motion
+freshness is lost. Page polls and motion commands share the 10-second throttle.
 
 ### Dump snapped filament
 
 - POST /api/control with body dump_filament to start one run and receive its owner token. POST dump_filament:heartbeat:<owner> to the same endpoint before the first step, then at least every 4.5 seconds while the browser owns the run. The backend checks live Idle, a settled native sub-status, at least 170 C and 100 percent speed and flow before each step.
 - GET /api/dump-filament returns running, pushed_mm, reason and awaiting_completion. Confirmed moves count toward pushed_mm. The backend waits for a 10 mm move at 300 mm/min to finish before reading the head sensor again. After it clears, up to 3 mm more can be pushed within the total 300 mm limit. An initially empty sensor needs no push.
 - The owner stops heartbeats on Cancel or page exit and posts dump_filament:cancel:<owner> to /api/control. An observer can still post dump_filament:cancel to stop the current run. A submitted step can finish. Heartbeat expiry covers a lost cancellation request.
-- If a step may have started and completion is uncertain, the backend tries a fresh M400 up to three times. Exhaustion returns running=false and reason=recovery, and keeps motion gated across CC2 Control restarts on the same printer boot. In dump-only recovery, a printing or paused job blocks `system:heaters_off` and the confirmed `/api/recovery/reboot` request. If MQTT job telemetry has expired and the cache still shows a job, recovery requests a fresh snapshot and keeps the veto in place. The backend checks again before launching a delayed reboot. The recovery marker records the kernel boot ID. POST dump_filament:retry_completion to /api/control to try one fresh M400. Only confirmed completion or reboot releases the gate. Emergency stop stays available.
+- If a step may have started and completion is uncertain, the backend tries a
+  fresh M400 up to three times. Exhaustion returns `running=false` and
+  `reason=recovery`. The recovery marker records the kernel boot ID and keeps
+  motion gated across CC2 Control restarts on the same printer boot. POST
+  `dump_filament:retry_completion` to `/api/control` to try one fresh M400.
+  Only confirmed completion or reboot releases the gate. Emergency stop stays available.
+- During dump-only recovery, a printing or paused job blocks `system:heaters_off`
+  and a confirmed `POST /api/recovery/reboot` with HTTP 409. If only cached MQTT
+  data indicates an active job and live job telemetry is unavailable, both
+  still return HTTP 409 with `Job state unknown`. Control tries to refresh the
+  snapshot and checks again before launching a delayed reboot.
+- [Sync](#canvas-refresh) is available during recovery on a registered MQTT
+  session. It requests Canvas data only. It cannot restart job discovery,
+  change the next snapshot request time or clear the job veto.
 - Reason codes are none, clear, limit, not_idle, cold, busy, sensor, rejected, cancelled, emergency and recovery. A rejected or unanswered movement is excluded from the reported total.
 
 ### Custom console buttons

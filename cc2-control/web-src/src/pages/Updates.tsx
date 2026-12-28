@@ -127,7 +127,7 @@ export const Updates = () => {
           <b class="mt-1 block">{state?.installed || '—'}</b>
         </div>
         <p class="text-muted">
-          {model && <b data-panel-model={model}>{model.toUpperCase()} · R4.26 · </b>}
+          {model && <b data-panel-model={model}>{model.toUpperCase()} · 4.5 Stable Edition · </b>}
           {t('experiments.channel_stable')}
         </p>
       </div>

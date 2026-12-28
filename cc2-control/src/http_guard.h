@@ -6,6 +6,12 @@
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
+#if CC2_PANEL_ACCESS
+#include "panel_endpoint.h"
+#define CC2_ENDPOINT(fd,a,n,peer) pa_endpoint(fd,a,n,peer)
+#else
+#define CC2_ENDPOINT(fd,a,n,peer) ((peer)?getpeername(fd,a,n):getsockname(fd,a,n))
+#endif
 
 /* Only headers, never the request body. Duplicate security headers fail closed. */
 static int http_header(const char *request,const char *name,char *out,size_t cap){
@@ -40,7 +46,7 @@ static int http_browser_allowed(int fd,const char *request,const char *method,co
     if(http_header(request,"Transfer-Encoding",encoding,sizeof(encoding))!=0)return 0;
     char expected[300],address[INET_ADDRSTRLEN],name[256],authority[280];
     struct sockaddr_in local;socklen_t size=sizeof(local);
-    if(getsockname(fd,(struct sockaddr *)&local,&size)||local.sin_family!=AF_INET||
+    if(CC2_ENDPOINT(fd,(struct sockaddr *)&local,&size,0)||local.sin_family!=AF_INET||
        !inet_ntop(AF_INET,&local.sin_addr,address,sizeof(address)))return 0;
     snprintf(authority,sizeof(authority),"%s:%d",address,port);
     int known=!strcasecmp(host,authority);
@@ -58,7 +64,11 @@ static int http_browser_allowed(int fd,const char *request,const char *method,co
         if(ntohl(local.sin_addr.s_addr)>>24==127)known|=!strcasecmp(host,"localhost");
     }
     if(!known)return 0; /* Reject DNS rebinding even when Origin equals Host. */
-    snprintf(expected,sizeof(expected),"http://%s",host);
+    const char *scheme="http";
+#if CC2_PANEL_ACCESS
+    if(pa_current.secure)scheme="https";
+#endif
+    snprintf(expected,sizeof(expected),"%s://%s",scheme,host);
     if(o&&strcasecmp(origin,expected))return 0;
     if(s&&!strcmp(site,"cross-site"))return 0;
     int mutation=strcmp(method,"GET")&&strcmp(method,"HEAD")&&strcmp(method,"OPTIONS");

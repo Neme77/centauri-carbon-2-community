@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
-"""The start page and the locale files are sent as their gzip copy (written by the installer) to a browser that accepts gzip.
+"""Start page and translation negotiation, revalidation and size limits.
 
-GET / and GET /i18n/<code>.json send web/index.html.gz or web/locales/<code>.json.gz with
-`Content-Encoding: gzip` when Accept-Encoding takes gzip and the copy unpacks to exactly the file
-(CRC-32 and length in its trailer, and its payload unpacked to the same). Every other case, a missing, stale,
-cut-off or larger copy and one damaged in the middle of its payload included, gets the plain file as before. Both forms carry `Vary: Accept-Encoding`; the start page keeps its ETag
-(the SHA-256 of the bytes sent) and 304, the locale files keep `Cache-Control: no-store`, and the size
-limits still apply to the plain files.
+Gzip-only installs stream decoded bytes for identity clients. With a legacy plain
+file present, the server only trusts a gzip copy matching its length and CRC.
 """
 import gzip
 import hashlib
@@ -152,14 +148,14 @@ with tempfile.TemporaryDirectory(prefix="cc2-gzip-") as temporary:
         expect_plain(port, "/", PAGE, (("Accept-Encoding", "gzip"), ("Accept-Encoding", "gzip")), "repeated header")
         expect_plain(port, "/", PAGE, (("Accept-Encoding", "br, " * 200 + "gzip"),), "oversized header")
 
-        # Locale files: the same choice, no-store kept, no ETag.
+        # Legacy translations use the same representation-specific validators.
         locale_packed = locale_gz.read_bytes()
         got = expect_gzip(port, "/i18n/ru.json", LOCALE, locale_packed, GZIP, "locale with gzip")
-        assert got.get("cache-control") == "no-store" and "etag" not in got, got
+        assert got.get("cache-control") == "no-cache" and got["etag"] == tag(locale_packed), got
         assert got.get("content-type") == "application/json; charset=utf-8", got
         assert got.get("x-content-type-options") == "nosniff" and got.get("x-frame-options") == "DENY", got
         got = expect_plain(port, "/i18n/ru.json", LOCALE, (), "locale without gzip")
-        assert got.get("cache-control") == "no-store" and "etag" not in got, got
+        assert got.get("cache-control") == "no-cache" and got["etag"] == tag(LOCALE), got
         # A locale without a copy (older installation) is sent plain to a gzip browser.
         expect_plain(port, "/i18n/en.json", b'{"a":"b"}\n', GZIP, "locale without copy")
 
@@ -230,18 +226,24 @@ with tempfile.TemporaryDirectory(prefix="cc2-gzip-") as temporary:
             assert status == 503 and b"being replaced" in data
 
         index_gz.write_bytes(gz)
-        for path in ("/", "/index.html"):
-            expect_gzip(port, path, PAGE, gz, GZIP, "gzip-only install")
+        locale.unlink()
+        for path, plain, member, mime in (("/", PAGE, gz, "text/html"), ("/index.html", PAGE, gz, "text/html"),
+                                          ("/i18n/ru.json", LOCALE, locale_packed, "application/json")):
+            got = expect_gzip(port, path, plain, member, GZIP + (("If-None-Match", tag(plain)),), "gzip-only install")
+            assert got["etag"] == tag(member) and got["content-type"] == mime + "; charset=utf-8", got
             for value in ("identity", "gzip;q=0", ""):
-                expect_plain(port, path, PAGE, (("Accept-Encoding", value),), "gzip-only identity")
-            for headers, body, encoding in ((GZIP, gz, "gzip"), ((), PAGE, None)):
+                got = expect_plain(port, path, plain, (("Accept-Encoding", value), ("If-None-Match", tag(member))),
+                                   "gzip-only identity")
+                assert got["etag"] == tag(plain) and got["content-type"] == mime + "; charset=utf-8", got
+            for headers, body, encoding in ((GZIP, member, "gzip"), ((), plain, None)):
                 status, got, data = fetch(port, path, headers, method="HEAD")
-                assert status == 200 and data == b"", got
+                assert status == 200 and data == b"" and got["content-type"] == mime + "; charset=utf-8", got
                 assert got.get("content-encoding") == encoding and got["content-length"] == str(len(body)), got
                 assert got["etag"] == tag(body) and got["vary"] == "Accept-Encoding" and got["cache-control"] == "no-cache", got
                 for method in ("GET", "HEAD"):
                     status, got, data = fetch(port, path, headers + (("If-None-Match", tag(body)),), method)
                     assert status == 304 and data == b"" and got["etag"] == tag(body), got
+                    assert "content-length" not in got and "content-encoding" not in got, got
                     assert got["vary"] == "Accept-Encoding" and got["cache-control"] == "no-cache", got
             # http.client discards a HEAD body, so also check what the server put on the wire.
             with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
@@ -252,23 +254,41 @@ with tempfile.TemporaryDirectory(prefix="cc2-gzip-") as temporary:
 
         # Warm the cache via gzip, then validate and fetch identity. A same-length
         # replacement must invalidate the old digest, and rolling back restores it.
-        replacement = packed(changed)
-        assert len(changed) == len(PAGE)
-        for member, body, previous in ((replacement, changed, PAGE), (gz, PAGE, changed)):
-            index_gz.write_bytes(member)
-            expect_gzip(port, "/", body, member, GZIP, "prime identity cache via gzip")
-            status, got, data = fetch(port, "/", (("If-None-Match", tag(previous)),), method="HEAD")
-            assert status == 200 and got["etag"] == tag(body) and data == b"", (status, got)
-            status, got, data = fetch(port, "/", (("If-None-Match", tag(body)),))
-            assert status == 304 and got["etag"] == tag(body) and data == b"", (status, got)
-            got = expect_plain(port, "/", body, (), "identity after gzip replacement")
-            assert got["etag"] == tag(body), got
+        for path, file, original, updated in (("/", index_gz, PAGE, changed),
+                                              ("/i18n/ru.json", locale_gz, LOCALE, LOCALE.replace(b"ok", b"OK"))):
+            assert original != updated and len(original) == len(updated)
+            for body, previous in ((updated, original), (original, updated)):
+                member = packed(body)
+                file.write_bytes(member)
+                expect_gzip(port, path, body, member, GZIP, "prime identity cache via gzip")
+                status, got, data = fetch(port, path, (("If-None-Match", tag(previous)),), method="HEAD")
+                assert status == 200 and got["etag"] == tag(body) and data == b"", (status, got)
+                status, got, data = fetch(port, path, (("If-None-Match", tag(body)),))
+                assert status == 304 and got["etag"] == tag(body) and data == b"", (status, got)
+                got = expect_plain(port, path, body, (), "identity after gzip replacement")
+                assert got["etag"] == tag(body), got
+
+        for torn in (b"", locale_packed[:-4], damaged_in_the_middle(LOCALE)):
+            locale_gz.write_bytes(torn)
+            for headers in (GZIP, ()):
+                status, got, data = fetch(port, "/i18n/ru.json", headers + (("If-None-Match", "*"),))
+                assert status == 503 and b"being replaced" in data and "etag" not in got, (status, got)
+        locale_gz.write_bytes(locale_packed)
+        expect_plain(port, "/i18n/ru.json", LOCALE, (), "repaired translation")
+        for path in ("/i18n/ru.json.gz", "/i18n/../ru.json", "/i18n/zz.json"):
+            assert fetch(port, path, GZIP, "HEAD")[0] == 404, path
 
         big_locale = b'{"a":"' + b"b" * 262144 + b'"}'
         locale.write_bytes(big_locale)
         locale_gz.write_bytes(packed(big_locale))
         status, got, data = fetch(port, "/i18n/ru.json", GZIP)
         assert status == 500 and "content-encoding" not in got, f"oversized locale with copy: {status} {got}"
+        locale.unlink()
+        for oversized in (packed(big_locale), b"x" * 262145):
+            locale_gz.write_bytes(oversized)
+            for headers in (GZIP, ()):
+                status, got, data = fetch(port, "/i18n/ru.json", headers)
+                assert status == 500 and b"256 KiB" in data and "content-encoding" not in got, (status, got)
         assert process.poll() is None, "cc2-control exited during the test"
     finally:
         process.terminate()

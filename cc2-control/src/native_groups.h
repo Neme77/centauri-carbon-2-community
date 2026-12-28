@@ -5,7 +5,12 @@ static const char *const ncal_heads[5]={
     "[bed_mesh default]","[bed_mesh default1]","[bed_mesh ADAPTIVE]",
     "[input_shaper]","[z_compensation]"
 };
-static struct { char token[33],hash[65],prior[65]; long long expires; } ncal_plan;
+static struct {
+    char token[33],hash[65],prior[65];
+    long long expires;
+    int repair;
+    struct stat identity;
+} ncal_plan;
 static void ncal_digest(const char *text,size_t n,char hash[65]) {
     sha256_state s;
     sha256_init(&s);
@@ -159,17 +164,36 @@ static int ncal_firmware_supported(const char *version) {
     unsigned long minor = strtoul(part, &end, 10);
     return !*end && major == 4 && minor == 5;
 }
+static int ncal_issue(const char *hash,const char *prior,const struct stat *repair) {
+    unsigned char r[16];
+    int random=open("/dev/urandom",O_RDONLY|O_CLOEXEC);
+    if(random<0)return 0;
+    ssize_t got=read(random,r,sizeof(r));close(random);
+    if(got!=(ssize_t)sizeof(r))return 0;
+    for(int i=0;i<16;i++)snprintf(ncal_plan.token+2*i,3,"%02x",r[i]);
+    memcpy(ncal_plan.hash,hash,65);
+    if(prior)memcpy(ncal_plan.prior,prior,65);
+    ncal_plan.repair=repair!=NULL;
+    if(repair)ncal_plan.identity=*repair;
+    ncal_plan.expires=monotonic_ms()+180000;
+    return 1;
+}
+
+#include "native_permissions.h"
+
 static void ncal_response(int fd,const char *request,const char *body,size_t length,
                         const mqtt_client *mqtt,console_state *console) {
     if(!app_update_authorized(request,mqtt)){plates_fail(fd,401,"LAN code confirmation required");return;}
     int check=length==5&&!memcmp(body,"CHECK",5);
+    int repair=length==39&&!memcmp(body,"REPAIR ",7)&&ncal_plan.repair&&
+        ncal_plan.expires>monotonic_ms()&&!memcmp(body+7,ncal_plan.token,32);
     int undo=length==40&&!memcmp(body,"UNDO! ",6);
-    int confirm=length==40&&(undo||!memcmp(body,"RESET ",6))&&ncal_plan.expires>monotonic_ms()&&
+    int confirm=length==40&&!ncal_plan.repair&&(undo||!memcmp(body,"RESET ",6))&&ncal_plan.expires>monotonic_ms()&&
         !memcmp(body+6,ncal_plan.token,32)&&isdigit((unsigned char)body[38])&&isdigit((unsigned char)body[39]);
     ncal_plan.expires=0;
-    if(!check&&!confirm){plates_fail(fd,409,"Check the native groups again");return;}
+    if(!check&&!confirm&&!repair){plates_fail(fd,409,"Check the native groups again");return;}
     if(!ncal_firmware_supported(CC2_COMMUNITY_FIRMWARE_VERSION)){plates_fail(fd,409,"Unsupported firmware for native calibration reset");return;}
-    unsigned mask=check?0:(unsigned)((body[38]-'0')*10+body[39]-'0');
+    unsigned mask=confirm?(unsigned)((body[38]-'0')*10+body[39]-'0'):0;
     bk_tick();
     if(plate_reset.expires<=monotonic_ms())plate_reset.expires=0;
     if(!ncal_ready(mqtt,console)){plates_fail(fd,409,"Use a cold idle printer, unmount the plate and resolve pending changes");return;}
@@ -177,8 +201,15 @@ static void ncal_response(int fd,const char *request,const char *body,size_t len
     char prev[PATH_MAX_LOCAL],tmp[PATH_MAX_LOCAL],save_tmp[PATH_MAX_LOCAL],parent[PATH_MAX_LOCAL];
     struct stat st;
     if(!ncal_name(prev,".cc2-native-prev")||!ncal_name(tmp,".cc2-new")||!ncal_name(save_tmp,".cc2-native-stage")||
-       !bk_parent(path,parent,sizeof(parent))||!bk_safe_file(path,0)||lstat(path,&st)||st.st_gid!=getegid()||
-       (st.st_mode&07777&~0644)||!ncal_missing(tmp)||!ncal_missing(save_tmp)||!bk_safe_file(prev,1)){
+       !bk_parent(path,parent,sizeof(parent))||lstat(path,&st)||st.st_gid!=getegid()||
+       !ncal_missing(tmp)||!ncal_missing(save_tmp)||!bk_safe_file(prev,1)){
+        plates_fail(fd,409,"Unsafe or busy native file");return;
+    }
+    if(repair||(check&&(st.st_mode&07777)==0777)){
+        ncal_permissions(fd,mqtt,console,repair,&st,tmp,save_tmp,prev);
+        return;
+    }
+    if(!bk_safe_file(path,0)||(st.st_mode&07777&~0644)){
         plates_fail(fd,409,"Unsafe or busy native file");return;
     }
     int missing=0;size_t n=0,sn=0,next_n=0;
@@ -197,15 +228,7 @@ static void ncal_response(int fd,const char *request,const char *body,size_t len
     }
     unsigned restore=ncal_undo(saved,sn,now,n);
     if(check){
-        if(!idle_restart_ready(mqtt,console))goto out;
-        unsigned char r[16];
-        int random=open("/dev/urandom",O_RDONLY);
-        if(random<0)goto out;
-        ssize_t got=read(random,r,sizeof(r));close(random);
-        if(got!=(ssize_t)sizeof(r))goto out;
-        for(int i=0;i<16;i++)snprintf(ncal_plan.token+2*i,3,"%02x",r[i]);
-        memcpy(ncal_plan.hash,hash,65);memcpy(ncal_plan.prior,prior,65);
-        ncal_plan.expires=monotonic_ms()+180000;
+        if(!idle_restart_ready(mqtt,console)||!ncal_issue(hash,prior,NULL))goto out;
         char reply[256];
         snprintf(reply,sizeof(reply),"{\"native\":1,\"present\":%u,\"undo\":%u,\"token\":\"%s\",\"sha256\":\"%s\"}",
                  map.present,restore,ncal_plan.token,hash);

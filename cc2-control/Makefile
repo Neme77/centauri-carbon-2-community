@@ -22,7 +22,7 @@ HTTPS_DOWNLOAD := $(BUILD)/cc2-https-download
 TLS := $(BUILD)/tls/mbedtls-3.6.7
 UDS_PROBE := $(BUILD)/cc2-uds-probe
 
-.PHONY: all clean dist uds-probe test test-app-update-boot test-native-payload web
+.PHONY: all clean dist uds-probe test test-app-update-boot test-native-payload web dist-web
 
 all: dist
 
@@ -40,23 +40,32 @@ $(BUILD):
 # The list comes from a separate -MM run because -MMD -MF over several sources keeps only the last source's headers.
 # BACKEND_DEFS belongs to both runs.
 BACKEND_SOURCES := src/main.c src/mqtt.c src/console.c src/control.c src/panda.c src/uds.c src/network_status.c
-BACKEND_DEFS := -DCC2_NETWORK_STATUS_LIBRARY
+BACKEND_DEFS := -DCC2_NETWORK_STATUS_LIBRARY -DCC2_HA_MQTT=1 -DCC2_PANEL_ACCESS=1 -I$(TLS)/include
+HA_LIBS := $(TLS)/library/libmbedtls.a $(TLS)/library/libmbedx509.a $(TLS)/library/libmbedcrypto.a
 BACKEND_DEPS := $(BUILD)/cc2-control.d
 
-$(BACKEND_DEPS): $(BACKEND_SOURCES) VERSION FIRMWARE_VERSION | $(BUILD)
+$(BACKEND_DEPS): $(BACKEND_SOURCES) VERSION FIRMWARE_VERSION $(BUILD)/tls/.ready | $(BUILD)
 	$(CC) $(CFLAGS) $(BACKEND_DEFS) -MM -MP -MT $(TARGET) -MT $@ $(BACKEND_SOURCES) > $@.tmp.$$$$ && mv $@.tmp.$$$$ $@ || { rm -f $@.tmp.$$$$; exit 1; }
 
-$(TARGET): $(BACKEND_SOURCES) VERSION FIRMWARE_VERSION $(BACKEND_DEPS) | $(BUILD)
-	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections $(BACKEND_SOURCES) $(BACKEND_DEFS) -o $@ $(LDFLAGS) -lm
+$(TARGET): $(BACKEND_SOURCES) VERSION FIRMWARE_VERSION $(BACKEND_DEPS) $(BUILD)/tls/.built | $(BUILD)
+	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections $(BACKEND_SOURCES) $(BACKEND_DEFS) -o $@ $(HA_LIBS) $(LDFLAGS) -lm
 
 $(UPDATE_WORKER): updater/verify.c updater/trusted-key.h updater/trusted-base.h third-party/monocypher/monocypher.c third-party/monocypher/monocypher.h third-party/monocypher/monocypher-ed25519.c third-party/monocypher/monocypher-ed25519.h VERSION FIRMWARE_VERSION | $(BUILD)
 	$(CC) $(CFLAGS) -Ithird-party/monocypher -Iupdater -ffunction-sections -fdata-sections updater/verify.c third-party/monocypher/monocypher.c third-party/monocypher/monocypher-ed25519.c -o $@ $(LDFLAGS)
 
+src/panel_pages.h: access/page.html access/embed.py
+	python3 access/embed.py
+
+$(BACKEND_DEPS): src/panel_pages.h
+
 $(BUILD)/tls/.ready: updater/prepare-tls.py third-party/mbedtls-3.6.7.tar.bz2 | $(BUILD)
 	python3 updater/prepare-tls.py
 
-$(HTTPS_DOWNLOAD): updater/download.c $(BUILD)/tls/.ready
+$(BUILD)/tls/.built: $(BUILD)/tls/.ready
 	$(MAKE) -C $(TLS)/library CC=$(CC) AR=$(CROSS)ar CFLAGS="-Os -ffunction-sections -fdata-sections" static
+	touch $@
+
+$(HTTPS_DOWNLOAD): updater/download.c $(BUILD)/tls/.built
 	$(CC) $(CFLAGS) -I$(TLS)/include updater/download.c $(TLS)/library/libmbedtls.a $(TLS)/library/libmbedx509.a $(TLS)/library/libmbedcrypto.a -o $@ $(LDFLAGS)
 
 $(UDS_PROBE): tools/uds_probe.c | $(BUILD)
@@ -69,11 +78,19 @@ uds-probe: $(UDS_PROBE)
 web:
 	cd web-src && npm ci && npm run build
 
-$(BUILD)/index.html.gz: web/index.html | $(BUILD)
+LOCALE_GZ := $(patsubst web/%.json,$(BUILD)/%.json.gz,$(wildcard web/locales/*.json))
+
+$(BUILD)/%.gz: web/%
+	mkdir -p $(@D)
 	gzip -n -9 -c $< > $@.tmp.$$$$ && mv $@.tmp.$$$$ $@ || { rm -f $@.tmp.$$$$; exit 1; }
 
-dist: $(BUILD)/index.html.gz $(TARGET) $(UPDATE_WORKER) $(HTTPS_DOWNLOAD)
+dist-web: $(BUILD)/index.html.gz $(LOCALE_GZ)
 	mkdir -p $(DIST)/web/locales
+	cp $(BUILD)/index.html.gz $(DIST)/web/index.html.gz
+	rm -f $(DIST)/web/index.html $(DIST)/web/locales/*.json $(DIST)/web/locales/*.json.gz
+	cp $(LOCALE_GZ) $(DIST)/web/locales/
+
+dist: dist-web $(TARGET) $(UPDATE_WORKER) $(HTTPS_DOWNLOAD)
 	cp $(TARGET) $(DIST)/cc2-control
 	cp $(UPDATE_WORKER) $(DIST)/cc2-update-worker
 	cp $(HTTPS_DOWNLOAD) $(DIST)/cc2-https-download
@@ -81,9 +98,6 @@ dist: $(BUILD)/index.html.gz $(TARGET) $(UPDATE_WORKER) $(HTTPS_DOWNLOAD)
 	cp scripts/update-runner.sh $(DIST)/update-runner.sh
 	cp updater/trusted-key.json $(DIST)/updater-trusted-key.json
 	cat third-party/monocypher/LICENCE.md third-party/mbedtls-3.6.7.tar.LICENSE third-party/HTTPS-NOTICE.md > $(DIST)/THIRD_PARTY_NOTICES.txt
-	cp $(BUILD)/index.html.gz $(DIST)/web/index.html.gz
-	rm -f $(DIST)/web/index.html
-	cp web/locales/*.json $(DIST)/web/locales/
 	cp scripts/start.sh $(DIST)/start.sh
 	cp scripts/launch.sh $(DIST)/launch.sh
 	cp scripts/cc2-control.init $(DIST)/cc2-control.init

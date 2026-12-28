@@ -32,6 +32,8 @@ export const request = async (path: string, options: RequestInit & { timeoutMs?:
     })
     const type = response.headers.get('content-type') || ''
     const data = type.includes('json') ? await response.json() : await response.text()
+    if (response.status === 401 && data?.error === 'login_required' && location.pathname !== '/access')
+      location.replace('/access')
     // The reply stays on the error for callers that act on its fields (e.g. reboot_required).
     if (!response.ok)
       throw Object.assign(Error(data?.error || data || `HTTP ${response.status}`), { status: response.status, data })

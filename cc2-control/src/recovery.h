@@ -36,18 +36,21 @@ static int native_job_active(void) {
            recovery_print_state_active(uds_print_state(&telemetry));
 }
 
+enum { DUMP_JOB_ACTIVE = 1, DUMP_JOB_UNKNOWN };
+#define DUMP_JOB_UNKNOWN_MESSAGE "Job state unknown. Check MQTT telemetry and retry. Emergency stop remains available."
+
 static int dump_recovery_job_active(mqtt_client *mqtt, const console_state *console) {
     if (console && atomic_load(&console->emergency_sent)) return 0;
-    if (native_job_active()) return 1;
+    if (native_job_active()) return DUMP_JOB_ACTIVE;
     time_t now=time(NULL);
     if(!mqtt)return 0;
     int live=mqtt_job_session_live(mqtt,now);
     /* Missing or rejected telemetry cannot establish that a cached job ended. */
     if(!live&&(mqtt->job_status_active||mqtt->job_state_active)){
         mqtt_refresh_motion_snapshot(mqtt);
-        return 1;
+        return DUMP_JOB_UNKNOWN;
     }
-    return mqtt->job_status_active||mqtt_job_state_active(mqtt,now);
+    return (mqtt->job_status_active||mqtt_job_state_active(mqtt,now)) ? DUMP_JOB_ACTIVE : 0;
 }
 
 static int telemetry_socket_pending(int fd) {
@@ -108,13 +111,14 @@ static void recovery_tick(void) {
 static void recovery_reboot_response(int fd, const char *body, size_t length, mqtt_client *mqtt) {
     static const char confirmation[] = "REBOOT_AFTER_EMERGENCY";
     const char *reply;
-    int status;
+    int status, job;
     if (length != sizeof(confirmation)-1 || memcmp(body,confirmation,length)) {
         status=400; reply="{\"error\":\"Explicit reboot confirmation required\"}\n";
     } else if (!recovery_available() || reboot_pending) {
         status=409; reply="{\"error\":\"Reboot requires an emergency stop or unconfirmed filament motion, and no pending reboot\"}\n";
-    } else if (dump_recovery_required && dump_recovery_job_active(mqtt,recovery_console)) {
-        status=409; reply="{\"error\":\"Printer is printing or paused\"}\n";
+    } else if (dump_recovery_required && (job=dump_recovery_job_active(mqtt,recovery_console))) {
+        status=409; reply=job==DUMP_JOB_UNKNOWN?
+            "{\"error\":\"" DUMP_JOB_UNKNOWN_MESSAGE "\"}\n":"{\"error\":\"Printer is printing or paused\"}\n";
     } else {
         dump_reboot_mqtt=dump_recovery_required?mqtt:NULL;
         reboot_pending=1; reboot_launched=0; reboot_due=recovery_clock()+2; reboot_error="none";

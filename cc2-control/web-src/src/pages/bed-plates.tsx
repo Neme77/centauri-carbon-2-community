@@ -911,6 +911,7 @@ const BlendStatus = ({ lib, busy, act }: { lib: PlateLibrary; busy: boolean; act
 const NativeGroups = ({ locked, act }: { locked: boolean; act: (fn: () => Promise<unknown>) => void }) => {
   const [code, setCode] = useState('')
   const [plan, setPlan] = useState<{ present: number; undo: number; token: string }>()
+  const [repair, setRepair] = useState<{ token: string; sha256: string }>()
   const [mask, setMask] = useState(0)
   const [done, setDone] = useState(false)
   const box = useRef<HTMLDetailsElement>(null)
@@ -924,6 +925,7 @@ const NativeGroups = ({ locked, act }: { locked: boolean; act: (fn: () => Promis
   const clear = () => {
     setCode('')
     setPlan(undefined)
+    setRepair(undefined)
     setMask(0)
   }
   const send = (cmd: string) =>
@@ -935,6 +937,11 @@ const NativeGroups = ({ locked, act }: { locked: boolean; act: (fn: () => Promis
   const check = () =>
     act(async () => {
       const r = await send('CHECK')
+      if (r?.native === 1 && r.mode_repair === true) {
+        if (!/^[0-9a-f]{32}$/.test(r.token) || !/^[0-9a-f]{64}$/.test(r.sha256)) throw Error(t('plates.native_title'))
+        if (box.current?.open) setRepair(r)
+        return
+      }
       if (
         r?.native !== 1 ||
         !/^[0-9a-f]{32}$/.test(r.token) ||
@@ -942,6 +949,20 @@ const NativeGroups = ({ locked, act }: { locked: boolean; act: (fn: () => Promis
       )
         throw Error(t('plates.native_title'))
       if (box.current?.open) setPlan(r)
+    })
+  const fix = () =>
+    act(async () => {
+      if (!repair || !(await ask(t('plates.permissions_confirm'), true)) || !box.current?.open) return
+      clear()
+      const r = await send('REPAIR ' + repair.token)
+      if (
+        r?.native !== 1 ||
+        r.permissions_repaired !== true ||
+        r.backup_verified !== true ||
+        r.sha256 !== repair.sha256
+      )
+        throw Error(t('plates.native_title'))
+      notify(t('plates.permissions_done'))
     })
   const run = (undo: boolean) =>
     act(async () => {
@@ -994,11 +1015,19 @@ const NativeGroups = ({ locked, act }: { locked: boolean; act: (fn: () => Promis
             onClick={() => {
               setMask(0)
               setPlan(undefined)
+              setRepair(undefined)
               check()
             }}
           >
             {t('settings.verify')}
           </Button>
+          {repair && (
+            <Notice>
+              <Button disabled={locked} onClick={fix}>
+                {t('plates.permissions_fix')}
+              </Button>
+            </Notice>
+          )}
           {plan && (
             <div class="mt-3 grid gap-2">
               {names.map((name, i) => (
