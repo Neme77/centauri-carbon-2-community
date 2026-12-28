@@ -170,7 +170,7 @@ static int pa_thread(void *(*fn)(void*),void *arg){
 static void *pa_hash_job(void *arg){
     struct pa_job *j=arg;
     char token[65]={0};
-    struct pa_user u={.magic="CC2PASS1"};
+    struct pa_user u={.magic={'C','C','2','P','A','S','S','1'}};
     unsigned char check[32];
     int ok=j->op==PA_SETUP||(pa_kdf(j->old,j->user.salt,check)&&
              !mbedtls_ct_memcmp(check,j->user.hash,sizeof(check)));

@@ -14,8 +14,8 @@
     },
     "http.h": {
       "helper_sha256": "eeadf596a99bb75893cceac29417db743fe0b221951deda4b37374f0e1432840",
-      "app_sha256": "2bb4a4a577dc7d640f13f0ad25f53db22e79fd93da0335e23c662f3b4bfacf28",
-      "reason": "The app also admits the exact 4.5 manager digest alongside the qualified legacy helpers."
+      "app_sha256": "77c001cd4f39f4958797df22c594a42a1e7b51517b6f5323d394e7bc4acbd3ea",
+      "reason": "The app accepts the qualified manager digests and resolves the accepted socket for both HTTP and HTTPS. The manager still polls the local HTTP port."
     },
     "native.h": {
       "helper_sha256": "f8589ba831e2fc16b76251026dae1759e2130cba080985479336b1cefeb08b67",
