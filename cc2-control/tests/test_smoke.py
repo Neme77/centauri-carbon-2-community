@@ -125,6 +125,10 @@ with tempfile.TemporaryDirectory(prefix="cc2-smoke-") as temporary:
         # Browser remembering checks the supplied code without returning it or
         # mutating printer configuration, preferences or MQTT registration.
         original = (state / "cc2-control.conf").read_bytes()
+        request = urllib.request.Request(base + "/api/access/verify", data=b"", method="POST",
+            headers={"X-CC2-LAN": "smoke"})
+        status, _ = get(request)
+        assert status == 403, "LAN verification must require the browser marker"
         for candidate, expected in [("wrong", 401), ("smoke", 200)]:
             req = urllib.request.Request(base + "/api/access/verify", data=b"", method="POST",
                 headers={"X-CC2-Request": "1", "X-CC2-LAN": candidate})

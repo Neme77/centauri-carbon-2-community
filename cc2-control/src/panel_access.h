@@ -251,7 +251,9 @@ static int pa_gate(int fd,int tls,const char *req,const char *method,const char 
                    const char *body,size_t n,const mqtt_client *mqtt){
     int get=!strcmp(method,"GET"),post=!strcmp(method,"POST");
     int page=get&&!strcmp(path,"/access");
-    int api=!strncmp(path,"/api/access/",12);
+    /* LAN code confirmation predates panel passwords. Keep it behind the
+     * normal session gate and the dispatcher's LAN and browser checks. */
+    int api=!strncmp(path,"/api/access/",12)&&strcmp(path,"/api/access/verify")!=0;
     char id[65]={0};
     if(tls&&!pa_token(req,id))id[0]=0;
     pthread_mutex_lock(&pa.lock);

@@ -96,6 +96,9 @@ with serve(0,False):
     assert json.loads(call('/api/health',secure=False)[0])['version']=='1.2.45'
     assert b'mock' in call('/api/ha-mqtt',secure=False)[0]
     call('/api/access/login',403,secure=False,method='POST',body=b'not-a-password')
+    account('verify',secure=False)
+    account('verify',code=403,secure=False,marker=False)
+    account('verify/other',code=403,secure=False)
     call('/api/control',403,secure=False,method='POST',marker=False)
     print('OFF_HTTP_OK')
 d.mkdir();certs();(d/'state').write_bytes(b'CC2-OFF\n')
@@ -105,12 +108,19 @@ with serve(1,True):
     except ssl.SSLCertVerificationError:pass
     else:raise AssertionError('untrusted certificate accepted')
     call('/access',403,origin='http://127.0.0.1:38443')
+    account('verify')
     account('enable','\n'+pw,403,lan='bad')
     account('enable','\n'+pw,403,marker=False)
     account('enable','\nshort',400)
     token=account('enable','\n'+pw)
     check_state(pw,2500)
     print('SETUP_TLS_LAN_OK')
+    account('verify',code=403,secure=False,cookie=token)
+    account('verify',code=403,secure=False,local=True)
+    account('verify',code=401)
+    account('verify',code=403,cookie=token,marker=False)
+    account('verify',code=401,cookie=token,lan='bad')
+    account('verify',cookie=token)
     call('/api/health',403,secure=False,more={'X-Forwarded-Proto':'https'},cookie=token)
     call('/api/health',local=True,secure=False)
     call('/api/printer',local=True,secure=False)
@@ -158,6 +168,7 @@ for test in ('malformed','mode','key','symlink'):
     if test=='key':(d/'key.pem').rename('hold')
     if test=='symlink':state.rename('state-hold');state.symlink_to('../state-hold')
     with serve(3,False):
+        account('verify',code=503,secure=False)
         call('/api/health',503,secure=False)
         call('/api/health',local=True,secure=False)
     if test=='key':Path('hold').rename(d/'key.pem')
