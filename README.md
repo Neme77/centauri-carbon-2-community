@@ -1,6 +1,6 @@
 # Centauri Carbon 2 Community Firmware
 
-**Community 4.5 Stable Edition · CC2 Control 1.2.45 · ELEGOO 02.02.00.03 · SSH**
+**Community 4.5 Stable Edition · CC2 Control 1.2.46 · ELEGOO 02.02.00.03 · SSH**
 
 [English installation guide](docs/INSTALL_COMBO.md#english) · [Guida italiana](README.it.md) · [What changed](#whats-new-in-community-45)
 
@@ -26,9 +26,9 @@
 
 <a href="docs/INSTALL_COMBO.md#english"><img src="docs/images/downloads/combo.svg" alt="Read the Combo installation guide" width="340"></a>
 
-**Start here for either printer.** Copy the intact `.combo.zip.sig` to a FAT32 USB drive. Choose **Offline Update** on the printer. Control 1.2.45 is included. [English](docs/INSTALL_COMBO.md#english) · [Italiano](docs/INSTALL_COMBO.md#italiano)
+**Start here for either printer.** Copy the intact `.combo.zip.sig` to a FAT32 USB drive. Choose **Offline Update** on the printer. Control 1.2.46 is included. [English](docs/INSTALL_COMBO.md#english) · [Italiano](docs/INSTALL_COMBO.md#italiano)
 
-`cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45_LAN.combo.zip.sig`
+`cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_46_LAN.combo.zip.sig`
 
 [Files](https://github.com/Neme77/centauri-carbon-2-community/releases) · [SHA-256](docs/INSTALL_COMBO.md#sha-256)
 
@@ -41,7 +41,7 @@
 
 **Optional, classic CC2 only.** Keep the Community controls in a familiar ELEGOO layout. Use the matching PC kit after the Combo works. Keep the folder and receipt for Restore. [Instructions](docs/INSTALL_COMBO.md#optional-semi-original-display)
 
-`CC2-SemiOriginal-Display-4.5-Stable-1.2.45-LAN.zip`
+`CC2-SemiOriginal-Display-4.5-Stable-1.2.46-LAN.zip`
 
 [Files](https://github.com/Neme77/centauri-carbon-2-community/releases) · [SHA-256](docs/INSTALL_COMBO.md#sha-256)
 
@@ -69,7 +69,7 @@
 
 **For developers.** The Control source archive is separate from the firmware. [Build documentation](docs/BUILD.md) · [Source and licensing](docs/SOURCE.md)
 
-`CC2-Control-1.2.45-LAN-source.zip`
+`CC2-Control-1.2.46-LAN-source.zip`
 
 [Files](https://github.com/Neme77/centauri-carbon-2-community/releases) · [SHA-256](docs/INSTALL_COMBO.md#sha-256)
 
@@ -94,17 +94,15 @@ This optional Community image restores the ELEGOO interface and services on base
 
 ## What’s new in Community 4.5
 
-### Stable Edition and Control 1.2.45
+### Stable Edition and Control 1.2.46
 
 - **Home Assistant** can discover printer sensors through your MQTT broker. Discovery is off until you enable it.
 - **Panel access** offers optional password protection over HTTPS. Configure the certificate before enabling protection. This setting is independent of SSH.
 - **Remember LAN code** saves the code in the browser after the printer verifies it. When panel protection is enabled, sign in first.
 - **LAN Only** includes the fix for the ElegooSlicer upload error 408 reported in [#544](https://github.com/Neme77/centauri-carbon-2-community/issues/544). The fix ships in the complete firmware.
 - **Faster responses** thanks to [AJIADb9](https://github.com/AJIADb9). The panel ships the [start page](https://github.com/Neme77/centauri-carbon-2-community/pull/543) and [translations](https://github.com/Neme77/centauri-carbon-2-community/pull/547) compressed. [#548](https://github.com/Neme77/centauri-carbon-2-community/pull/548) shortens waits on motion retries and clarifies job state after a lost MQTT reply.
-- **Canvas** carries forward recognized RFID records when upgrading. If scanning pauses, keep the journal and original backup and check the status before taking action.
+- **Canvas RFID** now checks older profiles after a firmware migration. If a restore stays in phase 9, keep the journal and original .44 backup. Archive the marker only when Control verifies the migration and asks for confirmation. Thanks to [ken4157](https://github.com/Neme77/centauri-carbon-2-community/issues/539) for helping test reconciliation.
 - **Native calibration** offers a separate confirmation and backup before repairing supported file permissions. Reset only the groups you need and recalibrate before printing.
-
-- **Canvas RFID** can archive a verified leftover marker in phase 9 while preserving the original backup and journal. Thanks to [ken4157](https://github.com/Neme77/centauri-carbon-2-community/issues/539).
 - **Themes and printing** by Jiří ([HeiderakCZ](https://github.com/HeiderakCZ)). Save themes from suggested starting points and optionally preselect bed calibration for every print. Compatible jobs use adaptive mesh. Other jobs replace the saved mesh for that side with a full 11 × 11 mesh.
 - **Build plates & nozzles** offers a backed-up reset of the plate library and separate resets for selected native calibrations with conditional undo. Recalibrate affected groups before printing. Thanks to wannabe1st for the feedback.
 - **Hungarian** translation updates by [pezso92](https://github.com/pezso92) and shorter Russian labels.

@@ -4,9 +4,9 @@
 
 Usa lo stesso Combo per CC2 classica e CC2L con display ST7102. La CC2L mantiene il display originale ELEGOO. Il kit semioriginale è riservato alla classica. Sono escluse le Centauri 2 e 2 L non Carbon.
 
-## Community 4.5 Stable Edition · CC2 Control 1.2.45
+## Community 4.5 Stable Edition · CC2 Control 1.2.46
 
-La Stable Edition include Control 1.2.45 e SSH sulla base ELEGOO 02.02.00.03. Apri [Releases](https://github.com/Neme77/centauri-carbon-2-community/releases) e scegli il nome esatto riportato nella [guida con le impronte SHA-256](docs/INSTALL_COMBO.md#italiano). Se manca il pacchetto, attendi la pubblicazione.
+La Stable Edition include Control 1.2.46 e SSH sulla base ELEGOO 02.02.00.03. Apri [Releases](https://github.com/Neme77/centauri-carbon-2-community/releases) e scegli il nome esatto riportato nella [guida con le impronte SHA-256](docs/INSTALL_COMBO.md#italiano). Se manca il pacchetto, attendi la pubblicazione.
 
 | Pacchetto | Quando usarlo |
 | --- | --- |
@@ -25,7 +25,9 @@ Ripristina l’eventuale grafica semioriginale con la cartella e la ricevuta del
 - Grazie ad AJIADb9 per la compressione della [pagina iniziale](https://github.com/Neme77/centauri-carbon-2-community/pull/543) e delle [traduzioni](https://github.com/Neme77/centauri-carbon-2-community/pull/547), per le attese ridotte durante i nuovi tentativi di movimento e per la gestione dello stato di stampa dopo la perdita di una risposta MQTT ([#548](https://github.com/Neme77/centauri-carbon-2-community/pull/548)).
 - Il menu dei piatti offre una conferma separata e un backup prima di correggere i permessi riconosciuti del file nativo. Ripeti le calibrazioni azzerate prima di stampare.
 
-Restano disponibili anche la correzione RFID per il registro in fase 9, il salvataggio dei temi suggeriti, la calibrazione facoltativa prima di ogni stampa e gli aggiornamenti delle traduzioni. La calibrazione usa la mesh adattiva quando il G-code lo consente. Negli altri casi sostituisce la mesh salvata per quel lato con una griglia completa 11 × 11.
+Control 1.2.46 verifica anche i profili RFID storici dopo una migrazione. Se il ripristino resta in fase 9, conserva il registro e il backup .44. Archivia il marcatore solo quando Control verifica la migrazione e chiede conferma.
+
+Restano disponibili il salvataggio dei temi suggeriti, la calibrazione facoltativa prima di ogni stampa e gli aggiornamenti delle traduzioni. La calibrazione usa la mesh adattiva quando il G-code lo consente. Negli altri casi sostituisce la mesh salvata per quel lato con una griglia completa 11 × 11.
 
 ## Ritorno all’interfaccia ELEGOO · Solo CC2 classica
 

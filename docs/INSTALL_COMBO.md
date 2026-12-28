@@ -1,4 +1,4 @@
-# Community 4.5 Stable Edition · CC2 Control 1.2.45
+# Community 4.5 Stable Edition · CC2 Control 1.2.46
 
 **Centauri Carbon 2 · Centauri Carbon 2 L (ST7102)**
 ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SHA-256](#sha-256)
@@ -9,14 +9,14 @@ ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SH
 
 | File | Destinazione / Destination | Byte |
 | --- | --- | ---: |
-| `cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45_LAN.combo.zip.sig` | Firmware completo · Full firmware · CC2 + CC2L | 240974988 |
-| `CC2-SemiOriginal-Display-4.5-Stable-1.2.45-LAN.zip` | Opzionale · Optional · Classic CC2 · Windows + OpenSSH | 3479580 |
-| `CC2-Control-1.2.45-LAN-source.zip` | Sorgenti di Control · Control sources · PC | 10938916 |
-| `CC2-Assist-V7.5.0-Windows-x64.zip` | Strumento separato · Standalone tool · Windows x64 | 335279792 |
+| `cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_46_LAN.combo.zip.sig` | Firmware completo · Full firmware · CC2 + CC2L | 240983180 |
+| `CC2-SemiOriginal-Display-4.5-Stable-1.2.46-LAN.zip` | Opzionale · Optional · Classic CC2 · Windows + OpenSSH | 3479553 |
+| `CC2-Control-1.2.46-LAN-source.zip` | Sorgenti di Control · Control sources · PC | 10972609 |
+| `CC2-Assist-V7.5.0-Windows-x64.zip` | Strumento separato · Standalone tool · Windows x64 | 335283008 |
 
 ## Italiano
 
-**Scegli il Combo con il suffisso `_LAN`.** Anche la versione precedente indica 1.2.45. Questa revisione corregge «Ricorda il codice LAN» in Control. Confronta le impronte di tutti i file, incluso Assist, che conserva lo stesso nome. Per le operazioni di scrittura SSH sulla Stable, Assist verifica il profilo di questa revisione e il modello della stampante.
+**Scegli il Combo 1_2_46_LAN.** Per le operazioni SSH sulla Stable, Assist verifica il modello e le impronte del firmware completo. La sola versione del pannello non identifica la base. Verifica anche l’impronta dello ZIP di Assist, che conserva lo stesso nome.
 
 **Verifica lo SHA-256 prima di installare.** Metti sulla chiavetta solo il file .combo.zip.sig integro. L’aggiornatore seleziona l’immagine firmata per il modello rilevato. La classica usa la grafica Community. La CC2L con il nuovo schermo ST7102 mantiene l’interfaccia originale ELEGOO.
 
@@ -26,7 +26,7 @@ ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SH
 2. Conserva sul PC i backup disponibili di rete, calibrazioni, mesh, profili e Control. L’esportazione di Control copre solo i dati dell’app. Conserva registro RFID e backup originale .44 se presenti. Fermati se una scrittura ha esito incerto, se il Canvas collegato non viene riconosciuto o se restano operazioni pendenti.
 3. Verifica il file, copialo senza estrarlo nella radice di una USB FAT32 e verifica la copia. A stampante fredda e inattiva con obiettivi a zero, apri **Impostazioni → Controlla aggiornamenti → Offline Update** sul display. Le etichette possono variare. Se il file manca o viene rifiutato, fermati. Panel Update accetta solo aggiornamenti del pannello.
 4. Conferma una sola volta e mantieni alimentazione e USB collegate fino al termine dell’aggiornamento e del riavvio. Il primo avvio può richiedere più tempo.
-5. Apri `http://IP-STAMPANTE:8081`. Controlla versione 1.2.45, dati aggiornati, temperature, rete, calibrazioni e Canvas se collegato. Se mancano le temperature, il Canvas lampeggia senza fermarsi o Control rimane in attesa, evita di avviare stampe, riscaldamento o ulteriori tentativi. Conserva messaggi e rapporti.
+5. Apri `http://IP-STAMPANTE:8081`. Controlla versione 1.2.46, dati aggiornati, temperature, rete, calibrazioni e Canvas se collegato. Se mancano le temperature, il Canvas lampeggia senza fermarsi o Control rimane in attesa, evita di avviare stampe, riscaldamento o ulteriori tentativi. Conserva messaggi e rapporti.
 
 ### Canvas e ritorno al firmware ELEGOO
 
@@ -53,9 +53,9 @@ La campanella segnala gli aggiornamenti di Control compatibili con il modello e 
 - `ARCHIVES_VERIFIED_NO_DELETION` conferma la copia senza cancellazioni. Controlla `targets.txt` e `anomalie.txt`. Solo se vuoi rimuovere tutte le voci ammesse, nella stessa sessione scegli **Pulisci archivi salvati** su CC2 o **Pulisci salvati** su CC2L e conferma.
 - Conserva il backup sul PC. Attendi `REVIEWED_ARCHIVES_CLEANUP_COMPLETE`. Con pulsante disabilitato, STOP, HOLD o errore conserva il rapporto e fermati. Non ripetere una pulizia dall’esito incerto.
 
-**Ripristino del Canvas originale con Stable 1.2.45 LAN**
+**Ripristino del Canvas originale con Stable 1.2.46 LAN**
 
-Lascia CC2 Control attivo sulla stampante. Puoi eseguire il ripristino da Assist senza aprire il pannello nel browser. Su CC2 apri **SSH e backup**, su CC2L **Piatti · CC2L**. Imposta la connessione e la cartella sul PC. Conferma che la stampante è inattiva e non ci sono operazioni RFID o aggiornamenti in corso.
+Lascia CC2 Control attivo sulla stampante. Tieni a disposizione il pannello per le conferme e per la riconciliazione. Su CC2 apri **SSH e backup**, su CC2L **Piatti · CC2L**. Imposta la connessione e la cartella sul PC. Conferma che la stampante è inattiva e non ci sono operazioni RFID o aggiornamenti in corso.
 
 Apri **Canvas → Controlla Canvas**. Assist verifica modello, sessione, registro e backup originale. Se vuoi solo controllare lo stato, fermati qui. Nessun firmware viene trasferito in questa fase. La lettura non certifica il contenuto fisico della memoria.
 
@@ -63,12 +63,12 @@ Se il controllo mostra il codice 125, fermati e conserva il rapporto. Lascia inv
 
 1. Solo se vuoi rimuovere la modifica RFID e Assist conferma la fase 5, a stampante fredda e inattiva spunta la conferma, seleziona **Ripristina Canvas .44** entro tre minuti e conferma una volta. Mantieni alimentazione e connessione. Non avviare altre operazioni.
 2. Attendi l’esito positivo di fase 7 prima del riavvio manuale. Lascia completare a Control la verifica. Poi torna in Assist e controlla lo stato.
-3. In fase 8 conferma separatamente **Ripristina avvio originale**. Il passaggio riguarda solo la scheda madre. Dopo conferma della fase 9 riavvia manualmente e attendi la fase 10. Conserva registro, rapporti e backup.
+3. In fase 8 conferma separatamente **Ripristina avvio originale** in Control se Assist non mostra questa azione. Segui una sola procedura. Quando è richiesto, riavvia manualmente. Se dopo il riavvio resta la fase 9, conserva registro e backup e usa **Riconcilia RFID** in Control. Archivia il marcatore solo se Control verifica la migrazione e lo propone. Segui le indicazioni di riavvio. La fase 10 conferma la chiusura del ripristino software, senza rilettura fisica della flash.
 4. Se l’esito è incerto o la connessione cade, non ripetere il trasferimento e non riavviare. Usa solo **Leggi stato Canvas** o riapri la stessa operazione da **Apri operazione Canvas**.
 
 ## English
 
-**Choose the Combo with the `_LAN` suffix.** The previous build also shows 1.2.45. This revision fixes **Remember LAN code** in Control. Check each checksum, including the Assist ZIP, which retains its filename. For SSH writes on Stable, Assist checks the printer model and the profile for this revision.
+**Choose the 1_2_46_LAN Combo.** For Stable SSH operations, Assist checks the model and the complete firmware profile. The panel version alone cannot identify the base. Verify the Assist ZIP checksum because its filename stays the same.
 
 **Verify the SHA-256 before installation.** Put only the intact .combo.zip.sig file on the USB drive. The updater selects the signed image for your printer. Classic CC2 uses the Community display. CC2L with the newer ST7102 keeps the original ELEGOO interface.
 
@@ -78,7 +78,7 @@ Se il controllo mostra il codice 125, fermati e conserva il rapporto. Lascia inv
 2. Keep available backups of network settings, calibration, meshes, profiles and Control on the PC. Control exports only its own application data. Keep the RFID journal and original .44 backup if present. Stop if a write has an uncertain outcome, the attached Canvas is unrecognized or an operation remains pending.
 3. Check the digest, copy the intact file to the root of a FAT32 USB drive, then verify the copy. With the printer idle and cool and targets at zero, open **Settings → Check for updates → Offline Update** on the touchscreen. Labels may vary. Stop if the file is missing or rejected. Panel Update accepts panel updates only.
 4. Confirm once. Keep power and USB connected through the update and reboot. The first boot may take longer.
-5. Open `http://PRINTER-IP:8081`. Check version 1.2.45, live telemetry, temperatures, network, calibration and Canvas if attached. If temperatures are missing, the Canvas keeps flashing or Control remains pending, avoid printing, heating or retrying. Keep messages and reports.
+5. Open `http://PRINTER-IP:8081`. Check version 1.2.46, live telemetry, temperatures, network, calibration and Canvas if attached. If temperatures are missing, the Canvas keeps flashing or Control remains pending, avoid printing, heating or retrying. Keep messages and reports.
 
 ### Canvas and return to ELEGOO firmware
 
@@ -105,9 +105,9 @@ The bell announces Control updates compatible with your printer model and firmwa
 - `ARCHIVES_VERIFIED_NO_DELETION` confirms the backup without deleting anything. Review `targets.txt` and `anomalie.txt`. Only if you want to delete all eligible items, choose **Clean backed-up archives** on CC2 or **Clean saved** on CC2L in the same session and confirm.
 - Keep the PC backup. Wait for `REVIEWED_ARCHIVES_CLEANUP_COMPLETE`. If the button stays disabled or you see STOP, HOLD or an error, keep the report and stop. Never retry a cleanup with an uncertain outcome.
 
-**Restore the original Canvas on Stable 1.2.45 LAN**
+**Restore the original Canvas on Stable 1.2.46 LAN**
 
-Keep CC2 Control running on the printer. You can perform the restore in Assist without opening the web panel. On CC2 open **SSH & backup**. On CC2L open **Plates · CC2L**. Set up the connection and the PC folder. Confirm the printer is idle with no RFID operation or update in progress.
+Keep CC2 Control running on the printer. Keep the panel available for confirmations and reconciliation. On CC2 open **SSH & backup**. On CC2L open **Plates · CC2L**. Set up the connection and the PC folder. Confirm the printer is idle with no RFID operation or update in progress.
 
 Open **Canvas → Check Canvas**. Assist checks the model, session, journal and original backup. If you only want to check the status, stop here. No firmware is transferred at this stage. The check cannot verify the physical contents of the flash.
 
@@ -115,22 +115,22 @@ If the check returns code 125, stop and keep the report. Leave permissions uncha
 
 1. Only if you want to remove the RFID modification and Assist confirms phase 5, wait for a cold, idle printer, tick the confirmation, choose **Restore Canvas .44** within three minutes and confirm once. Keep power and the connection on. Do not start other operations.
 2. Wait for a successful phase 7 result before rebooting manually. Give Control time to verify the result. Then check the state in Assist.
-3. In phase 8 confirm **Restore original startup** separately. This changes only the host startup profile. After a successful phase 9 result, reboot manually and wait for phase 10. Keep the journal, reports and backups.
+3. At phase 8, confirm **Restore original startup** separately. If Assist does not offer this action, use Control. Follow one procedure only. Reboot manually when prompted. If phase 9 remains after reboot, keep the journal and backup and use **Reconcile RFID** in Control. Archive the marker only if Control verifies the migration and offers this action. Follow its reboot prompt. Phase 10 confirms software completion without a physical flash readback.
 4. If the connection drops or the outcome is uncertain, do not repeat the transfer or reboot. Use **Read Canvas status** only, or reopen the same operation with **Open Canvas operation**.
 
 ## SHA-256
 
-`CC2-Assist-V7.5.0.exe` · SHA-256 · `fb85b421248b0420b5723367e3b23cc37ec3d3988c9c92610cf131ebc7bea8e4`
+`CC2-Assist-V7.5.0.exe` · SHA-256 · `f1a43696f2ec085d6412c81ae82d608fc2af96dfea108f25e88ca482563329d4`
 
 PowerShell · dalla cartella dei file, per il solo file scelto / in the downloads folder, for the selected file only
 
 ~~~powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45_LAN.combo.zip.sig'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_46_LAN.combo.zip.sig'
 ~~~
 
 ~~~text
-700060ec59eb52ffeecb19cac95dd5802833e3a971ca91bcac874018da6dca38  cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45_LAN.combo.zip.sig
-db77479ed1c52bcbafaa7551769aad26affccd06a28f041a87c9577e48831e24  CC2-SemiOriginal-Display-4.5-Stable-1.2.45-LAN.zip
-8448883ef1559cdf141e8f984701f9264c5973de48ce97794a0885be231f3db6  CC2-Control-1.2.45-LAN-source.zip
-8fbb11926d9e0c9faadbc992b91e54aa5315fe3d2d67ac1965f1613b555aea02  CC2-Assist-V7.5.0-Windows-x64.zip
+cb6b65806cd3a71ad7a7cd72e610c8b6788a02f581f70999de649ed70a1c8b94  cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_46_LAN.combo.zip.sig
+d1ab16321a012ed370bce4cf9e4f0a0e99a8c4a3ba79147051f61e7b4dc6f69f  CC2-SemiOriginal-Display-4.5-Stable-1.2.46-LAN.zip
+7af060d629abf60ceeb6c8b16cb7b9f39130ec99d6b37787c5f7a78ac8daf07c  CC2-Control-1.2.46-LAN-source.zip
+fb5b3f63bc03c521ec3b0edba07a50c9cb7eba8e238fc0d81ffd14df5995828d  CC2-Assist-V7.5.0-Windows-x64.zip
 ~~~
