@@ -22,9 +22,18 @@ SHA256 = {
 }
 
 
+# The legacy build needs the original HTTP-only input under its original
+# export name. The live panel now also supports TLS. Never substitute it for
+# the reviewed file, even when the latter is missing.
+def source_path(name, root=ROOT):
+    if name == 'cc2-control/src/connections_http.h':
+        return root / 'builder/current/components/connections/qualified/connections_http.h'
+    return root / name
+
+
 def source_bytes(name, root=ROOT):
     expected = SHA256[name]
-    data = (root / name).read_bytes()
+    data = source_path(name, root).read_bytes()
     lf = data.replace(b'\r\n', b'\n')
     if lf.replace(b'\n', b'\r\n') != data or hashlib.sha256(lf).hexdigest() != expected:
         raise ValueError(f'Unexpected qualified source or line endings for {name}')
