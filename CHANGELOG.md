@@ -6,8 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [Community 4.5 Stable Edition / CC2 Control 1.2.46] - 2026-12-28
+
 ### Added
 
+- Upgrade both Carbon models directly from Community 4.5 RC R4.26 using the full Combo (#552, **Neme77**).
+- Document the [OctoEverywhere update](https://help.octoeverywhere.com/knowledge-base/elegoo/elegoo-centauri-carbon-2-cc2-control-frontend-port) for CC2 Control on port 8081 (**Quinn Damerell and the OctoEverywhere team**) and four read-only sensors via an existing Home Assistant MQTT broker (#552).
 - Document the separate Clean SSH C2.1 download for CC2L ST7102. **wannabe1st** verified the transition from R4.24 L7 to Clean and back to Community R4.26 L9 (#522, #552, **Neme77**).
 
 - Package the Community 4.5 Stable Edition Combo with Control 1.2.46 for classic CC2 and CC2L ST7102, including optional Home Assistant MQTT discovery and password protection over HTTPS (#552, **Neme77**).
@@ -859,7 +863,8 @@ Standalone update. The internal service version remains 1.1.31, and it does not 
 
 Earlier release details remain available through GitHub Releases, tags and Git history.
 
-[Unreleased]: https://github.com/Neme77/centauri-carbon-2-community/compare/CC2-Control-1.2.40-R4.26...HEAD
+[Unreleased]: https://github.com/Neme77/centauri-carbon-2-community/compare/V4.5-Stable-1.2.46...HEAD
+[Community 4.5 Stable Edition / CC2 Control 1.2.46]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-Stable-1.2.46
 [CC2 Control 1.2.40]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.40-R4.26
 [Community 4.5 RC R4.26]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-R4.26-RC
 [CC2 Control 1.2.23]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.23-V4.4

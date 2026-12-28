@@ -20,6 +20,8 @@ ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SH
 
 **Verifica lo SHA-256 prima di installare.** Metti sulla chiavetta solo il file .combo.zip.sig integro. L’aggiornatore seleziona l’immagine firmata per il modello rilevato. La classica usa la grafica Community. La CC2L con il nuovo schermo ST7102 mantiene l’interfaccia originale ELEGOO.
 
+**Hai già la Community 4.5 RC R4.26?** Su entrambi i modelli puoi installare direttamente il Combo Stable. Non servono la Clean o un aggiornamento intermedio del pannello. Fai prima il backup. Sulla classica con il kit semioriginale, ripristina la grafica Community prima di aggiornare. Completa eventuali operazioni Canvas in sospeso.
+
 Se hai una delle due Stable 1.2.45, il passaggio diretto al Combo completo 1.2.46 è stato simulato su entrambi i modelli. Non serve una 1.2.45 intermedia.
 
 ### Preparazione e aggiornamento
@@ -75,6 +77,8 @@ Se il controllo mostra il codice 125, fermati e conserva il rapporto. Lascia inv
 **Choose the 1_2_46_LAN Combo.** For Stable SSH operations, Assist checks the model and the complete firmware profile. The panel version alone cannot identify the base. Verify the Assist ZIP checksum because its filename stays the same.
 
 **Verify the SHA-256 before installation.** Put only the intact .combo.zip.sig file on the USB drive. The updater selects the signed image for your printer. Classic CC2 uses the Community display. CC2L with the newer ST7102 keeps the original ELEGOO interface.
+
+**Already on Community 4.5 RC R4.26?** Install this full Combo directly on either model. Skip Clean and any intermediate Panel Update. Back up first. On a classic CC2 with the optional semi-original kit, restore the Community display before upgrading. Resolve any pending Canvas operation first.
 
 For either Stable 1.2.45 build, a direct upgrade to the full 1.2.46 Combo was simulated on both models. You can skip the intermediate 1.2.45 build.
 

@@ -18,6 +18,8 @@
 > [!IMPORTANT]
 > **Carbon models only.** Centauri 2 and Centauri 2 L without Carbon are excluded. Check the filename and SHA-256 against the [installation guide](docs/INSTALL_COMBO.md). Use [Releases](https://github.com/Neme77/centauri-carbon-2-community/releases) for the files. If the matching release or asset is missing, wait for publication.
 
+**Already on Community 4.5 RC R4.26?** Install this full Combo directly on either model. Skip Clean and any intermediate Panel Update. Back up first. On a classic CC2 with the optional semi-original kit, restore the Community display before upgrading. Resolve any pending Canvas operation first.
+
 <table>
 <tr>
 <td width="50%" valign="top">
@@ -123,7 +125,8 @@ For the **Centauri Carbon 2 L with the ST7102 display**. Use only the dedicated 
 
 ### Stable Edition and Control 1.2.46
 
-- **Home Assistant** can discover printer sensors through your MQTT broker. Discovery is off until you enable it.
+- **OctoEverywhere** now opens CC2 Control through **Connect**. Update the OctoEverywhere plugin, set `frontend_port = 8081` under `[relay]` in `octoeverywhere.conf` and restart the plugin. This applies to the default HTTP panel. With the optional HTTPS password enabled, protected remote access requires a separate compatible Companion configuration. [Official setup guide](https://help.octoeverywhere.com/knowledge-base/elegoo/elegoo-centauri-carbon-2-cc2-control-frontend-port)
+- **Home Assistant · MQTT Discovery** adds four read-only sensors for printer state, print progress, nozzle temperature and bed temperature. Use your existing [MQTT broker](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery) with discovery enabled and the default prefix. Configure the printer under **Settings → Integrations → Home Assistant** and confirm with your LAN code. Off by default. The printer publishes data and accepts no commands through this integration.
 - **Panel access** offers optional password protection over HTTPS. Configure the certificate before enabling protection. This setting is independent of SSH.
 - **Remember LAN code** saves the code in the browser after the printer verifies it. When panel protection is enabled, sign in first.
 - **LAN Only** includes the fix for the ElegooSlicer upload error 408 reported in [#544](https://github.com/Neme77/centauri-carbon-2-community/issues/544). The fix ships in the complete firmware.
@@ -327,6 +330,18 @@ Real printer screenshots by **Neme77** using the Swamp theme. Click a picture fo
 </details>
 
 ## Built with the community
+
+**Stable 1.2.46 on hardware.** Neme77 confirmed the full Combo on classic CC2, including RFID. wannabe1st confirmed it on CC2L ST7102.
+
+This release includes selected contributions from pull requests that were not merged in full.
+
+- **Jiří ([HeiderakCZ](https://github.com/HeiderakCZ))** contributed the pre-print calibration option from [#534](https://github.com/Neme77/centauri-carbon-2-community/pull/534) and fixed saving suggested themes in [#535](https://github.com/Neme77/centauri-carbon-2-community/pull/535). Compatible G-code uses an adaptive mesh. Other jobs use a full 11 × 11 mesh that replaces the saved mesh for that side. The cover and fan changes are excluded.
+- **[AJIADb9](https://github.com/AJIADb9)** contributed start page compression in [#543](https://github.com/Neme77/centauri-carbon-2-community/pull/543), compressed translations from [#547](https://github.com/Neme77/centauri-carbon-2-community/pull/547) and the motion retry and job-state improvements from [#548](https://github.com/Neme77/centauri-carbon-2-community/pull/548). The later RFID polling changes are excluded.
+- **[pezso92](https://github.com/pezso92)** refined the Hungarian interface in [#532](https://github.com/Neme77/centauri-carbon-2-community/pull/532). **Neme77** integrated plate backups and selective native calibration resets in [#537](https://github.com/Neme77/centauri-carbon-2-community/pull/537) and [#538](https://github.com/Neme77/centauri-carbon-2-community/pull/538), model-aware panel updates in [#540](https://github.com/Neme77/centauri-carbon-2-community/pull/540) and the Stable Combo, Assist and downloads in [#552](https://github.com/Neme77/centauri-carbon-2-community/pull/552).
+- Thanks to **Quinn Damerell and the OctoEverywhere team** for [CC2 Control support](https://github.com/QuinnDamerell/OctoPrint-OctoEverywhere/commit/6eccbc4285505d6eaa5ba95109c1861bce745603), **awpjnederpelt-hash** for [#544](https://github.com/Neme77/centauri-carbon-2-community/issues/544), **ken4157** for [#539](https://github.com/Neme77/centauri-carbon-2-community/issues/539) and **wannabe1st** and **csomortamas1980-eng** for [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522).
+- Thanks to **Jiří, Barry, DamiBFryta, RoisinDubh79** and everyone who tested upgrades, integrations and daily printing across Community builds. [More contributors](https://github.com/Neme77/centauri-carbon-2-community/blob/main/docs/CONTRIBUTORS.md)
+
+### Community 4.5 field reports
 
 **Thank you to everyone who tested Community 4.5 on their own printers.** **Jiří** helped us follow an upgrade through to the first successful boot. **Barry** reported connection drops during long prints and checked the network update and subsequent restarts. Their reports helped us investigate separate issues on the classic CC2.
 
