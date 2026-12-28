@@ -15,7 +15,7 @@ The classic Home reads the selected wired interface as `cc2lan0`, even with Wi-F
 On both models, Connections checks the boot request and the running printer and camera services before displaying the USB Ethernet prompt. Activation still requires a manual action.
 The native external-spool cleanup adapter remains outside both image inventories.
 Control 1.2.45 waits for an actionable network decision before offering confirmation or rollback. Manual Z steps of 30 and 50 mm require fresh idle and homing data, zero speed and a destination within both the native limits and 0–256 mm.
-Installation reports cover both the classic CC2 and CC2L ST7102. See [validation scope](#validation-scope).
+The LAN revision restores **Remember LAN code** in Control. See [validation scope](#validation-scope) for the builds covered by printer reports.
 
 ## Hardware scope
 
@@ -200,15 +200,15 @@ profile. The signed slot binds the executable and web assets together.
 Changing any of those bytes requires a new signed slot and a new profile.
 ### Source identity of the signed slots
 
-The [Combo source archive](../builder/current/components/cc2-control/source/combo.zip) contains the 814 files under `cc2-control/` from the build receipt. Its digest differs from the original build input archive, which also contained build tooling. The [development snapshot](../builder/current/components/cc2-control/source/source.zip) follows the repository and can change independently. Do not substitute one archive for the other.
+The [Combo source archive](../builder/current/components/cc2-control/source/combo.zip) contains the 814 Control source files used for the LAN revision. Both signed slots record this archive’s SHA-256. The [development snapshot](../builder/current/components/cc2-control/source/source.zip) currently has identical bytes. Keep the two paths and their pins separate so that later development can proceed independently of this release.
 
 Both slots contain the same gzip-compressed start page and 12 translations. The input profiles pin the exact bytes stored on the device. Assembly checks the complete set of web paths, gzip headers and decompressed content against the plain files in `combo.zip`. Recompressing a file can change its digest.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| Source archive recorded by both slots | `9b84167ddf86c89322326a7cc83361b36a572f84b3dc247c5b01866b167984fa` |
-| Control source for the Combo | `cb8be5e52c473c9b3ac99f66e3e93f64dade1ca993d6782f7e60d6931b479e54` |
-| Control executable in both images | `1922f20e06e4120b6eb231350f4e16156457bff73f55e48a82504cab93778019` |
+| Source archive recorded by both slots | `8448883ef1559cdf141e8f984701f9264c5973de48ce97794a0885be231f3db6` |
+| Control source for the Combo | `8448883ef1559cdf141e8f984701f9264c5973de48ce97794a0885be231f3db6` |
+| Control executable in both images | `8046be8d05e1f7f881188bdfa83dfc8fe039e68c39dc46f01faf3ce53ae8e12d` |
 
 ## Read-only composition check
 
@@ -296,19 +296,19 @@ python3 builder/current/assemble_combo.py \
   --cc2l /srv/signed/cc2l_4_5_Stable_Edition_SSH_Control_1_2_45.zip.sig \
   --output-dir /srv/cc2-output
 python3 builder/current/assemble_combo.py --verify \
-  /srv/cc2-output/cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig
+  /srv/cc2-output/cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45_LAN.combo.zip.sig
 ~~~
 
-Use an existing local output directory with room for 240,983,180 bytes.
+Use an existing local output directory with room for 240,974,988 bytes.
 On POSIX the filesystem must support hard links. Assembly verifies the
 temporary file before publishing it and refuses an existing destination.
 `--verify` only reads the existing container and requires no separate inputs.
 
 | File | Bytes | SHA-256 |
 | --- | ---: | --- |
-| CC2 | 111,821,858 | `6b146fba3c67776af2f7e8f5be2cb7107c04692920ebca5aa245f70793547f6c` |
-| CC2L | 129,161,258 | `a0605dcd3f3a05b7fc8bdc8cc8a32a8d2964e60f263aa8fe623933ceef8c39c3` |
-| Combo | 240,983,180 | `1daa534b5c3c43c3b2e80d2f7891bf4bb1af026f15bf42d33e14333aeba13c12` |
+| CC2 | 111,817,762 | `593e2739e6e3ffce31ccd45ee4b1333adc45c9e5ac94a4546a0d44ea9321b322` |
+| CC2L | 129,157,162 | `1924c7cbb681376668ec3f1a717a87969e08146e4c273d6683cd459ac940cb0f` |
+| Combo | 240,974,988 | `700060ec59eb52ffeecb19cac95dd5802833e3a971ca91bcac874018da6dca38` |
 
 Freshly signed packages have different bytes. They require separate review
 and a new pair of pins before the Combo builder can accept them. No CLI
@@ -320,7 +320,7 @@ Keep the supplied line endings. Compare the development snapshot to the commit i
 
 ## Validation scope
 
-Both Stable Edition members passed offline image readback. The maintainer reported installation and working RFID on the classic CC2. Testers reported successful installations on the classic and CC2L. These reports cover the firmware. The separate classic semi-original installer has only been checked offline.
+Both signed images in the 1.2.45 LAN Combo passed offline readback. The earlier 1.2.45 Combo received successful installation reports on classic CC2 and CC2L, including working RFID on the maintainer’s classic CC2. Hardware confirmation is pending for the LAN revision and its optional classic display installer.
 
 The assembly checks include the public launcher mirrors, the compiled
 migration targets, the display file pairs and the rendered lease hook.

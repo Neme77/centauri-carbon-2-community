@@ -9,12 +9,14 @@ ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SH
 
 | File | Destinazione / Destination | Byte |
 | --- | --- | ---: |
-| `cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig` | Firmware completo · Full firmware · CC2 + CC2L | 240983180 |
-| `CC2-SemiOriginal-Display-4.5-Stable-1.2.45.zip` | Opzionale · Optional · Classic CC2 · Windows + OpenSSH | 3479438 |
-| `CC2-Control-1.2.45-Stable-source.zip` | Sorgenti di Control · Control sources · PC | 10971839 |
-| `CC2-Assist-V7.5.0-Windows-x64.zip` | Strumento separato · Standalone tool · Windows x64 | 335276501 |
+| `cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45_LAN.combo.zip.sig` | Firmware completo · Full firmware · CC2 + CC2L | 240974988 |
+| `CC2-SemiOriginal-Display-4.5-Stable-1.2.45-LAN.zip` | Opzionale · Optional · Classic CC2 · Windows + OpenSSH | 3479580 |
+| `CC2-Control-1.2.45-LAN-source.zip` | Sorgenti di Control · Control sources · PC | 10938916 |
+| `CC2-Assist-V7.5.0-Windows-x64.zip` | Strumento separato · Standalone tool · Windows x64 | 335279792 |
 
 ## Italiano
+
+**Scegli il Combo con il suffisso `_LAN`.** Anche la versione precedente indica 1.2.45. Questa revisione corregge «Ricorda il codice LAN» in Control. Confronta le impronte di tutti i file, incluso Assist, che conserva lo stesso nome. Per le operazioni di scrittura SSH sulla Stable, Assist verifica il profilo di questa revisione e il modello della stampante.
 
 **Verifica lo SHA-256 prima di installare.** Metti sulla chiavetta solo il file .combo.zip.sig integro. L’aggiornatore seleziona l’immagine firmata per il modello rilevato. La classica usa la grafica Community. La CC2L con il nuovo schermo ST7102 mantiene l’interfaccia originale ELEGOO.
 
@@ -51,7 +53,7 @@ La campanella segnala gli aggiornamenti di Control compatibili con il modello e 
 - `ARCHIVES_VERIFIED_NO_DELETION` conferma la copia senza cancellazioni. Controlla `targets.txt` e `anomalie.txt`. Solo se vuoi rimuovere tutte le voci ammesse, nella stessa sessione scegli **Pulisci archivi salvati** su CC2 o **Pulisci salvati** su CC2L e conferma.
 - Conserva il backup sul PC. Attendi `REVIEWED_ARCHIVES_CLEANUP_COMPLETE`. Con pulsante disabilitato, STOP, HOLD o errore conserva il rapporto e fermati. Non ripetere una pulizia dall’esito incerto.
 
-**Ripristino del Canvas originale con Stable 1.2.45**
+**Ripristino del Canvas originale con Stable 1.2.45 LAN**
 
 Lascia CC2 Control attivo sulla stampante. Puoi eseguire il ripristino da Assist senza aprire il pannello nel browser. Su CC2 apri **SSH e backup**, su CC2L **Piatti · CC2L**. Imposta la connessione e la cartella sul PC. Conferma che la stampante è inattiva e non ci sono operazioni RFID o aggiornamenti in corso.
 
@@ -65,6 +67,8 @@ Se il controllo mostra il codice 125, fermati e conserva il rapporto. Lascia inv
 4. Se l’esito è incerto o la connessione cade, non ripetere il trasferimento e non riavviare. Usa solo **Leggi stato Canvas** o riapri la stessa operazione da **Apri operazione Canvas**.
 
 ## English
+
+**Choose the Combo with the `_LAN` suffix.** The previous build also shows 1.2.45. This revision fixes **Remember LAN code** in Control. Check each checksum, including the Assist ZIP, which retains its filename. For SSH writes on Stable, Assist checks the printer model and the profile for this revision.
 
 **Verify the SHA-256 before installation.** Put only the intact .combo.zip.sig file on the USB drive. The updater selects the signed image for your printer. Classic CC2 uses the Community display. CC2L with the newer ST7102 keeps the original ELEGOO interface.
 
@@ -101,7 +105,7 @@ The bell announces Control updates compatible with your printer model and firmwa
 - `ARCHIVES_VERIFIED_NO_DELETION` confirms the backup without deleting anything. Review `targets.txt` and `anomalie.txt`. Only if you want to delete all eligible items, choose **Clean backed-up archives** on CC2 or **Clean saved** on CC2L in the same session and confirm.
 - Keep the PC backup. Wait for `REVIEWED_ARCHIVES_CLEANUP_COMPLETE`. If the button stays disabled or you see STOP, HOLD or an error, keep the report and stop. Never retry a cleanup with an uncertain outcome.
 
-**Restore the original Canvas on Stable 1.2.45**
+**Restore the original Canvas on Stable 1.2.45 LAN**
 
 Keep CC2 Control running on the printer. You can perform the restore in Assist without opening the web panel. On CC2 open **SSH & backup**. On CC2L open **Plates · CC2L**. Set up the connection and the PC folder. Confirm the printer is idle with no RFID operation or update in progress.
 
@@ -116,17 +120,17 @@ If the check returns code 125, stop and keep the report. Leave permissions uncha
 
 ## SHA-256
 
-`CC2-Assist-V7.5.0.exe` · SHA-256 · `44a2fabc601f165dc0bcceb207c9ee19e9ab906599ee90a0dd6a00808ed8f866`
+`CC2-Assist-V7.5.0.exe` · SHA-256 · `fb85b421248b0420b5723367e3b23cc37ec3d3988c9c92610cf131ebc7bea8e4`
 
 PowerShell · dalla cartella dei file, per il solo file scelto / in the downloads folder, for the selected file only
 
 ~~~powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45_LAN.combo.zip.sig'
 ~~~
 
 ~~~text
-1daa534b5c3c43c3b2e80d2f7891bf4bb1af026f15bf42d33e14333aeba13c12  cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45.combo.zip.sig
-6bea567a320e7e767aae4e1f2c370ae572cd481d080639e97c8b3193eafdcc27  CC2-SemiOriginal-Display-4.5-Stable-1.2.45.zip
-cb8be5e52c473c9b3ac99f66e3e93f64dade1ca993d6782f7e60d6931b479e54  CC2-Control-1.2.45-Stable-source.zip
-0e63bd1e39105720a3ac08cf030bf516bb765e897ae84ba4d12da56d4ebf09c8  CC2-Assist-V7.5.0-Windows-x64.zip
+700060ec59eb52ffeecb19cac95dd5802833e3a971ca91bcac874018da6dca38  cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_45_LAN.combo.zip.sig
+db77479ed1c52bcbafaa7551769aad26affccd06a28f041a87c9577e48831e24  CC2-SemiOriginal-Display-4.5-Stable-1.2.45-LAN.zip
+8448883ef1559cdf141e8f984701f9264c5973de48ce97794a0885be231f3db6  CC2-Control-1.2.45-LAN-source.zip
+8fbb11926d9e0c9faadbc992b91e54aa5315fe3d2d67ac1965f1613b555aea02  CC2-Assist-V7.5.0-Windows-x64.zip
 ~~~

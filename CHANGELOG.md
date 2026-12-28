@@ -13,12 +13,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Match the optional classic display installer and the Stable profiles in CC2 Assist 7.5.0 to the LAN Combo for Control 1.2.45 (#552, **Neme77**).
 - Ship pre-compressed translations alongside the start page (#547, **AJIADb9**). Shorten motion retry waits and distinguish stale job state after MQTT loss (#548, **AJIADb9**).
 
 - Store the CC2 Control start page pre-compressed and stream plain HTML for clients that need it (#543, **AJIADb9**).
 
 ### Fixed
 
+- Restore **Remember LAN code** in Control 1.2.45. Pass the verification request to the LAN handler after the panel session checks (#552, **Neme77**).
 - Address the ElegooSlicer LAN Only upload failure in the full firmware (#544, reported by **awpjnederpelt-hash**, integrated by **Neme77** in #552).
 - Preserve recognized RFID migration records and offer a confirmed, backed-up permission repair for supported native calibration files (#552, **Neme77**).
 

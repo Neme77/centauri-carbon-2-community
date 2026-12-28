@@ -100,7 +100,7 @@ class Inputs:
 # The frozen Combo contains the original panel. Later standalone Panel Updates
 # must never change the signed Combo inputs or its source of record.
 COMBO_SOURCE = BASE / 'components/cc2-control/source/combo.zip'
-COMBO_SOURCE_SHA256 = 'cb8be5e52c473c9b3ac99f66e3e93f64dade1ca993d6782f7e60d6931b479e54'
+COMBO_SOURCE_SHA256 = '8448883ef1559cdf141e8f984701f9264c5973de48ce97794a0885be231f3db6'
 
 
 def combo_source():

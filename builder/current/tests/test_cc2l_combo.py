@@ -90,7 +90,7 @@ class CC2L(unittest.TestCase):
     def test_published_geometry(self):
         self.assertEqual(len(combo.header()), 64)
         self.assertEqual(digest(combo.header()), '3c10c740ce2a5f8755a918b1805b53dd1429cd17c550aa2e32215f09b5882f22')
-        self.assertEqual(64 + sum(m.size for m in combo.MEMBERS), 240983180)
+        self.assertEqual(64 + sum(m.size for m in combo.MEMBERS), 240974988)
 
 
 class Container(unittest.TestCase):

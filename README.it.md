@@ -20,6 +20,7 @@ Ripristina l’eventuale grafica semioriginale con la cartella e la ricevuta del
 
 - La campanella segnala gli aggiornamenti di Control compatibili con il modello e la base installata. Scegli tu quando scaricarli e installarli.
 - Puoi attivare MQTT Discovery per Home Assistant e proteggere il pannello con password su HTTPS dopo aver configurato il certificato. Entrambe le opzioni sono disattivate all’avvio della prima configurazione.
+- **Ricorda il codice LAN** salva il codice nel browser dopo la verifica della stampante. Se hai attivato la protezione del pannello, accedi prima di salvare il codice.
 - Il Combo corregge l’errore 408 di ElegooSlicer in modalità LAN Only ([#544](https://github.com/Neme77/centauri-carbon-2-community/issues/544)) e riconosce i registri RFID compatibili durante il passaggio alla Stable.
 - Grazie ad AJIADb9 per la compressione della [pagina iniziale](https://github.com/Neme77/centauri-carbon-2-community/pull/543) e delle [traduzioni](https://github.com/Neme77/centauri-carbon-2-community/pull/547), per le attese ridotte durante i nuovi tentativi di movimento e per la gestione dello stato di stampa dopo la perdita di una risposta MQTT ([#548](https://github.com/Neme77/centauri-carbon-2-community/pull/548)).
 - Il menu dei piatti offre una conferma separata e un backup prima di correggere i permessi riconosciuti del file nativo. Ripeti le calibrazioni azzerate prima di stampare.
