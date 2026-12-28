@@ -6,7 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Add optional Home Assistant MQTT discovery and password protection over HTTPS to CC2 Control 1.2.45 (#552, **Neme77**).
+
 ### Changed
+
+- Ship pre-compressed translations alongside the start page (#547, **AJIADb9**).
 
 - Store the CC2 Control start page pre-compressed and stream plain HTML for clients that need it (#543, **AJIADb9**).
 
@@ -14,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Share the one-second MQTT refresh wait across motion retries. During filament dump recovery, report stale active jobs as unknown and allow Canvas Sync without lifting the job veto (#548, **AJIADb9**).
 - Stop hashing the CC2 Control program seven times for every RFID status check. On printers with the Canvas RFID component this took about half a second per check, every 5 seconds and for every open page, and delayed other requests. RFID actions still verify the program again (#548, **AJIADb9**).
+- Offer a confirmed, backed-up permission repair for supported native calibration files (#552, **Neme77**).
 
 ## [CC2 Control 1.2.40] - 2026-12-25
 

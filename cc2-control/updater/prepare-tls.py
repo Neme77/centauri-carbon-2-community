@@ -12,4 +12,7 @@ with tarfile.open(archive) as source:
     members = source.getmembers()
     assert all(m.name.startswith('mbedtls-3.6.7/') and '..' not in Path(m.name).parts and not m.issym() and not m.islnk() for m in members)
     source.extractall(destination, members=members, filter='data')
+# HA and the optional HTTPS listener use PSA concurrently.
+config = destination / 'mbedtls-3.6.7/include/mbedtls/mbedtls_config.h'
+config.write_bytes(b'#define MBEDTLS_THREADING_C\n#define MBEDTLS_THREADING_PTHREAD\n' + config.read_bytes())
 (destination / '.ready').write_text('mbedtls-3.6.7\n')

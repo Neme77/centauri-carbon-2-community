@@ -9,13 +9,13 @@
 #define RCN_ROM "/rom/opt/inst/cc2-rfid-base-migration"
 #define RCN_HELD "/tmp/cc2-r413-isolated"
 #endif
-#define RCN_TARGET "dcbfa9261d69bd25ec0367bdf15ab6adf57670709ea0b5f7d7d8d9b34b930534"
+#define RCN_TARGET "3b251f9d6b5b5583718eb756feaa3a2177e96503e78ff014e7014c45b6d215ea"
 #define RCN_STOCK "f1267ee3219dcad73efffa8dc38e30ff0f17c02c0a1674cbead48a99bdff3228"
-#define RCN_LIB "f8f731bd44550739c8773089df3b15b7e155c298df2737b4b2a12132fa6f6f96"
+#define RCN_LIB "2c66dbcb2c343575ea638733aa29283bb35437cae1a484cecddd620e5dbb5fad"
 #define RCN_MARK "994bd35c57c8ed9f10ca1e2f847c47315846e9b644562e1ad36d2336076556c8"
 /* Only the immutable launcher whose stock route rejects a retained marker
  * before the coordinator can observe CL_HOST_REMOVE_INTENT on a new boot. */
-#define RCN_LAUNCHER "815a6525d1afd3ce000b0b8ca61959fb9414507b254e378958fab5ac4ffcdd0e"
+#define RCN_LAUNCHER "980bcbac7e082f8d4a1997295bb0f00b58219f47323c5a521327154fd62ad42c"
 #define RCN_DIR (O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW)
 #define RCN_FILE (O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_NOFOLLOW)
 struct rcn_plan {

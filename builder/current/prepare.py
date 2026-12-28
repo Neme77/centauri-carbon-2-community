@@ -13,8 +13,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 COMPONENT = ROOT / 'components/cc2-control'
 SOURCE = COMPONENT / 'source/source.zip'
-SOURCE_COMMIT='1874b9a650bb0782891fb839c2174b31879badd5'
-SOURCE_SHA256='4ead94d0b84dadce733031d1a49cfe67046f3c0bc3e0fb4b9e9e33b88af076ea'
+SOURCE_COMMIT='d8d0b9900d9161bc3f911299b6ac075e66f9642f'
+SOURCE_SHA256='8448883ef1559cdf141e8f984701f9264c5973de48ce97794a0885be231f3db6'
 RUNTIME = COMPONENT / 'runtime'
 OUTPUT = COMPONENT / 'prepared'
 MANIFEST = COMPONENT / 'prepared-manifest.json'
@@ -97,11 +97,13 @@ def main():
         # Older snapshots embed their translations in index.html; newer ones
         # fetch /i18n/<code>.json and must ship web/locales alongside it.
         locales = tree / 'dist/cc2-control/web/locales'
-        if '/i18n/' in (tree / 'web/index.html').read_text(encoding='utf-8') and not (locales / 'en.json').is_file():
+        translations = sorted(locales.glob('*.json')) + sorted(locales.glob('*.json.gz'))
+        if '/i18n/' in (tree / 'web/index.html').read_text(encoding='utf-8') and not any(
+                p.name in ('en.json', 'en.json.gz') and p.is_file() for p in translations):
             raise RuntimeError('CC2 Control UI loads /i18n/ but dist has no web/locales/en.json')
         if locales.is_dir():
             (OUTPUT / 'web/locales').mkdir()
-            for locale in sorted(locales.glob('*.json')):
+            for locale in translations:
                 shutil.copy2(locale, OUTPUT / 'web/locales' / locale.name)
                 (OUTPUT / 'web/locales' / locale.name).chmod(0o644)
         shutil.copy2(tree / 'firmware-integration/overlay/opt/inst/cc2-control/defaults/material-presets.json',

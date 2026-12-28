@@ -51,14 +51,28 @@ const bundledEnglish = (): Plugin => ({
       groups[prefix][encoded] = value
     }
     // Store suffixes together to avoid a field prefix and object-key quoting for every label.
+    // Keep an entry only if it saves more than its own dictionary bytes.
+    const frequency = new Map<string, number>()
+    for (const text of Object.values(source)) {
+      for (const word of text.match(/[A-Za-z]{5,}/g) ?? []) frequency.set(word, (frequency.get(word) ?? 0) + 1)
+    }
+    const labels = [...frequency.keys()]
+      .filter(word => (word.length - 3) * (frequency.get(word) ?? 0) > word.length + 1)
+      .slice(0, 4096)
+    const lookup = new Map(labels.map((word, i) => [word, `~${alphabet[i >> 6]}${alphabet[i & 63]}`]))
+    const pack = (text: string) =>
+      text.replace(/~|[A-Za-z]{5,}/g, word => (word === '~' ? '~~' : (lookup.get(word) ?? word)))
     const packed = Object.entries(groups).map(([prefix, group]) => [
       prefix,
       Object.keys(group).join('|'),
-      Object.values(group),
+      Object.values(group).map(pack),
     ])
     return `const en = Object.create(null)
       const alphabet = ${JSON.stringify(alphabet)}
       const words = ${JSON.stringify(dictionary.join('|'))}.split('|')
+      const labels = ${JSON.stringify(labels.join('|'))}.split('|')
+      const unpack = text => text.replace(/~~|~[0-9A-Za-z_$]{2}/g, token =>
+        token === '~~' ? '~' : labels[alphabet.indexOf(token[1])*64 + alphabet.indexOf(token[2])])
       for (const [prefix, codes, values] of ${JSON.stringify(packed)}) {
         let offset = 0
         for (const code of codes.split('|')) {
@@ -67,7 +81,7 @@ const bundledEnglish = (): Plugin => ({
             const p = alphabet.indexOf(code[i++])
             suffix.push(words[p < ${cutoff} ? p : ${cutoff} + (p - ${cutoff}) * 64 + alphabet.indexOf(code[i++])])
           }
-          en[prefix + suffix.join('_')] = values[offset++]
+          en[prefix + suffix.join('_')] = unpack(values[offset++])
         }
       }
       export default en`

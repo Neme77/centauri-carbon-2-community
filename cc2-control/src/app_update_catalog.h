@@ -71,7 +71,7 @@ static void app_catalog_store(int fd, const char *body, size_t length) {
  * of the other model, even if both URLs occur in the same signed catalog. */
 static int app_catalog_for_panel(const char *json, const char *url, const char *model, time_t now) {
     if (strcmp(model, "cc2") && strcmp(model, "cc2l")) return 0;
-    const char *channel = !strcmp(model, "cc2") ? "stable-r426-cc2" : "stable-r426-cc2l";
+    const char *channel = !strcmp(model, "cc2") ? "stable-45se-cc2" : "stable-45se-cc2l";
     ngl_json *doc = malloc(sizeof(*doc));
     if (!doc) return 0;
     double schema, expires;
@@ -102,7 +102,7 @@ static int app_catalog_for_panel(const char *json, const char *url, const char *
         }
         if (*p || dots != 2 || !digits) continue;
         char name[96];
-        snprintf(name, sizeof(name), "%s_Control_%s_R426_Panel_Update.cc2update",
+        snprintf(name, sizeof(name), "%s_Control_%s_45SE_Panel_Update.cc2update",
                  !strcmp(model, "cc2") ? "CC2" : "CC2L", ver);
         ok = !strcmp(base + 1, name);
     }

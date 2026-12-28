@@ -124,9 +124,9 @@ static void connections_action(int fd, const char *body, size_t length,
   struct sockaddr_in local, peer;
   socklen_t ln = sizeof(local), pn = sizeof(peer);
   char address[16], remote[16], port[8];
-  if (getsockname(fd, (struct sockaddr *)&local, &ln) ||
+  if (CC2_ENDPOINT(fd, (struct sockaddr *)&local, &ln, 0) ||
       local.sin_family != AF_INET ||
-      getpeername(fd, (struct sockaddr *)&peer, &pn) ||
+      CC2_ENDPOINT(fd, (struct sockaddr *)&peer, &pn, 1) ||
       peer.sin_family != AF_INET ||
       !inet_ntop(AF_INET, &local.sin_addr, address, sizeof(address)) ||
       !inet_ntop(AF_INET, &peer.sin_addr, remote, sizeof(remote)) ||
@@ -134,7 +134,8 @@ static void connections_action(int fd, const char *body, size_t length,
     app_update_fail(fd, 409, "Open the panel through its LAN or Wi-Fi address");
     return;
   }
-  snprintf(port, sizeof(port), "%u", ntohs(local.sin_port));
+  /* The native manager polls loopback HTTP even when the browser uses TLS. */
+  snprintf(port, sizeof(port), "%u", (unsigned)service_http_port);
   int helper = connections_program();
   if (helper < 0) {
     app_update_fail(fd, 409, "Qualified connections manager unavailable");

@@ -866,6 +866,9 @@
   "plates.save_plate": "Save Plate",
   "plates.native_title": "Native calibrations",
   "plates.native_help": "Cold and idle. Unmount the plate. Each reset replaces the last backup on this printer. Undo is available only while the result is unchanged.",
+  "plates.permissions_fix": "Back up and fix permissions",
+  "plates.permissions_confirm": "Save and verify a private copy of autosave.cfg on the printer, then change permissions from 777 to 644? Calibrations stay unchanged.",
+  "plates.permissions_done": "Backup verified. Permissions fixed. Verify again to select groups.",
   "plates.native_warning": "Restart the printer and recalibrate the affected groups before printing.",
   "plates.reset_title": "Reset plate library",
   "plates.reset_hint": "Removes plates, measurements, nozzles, Z corrections and temperature matching. Native calibrations are kept. Use only while cold and idle.",
@@ -2388,5 +2391,10 @@
   "settings.breath_unlink": "Unlink the chamber pop-up before changing this integration.",
   "settings.printer_options": "Printer options",
   "settings.adaptive_leveling": "Calibrate bed before every print",
-  "settings.adaptive_leveling_hint": "Pre-selects bed calibration in the print dialog and the queue: adaptive when the G-code supports it, otherwise full 11 × 11 bed mesh, which replaces the saved side mesh. You can still uncheck it for one print. Off uses the saved mesh as before."
+  "settings.adaptive_leveling_hint": "Pre-selects bed calibration in the print dialog and the queue: adaptive when the G-code supports it, otherwise full 11 × 11 bed mesh, which replaces the saved side mesh. You can still uncheck it for one print. Off uses the saved mesh as before.",
+  "ha.share": "Shares only status, progress, nozzle and bed temperatures. No commands accepted.",
+  "ha.open": "Anonymous LAN, unencrypted",
+  "ha.profile": "Private TLS profile required",
+  "ha.retry": "Broker unavailable. Retrying automatically",
+  "ha.clock": "Waiting for the clock to sync"
 }
