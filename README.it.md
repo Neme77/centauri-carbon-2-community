@@ -29,12 +29,37 @@ Control 1.2.46 verifica anche i profili RFID storici dopo una migrazione. Se il 
 
 Restano disponibili il salvataggio dei temi suggeriti, la calibrazione facoltativa prima di ogni stampa e gli aggiornamenti delle traduzioni. La calibrazione usa la mesh adattiva quando il G-code lo consente. Negli altri casi sostituisce la mesh salvata per quel lato con una griglia completa 11 × 11.
 
-## Ritorno all’interfaccia ELEGOO · Solo CC2 classica
+## Ritorno all’interfaccia ELEGOO
 
-**Se hai modificato il Canvas, ripristina e verifica prima il firmware originale del Canvas da CC2 Control.** Disattivare RFID non basta. Se lo stato è incerto, fermati e conserva registro e backup.
+Scegli una sola **Clean SSH C2.1** per il tuo modello. Entrambe sono immagini Community per la base 02.02.00.03. Ripristinano l’interfaccia e i servizi ELEGOO mantenendo SSH. CC2 Control non sarà più disponibile. I dati utente possono rimanere in memoria.
+
+**Prima di installare la Clean, ripristina e verifica il firmware originale del Canvas se lo hai modificato.** Disattivare RFID da solo lascia installato il firmware modificato. Se lo stato è incerto, fermati e conserva registro e backup.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+#### CC2 classica
 
 <a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2_02_02_00_03_CLEAN_SSH_C2_1_REVIEW.zip.sig"><img src="docs/images/downloads/clean.svg" alt="Scarica Clean C2.1 con SSH per la sola CC2 classica" width="340"></a>
 
 [Clean C2.1 e istruzioni](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) · [Guida IT/EN](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2-Clean-C2.1-IT-EN.txt) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2_02_02_00_03_CLEAN_SSH_C2_1_REVIEW.zip.sig.sha256.txt)
 
-Questa versione preliminare personalizzata per la base 02.02.00.03 ripristina interfaccia e servizi ELEGOO tramite **Offline Update**. SSH rimane attivo e CC2 Control non sarà più disponibile. I dati utente possono rimanere in memoria. Sono escluse CC2L e Centauri 2 e 2 L non Carbon.
+Solo **CC2 classica**. Se usi il display semioriginale, torna prima allo stile Community con il kit e la ricevuta originali.
+
+</td>
+<td width="50%" valign="top">
+
+#### CC2L · ST7102
+
+<a href="docs/INSTALL_CLEAN_CC2L.md#italiano"><img src="docs/images/downloads/clean-cc2l.svg" alt="Guida CC2L Clean SSH C2.1 · ST7102" width="340"></a>
+
+Per la **Centauri Carbon 2 L con display ST7102**. Usa solo il file dedicato alla L. Controlla prima la versione di partenza e lo stato del Canvas. Se manca questa voce su Releases, attendi la pubblicazione.
+
+`cc2l_eeb001_02.02.00.03_CLEAN_SSH_C2_1_REVIEW.zip.sig`
+
+[Guida e impronta](docs/INSTALL_CLEAN_CC2L.md#italiano) · [Releases](https://github.com/Neme77/centauri-carbon-2-community/releases)
+
+</td>
+</tr>
+</table>

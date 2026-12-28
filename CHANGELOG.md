@@ -8,14 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Prepare the Community 4.5 Stable Edition Combo with Control 1.2.46 for classic CC2 and CC2L ST7102, including optional Home Assistant MQTT discovery and password protection over HTTPS (#552, **Neme77**).
-- Prepare CC2 Assist 7.5.0 for Windows x64 with separate firmware and panel identification, model-specific archive reports and an explicit cleanup confirmation (#552, **Neme77**).
+- Document the separate Clean SSH C2.1 download for CC2L ST7102. **wannabe1st** verified the transition from R4.24 L7 to Clean and back to Community R4.26 L9 (#522, #552, **Neme77**).
+
+- Package the Community 4.5 Stable Edition Combo with Control 1.2.46 for classic CC2 and CC2L ST7102, including optional Home Assistant MQTT discovery and password protection over HTTPS (#552, **Neme77**).
+- Package CC2 Assist 7.5.0 for Windows x64 with separate firmware and panel identification, model-specific archive reports and an explicit cleanup confirmation (#552, **Neme77**).
 
 ### Changed
 
 - Match the optional classic display installer and the Stable profiles in CC2 Assist 7.5.0 to the LAN Combo for Control 1.2.46 (#552, **Neme77**).
 - Ship pre-compressed translations alongside the start page (#547, **AJIADb9**). Shorten motion retry waits and distinguish stale job state after MQTT loss (#548, **AJIADb9**).
-
 - Store the CC2 Control start page pre-compressed and stream plain HTML for clients that need it (#543, **AJIADb9**).
 
 ### Fixed

@@ -20,6 +20,8 @@ ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SH
 
 **Verifica lo SHA-256 prima di installare.** Metti sulla chiavetta solo il file .combo.zip.sig integro. L’aggiornatore seleziona l’immagine firmata per il modello rilevato. La classica usa la grafica Community. La CC2L con il nuovo schermo ST7102 mantiene l’interfaccia originale ELEGOO.
 
+Se hai una delle due Stable 1.2.45, il passaggio diretto al Combo completo 1.2.46 è stato simulato su entrambi i modelli. Non serve una 1.2.45 intermedia.
+
 ### Preparazione e aggiornamento
 
 1. Conferma modello e percorso di aggiornamento. La CC2L mantiene il display originale ELEGOO. Centauri 2 e Centauri 2 L non Carbon sono escluse. Se usi il display semioriginale, ripristina lo stile Community con la cartella e la ricevuta del kit precedente prima dell’aggiornamento. Se provieni da un ripristino esterno o non conosci la base, chiedi una verifica prima di proseguire.
@@ -35,6 +37,8 @@ Il normale aggiornamento a Community 4.5 non richiede il ripristino del Canvas. 
 **Prima di reinstallare il firmware ELEGOO della stampante, ripristina il firmware originale del Canvas se lo hai modificato.** Disattivare la funzione RFID non completa il ripristino. Apri **Impostazioni → Integrazioni → Firmware Canvas** in Control. Seleziona il ripristino del firmware originale del Canvas. Segui i riavvii indicati e attendi la conferma della verifica. Quando proposto, completa anche il ripristino dei file di avvio della stampante. Se il Canvas è già originale, evita di riscriverlo. Se manca una conferma, lo stato è incerto o compare `rfid_channel_fault=true`, fermati e conserva registro e backup.
 
 **Solo CC2 classica su base 02.02.00.03.** Dopo i controlli sul Canvas, verifica i backup e ripristina lo stile Community se hai installato il kit semioriginale. La [Clean C2.1 con SSH](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) è una variante Community per tornare all’interfaccia e ai servizi ELEGOO tramite **Offline Update**. CC2 Control non sarà più disponibile e i dati possono rimanere in memoria. Sono escluse CC2L e Centauri 2 e 2 L non Carbon. Leggi la [guida dedicata](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2-Clean-C2.1-IT-EN.txt) prima di procedere.
+
+**Solo CC2L con display ST7102.** Per tornare ai servizi ELEGOO con SSH usa il [pacchetto dedicato CC2L Clean SSH C2.1](INSTALL_CLEAN_CC2L.md#italiano). Verifica il modello e la base di partenza. Nella [#522](https://github.com/Neme77/centauri-carbon-2-community/issues/522#issuecomment-8101839265) la prova è partita da R4.24 L7. Il passaggio diretto dalla Stable 1.2.46 alla Clean resta da confermare.
 
 ### Display semioriginale
 
@@ -72,6 +76,8 @@ Se il controllo mostra il codice 125, fermati e conserva il rapporto. Lascia inv
 
 **Verify the SHA-256 before installation.** Put only the intact .combo.zip.sig file on the USB drive. The updater selects the signed image for your printer. Classic CC2 uses the Community display. CC2L with the newer ST7102 keeps the original ELEGOO interface.
 
+For either Stable 1.2.45 build, a direct upgrade to the full 1.2.46 Combo was simulated on both models. You can skip the intermediate 1.2.45 build.
+
 ### Prepare and update
 
 1. Confirm the model and upgrade path. CC2L keeps its original ELEGOO touchscreen. Non-Carbon Centauri 2 and Centauri 2 L printers are excluded. If you use the optional display style, restore the standard Community graphics using the previous kit folder and receipt first. If you used another recovery method or the installed base is uncertain, ask for a compatibility check.
@@ -87,6 +93,8 @@ Normal Community 4.5 upgrades do not require a Canvas restore. Neither the host 
 **Before reinstalling ELEGOO printer firmware, restore the original Canvas firmware if modified.** Disabling RFID alone leaves the modified firmware in place. In Control, open **Settings → Integrations → Canvas firmware**, select the original Canvas firmware restore, follow the indicated restarts and wait for verification. Complete the printer startup file restore when offered. Avoid rewriting an already original Canvas. If confirmation is missing, the state is uncertain or `rfid_channel_fault=true` appears, stop and retain the journal and backups.
 
 **Classic CC2 on base 02.02.00.03 only.** After checking Canvas, verify your backups and restore the Community style if you installed the optional display kit. [Clean C2.1 with SSH](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) is a custom Community image that returns the printer to the ELEGOO interface and services via **Offline Update**. CC2 Control will be unavailable and data may remain on disk. The CC2L and non-Carbon models are excluded. Read the [dedicated guide](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2-Clean-C2.1-IT-EN.txt) first.
+
+**CC2L with the ST7102 display only.** To return to ELEGOO services with SSH, use the [separate CC2L Clean SSH C2.1 package](INSTALL_CLEAN_CC2L.md#english). Check your model and starting base. The [#522 trial](https://github.com/Neme77/centauri-carbon-2-community/issues/522#issuecomment-8101839265) started on R4.24 L7. A direct transition from Stable 1.2.46 to Clean remains unconfirmed.
 
 ### Optional semi-original display
 

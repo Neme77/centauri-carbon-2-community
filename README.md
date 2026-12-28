@@ -67,7 +67,7 @@
 
 <a href="docs/INSTALL_COMBO.md#sha-256"><img src="docs/images/downloads/sources.svg" alt="Check the Control source archive" width="340"></a>
 
-**For developers.** The Control source archive is separate from the firmware. [Build documentation](docs/BUILD.md) · [Source and licensing](docs/SOURCE.md)
+**For developers.** The Control source archive is separate from the firmware. [Firmware builder](docs/FIRMWARE_ASSEMBLY.md) · [Build documentation](docs/BUILD.md) · [Source and licensing](docs/SOURCE.md)
 
 `CC2-Control-1.2.46-LAN-source.zip`
 
@@ -78,19 +78,46 @@
 </table>
 
 > [!WARNING]
-> Restore any optional display style to Community with its own kit and receipt before upgrading. Keep your backups. If a Canvas operation is pending or uncertain, stop and retain the journal. **Before returning to ELEGOO printer firmware, restore and verify the original Canvas firmware if you modified it.** Disabling RFID alone leaves the modified firmware installed.
+> Restore any optional display style to Community with its own kit and receipt before upgrading. Keep your backups. If a Canvas operation is pending or uncertain, stop and retain the journal.
 
 ### Future Panel Updates
 
 Control chooses the catalog for this model and firmware base. The bell announces compatible releases. You decide when to download, verify and install. The full firmware Combo belongs in **Offline Update** on the touchscreen.
 
-### Return to the ELEGOO interface · Classic CC2 only
+### Return to the ELEGOO interface
+
+Choose the **Clean SSH C2.1** image for your printer. These separate Community images for base 02.02.00.03 restore the ELEGOO interface and services while retaining SSH. CC2 Control will be unavailable. User data may remain.
+
+**Before installing Clean, restore and verify the original Canvas firmware if you modified it.** Disabling RFID alone leaves the modified firmware installed. If the status is uncertain, stop and keep the journal and backups.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+#### Classic CC2
 
 <a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2_02_02_00_03_CLEAN_SSH_C2_1_REVIEW.zip.sig"><img src="docs/images/downloads/clean.svg" alt="Download Clean C2.1 with SSH for classic CC2 only" width="340"></a>
 
 [Clean C2.1 prerelease and instructions](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Clean-C2.1-SSH) · [Guide IT/EN](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2-Clean-C2.1-IT-EN.txt) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Clean-C2.1-SSH/CC2_02_02_00_03_CLEAN_SSH_C2_1_REVIEW.zip.sig.sha256.txt)
 
-This optional Community image restores the ELEGOO interface and services on base 02.02.00.03. SSH stays enabled and CC2 Control goes away. User data may remain. Follow the Canvas warning above before using **Offline Update**. The CC2L and non-Carbon models are excluded.
+**Classic CC2 only.** If you use the semi-original display, first restore the Community style with the original kit and receipt.
+
+</td>
+<td width="50%" valign="top">
+
+#### CC2L · ST7102
+
+<a href="docs/INSTALL_CLEAN_CC2L.md#english"><img src="docs/images/downloads/clean-cc2l.svg" alt="Guide for CC2L Clean SSH C2.1 · ST7102" width="340"></a>
+
+For the **Centauri Carbon 2 L with the ST7102 display**. Use only the dedicated L file. Check your starting firmware and Canvas status first. If the release is missing, wait for publication.
+
+`cc2l_eeb001_02.02.00.03_CLEAN_SSH_C2_1_REVIEW.zip.sig`
+
+[Guide and checksum](docs/INSTALL_CLEAN_CC2L.md#english) · [Releases](https://github.com/Neme77/centauri-carbon-2-community/releases)
+
+</td>
+</tr>
+</table>
 
 ## What’s new in Community 4.5
 
