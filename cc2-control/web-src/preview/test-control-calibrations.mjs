@@ -9,7 +9,7 @@ import { chromium } from 'playwright'
 const root = fileURLToPath(new URL('..', import.meta.url))
 process.env.CC2_BACKEND = 'http://127.0.0.1:1'
 const server = await createServer({ root, configFile: path.join(root, 'vite.config.ts'), mode: 'demo', server: { port: 0, host: '127.0.0.1' } })
-let browser, machine = 1, homed = 'xyz'
+let browser, machine = 1, homed = 'xyz', age = 0
 let status = { busy: false, command: '', output: '', completed: false, success: false }
 const commands = []
 try {
@@ -18,7 +18,7 @@ try {
   browser = await chromium.launch({ headless: true, ...(process.env.CC2_BROWSER_PATH ? { executablePath: process.env.CC2_BROWSER_PATH, args: ['--no-sandbox'] } : {}) })
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   await page.route('**/api/preferences', r => r.fulfill({ json: { language: 'en', theme: 'dark', quick_actions: ['calibration:shaper', 'calibration:hotend', 'calibration:bed', 'page:control'] } }))
-  await page.route('**/api/printer', r => r.fulfill({ json: { connected: true, last_message_age: 0, machine: { status: machine }, motion: { homed_axes: homed }, print: { state: machine === 1 ? 'idle' : 'printing' }, extruder: { temperature: 25, target: 0 }, heater_bed: { temperature: 25, target: 0 }, tuning: { speed_percent: 100, flow_percent: 100 } } }))
+  await page.route('**/api/printer', r => r.fulfill({ json: { connected: true, last_message_age: age, machine: { status: machine }, motion: { homed_axes: homed }, print: { state: machine === 1 ? 'idle' : 'printing' }, extruder: { temperature: 25, target: 0 }, heater_bed: { temperature: 25, target: 0 }, tuning: { speed_percent: 100, flow_percent: 100 } } }))
   await page.route('**/api/pid', r => r.fulfill({ json: { busy: false, ready: false } }))
   await page.route('**/api/console', r => r.fulfill({ json: status }))
   await page.route('**/api/console/command', r => { commands.push(r.request().postData()); status = { busy: true, command: 'SHAPER_CALIBRATE', output: 'Measuring...', completed: false, success: false }; return r.fulfill({ status: 202, json: { accepted: true } }) })
@@ -50,7 +50,7 @@ try {
   await page.getByRole('button', { name: 'Read load cell', exact: true }).waitFor()
   await page.getByRole('button', { name: 'Read active distance', exact: true }).waitFor()
   assert.equal(await page.locator('#cc2-navigation a[href="#calibrations"]').getAttribute('aria-current'), 'page')
-  await page.waitForFunction(() => !document.querySelector('.cc2-shaper button')?.disabled)
+  await page.waitForFunction(() => !document.querySelector('[data-shaper-start]')?.disabled)
   const desktop = await Promise.all([shaper.boundingBox(), pid.boundingBox()])
   assert.ok(desktop[0].x < desktop[1].x && Math.abs(desktop[0].y - desktop[1].y) < 2, 'Input Shaper and PID sit side by side')
   const bottom = await Promise.all(['.cc2-cell-tools', '.cc2-rotation-tools'].map(sel => page.locator(sel).boundingBox()))
@@ -99,7 +99,50 @@ try {
   await page.goto(`${origin}#calibrations`)
   await shaper.waitFor()
   const start = shaper.getByRole('button', { name: 'Calibrate vibrations', exact: true })
-  await page.waitForFunction(() => !document.querySelector('.cc2-shaper button')?.disabled)
+  // Home All is a separate, confirmed action. An accepted command alone cannot enable calibration.
+  const home = shaper.getByRole('button', { name: 'Home All', exact: true })
+  const homes = []
+  await page.route('**/api/control', r => {
+    const req = r.request()
+    assert.equal(req.method(), 'POST')
+    assert.equal(req.headers()['x-cc2-request'], '1')
+    homes.push(req.postData())
+    status = { busy: true, command: 'G28', output: '', completed: false, success: false }
+    return r.fulfill({ status: 202, json: { accepted: true } })
+  })
+  await page.locator('[data-shaper-start]:enabled').waitFor()
+  assert.ok(await home.isDisabled(), 'no redundant homing when XYZ are already known')
+  homed = 'xy'
+  await page.locator('[data-shaper-home]:enabled').waitFor()
+  assert.ok(await start.isDisabled())
+  await home.click()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  assert.deepEqual(homes, [])
+  await home.click()
+  age = 16
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await page.getByText('Refreshing printer state. Try again.', { exact: true }).waitFor()
+  assert.deepEqual(homes, [], 'stale state during confirmation cancels the request')
+  assert.ok(await home.isDisabled())
+  age = 0
+  await home.click()
+  await Promise.all([
+    page.waitForResponse('**/api/control'),
+    page.getByRole('button', { name: 'Confirm', exact: true }).click(),
+  ])
+  assert.deepEqual(homes, ['home:ALL'])
+  assert.ok(await start.isDisabled())
+  assert.ok(await home.isDisabled())
+  machine = 10
+  homed = 'xyz'
+  await shaper.getByText('Manual homing', { exact: true }).waitFor()
+  assert.ok(await start.isDisabled(), 'axes may be reported before homing finishes')
+  machine = 1
+  status = { ...status, busy: false, completed: true, success: true }
+  await page.locator('[data-shaper-start]:enabled').waitFor()
+  assert.ok(await home.isDisabled())
+  assert.deepEqual(commands, [], 'homing never starts the vibration test')
+  assert.equal(new URL(page.url()).hash, '#calibrations')
   await start.click()
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   assert.equal(commands.length, 0)
@@ -111,9 +154,10 @@ try {
   status = { busy: false, command: 'SHAPER_CALIBRATE', output: 'Suggested shaper X', completed: true, success: true }
   await page.waitForFunction(() => document.querySelector('.cc2-shaper').textContent.includes('Suggested shaper X'))
   homed = ''
-  await page.waitForFunction(() => document.querySelector('.cc2-shaper button').disabled)
+  await page.waitForFunction(() => document.querySelector('[data-shaper-start]').disabled)
   machine = 2
   await page.waitForFunction(() => document.querySelector('.cc2-shaper').textContent.includes('Available when idle'))
+  assert.ok(await home.isDisabled(), 'Home All is unavailable during a print')
   for (const width of [390, 768]) {
     await page.setViewportSize({ width, height: 1000 })
     await page.waitForTimeout(100)

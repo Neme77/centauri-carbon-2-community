@@ -28,7 +28,7 @@ Choose **Calibrations** in the sidebar. The page was introduced by Jiří (@Heid
 - **Nozzle expansion** holds the optional thermal expansion calibration. Existing bookmarks for `#bed/nozzle` and `#bed/cell` take you to the nozzle and load cell tools respectively.
 - **Advanced** holds **Reset and restore** for native calibration groups. Start with a cold, idle printer and unmount the plate. The link to **Build plates & nozzles** opens the library, where its separate library reset stays. Review the warnings and verify with the LAN code before selecting groups. Repeat the affected calibrations before printing.
 
-Calibration controls still require fresh telemetry and an idle printer. Home the axes before Input Shaper and let the heaters cool before load cell calibration. Confirmations, the separate PID save step and printer-side limits still apply.
+Calibration controls still require fresh telemetry and an idle printer. If any axis still needs homing, clear the bed and select **Home All** in the Input Shaper header. On narrow screens look for the house icon. Confirm homing, then wait for the printer to report X, Y and Z homed and return to idle. Select **Calibrate vibrations** and confirm separately. This shortcut uses the printer’s default homing order. Let the heaters cool before load cell calibration. Confirmations, the separate PID save step and printer-side limits still apply.
 
 ## Bed Levelling workflow
 

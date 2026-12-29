@@ -17,28 +17,64 @@ import { usePoll } from '@/lib/poll'
 import { nav, openCalibration, printer, refreshPrinter, view } from '@/lib/state'
 import { store } from '@/lib/store'
 
-const InputShaper = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
+const shaperState = ({ data: d, ok }: ReturnType<typeof printer.get>) => {
+  const v = view(d)
+  const fresh =
+    ok && d?.connected && Number.isFinite(d.last_message_age) && d.last_message_age >= 0 && d.last_message_age <= 15
+  const idle =
+    fresh &&
+    typeof d.motion?.homed_axes === 'string' &&
+    d.machine?.status === 1 &&
+    d.machine?.sub_status !== 2503 &&
+    !v.printing &&
+    !v.paused &&
+    !['printing', 'paused'].includes(d.print?.native?.state) &&
+    !d.screws_session?.active &&
+    !d.bed_drying?.active
+  const homed = ['x', 'y', 'z'].every(axis => v.homed.includes(axis))
+  return { fresh, idle, homed, axes: v.homed }
+}
+
+const InputShaper = () => {
+  const link = printer.use()
+  const { fresh, idle, homed, axes } = shaperState(link)
   const [status, setStatus] = useState<any>(null)
   const [sending, setSending] = useState(false)
+  const [homeAt, setHomeAt] = useState(0)
   const lock = useRef(false)
+  const read = useRef(0)
   const refresh = async () => {
-    try {
-      setStatus(await request('/api/console'))
-    } catch {
-      setStatus(null)
-    }
+    const id = ++read.current
+    const next = await request('/api/console').catch(() => null)
+    if (id !== read.current) return
+    setStatus(next)
+    return next
   }
-  usePoll(refresh, 3000)
-  const fresh = printer.use().ok && d?.connected && d?.last_message_age >= 0 && d?.last_message_age <= 15
-  const idle = fresh && d?.machine?.status === 1
-  const homed = ['x', 'y', 'z'].every(a => v.homed.includes(a))
-  const can = idle && homed && status && !status.busy && !sending
-  const start = async () => {
-    if (!can || lock.current) return
+  usePoll(() => (lock.current ? undefined : refresh()), 3000)
+  // An accepted home is not a position report. Wait for a poll sent after it.
+  const ready = idle && link.at > homeAt && status?.busy === false && !sending
+  const run = async (action: 'home' | 'calibrate', button: HTMLButtonElement) => {
+    const home = action === 'home'
+    if (!ready || (home ? homed : !homed) || lock.current) return
     lock.current = true
     setSending(true)
     try {
-      if (!(await ask(t('control.shaper_confirm')))) return
+      if (!(await ask(t(home ? 'common.home_all_axes' : 'control.shaper_confirm'))) || !button.isConnected) return
+      // Check again after confirmation. Never substitute one action for the other.
+      const [current] = await Promise.all([refresh(), refreshPrinter()])
+      if (!button.isConnected) return
+      const now = shaperState(printer.get())
+      if (!now.idle || (home ? now.homed : !now.homed) || current?.busy !== false) {
+        notify(t('control.motion_refreshing'), 'error')
+        return
+      }
+      if (home) {
+        if (await control('home:ALL')) {
+          setHomeAt(performance.now())
+          await refresh()
+        }
+        return
+      }
       await post('/api/console/command', 'SHAPER_CALIBRATE')
       await refresh()
       notify(t('common.command_accepted'))
@@ -52,12 +88,28 @@ const InputShaper = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
   const own = status?.command === 'SHAPER_CALIBRATE'
   return (
     <Card class="cc2-shaper flex flex-col">
-      <CardHead icon="settings" title="control.shaper_title" />
+      <CardHead
+        icon="settings"
+        title="control.shaper_title"
+        end={
+          <Button
+            data-shaper-home
+            class="min-h-8 gap-1.5 px-2 py-1 text-xs text-cyan"
+            title={t('common.home_all')}
+            aria-label={t('common.home_all')}
+            disabled={!ready || homed}
+            onClick={e => run('home', e.currentTarget)}
+          >
+            <Icon n="home" class="size-4" />
+            <span class="hidden cc2-sm:inline">{t('common.home_all')}</span>
+          </Button>
+        }
+      />
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-edge bg-field/60 px-3 py-2">
         <span class="text-xs text-muted">{t('control.homed_status')}</span>
         <div class="flex gap-2">
           {['x', 'y', 'z'].map(axis => {
-            const known = fresh && v.homed.includes(axis)
+            const known = fresh && axes.includes(axis)
             return (
               <Tag key={axis} tone={known ? 'ok' : 'default'}>
                 <Pip hollow={!known} />
@@ -69,11 +121,20 @@ const InputShaper = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
         </div>
       </div>
       <p class="mb-3 text-xs text-muted">{t('control.shaper_help')}</p>
-      <Button wide class="mt-auto" disabled={!can} onClick={start}>
+      <Button
+        data-shaper-start
+        wide
+        class="mt-auto"
+        disabled={!ready || !homed}
+        onClick={e => run('calibrate', e.currentTarget)}
+      >
         {t('control.shaper_start')}
       </Button>
-      {!idle && <Notice>{t('common.available_when_idle')}</Notice>}
-      {idle && !homed && <Notice>{t('control.motion_requires_homing_commands')}</Notice>}
+      {fresh && link.data.machine?.status === 10 ? (
+        <Notice>{t('state.manual_homing')}</Notice>
+      ) : (
+        !idle && <Notice>{t('common.available_when_idle')}</Notice>
+      )}
       {own && (
         <p role="status" class="mt-3 text-xs text-muted">
           {t(
@@ -219,9 +280,7 @@ const PidCalibration = ({ d }: { d: any }) => {
 
 export const Calibrations = () => {
   usePoll(refreshPrinter, 1500)
-  const link = printer.use()
-  const d = link.data
-  const v = view(d)
+  const d = printer.use().data
   const { calibration: section } = nav.use()
   const { revision } = calibrationFocus.use()
   const tools = section === 'tools' || section === 'cell'
@@ -276,7 +335,7 @@ export const Calibrations = () => {
       ) : (
         <>
           <div class="cc2-calibrations-grid grid items-stretch gap-3.5 cc2-lg:grid-cols-2">
-            <InputShaper d={d} v={v} />
+            <InputShaper />
             <PidCalibration d={d} />
           </div>
           <div class="cc2-calibrations-native mt-3.5">
