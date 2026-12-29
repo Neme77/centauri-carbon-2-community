@@ -200,15 +200,15 @@ profile. The signed slot binds the executable and web assets together.
 Changing any of those bytes requires a new signed slot and a new profile.
 ### Source identity of the signed slots
 
-The [Combo source archive](../builder/current/components/cc2-control/source/combo.zip) and [development snapshot](../builder/current/components/cc2-control/source/source.zip) contain the same 829 files byte for byte. The two signed slots record the Combo source hash. Keep both archive pins independent.
+The [Combo source archive](../builder/current/components/cc2-control/source/combo.zip) and [development snapshot](../builder/current/components/cc2-control/source/source.zip) contain the same 830 files byte for byte. The two signed slots record the Combo source hash. Keep both archive pins independent.
 
 Both slots contain the same gzip-compressed start page and 12 translations. The input profiles pin the exact bytes stored on the device. Assembly checks the complete set of web paths, gzip headers and decompressed content against the plain files in `combo.zip`. Recompressing a file can change its digest.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| Source archive recorded by both slots | `1b9922542b6936e2f43c6298e64b93b908df2baab3e4606d31acbc1b4b1a0f97` |
-| Development source archive | `c6e7e0d86dacef22c697e6b5e19a0ff906367626bcc921c727f3a2ea876e7ec0` |
-| Control executable in both images | `2538c1a1582b00c6cea0b44b37f0746ec79be180e8be49761f09ddd20833f9f1` |
+| Source archive recorded by both slots | `5eb15d3ff7c61b3304655ca1b4b1ad2520cdfd707d2209f5642321ad6a1406ba` |
+| Development source archive | `5eb15d3ff7c61b3304655ca1b4b1ad2520cdfd707d2209f5642321ad6a1406ba` |
+| Control executable in both images | `112071754ab417272358d781578362b25d1fdca8db89837846e8146d96fee5bd` |
 
 ## Read-only composition check
 
@@ -306,9 +306,9 @@ temporary file before publishing it and refuses an existing destination.
 
 | File | Bytes | SHA-256 |
 | --- | ---: | --- |
-| CC2 | 111,858,732 | `0271845b39fd9107808026935011390c90e7f232a02efc8c54de83f5f9b05556` |
-| CC2L | 129,198,148 | `20bc6013781083de7cf111d042e0f67f6d12e6465922352329a27973419deb0a` |
-| Combo | 241,056,944 | `07ad6b140124dcf10c66a062ae91407c84871875205a31a10126b1dcb51cd04e` |
+| CC2 | 111,858,732 | `5376141bec23163bdd27f8cc259e5dd80f16bba41366ea121a224f3d62ed33af` |
+| CC2L | 129,198,148 | `e778b469bd89200f241dcc40f7ab00e7e1577d5824aebcd5979a31407d9ef96f` |
+| Combo | 241,056,944 | `04296720d6a2de16816f608b3443bdfa6c3e7281d56dd7cf95752a5db41d5f10` |
 
 Freshly signed packages have different bytes. They require separate review
 and a new pair of pins before the Combo builder can accept them. No CLI
@@ -320,7 +320,7 @@ Keep the supplied line endings. Compare the development snapshot to the commit i
 
 ## Validation scope
 
-Neme77 confirmed startup, RFID and an ElegooSlicer upload by IP with the LAN code on a classic CC2, signed in to ELEGOO with LAN Only disabled. Both signed images passed offline readback. The panel refresh simulations covered 36 CC2 and 21 CC2L inputs. Validation of this revision on CC2L, Assist and the optional display kit is limited to offline checks.
+On the first Revision 2 build, Neme77 confirmed startup, RFID and a local ElegooSlicer upload by IP and LAN code on a classic CC2 with an ELEGOO account connected and LAN Only off. @wannabe1st confirmed CC2L startup. Neme77 then verified the corrected idle timer on a classic CC2 using the manual panel update. The earlier offline checks covered 36 CC2 and 21 CC2L panel sources. For this build, both signed images passed offline readback. The four additional simulations covered the first Revision 2 panel and the corrected manual panel on each model. Assist and the classic display kit were checked offline.
 
 The assembly checks include the public launcher mirrors, the compiled
 migration targets, the display file pairs and the rendered lease hook.

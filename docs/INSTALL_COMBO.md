@@ -10,13 +10,13 @@ ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SH
 | File | Destinazione / Destination | Byte |
 | --- | --- | ---: |
 | `cc2_02.02.00.03_Community_4_5_Stable_Edition_Rev2_1_2_47.combo.zip.sig` | Firmware completo · Full firmware · CC2 + CC2L | 241056944 |
-| `CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip` | Opzionale · Optional · Classic CC2 · Windows + OpenSSH | 3479404 |
-| `CC2-Control-1.2.47-Rev2-source.zip` | Sorgenti di Control · Control sources · PC | 11023579 |
-| `CC2-Assist-V7.5.0-Rev2-1.2.47-Windows-x64.zip` | Strumento separato · Standalone tool · Windows x64 | 335284478 |
+| `CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip` | Opzionale · Optional · Classic CC2 · Windows + OpenSSH | 3479380 |
+| `CC2-Control-1.2.47-Rev2-source.zip` | Sorgenti di Control · Control sources · PC | 10994762 |
+| `CC2-Assist-V7.5.0-Rev2-1.2.47-Windows-x64.zip` | Strumento separato · Standalone tool · Windows x64 | 335284824 |
 
 ## Italiano
 
-**Scegli il Combo Rev2_1_2_47.** Il collegamento locale di ElegooSlicer via IP e codice LAN con account ELEGOO attivo richiede la nuova base. Per le operazioni SSH usa Assist 7.5.0 Rev2. Verifica le impronte del Combo e dello ZIP di Assist.
+**Scegli il Combo Rev2_1_2_47.** Il collegamento locale di ElegooSlicer via IP e codice LAN con account ELEGOO attivo richiede la nuova base. Per le operazioni SSH usa Assist 7.5.0 Rev2. Confronta le impronte del Combo, di Assist e dell’eventuale kit display con quelle in fondo a questa guida. Anche la prima build di prova indica 1.2.47. I file possono avere lo stesso nome.
 
 **Verifica lo SHA-256 prima di installare.** Metti sulla chiavetta solo il file .combo.zip.sig integro. L’aggiornatore seleziona l’immagine firmata per il modello rilevato. La classica usa la grafica Community. La CC2L con il nuovo schermo ST7102 mantiene l’interfaccia originale ELEGOO.
 
@@ -74,7 +74,7 @@ Se il controllo mostra il codice 125, fermati e conserva il rapporto. Lascia inv
 
 ## English
 
-**Choose the Rev2_1_2_47 Combo.** Connecting ElegooSlicer by IP and LAN code while signed in to ELEGOO requires the updated firmware base for this fix. Use Assist 7.5.0 Rev2 for Stable SSH operations. Check both downloads against their checksums.
+**Choose the Rev2_1_2_47 Combo.** Connecting ElegooSlicer by IP and LAN code while signed in to ELEGOO requires the updated firmware base for this fix. Use Assist 7.5.0 Rev2 for Stable SSH operations. Compare the Combo, Assist and optional display kit checksums with the list below. The earlier test build also reports 1.2.47 and may use identical filenames.
 
 **Verify the SHA-256 before installation.** Put only the intact .combo.zip.sig file on the USB drive. The updater selects the signed image for your printer. Classic CC2 uses the Community display. CC2L with the newer ST7102 keeps the original ELEGOO interface.
 
@@ -132,7 +132,7 @@ If the check returns code 125, stop and keep the report. Leave permissions uncha
 
 ## SHA-256
 
-`CC2-Assist-V7.5.0.exe` · SHA-256 · `1cbdd0cb3760703b316abae7b969b44773930dfc53e849b93f2a623da62d476d`
+`CC2-Assist-V7.5.0.exe` · SHA-256 · `de6a022a59763666f5d962d4bde5b8dbd1ab58cf5c5164d1113be91e61c527ad`
 
 PowerShell · dalla cartella dei file, per il solo file scelto / in the downloads folder, for the selected file only
 
@@ -141,8 +141,8 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\cc2_02.02.00.03_Community_4_5_Sta
 ~~~
 
 ~~~text
-07ad6b140124dcf10c66a062ae91407c84871875205a31a10126b1dcb51cd04e  cc2_02.02.00.03_Community_4_5_Stable_Edition_Rev2_1_2_47.combo.zip.sig
-72cd8e8fa540b1ac03daf026094f40997c9cf161924cb7bcf8ee3a56823c82d9  CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip
-1b9922542b6936e2f43c6298e64b93b908df2baab3e4606d31acbc1b4b1a0f97  CC2-Control-1.2.47-Rev2-source.zip
-56614389790aa9dd33b319246148c8a307badf04efe33430b675480802fa2fb5  CC2-Assist-V7.5.0-Rev2-1.2.47-Windows-x64.zip
+04296720d6a2de16816f608b3443bdfa6c3e7281d56dd7cf95752a5db41d5f10  cc2_02.02.00.03_Community_4_5_Stable_Edition_Rev2_1_2_47.combo.zip.sig
+a2f6ce3c27b50c4a8ebfe4f1230c26a59e7f56d32be900638247329b64af5292  CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip
+5eb15d3ff7c61b3304655ca1b4b1ad2520cdfd707d2209f5642321ad6a1406ba  CC2-Control-1.2.47-Rev2-source.zip
+c4ac0adfe91b5f21dfe1e56b6ce3bace8da7fe545da945bc6dae044e2e072778  CC2-Assist-V7.5.0-Rev2-1.2.47-Windows-x64.zip
 ~~~

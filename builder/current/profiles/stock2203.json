@@ -19,7 +19,7 @@
     ],
     "etc/init.d/cc2-fw45-bootstrap": [
       33261,
-      "297b3584a66ad1301921545edcecfa06607a41a9bad0f9ed004539ed11be6470"
+      "2d51c08582b98d03019c04d07dc6b30d365d3bff9628d177252de54625238344"
     ],
     "etc/init.d/cc2-migrating-printer": [
       33261,
@@ -811,7 +811,7 @@
     ],
     "opt/inst/cc2-control/cc2-control": [
       33261,
-      "2538c1a1582b00c6cea0b44b37f0746ec79be180e8be49761f09ddd20833f9f1"
+      "112071754ab417272358d781578362b25d1fdca8db89837846e8146d96fee5bd"
     ],
     "opt/inst/cc2-control/cc2-https-download": [
       33261,
@@ -863,7 +863,7 @@
     ],
     "opt/inst/cc2-panel-bootstrap/bootstrap.sh": [
       33216,
-      "66f8587d5e91e8d09f3c58176d59c0f03217578c77b4a09c3aa36c995390592c"
+      "9094939e4496b9144ec7bd801160e954de0eae08e3e3e888ee4cf1fe97f7df3d"
     ],
     "opt/inst/cc2-panel-bootstrap/manifests": [
       16877,
@@ -879,7 +879,7 @@
     ],
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-base-api1.sha256": [
       33152,
-      "babad0ad628359236eb0147993c5672afe97ea2592516945f518db93e98f8833"
+      "dc04470c019de4ca0cf6894f9dead9074f910f1a682ce953f5297bbca9ec7375"
     ],
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-managed-bell-v1.modes": [
       33152,
@@ -895,15 +895,15 @@
     ],
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.modes": [
       33152,
-      "22f6a10377f6008c9f4046941ec1a4e772591d9603490b2348ce342cfb5b71ae"
+      "2fee28ff1b276d56a604870e2c57b7b6533cfc1198f5db134a4008bb82f8dba4"
     ],
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.paths": [
       33152,
-      "60f52984d1bce5fa742cf0666a263adff95bd6c2d97f87618e658946d2830b54"
+      "3515516fee639561181e0f4512edb4dde6e4948cbde1624e0d10ca44081c3191"
     ],
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.sha256": [
       33152,
-      "bf5a348be00d391d8d02023f95b1b5e0bce7e801791b11236920894e7c7cdcd6"
+      "8d3335530908ca15fc7f5bd23e84c9ee39dca2e22c0667561a9f626e311cba30"
     ],
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-rfid.modes": [
       33152,
@@ -935,7 +935,7 @@
     ],
     "opt/inst/cc2-panel-bootstrap/seed.tar": [
       33152,
-      "fe1e7026864093b9b65119e0aa92054a76d4b3abc428656a8185320436a3b810"
+      "d5bf4a4aff0168a194ba1f495f5207c9637f1ba98500dc72c974e0cab92afa09"
     ],
     "opt/inst/cc2-panel-bootstrap/slot-admission": [
       33216,
@@ -943,7 +943,7 @@
     ],
     "opt/inst/cc2-panel-bootstrap/source.sha256": [
       33152,
-      "7d18cf511c88e8930812fa4acc9c9db00b684119ed7f7856167c9beeeadc3180"
+      "d997e5e67348098647f6091873effe050026aafc20b14b441743f859841be0ce"
     ],
     "opt/inst/cc2-panel-bootstrap/template.sha256": [
       33152,
@@ -3342,7 +3342,7 @@
     },
     "etc/init.d/cc2-fw45-bootstrap": {
       "mode": 493,
-      "sha256": "297b3584a66ad1301921545edcecfa06607a41a9bad0f9ed004539ed11be6470"
+      "sha256": "2d51c08582b98d03019c04d07dc6b30d365d3bff9628d177252de54625238344"
     },
     "opt/inst/cc2-control/defaults/material-presets.json": {
       "mode": 420,
@@ -3358,7 +3358,7 @@
     },
     "opt/inst/cc2-panel-bootstrap/bootstrap.sh": {
       "mode": 448,
-      "sha256": "66f8587d5e91e8d09f3c58176d59c0f03217578c77b4a09c3aa36c995390592c"
+      "sha256": "9094939e4496b9144ec7bd801160e954de0eae08e3e3e888ee4cf1fe97f7df3d"
     },
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-base-api1.modes": {
       "mode": 384,
@@ -3370,7 +3370,7 @@
     },
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-base-api1.sha256": {
       "mode": 384,
-      "sha256": "babad0ad628359236eb0147993c5672afe97ea2592516945f518db93e98f8833"
+      "sha256": "dc04470c019de4ca0cf6894f9dead9074f910f1a682ce953f5297bbca9ec7375"
     },
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-managed-bell-v1.modes": {
       "mode": 384,
@@ -3386,15 +3386,15 @@
     },
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.modes": {
       "mode": 384,
-      "sha256": "22f6a10377f6008c9f4046941ec1a4e772591d9603490b2348ce342cfb5b71ae"
+      "sha256": "2fee28ff1b276d56a604870e2c57b7b6533cfc1198f5db134a4008bb82f8dba4"
     },
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.paths": {
       "mode": 384,
-      "sha256": "60f52984d1bce5fa742cf0666a263adff95bd6c2d97f87618e658946d2830b54"
+      "sha256": "3515516fee639561181e0f4512edb4dde6e4948cbde1624e0d10ca44081c3191"
     },
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-panel-releases.sha256": {
       "mode": 384,
-      "sha256": "bf5a348be00d391d8d02023f95b1b5e0bce7e801791b11236920894e7c7cdcd6"
+      "sha256": "8d3335530908ca15fc7f5bd23e84c9ee39dca2e22c0667561a9f626e311cba30"
     },
     "opt/inst/cc2-panel-bootstrap/manifests/cc2-rfid.modes": {
       "mode": 384,
@@ -3426,7 +3426,7 @@
     },
     "opt/inst/cc2-panel-bootstrap/seed.tar": {
       "mode": 384,
-      "sha256": "fe1e7026864093b9b65119e0aa92054a76d4b3abc428656a8185320436a3b810"
+      "sha256": "d5bf4a4aff0168a194ba1f495f5207c9637f1ba98500dc72c974e0cab92afa09"
     },
     "opt/inst/cc2-panel-bootstrap/slot-admission": {
       "mode": 448,
@@ -3434,7 +3434,7 @@
     },
     "opt/inst/cc2-panel-bootstrap/source.sha256": {
       "mode": 384,
-      "sha256": "7d18cf511c88e8930812fa4acc9c9db00b684119ed7f7856167c9beeeadc3180"
+      "sha256": "d997e5e67348098647f6091873effe050026aafc20b14b441743f859841be0ce"
     },
     "opt/inst/cc2-panel-bootstrap/template.sha256": {
       "mode": 384,
@@ -5139,7 +5139,7 @@
       "sha256": "23c3dc327bae2bae410dffa39d5600ca62b6cd3f26f42f4ea3236febd9165a7e"
     },
     "migration45/api/app-integration.json": {
-      "sha256": "f6581e5947bb3a31eb2f193ef7d86cfd770ba230f222eaa40462217deeb011ae"
+      "sha256": "b9c92eb6a88e9ebabf61025747e40d18a4f76f2f120a7c096acdda67a01eec58"
     },
     "migration45/api/capture": {
       "sha256": "8b7f0e416ca542c542c3e241c117c5eb903905233827c4f86c0905ec3a2f3fe0"
@@ -5178,7 +5178,7 @@
       "sha256": "ecf81d31d42cd3a8f32ee473bb421487173acbaa2978a04b3bded9b6ea9f87cc"
     },
     "native/opt/inst/cc2-control/cc2-control": {
-      "sha256": "2538c1a1582b00c6cea0b44b37f0746ec79be180e8be49761f09ddd20833f9f1"
+      "sha256": "112071754ab417272358d781578362b25d1fdca8db89837846e8146d96fee5bd"
     },
     "native/opt/inst/cc2-control/cc2-https-download": {
       "sha256": "1bc364189ca11461633656f44ab11cb9e2177b99e8fc2a7e6cfc0948c7ef0cdd"
@@ -5223,61 +5223,61 @@
       "sha256": "85dfb8ed8afb84f39fbb342fbd9ea974e5b5e5bd3c587f6ed605c4308a7ae8ad"
     },
     "panel/slot/.release.cc2abi": {
-      "sha256": "3cec85d349199f0e44ade1056ae5fa71d03eddb562859c4d50bf123bec79defe"
+      "sha256": "649893e520681789eda681a5a32a605992ebdb9474139b3b580414f2220dc666"
     },
     "panel/slot/SHA256SUMS": {
-      "sha256": "829af52191c495d7cb51e061dc59af70f55f3095641110dcf729e207279dd480"
+      "sha256": "24cb1fd0c238f9f3ccd0f687fefc5466c7808c46ca57db3a7b6e614f573900ad"
     },
     "panel/slot/THIRD_PARTY_NOTICES.txt": {
       "sha256": "deef045c0a38d7a9159b4b4f995acb186279a852eaffe14a712b6d074bf054be"
     },
     "panel/slot/build-info.json": {
-      "sha256": "38d39e42b68aa0857be9326a6215cd6314f423e922b451728288c98c5afd6254"
+      "sha256": "e2745563f7fa1659af71c3afa940cbe8f298a47cb8acb98e778b44299364b3a7"
     },
     "panel/slot/cc2-control": {
-      "sha256": "2538c1a1582b00c6cea0b44b37f0746ec79be180e8be49761f09ddd20833f9f1"
+      "sha256": "112071754ab417272358d781578362b25d1fdca8db89837846e8146d96fee5bd"
     },
     "panel/slot/panel.contract": {
-      "sha256": "a0971d6eb116a68085c2ae3a38b162e76b4e75032e65fabdb7974b686a2fcca8"
+      "sha256": "7756e111099e8418f46c993a09371aa7aaf2acfbbbda0fd9bda1423c73fd01b6"
     },
     "panel/slot/web/index.html": {
-      "sha256": "8ca346c10a71be6bfeee9a949239686b9006d27733918b46ffc3cec1c0f838d2"
+      "sha256": "9214a427ac041606a613240fbb04e6ae6f46eea141a26a944b60d8e9d8923b63"
     },
     "panel/slot/web/locales/cs.json": {
-      "sha256": "0df86c807bfbf09e1d2554201e4496e120f53aa5ae064c17ac9d6aecc332dd06"
+      "sha256": "c8b3267e2a59f2cd49f24e4abde2aaba21c70ff308b051e63d07d97992c0a58c"
     },
     "panel/slot/web/locales/de.json": {
-      "sha256": "cdc77e413c19072c073e5f0b4608f539bfab8acc6cf12369d3fe87cae34c8166"
+      "sha256": "0d00031d42d10268a784b5b1f750e8802c3709f37d90f6b876e1401a2baf5c15"
     },
     "panel/slot/web/locales/en.json": {
-      "sha256": "0e25078cd7a570ef160446407a0cd293917c27976530870f213b627a35eaa1f4"
+      "sha256": "614923775380eba65734d52b8bbda9ff3e7d5166ffad1d6048cd111e5ac1ba64"
     },
     "panel/slot/web/locales/es.json": {
-      "sha256": "72142927335899314f5e4ec0f52531d29fd52786dbbcf5b1b21a06d7e03796b5"
+      "sha256": "b956283e774e04e7a873afaef810b7fe68ca13c050cbbdc5c79ee9962267549a"
     },
     "panel/slot/web/locales/fr.json": {
-      "sha256": "606eb966307c0e81a3137df361addf9a41a27f8070c0ecc498029e2dbc0372ce"
+      "sha256": "f10f272f69c6b083bfbffd4a7b1fdc88592c332623e9650e9836a9d546054906"
     },
     "panel/slot/web/locales/hu.json": {
-      "sha256": "8d53fab0f3c1e96c7a34536459216f19a50a7aa2549fc0c1054b74ab12ec61b0"
+      "sha256": "59bf7cb71fd3410a47f84276fb4e0c9973150aafa43b5dc78a2b2460d8629676"
     },
     "panel/slot/web/locales/it.json": {
-      "sha256": "f80269d6db2701fce06050077a4fd7b2ed83bc57ac85a9a8ae8675979e0b9259"
+      "sha256": "40bfcb6b17090d38ba36bff34eadb6704e993516525a44c72fdf96f94f9b5777"
     },
     "panel/slot/web/locales/pl.json": {
-      "sha256": "9c11c31c9a2f5b78abbe8a65929b5c56380ab927c88c30d7a4d1ed0603a849c5"
+      "sha256": "24fb4d8b0f8c718dcc8834675743017a227b522adbe6c2893cf3e57ed42a6239"
     },
     "panel/slot/web/locales/pt.json": {
-      "sha256": "9897ee743145d9d5af38d2e72080918425776a290be6732e6b3782bc174871b1"
+      "sha256": "0abffbb94b6d17390f0243add5e2376881f355acb31d6623343b94e762f8e3f5"
     },
     "panel/slot/web/locales/ru.json": {
-      "sha256": "5394d479b636112a289b55f9acabc091e8d2575964c351fa4da201f0d0f6342d"
+      "sha256": "80cd7fa4d99d6e2785ccaafc53ee41f895a9cdea376237654f99d291185d0a92"
     },
     "panel/slot/web/locales/tr.json": {
-      "sha256": "b6491f029843840a14e28a26879c7fa1e907f5f2445b744097abcb4f3b58ad2c"
+      "sha256": "80ddeeb5113c80d03ab3d282aab32db780a1cc0aca6ebcd814d7383a0ca47b9c"
     },
     "panel/slot/web/locales/zh.json": {
-      "sha256": "b993eb57b5179f52dc931f8f8514062e98cc655ac422642845a220915b4ae4ef"
+      "sha256": "807a49022012807e6d5acc95324f58900e0203cdbf840076a37d606dfc396656"
     },
     "r4/auto444": {
       "sha256": "a4915feb352469eb2eff3aeb9c721b01e6a6dd87c77795262e7fc22f9ba67d41"

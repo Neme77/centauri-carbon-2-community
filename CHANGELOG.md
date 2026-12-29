@@ -18,10 +18,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Turning the chamber light back on starts the full idle timer again. A late status message at the deadline no longer consumes the shutoff before it is sent (#556, #560, #563, **Neme77**). The automatic light settings endpoint also reports the countdown.
 - CC2 Assist 7.5.0 Rev2 checks the new network and startup profiles on both models. The optional classic display kit verifies the new firmware and panel together (**Neme77**).
 
 ### Fixed
 
+- Clarify Hungarian safety, calibration and bed-heating messages and the distance per rotation on the Calibrations page (#559, **pezso92**).
 - Local ElegooSlicer uploads by IP and LAN code work with LAN Only disabled on the tested classic CC2. The complete Combo includes the updated native component (#544, **Neme77**).
 
 ## [Community 4.5 Stable Edition / CC2 Control 1.2.46] - 2026-12-29
