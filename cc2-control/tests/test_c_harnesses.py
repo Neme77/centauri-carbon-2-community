@@ -24,6 +24,7 @@ HARNESSES = {
     "test_canvas_recovery_load.c": [ROOT / "src/control.c"],
     "test_app_update_guards.c": BACKEND,
     "test_trusted_hosts.c": BACKEND,
+    "test_trusted_https.c": [],
     "test_gcode_metadata.c": [],
     "test_gcode_layer_path.c": [],
     "test_gcode_layer_index.c": [],
