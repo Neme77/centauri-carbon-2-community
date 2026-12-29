@@ -2399,5 +2399,21 @@
   "calibrations.sub": "Vibrations, temperature, load cell and extrusion",
   "calibrations.tools": "Tools",
   "calibrations.reset": "Reset and restore",
-  "calibrations.rotation": "Rotation Distance"
+  "calibrations.rotation": "Rotation Distance",
+  "settings.host_title": "Trusted hostnames",
+  "settings.host_hint": "Enter up to 8 names, one per line. Enter short and full names separately.",
+  "settings.host_trust": "Trust only names assigned to this printer. HTTPS requires a matching certificate. If you remove the name in use, reopen Control via its IP address.",
+  "settings.host_invalid": "Check for duplicates or invalid names. Use letters A–Z, digits, dots and hyphens, without a URL, IP address or port.",
+  "settings.host_save": "Save names",
+  "settings.host_confirm": "Replace the list and trust only these additional names?",
+  "settings.host_clear": "Remove all additional names?",
+  "settings.host_saved": "Trusted hostnames saved",
+  "light.auto": "Automatic chamber light",
+  "light.none": "No timer",
+  "light.idle": "Switch off after inactivity (min)",
+  "light.start": "Turn on when printing starts",
+  "light.end": "After a successful print",
+  "light.keep": "Leave unchanged",
+  "light.blink": "Blink twice, then turn off",
+  "light.hint": "Only when idle. Turning the light back on manually cancels the timer until the next activity. The timer also applies after printing."
 }

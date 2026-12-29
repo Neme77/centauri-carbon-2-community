@@ -2399,5 +2399,21 @@
   "calibrations.sub": "Vibraciones, temperatura, célula de carga y extrusión",
   "calibrations.tools": "Herramientas",
   "calibrations.reset": "Restablecer y restaurar",
-  "calibrations.rotation": "Distancia de rotación"
+  "calibrations.rotation": "Distancia de rotación",
+  "settings.host_title": "Nombres de host de confianza",
+  "settings.host_hint": "Introduce hasta 8 nombres, uno por línea. Escribe el nombre corto y el completo por separado.",
+  "settings.host_trust": "Autoriza solo nombres asignados a esta impresora. HTTPS requiere un certificado válido para el nombre. Si eliminas el nombre en uso, abre Control mediante la IP.",
+  "settings.host_invalid": "Comprueba si hay duplicados o nombres no válidos. Usa letras A–Z, dígitos, puntos y guiones, sin URL, IP ni puerto.",
+  "settings.host_save": "Guardar nombres",
+  "settings.host_confirm": "¿Sustituir la lista y autorizar solo estos nombres adicionales?",
+  "settings.host_clear": "¿Eliminar todos los nombres adicionales?",
+  "settings.host_saved": "Nombres de confianza guardados",
+  "light.auto": "Luz automática de la cámara",
+  "light.none": "Sin temporizador",
+  "light.idle": "Apagado por inactividad (min)",
+  "light.start": "Encender al iniciar la impresión",
+  "light.end": "Tras una impresión correcta",
+  "light.keep": "Sin cambios",
+  "light.blink": "Parpadear dos veces y apagar",
+  "light.hint": "El temporizador también se aplica después de imprimir. Si vuelves a encender la luz a mano, seguirá encendida hasta la próxima actividad."
 }

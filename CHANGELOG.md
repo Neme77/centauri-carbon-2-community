@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Settings → Connections** accepts explicit trusted hostnames (#555, #558, **@drhead** and **Neme77**). The display name, DNS and HTTPS certificate are separate.
+- **Printer options** adds opt-in chamber lighting at print start, after success and after an idle timeout (#556, #560, **@k69sknk** and **Neme77**).
+- RFID status checks can reuse the digest of the unchanged running application. RFID actions still read it afresh (#548, **@AJIADb9**).
+
 - Find Input Shaper, hotend and bed PID, load cell tools and Rotation Distance under **Calibrations**. Dashboard shortcuts open Input Shaper or the requested PID field (#549, **Jiří Heider [@HeiderakCZ](https://github.com/HeiderakCZ)**). The **Home All** button in Input Shaper lets you home the printer without leaving the card. Calibration still needs a separate confirmation. The 1.2.47 layout also separates nozzle expansion and protected native resets from everyday controls and keeps existing bookmarks working (**Neme77**).
 
 ## [Community 4.5 Stable Edition / CC2 Control 1.2.46] - 2026-12-29

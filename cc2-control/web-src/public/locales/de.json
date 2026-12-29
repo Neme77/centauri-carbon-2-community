@@ -2399,5 +2399,21 @@
   "calibrations.sub": "Schwingungen, Temperatur, Wägezelle und Extrusion",
   "calibrations.tools": "Werkzeuge",
   "calibrations.reset": "Zurücksetzen und wiederherstellen",
-  "calibrations.rotation": "Rotationsdistanz"
+  "calibrations.rotation": "Rotationsdistanz",
+  "settings.host_title": "Vertrauenswürdige Hostnamen",
+  "settings.host_hint": "Bis zu 8 Namen, einer pro Zeile. Kurzname und vollständiger Name gehören in getrennte Zeilen.",
+  "settings.host_trust": "Nur Namen dieses Druckers zulassen. HTTPS erfordert ein passendes Zertifikat. Falls Sie den verwendeten Namen entfernen, öffnen Sie Control über die IP-Adresse.",
+  "settings.host_invalid": "Auf doppelte oder ungültige Namen prüfen. Nur Buchstaben A–Z, Ziffern, Punkte und Bindestriche verwenden, ohne URL, IP-Adresse oder Port.",
+  "settings.host_save": "Namen speichern",
+  "settings.host_confirm": "Liste ersetzen und nur diese zusätzlichen Namen zulassen?",
+  "settings.host_clear": "Alle zusätzlichen Namen entfernen?",
+  "settings.host_saved": "Vertrauenswürdige Hostnamen gespeichert",
+  "light.auto": "Automatische Bauraumbeleuchtung",
+  "light.none": "Kein Timer",
+  "light.idle": "Abschalten bei Inaktivität (Min.)",
+  "light.start": "Bei Druckbeginn einschalten",
+  "light.end": "Nach erfolgreichem Druck",
+  "light.keep": "Unverändert lassen",
+  "light.blink": "Zweimal blinken und ausschalten",
+  "light.hint": "Der Timer gilt auch nach dem Druck. Nach manuellem Einschalten bleibt das Licht bis zur nächsten Aktivität an."
 }
