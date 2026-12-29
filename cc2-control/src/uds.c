@@ -388,8 +388,14 @@ int uds_message(uds_client *c,const char *json,size_t length){
  }
  const char *le;const char *lamp=json_member_object(status,se,"output_pin led_pin",'{',&le);
  double lamp_value;
- if(lamp&&(!older||!c->have_light)&&numeric(lamp,le,"value",&lamp_value)&&
-    lamp_value>=0&&lamp_value<=1){c->light=lamp_value>0;c->have_light=1;}
+ if(lamp&&(!older||!c->have_light)){
+  c->light_binary=0;
+  if(numeric(lamp,le,"value",&lamp_value)&&lamp_value>=0&&lamp_value<=1){
+   if(c->have_light&&c->light!=(lamp_value>0))c->light_changes++;
+   c->light_binary=lamp_value==0||lamp_value==1;
+   c->light=lamp_value>0;c->have_light=1;
+  }
+ }
  char state[sizeof(c->print_state)];
  int explicit_state=ps&&word_read(ps,pe,"state",state,sizeof(state));
  if(explicit_state&&(!older||!c->have_print_state)){

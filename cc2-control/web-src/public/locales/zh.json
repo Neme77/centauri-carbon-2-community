@@ -2404,5 +2404,13 @@
   "settings.host_save": "保存名称",
   "settings.host_confirm": "替换列表并仅允许以下附加名称吗？",
   "settings.host_clear": "移除所有附加名称吗？",
-  "settings.host_saved": "已保存受信任的主机名"
+  "settings.host_saved": "已保存受信任的主机名",
+  "light.auto": "腔室自动照明",
+  "light.none": "不计时",
+  "light.idle": "空闲后关灯（分钟）",
+  "light.start": "开始打印时开灯",
+  "light.end": "打印成功后",
+  "light.keep": "保持原状",
+  "light.blink": "闪烁两次后关灯",
+  "light.hint": "打印结束后空闲计时器仍然有效。手动重新开灯后，灯会一直亮到打印机下次活动。"
 }

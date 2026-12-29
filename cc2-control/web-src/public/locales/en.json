@@ -2404,5 +2404,13 @@
   "settings.host_save": "Save names",
   "settings.host_confirm": "Replace the list and trust only these additional names?",
   "settings.host_clear": "Remove all additional names?",
-  "settings.host_saved": "Trusted hostnames saved"
+  "settings.host_saved": "Trusted hostnames saved",
+  "light.auto": "Automatic chamber light",
+  "light.none": "No timer",
+  "light.idle": "Switch off after inactivity (min)",
+  "light.start": "Turn on when printing starts",
+  "light.end": "After a successful print",
+  "light.keep": "Leave unchanged",
+  "light.blink": "Blink twice, then turn off",
+  "light.hint": "Only when idle. Turning the light back on manually cancels the timer until the next activity. The timer also applies after printing."
 }

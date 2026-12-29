@@ -213,6 +213,48 @@ one included; a correct code resets the count. The count and the lock are the on
 the backup import), so a wrong code sent here counts against them. The route needs `X-CC2-Request: 1` like every
 other `POST`. See [REMEMBER_LAN.md](REMEMBER_LAN.md) for how the page uses it.
 
+## Automatic chamber light
+
+CC2 Control 1.2.47 runs the optional light rules on the printer, even with no
+browser open. Find them in **Settings → Integrations → Printer options**.
+They work independently of Home Assistant and its broker.
+
+- `GET /api/auto-light` reads the current settings. The default response is
+  `{"idle":0,"start":false,"finish":"keep"}`. Saving these values disables all rules.
+- `POST /api/auto-light` replaces all three settings as a JSON object (160 bytes
+  maximum). Send `X-CC2-Request: 1` and the printer's `X-CC2-LAN` header. The
+  usual browser, access and maintenance checks apply. On success it returns
+  the saved settings and clears pending timers and flashes. Saving issues no
+  light command. An invalid document returns 400, an invalid or locked LAN
+  code 401, a busy printer operation 409 and a failed save 507. Unsafe or
+  unreadable settings at startup disable automation and return 503.
+- `idle` accepts 0 (disabled), 5, 10 or 30 minutes. The timer starts with a
+  confirmed idle interval, including after a print. Control requests at most
+  one idle shutoff per interval. A manual light command in Control or a
+  detected manual change at the lamp cancels the timer for the rest of that
+  interval. Renewed activity allows another interval.
+- `start` is a boolean. When enabled, a confirmed new print turns the light on
+  if needed. Resume, startup and reconnection do not replay a start.
+- `finish` accepts `"keep"` (leave the light unchanged), `"off"` or
+  `"blink"` (two flashes ending off). The latter two apply to a lit chamber
+  on a transition from printing to completed. An already dark light stays
+  dark. The independent idle timer still applies with `"keep"`.
+
+Automatic shutoff requires live native and MQTT observations, an idle
+machine, zero heater targets, no motion and no competing operation.
+Pauses, heating, calibration and updates block shutoff. A completion may
+wait up to 15 seconds for both sources to agree. Each blink step uses
+native method 1029 and waits at least 1.5 seconds, requiring both a matching
+acknowledgement and the observed pin state before continuing. Missing
+confirmation after 4 seconds, a conflicting pin change, manual control,
+loss of telemetry or a new job stops the sequence. An in-flight command
+cannot be recalled. With `start` enabled a new job can send one ON after a
+recent OFF even when the pin still reads ON.
+
+Only the settings persist in `/opt/usr/cc2-control-light.json` (mode 0600).
+Timers, pending requests and manual overrides are local to the running
+process. There is no PWM or brightness control.
+
 ## Printer firmware versions
 
 `GET /api/firmware/versions` returns the firmware the printer runs as its own display shows it: the touchscreen reads

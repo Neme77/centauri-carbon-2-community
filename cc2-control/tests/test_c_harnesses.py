@@ -82,6 +82,8 @@ HARNESSES = {
     "test_mqtt_snapshot_budget.c": [],
     "test_printer_replies.c": [],
     "test_print_options.c": [],
+    "test_auto_light_handoff.c": BACKEND,
+    "test_auto_light.c": BACKEND,
     "test_light_api.c": BACKEND,
     "test_grille_api.c": BACKEND,
     "test_rotation_core.c": [],

@@ -2404,5 +2404,13 @@
   "settings.host_save": "Guardar nombres",
   "settings.host_confirm": "¿Sustituir la lista y autorizar solo estos nombres adicionales?",
   "settings.host_clear": "¿Eliminar todos los nombres adicionales?",
-  "settings.host_saved": "Nombres de confianza guardados"
+  "settings.host_saved": "Nombres de confianza guardados",
+  "light.auto": "Luz automática de la cámara",
+  "light.none": "Sin temporizador",
+  "light.idle": "Apagado por inactividad (min)",
+  "light.start": "Encender al iniciar la impresión",
+  "light.end": "Tras una impresión correcta",
+  "light.keep": "Sin cambios",
+  "light.blink": "Parpadear dos veces y apagar",
+  "light.hint": "El temporizador también se aplica después de imprimir. Si vuelves a encender la luz a mano, seguirá encendida hasta la próxima actividad."
 }

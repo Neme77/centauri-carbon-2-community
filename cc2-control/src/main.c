@@ -50,6 +50,8 @@ static int nx_active(void);
 static int drying_status_json(char *out,size_t capacity,const mqtt_client *mqtt);
 
 #include "print_events_api.h"
+#include "auto_light.h"
+static struct light_policy light_state;
 static uds_client telemetry;
 /* Build-plate measurement and nozzle chosen for a print (plates.h). */
 static const char *plates_print_prepare(const mqtt_client *mqtt, char side, int saved_mesh, const char *measure,
@@ -6396,6 +6398,7 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
             respond(fd,400,"Bad Request","application/json",error,strlen(error));return;
         }
         pthread_mutex_lock(&console->lock);int busy=console->busy;pthread_mutex_unlock(&console->lock);
+        if(!busy)light_override(&light_state);
         if(busy||mqtt_set_light(mqtt,!strcmp(action,"light:on"))!=0){
             const char *error=busy?
                 "{\"accepted\":false,\"error\":\"Another command is running\"}\n":
@@ -6721,6 +6724,7 @@ static const char *query_head_filament(void) {
 #include "connections_http.h"
 #include "static_wifi_events.h"
 #include "idle_restart.h"
+#include "auto_light_api.h"
 #include "native_groups.h"
 #include "rfid_reconcile_http.h"
 
@@ -7037,6 +7041,10 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
     } else if(!strcmp(path,"/api/network")) {
         if(!strcmp(method,"GET"))network_status_response(fd);
         else app_update_fail(fd,405,"Network status is read-only");
+    } else if(!strcmp(method,"GET")&&!strcmp(path,"/api/auto-light")) {
+        light_response(fd,request,NULL,0,mqtt);
+    } else if(!strcmp(method,"POST")&&!strcmp(path,"/api/auto-light")) {
+        light_response(fd,request,body,body_len,mqtt);
     } else if(!strcmp(method,"GET")&&!strcmp(path,"/api/trusted-hosts")) {
         trusted_response(fd,request,NULL,0,mqtt);
     } else if(!strcmp(method,"POST")&&!strcmp(path,"/api/trusted-hosts")) {
@@ -7640,6 +7648,7 @@ int main(int argc, char **argv) {
     for(int i=0;i<HTTP_PENDING_MAX;i++)pending[i].fd=-1;
     http_pending *motion_wait=NULL;
     trusted_load();
+    light_storage_bad = !light_read(&light_config);
 #if CC2_HA_MQTT
     ha_boot();
 #endif
@@ -7792,6 +7801,7 @@ int main(int argc, char **argv) {
             }
         }
         if(first_run_restart_requested){running=0;continue;}
+        if(running)auto_light_tick(&mqtt,&console);
         int client;
 #if CC2_PANEL_ACCESS
         struct pa_link link={0};

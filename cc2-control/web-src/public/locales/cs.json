@@ -2404,5 +2404,13 @@
   "settings.host_save": "Uložit názvy",
   "settings.host_confirm": "Nahradit seznam a povolit jen tyto doplňkové názvy?",
   "settings.host_clear": "Odebrat všechny doplňkové názvy?",
-  "settings.host_saved": "Důvěryhodné názvy uloženy"
+  "settings.host_saved": "Důvěryhodné názvy uloženy",
+  "light.auto": "Automatické osvětlení komory",
+  "light.none": "Bez časovače",
+  "light.idle": "Vypnutí při nečinnosti (min)",
+  "light.start": "Zapnout při zahájení tisku",
+  "light.end": "Po úspěšném tisku",
+  "light.keep": "Ponechat beze změny",
+  "light.blink": "Dvakrát zablikat a vypnout",
+  "light.hint": "Časovač platí i po tisku. Pokud světlo znovu ručně zapnete, zůstane svítit až do další aktivity."
 }

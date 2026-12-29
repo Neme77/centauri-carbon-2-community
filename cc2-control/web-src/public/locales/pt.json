@@ -2404,5 +2404,13 @@
   "settings.host_save": "Salvar nomes",
   "settings.host_confirm": "Substituir a lista e autorizar apenas estes nomes adicionais?",
   "settings.host_clear": "Remover todos os nomes adicionais?",
-  "settings.host_saved": "Nomes de host confiáveis salvos"
+  "settings.host_saved": "Nomes de host confiáveis salvos",
+  "light.auto": "Luz automática da câmara",
+  "light.none": "Sem temporizador",
+  "light.idle": "Desligar por inatividade (min)",
+  "light.start": "Ligar ao iniciar a impressão",
+  "light.end": "Após uma impressão bem-sucedida",
+  "light.keep": "Manter como está",
+  "light.blink": "Piscar duas vezes e desligar",
+  "light.hint": "O temporizador também se aplica após a impressão. Se voltar a ligar a luz manualmente, esta ficará ligada até à próxima atividade."
 }

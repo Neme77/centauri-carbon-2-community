@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - CC2 Control 1.2.47 for CC2 and CC2L lets you allow individual router hostnames in **Settings → Connections**. Thanks to @drhead for reporting [#555](https://github.com/Neme77/centauri-carbon-2-community/issues/555) and suggesting an explicit list. Implemented in [#558](https://github.com/Neme77/centauri-carbon-2-community/pull/558).
+- CC2 and CC2L can switch the chamber light on at print start, turn it off after 5, 10 or 30 idle minutes, or blink twice after a successful print. All options are off by default under **Settings → Integrations → Printer options**. Thanks to @k69sknk for [#556](https://github.com/Neme77/centauri-carbon-2-community/issues/556) and testing the native light command.
 
 ## [Community 4.5 Stable Edition / CC2 Control 1.2.46] - 2026-12-29
 

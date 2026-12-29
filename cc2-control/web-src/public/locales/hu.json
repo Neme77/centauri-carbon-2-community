@@ -2404,5 +2404,13 @@
   "settings.host_save": "Nevek mentése",
   "settings.host_confirm": "Lecseréled a listát, és csak ezeket a további neveket engedélyezed?",
   "settings.host_clear": "Eltávolítod az összes további nevet?",
-  "settings.host_saved": "Megbízható gépnevek mentve"
+  "settings.host_saved": "Megbízható gépnevek mentve",
+  "light.auto": "Automatikus kamravilágítás",
+  "light.none": "Időzítő nélkül",
+  "light.idle": "Kikapcsolás tétlenség után (perc)",
+  "light.start": "Bekapcsolás a nyomtatás kezdetén",
+  "light.end": "Sikeres nyomtatás után",
+  "light.keep": "Változatlanul hagyás",
+  "light.blink": "Két villanás, majd kikapcsolás",
+  "light.hint": "Az időzítő nyomtatás után is működik. Kézi visszakapcsoláskor a fény a következő tevékenységig égve marad."
 }

@@ -2404,5 +2404,13 @@
   "settings.host_save": "Adları kaydet",
   "settings.host_confirm": "Liste değiştirilsin ve yalnızca bu ek adlara izin verilsin mi?",
   "settings.host_clear": "Tüm ek adlar kaldırılsın mı?",
-  "settings.host_saved": "Güvenilir adlar kaydedildi"
+  "settings.host_saved": "Güvenilir adlar kaydedildi",
+  "light.auto": "Otomatik hazne ışığı",
+  "light.none": "Zamanlayıcı yok",
+  "light.idle": "Boşta kapanma süresi (dk)",
+  "light.start": "Baskı başlarken aç",
+  "light.end": "Başarılı baskıdan sonra",
+  "light.keep": "Olduğu gibi bırak",
+  "light.blink": "İki kez yanıp sön ve kapan",
+  "light.hint": "Zamanlayıcı baskıdan sonra da geçerlidir. Işığı elle tekrar açarsanız sonraki etkinliğe kadar açık kalır."
 }

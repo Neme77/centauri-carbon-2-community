@@ -2404,5 +2404,13 @@
   "settings.host_save": "Salva nomi",
   "settings.host_confirm": "Sostituire l’elenco e autorizzare solo questi nomi aggiuntivi?",
   "settings.host_clear": "Rimuovere tutti i nomi aggiuntivi?",
-  "settings.host_saved": "Nomi host attendibili salvati"
+  "settings.host_saved": "Nomi host attendibili salvati",
+  "light.auto": "Luce automatica della camera",
+  "light.none": "Nessun timer",
+  "light.idle": "Spegnimento per inattività (min)",
+  "light.start": "Accendi a inizio stampa",
+  "light.end": "A stampa conclusa con successo",
+  "light.keep": "Lascia invariata",
+  "light.blink": "Due lampeggi, poi spegni",
+  "light.hint": "Se riaccendi la luce a mano, resta accesa fino alla prossima attività. Il timer vale anche dopo la stampa e interviene solo a stampante inattiva."
 }

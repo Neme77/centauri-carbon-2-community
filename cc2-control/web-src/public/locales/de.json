@@ -2404,5 +2404,13 @@
   "settings.host_save": "Namen speichern",
   "settings.host_confirm": "Liste ersetzen und nur diese zusätzlichen Namen zulassen?",
   "settings.host_clear": "Alle zusätzlichen Namen entfernen?",
-  "settings.host_saved": "Vertrauenswürdige Hostnamen gespeichert"
+  "settings.host_saved": "Vertrauenswürdige Hostnamen gespeichert",
+  "light.auto": "Automatische Bauraumbeleuchtung",
+  "light.none": "Kein Timer",
+  "light.idle": "Abschalten bei Inaktivität (Min.)",
+  "light.start": "Bei Druckbeginn einschalten",
+  "light.end": "Nach erfolgreichem Druck",
+  "light.keep": "Unverändert lassen",
+  "light.blink": "Zweimal blinken und ausschalten",
+  "light.hint": "Der Timer gilt auch nach dem Druck. Nach manuellem Einschalten bleibt das Licht bis zur nächsten Aktivität an."
 }

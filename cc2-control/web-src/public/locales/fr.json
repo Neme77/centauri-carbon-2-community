@@ -2404,5 +2404,13 @@
   "settings.host_save": "Enregistrer les noms",
   "settings.host_confirm": "Remplacer la liste et autoriser uniquement ces noms supplémentaires ?",
   "settings.host_clear": "Supprimer tous les noms supplémentaires ?",
-  "settings.host_saved": "Noms d’hôte de confiance enregistrés"
+  "settings.host_saved": "Noms d’hôte de confiance enregistrés",
+  "light.auto": "Éclairage automatique de la chambre",
+  "light.none": "Sans minuterie",
+  "light.idle": "Extinction après inactivité (min)",
+  "light.start": "Allumer au début de l’impression",
+  "light.end": "Après une impression réussie",
+  "light.keep": "Ne rien changer",
+  "light.blink": "Deux clignotements puis extinction",
+  "light.hint": "La minuterie fonctionne aussi après impression. Si vous rallumez la lumière manuellement, elle restera allumée jusqu’à la prochaine activité."
 }

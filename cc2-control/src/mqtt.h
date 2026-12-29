@@ -144,6 +144,8 @@ int mqtt_request_canvas(mqtt_client *client);
 int mqtt_sync_canvas(mqtt_client *client);
 size_t mqtt_discovery_diagnostic(const mqtt_client *client, char *out, size_t capacity);
 int mqtt_set_auto_refill(mqtt_client *client, int enabled);
+/* Start one native light request without waiting for its reply. Zero means failure. */
+unsigned long mqtt_begin_light(mqtt_client *client, int enabled);
 int mqtt_set_light(mqtt_client *client, int enabled);
 int mqtt_request_history(mqtt_client *client);
 int mqtt_delete_history(mqtt_client *client, const char *params);

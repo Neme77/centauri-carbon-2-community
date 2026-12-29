@@ -2404,5 +2404,13 @@
   "settings.host_save": "Zapisz nazwy",
   "settings.host_confirm": "Zastąpić listę i zezwolić tylko na te dodatkowe nazwy?",
   "settings.host_clear": "Usunąć wszystkie dodatkowe nazwy?",
-  "settings.host_saved": "Zapisano zaufane nazwy hostów"
+  "settings.host_saved": "Zapisano zaufane nazwy hostów",
+  "light.auto": "Automatyczne oświetlenie komory",
+  "light.none": "Bez minutnika",
+  "light.idle": "Wyłącz po bezczynności (min)",
+  "light.start": "Włącz na początku druku",
+  "light.end": "Po udanym wydruku",
+  "light.keep": "Bez zmian",
+  "light.blink": "Mignij dwa razy i wyłącz",
+  "light.hint": "Minutnik działa także po wydruku. Po ręcznym włączeniu światło pozostanie włączone do następnej aktywności."
 }
