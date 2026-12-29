@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Clarify Hungarian safety, calibration and bed-heating messages (#559, **pezso92**).
+- Clarify Hungarian safety, calibration and bed-heating messages and localize the rotation-distance heading (#559, **pezso92**).
 
 ## [Community 4.5 Stable Edition / CC2 Control 1.2.46] - 2026-12-29
 
