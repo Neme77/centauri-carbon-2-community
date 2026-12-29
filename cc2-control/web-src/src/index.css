@@ -892,7 +892,22 @@ input[type=range], input[type=checkbox], input[type=radio], progress { accent-co
 .cc2-rotation-tools input { min-width: 0; }
 .cc2-rotation-tools button { white-space: normal; }
 .cc2-rotation-tools pre { max-height: 6rem; }
-.cc2-cell-tools { max-width: 56rem; }
+.cc2-calibrations-native [role=status]:empty { margin: 0; }
+@container page (max-width: 700px) {
+  .cc2-calibration-tabs [role="tablist"] { flex-wrap: wrap; }
+  .cc2-calibration-tabs [role="tab"] { padding-inline: .5rem; white-space: normal; }
+}
+@container page (min-width: 960px) {
+  .cc2-cell-hint { min-height: 2rem; }
+  .cc2-cell-read { margin-bottom: .5rem; }
+  .cc2-cell-tools > p:last-child { border-top: 1px solid var(--edge); padding-block: .5rem; }
+}
+@container page (max-width: 400px) {
+  .cc2-pid > .grid { grid-template-columns: minmax(0, 1fr) 6.25rem auto; }
+  .cc2-pid input[type="number"] { padding-inline: .5rem; }
+  .cc2-pid > .grid > span { overflow-wrap: anywhere; }
+  .cc2-cell-tools button, .cc2-rotation-tools button { overflow-wrap: anywhere; padding-inline: .5rem; }
+}
 .cc2-profile-fields > * { min-width: 0; }
 .cc2-calibrations-grid > * { min-width: 0; }
 .cc2-calibrations-native > * { min-width: 0; }
@@ -907,15 +922,34 @@ input[type=range], input[type=checkbox], input[type=radio], progress { accent-co
   @container page (min-width: 1020px) {
     .cc2-control-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto; align-items: stretch; }
     .cc2-control-columns > div { display: contents; }
-    .cc2-control-columns .cc2-movement { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; justify-content: space-between; }
-    .cc2-control-columns .cc2-temperatures { grid-column: 2; grid-row: 1; }
+    .cc2-control-columns .cc2-movement { grid-column: 1; grid-row: 1 / span 2; grid-template-rows: subgrid; row-gap: .875rem; }
+    .cc2-control-columns .cc2-motion-pad { flex: 1; align-content: center; align-items: stretch; margin-block: 0; padding-block: 1.25rem; }
+    .cc2-control-columns .cc2-movement-step { padding-block: 1.5rem; border-top: 1px solid var(--edge); }
+    .cc2-control-columns .cc2-manual-axes > div:last-child { padding-block: 1.5rem; margin-top: 0; }
+    .cc2-control-columns .cc2-manual-axes > div:last-child > div { margin-block: .875rem; }
+    .cc2-control-columns .cc2-temperatures { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; }
+    .cc2-control-columns .cc2-temperature-row { margin-block: .625rem; }
+    .cc2-control-columns .cc2-temperatures > div:last-child { margin-top: auto; }
+    .cc2-control-columns .cc2-camera-fan-management .cc2-exhaust-grille { padding-top: 1.625rem; }
     .cc2-control-columns .cc2-live-offset { grid-column: 3; grid-row: 1; }
-    .cc2-control-columns .cc2-fans { grid-column: 2; grid-row: 2; }
-    /* Preserve the reviewed first-slider position while separating chamber
-     * management below the three fan rows, away from the card's bottom edge. */
-    .cc2-control-columns .cc2-fan-controls { padding-top: 1.915rem; }
-    .cc2-control-columns .cc2-camera-fan-management { margin-top: 2.25rem; }
-    .cc2-control-columns .cc2-tuning { grid-column: 3; grid-row: 2; }
+    .cc2-control-columns .cc2-fans { grid-column: 2; grid-row: 2; padding-bottom: max(36px, var(--cc2-card-pad)); }
+    /* Separate chamber management from the three fan rows and the lower card edge. */
+    .cc2-control-columns .cc2-fan-controls { min-width: 0; padding-top: 1.4rem; }
+    .cc2-control-columns .cc2-camera-fan-management { margin-top: 2.25rem; padding-inline: 0; padding-bottom: 0; border-radius: 0; box-shadow: none; }
+    .cc2-control-columns .cc2-tuning { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; }
+    .cc2-control-columns .cc2-tuning-fields { flex: 1; align-items: center; gap: 0; }
+    .cc2-control-columns .cc2-tuning-field { align-content: center; height: 100%; padding-block: 0.875rem; gap: .625rem; }
+    .cc2-control-columns .cc2-tuning-field + .cc2-tuning-field { border-top: 1px solid var(--edge); }
+    .cc2-control-columns .cc2-tuning-heading { row-gap: .75rem; margin-bottom: 0; }
+    .cc2-control-columns .cc2-tuning-field form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.65fr); align-items: stretch; }
+    .cc2-control-columns .cc2-tuning-field form input { width: 100%; }
+    .cc2-control-columns .cc2-tuning-field button { overflow-wrap: anywhere; min-width: 0; white-space: normal; }
+    .cc2-control-columns .cc2-tuning > p { margin-top: 0; }
+    .cc2-control-columns .cc2-tuning > div:last-child { padding: .875rem 0; margin-top: 1rem; border-top: 1px solid var(--edge); color: var(--muted); }
+    .cc2-control-columns .cc2-motion-pad button { min-height: 3.75rem; }
+    .cc2-control-columns .cc2-motion-pad > div:last-child { display: flex; flex-direction: column; }
+    .cc2-control-columns .cc2-motion-pad > div:last-child > .grid { flex: 1; grid-auto-rows: 1fr; }
+    .cc2-control-columns .cc2-movement-step button { min-height: 2.5rem; }
   }
 }
 

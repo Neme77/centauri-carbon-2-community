@@ -1,0 +1,54 @@
+{
+  "web/index.html": {
+    "gzip": "215e1bcffd6bca0a88883711ffeee5e874d01609649c3f9da4b04069e2a0c0e4",
+    "plain": "f5c1b350f61e4f2164066b1a29af7c727a6aa4c6cc9e81d4429edd6f24f4aaf7"
+  },
+  "web/locales/cs.json": {
+    "gzip": "32798fa465d8f16de9b953fc166da2d606e6fbc86e75ec57fb832ce90dff99fe",
+    "plain": "d875542d1923839d612baf32c7357cfec1d714bbe6a0de88a5ed007c148cc8f4"
+  },
+  "web/locales/de.json": {
+    "gzip": "ef906f9a820c5c50be4b5252be6efa85315ad0e030dc21b9e533f16a23544c2a",
+    "plain": "96413e6d84b90393657887b18426ba96912f27197d4725d8e2d63dcc3e12f04c"
+  },
+  "web/locales/en.json": {
+    "gzip": "1a523fc1583c54a827dca965fb1caf3d11197eda587eb1121ffbb23b7cfae15c",
+    "plain": "69c15938f4763154483ea4528a53d4e9ae9feddd77e81fe691ec6ce329334a6f"
+  },
+  "web/locales/es.json": {
+    "gzip": "5601ad565302ee0290cd8409d3e4458a74c7e61c8b57d7154f56d0d7a981d1a0",
+    "plain": "99f610602de0cd6317dd230c4c0471989cac7b1954a88090ff230a8eae29c6c9"
+  },
+  "web/locales/fr.json": {
+    "gzip": "6d8cc82d979def90297c88261ec16e6124fdb7127cee3fe15fb1c5521cf64156",
+    "plain": "16e886e3e0688e5748598d799cf9e2bc4234f70d68bf6a12bfccaf1fbd8d15b6"
+  },
+  "web/locales/hu.json": {
+    "gzip": "dc24854fbcbdce6026b50abc189dd9642662c042af9bc8fff2d862f09cb7830b",
+    "plain": "18265a420d3af297c4315ad883a66a4141f605e3696161f6bc3af88b78b2d3aa"
+  },
+  "web/locales/it.json": {
+    "gzip": "e7c6e78258a7c924b57724317467d2318a5e5ce8806305c042fcac12da5cd4e1",
+    "plain": "32f9ffe2bd401314166bbace9657eca6b66f32196759e501fefc2636dfa5e53d"
+  },
+  "web/locales/pl.json": {
+    "gzip": "2d055c54b7a576fd7717451a6495e5d577da51316b7032dbb1facb85db88f939",
+    "plain": "4511ab99641562385a76cb2cfaf1ce75f5a5370e3d9372e88e622bb42d1f1f82"
+  },
+  "web/locales/pt.json": {
+    "gzip": "72e2a3923649260ab1cacf116ffbf47365818ef23f5b2d235577fd12630f55a2",
+    "plain": "07626dd0b3020eaa53901190f96b4b2fe64a04689d34ce5c27c7699f1d0762a7"
+  },
+  "web/locales/ru.json": {
+    "gzip": "12fefcab610650479743a3142b9df232e1fb5b3a87f1b0be44558d4041d83c0d",
+    "plain": "80853776c0f9106433fec7b5b6119bdbd8d095b0d2fbfd50fbb982565e7eb131"
+  },
+  "web/locales/tr.json": {
+    "gzip": "768415b31b5360f09590b13822a34b6da6522c3d8a70132a78217773098cfa43",
+    "plain": "0cfcec496680a1ff4eabd2668d61801ebd57dd655a5057c8a637f24f6e03db8d"
+  },
+  "web/locales/zh.json": {
+    "gzip": "7990d08c7c723432dd3349b8092c41f63d2ad39ae4c3ebbc3182167018f766e4",
+    "plain": "93fccd278af46e616081ced725139bfdbdf0ed93fbee87315aa48ff9d612db62"
+  }
+}

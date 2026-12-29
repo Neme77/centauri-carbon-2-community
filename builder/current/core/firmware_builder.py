@@ -79,19 +79,21 @@ def reqhash(p,h,label):
  if a!=h: raise RuntimeError(f"{label} SHA256 mismatch\n expected {h}\n actual   {a}")
  print(f"[OK] {label}: {a[:16]}...")
 
-CC2_CONTROL_SOURCE_COMMIT='090e0b356710adeace1fdda8e81b932e5057b75a'
-CC2_CONTROL_SOURCE_SHA256='519524a91b4bc64356d2146b0f6ff462b12198ef651eb32df24c84883d37db2e'
+CC2_CONTROL_SOURCE_COMMIT='b4b1da52df47b53c1aea863ebc66d4404f6686f3'
+CC2_CONTROL_SOURCE_SHA256='d0a0e9d508cd0a903560435cfa459c8d8e49b42a84a381bbdbb8a19cd900118f'
 CC2_CONTROL_FILES=('cc2-control','web/index.html','defaults/material-presets.json','start.sh','launch.sh','cc2-control.init','cc2-configure')
 CC2_UPDATE_FILES=('cc2-update-worker', 'cc2-https-download', 'update-runner.sh', 'ca-bundle.pem', 'updater-trusted-key.json', 'THIRD_PARTY_NOTICES.txt')
 # Translation files are optional and open-ended (one per language), unlike the
-# fixed files above; names are validated so only web/locales/<code>.json passes.
-CC2_CONTROL_LOCALE=re.compile(r'web/locales/[a-z]{2,5}(-[A-Z]{2})?\.json')
+# fixed files above; names are validated so only web/locales/<code>.json with an optional .gz passes.
+CC2_CONTROL_LOCALE=re.compile(r'web/locales/[a-z]{2,5}(-[A-Z]{2})?\.json(\.gz)?')
 
 def cc2_control_files(files):
  locales=sorted(k for k in files if k.startswith('web/locales/'))
  if any(not CC2_CONTROL_LOCALE.fullmatch(k) for k in locales):
   raise RuntimeError('Invalid CC2 Control locale file name')
- if locales and 'web/locales/en.json' not in locales:
+ if len({k.endswith('.gz') for k in locales})>1:
+  raise RuntimeError('Mixed plain and gzip CC2 Control locales')
+ if locales and not {'web/locales/en.json','web/locales/en.json.gz'}.intersection(locales):
   raise RuntimeError('CC2 Control locales present without web/locales/en.json')
  updates=tuple(k for k in CC2_UPDATE_FILES if k in files)
  if len(updates)!=len(CC2_UPDATE_FILES):
@@ -145,9 +147,9 @@ def install_cc2_control(root,component,manifest):
   destination.parent.mkdir(parents=True,exist_ok=True)
   shutil.copy2(component/relative,destination)
   os.chmod(destination,int(manifest['files'][relative]['mode'],8))
- plain,packed='web/index.html','web/index.html.gz'
- obsolete=packed if plain in destinations else plain
- (root/'opt/inst/cc2-control'/obsolete).unlink(missing_ok=True)
+  if relative.startswith('web/'):
+   obsolete=destination.with_suffix('') if relative.endswith('.gz') else Path(str(destination)+'.gz')
+   obsolete.unlink(missing_ok=True)
  rc=root/'etc/rc.d';rc.mkdir(parents=True,exist_ok=True)
  for name in ('S98cc2-control','K10cc2-control'):
   link=rc/name

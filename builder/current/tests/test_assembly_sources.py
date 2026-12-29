@@ -150,7 +150,14 @@ class AssemblySources(unittest.TestCase):
         for name in qualified_sources.SHA256:
             with self.subTest(source=name):
                 self.assertEqual(qualified_sources.source_bytes(name).replace(b'\n', b'\r\n'),
-                                 (ROOT / name).read_bytes())
+                                 qualified_sources.source_path(name).read_bytes())
+
+    def test_connections_build_keeps_the_qualified_http_input(self):
+        name = 'cc2-control/src/connections_http.h'
+        expected = BASE / 'components/connections/qualified/connections_http.h'
+        self.assertEqual(qualified_sources.source_path(name), expected)
+        self.assertNotEqual(expected.read_bytes(), (ROOT / name).read_bytes())
+        self.assertEqual(digest(expected), '2bb4a4a577dc7d640f13f0ad25f53db22e79fd93da0335e23c662f3b4bfacf28')
 
     def test_shared_control_and_distinct_signed_slots(self):
         large = json.loads((BASE / 'profiles/stock2203_cc2l.json').read_bytes())
@@ -170,6 +177,8 @@ class AssemblySources(unittest.TestCase):
             frozen = {name: hashlib.sha256(combo.read(name)).hexdigest()
                       for name in combo.namelist() if name.startswith('web/') and not name.endswith('/')}
         self.assertEqual(set(frozen), names)
+        receipts = json.loads((BASE / 'tests/fixtures/combo-web.json').read_bytes())
+        self.assertEqual({name: row['plain'] for name, row in receipts.items()}, frozen)
         with zipfile.ZipFile(BASE / 'components/cc2-control/source/source.zip') as current:
             for name in names:
                 self.assertEqual(hashlib.sha256(current.read(name)).hexdigest(), digest(web.parent / name), name)
@@ -177,7 +186,7 @@ class AssemblySources(unittest.TestCase):
             self.assertEqual({name for name in profile['panel']['slot'] if name.startswith('web/')}, names)
             with self.subTest(model=profile.get('variant', 'cc2')):
                 for name in names:
-                    self.assertEqual(slot(profile, name), frozen[name], name)
+                    self.assertEqual(slot(profile, name), receipts[name]['gzip'], name)
                 key = profile['rootfs_files']['opt/inst/cc2-control/cc2-control']['input']
                 self.assertEqual(profile['inputs'][key]['sha256'], slot(profile, 'cc2-control'))
 

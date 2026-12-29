@@ -1,4 +1,4 @@
-/* R4.26 ships one immutable update verifier per model. Identify the installed
+/* Stable Edition ships one immutable update verifier per model. Identify the installed
  * target without querying the display, Canvas, LAN or a user-editable setting.
  * Only the online catalog depends on this hint. The native verifiers still
  * validate the outer package and inner slot, including their firmware pins. */
@@ -29,8 +29,8 @@ static const char *app_panel_model_at(const char *path, int fresh) {
     close(fd);
     if (!ok) return "";
     saved = s;
-    model = !strcmp(digest, "2df014dab766a371dfdd68285a2e3b84f9504c55aff387321a512d947f8a8ff0") ? "cc2" :
-            !strcmp(digest, "a22f543da1a46d3a955baa229254c2aef5eb73e6336f8588d5dbe2d80febe5d1") ? "cc2l" : "";
+    model = !strcmp(digest, "6006edf0ebc7500ae4d13e2d5329098d36b888850b4ca6c354b523964dff5b21") ? "cc2" :
+            !strcmp(digest, "ca555a7cd884f3c8c73c05636d65eb916d3330bbb664573a6fdcd34d991f6ac0") ? "cc2l" : "";
     return model;
 }
 #endif

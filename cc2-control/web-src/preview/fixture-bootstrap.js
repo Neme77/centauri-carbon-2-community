@@ -37,6 +37,10 @@
     if (api >= 0) path = path.slice(api)
     const locale = path.match(/\/(?:locales|i18n)\/(\w+)\.json$/)
     if (locale) return reply(window.__CC2_PREVIEW_LOCALES[locale[1]] || window.__CC2_PREVIEW_LOCALES.en)
+    if (path === '/api/ha-mqtt') {
+      if ((options.method || input.method || 'GET') !== 'GET') return reply({ error: 'Preview only' }, 405)
+      return reply({ enabled: false, tls: false, ip: '', status: 'off' })
+    }
     if (path === '/api/preferences') {
       if (options.method === 'PUT') {
         Object.assign(state.preferences, JSON.parse(options.body))

@@ -63,137 +63,146 @@ const Movement = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
   }
   const pad = 'min-h-11 text-xl'
   return (
-    <Card class="cc2-movement">
-      <CardHead icon="control" title="control.movement" />
-      <label class="mb-2 grid gap-1 text-xs">
-        <span class="text-muted">{t('control.home_order')}</span>
-        <Select
-          value={homeOrder}
-          disabled={homeDisabled}
-          onChange={e => setHomeOrder(e.currentTarget.value === 'YXZ' ? 'YXZ' : 'ALL')}
-        >
-          <option value="ALL">{t('control.home_default')}</option>
-          <option value="YXZ">Y → X → Z</option>
-        </Select>
-      </label>
-      <p class="mb-2 text-xs text-muted">{t('control.home_order_hint')}</p>
-      <Button wide class="min-h-12" disabled={homeDisabled} onClick={() => home(homeOrder)}>
-        <Icon n="home" />
-        {t('common.home_all')}
-      </Button>
-      <div class="mt-3 grid grid-cols-3 gap-2.5">
-        {['X', 'Y', 'Z'].map(a => (
-          <Button key={a} class="min-h-16 flex-col gap-1" disabled={homeDisabled} onClick={() => home(a)}>
-            <Icon n="home" class="text-cyan" />
-            {t(a === 'X' ? 'common.home_x' : a === 'Y' ? 'common.home_y' : 'common.home_z')}
-          </Button>
-        ))}
-      </div>
-      <div class="cc2-motion-pad my-4 grid grid-cols-[1.4fr_.65fr] gap-5 border-t border-edge pt-4">
+    <div class="cc2-movement grid min-w-0 gap-3.5">
+      <Card class="cc2-homing flex flex-col">
+        <CardHead icon="home" title="state.manual_homing" />
         <div>
-          <div class="mb-2 text-[13px]">{t('control.xy_move')}</div>
-          <div class="grid grid-cols-3 gap-1.5">
-            <span />
-            <Button
-              class={pad}
-              aria-label={t('control.move_y_positive')}
-              disabled={!can('y')}
-              onClick={() => move('Y', 1)}
+          <label class="mb-2 grid gap-1 text-xs">
+            <span class="text-muted">{t('control.home_order')}</span>
+            <Select
+              value={homeOrder}
+              disabled={homeDisabled}
+              onChange={e => setHomeOrder(e.currentTarget.value === 'YXZ' ? 'YXZ' : 'ALL')}
             >
-              <ArrowBigUp {...B} />
-            </Button>
-            <span />
-            <Button
-              class={pad}
-              aria-label={t('control.move_x_negative')}
-              disabled={!can('x')}
-              onClick={() => move('X', -1)}
-            >
-              <ArrowBigLeft {...B} />
-            </Button>
-            <span />
-            <Button
-              class={pad}
-              aria-label={t('control.move_x_positive')}
-              disabled={!can('x')}
-              onClick={() => move('X', 1)}
-            >
-              <ArrowBigRight {...B} />
-            </Button>
-            <span />
-            <Button
-              class={pad}
-              aria-label={t('control.move_y_negative')}
-              disabled={!can('y')}
-              onClick={() => move('Y', -1)}
-            >
-              <ArrowBigDown {...B} />
-            </Button>
+              <option value="ALL">{t('control.home_default')}</option>
+              <option value="YXZ">Y → X → Z</option>
+            </Select>
+          </label>
+          <p class="mb-2 text-xs text-muted">{t('control.home_order_hint')}</p>
+        </div>
+        <div class="mt-auto pt-2">
+          <Button wide class="min-h-12" disabled={homeDisabled} onClick={() => home(homeOrder)}>
+            <Icon n="home" />
+            {t('common.home_all')}
+          </Button>
+          <div class="mt-3 grid grid-cols-3 gap-2.5">
+            {['X', 'Y', 'Z'].map(a => (
+              <Button key={a} class="min-h-16 flex-col gap-1" disabled={homeDisabled} onClick={() => home(a)}>
+                <Icon n="home" class="text-cyan" />
+                {t(a === 'X' ? 'common.home_x' : a === 'Y' ? 'common.home_y' : 'common.home_z')}
+              </Button>
+            ))}
           </div>
         </div>
-        <div class="border-l border-edge pl-5">
-          <div class="mb-2 text-[13px]">{t('control.z_move')}</div>
-          <div class="grid gap-1.5">
-            <Button
-              class={pad}
-              aria-label={t('control.move_z_negative')}
-              disabled={!canZ(-1)}
-              onClick={() => move('Z', -1)}
-            >
-              <ArrowBigUp {...B} />
-            </Button>
-            <Button
-              class={pad}
-              aria-label={t('control.move_z_positive')}
-              disabled={!canZ(1)}
-              onClick={() => move('Z', 1)}
-            >
-              <ArrowBigDown {...B} />
-            </Button>
-          </div>
-        </div>
-      </div>
-      <div class="cc2-movement-step">
-        <small class="text-muted">{t('control.step_size')}</small>
-        <div class="my-2 flex gap-2">
-          {STEPS.map(s => (
-            <Button
-              key={s}
-              variant={s === step ? 'active' : 'default'}
-              class="min-w-0 flex-1 whitespace-nowrap px-1 text-xs"
-              onClick={() => setStep(s)}
-            >
-              {s} mm
-            </Button>
-          ))}
-        </div>
-      </div>
-      {!(v.idle && ['x', 'y', 'z'].every(a => v.homed.includes(a))) && (
-        <Notice>{t('control.motion_requires_homing_commands')}</Notice>
-      )}
-      <div class="mt-4 border-t border-edge pt-3">
-        <small class="text-muted">{t('control.current_position')}</small>
-        <div class="my-2 grid grid-cols-3">
-          {(['x', 'y', 'z'] as const).map(a => (
-            <div key={a}>
-              <small class="text-muted">{a.toUpperCase()}</small>
-              <strong class="mt-1 block text-[15px]">{v.pos(a)}</strong>
+      </Card>
+      <Card class="cc2-manual-axes flex flex-col">
+        <CardHead icon="control" title="control.movement" />
+        <div class="cc2-motion-pad my-4 grid grid-cols-[1.4fr_.65fr] gap-5">
+          <div>
+            <div class="mb-2 text-[13px]">{t('control.xy_move')}</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <span />
+              <Button
+                class={pad}
+                aria-label={t('control.move_y_positive')}
+                disabled={!can('y')}
+                onClick={() => move('Y', 1)}
+              >
+                <ArrowBigUp {...B} />
+              </Button>
+              <span />
+              <Button
+                class={pad}
+                aria-label={t('control.move_x_negative')}
+                disabled={!can('x')}
+                onClick={() => move('X', -1)}
+              >
+                <ArrowBigLeft {...B} />
+              </Button>
+              <span />
+              <Button
+                class={pad}
+                aria-label={t('control.move_x_positive')}
+                disabled={!can('x')}
+                onClick={() => move('X', 1)}
+              >
+                <ArrowBigRight {...B} />
+              </Button>
+              <span />
+              <Button
+                class={pad}
+                aria-label={t('control.move_y_negative')}
+                disabled={!can('y')}
+                onClick={() => move('Y', -1)}
+              >
+                <ArrowBigDown {...B} />
+              </Button>
             </div>
-          ))}
+          </div>
+          <div class="border-l border-edge pl-5">
+            <div class="mb-2 text-[13px]">{t('control.z_move')}</div>
+            <div class="grid gap-1.5">
+              <Button
+                class={pad}
+                aria-label={t('control.move_z_negative')}
+                disabled={!canZ(-1)}
+                onClick={() => move('Z', -1)}
+              >
+                <ArrowBigUp {...B} />
+              </Button>
+              <Button
+                class={pad}
+                aria-label={t('control.move_z_positive')}
+                disabled={!canZ(1)}
+                onClick={() => move('Z', 1)}
+              >
+                <ArrowBigDown {...B} />
+              </Button>
+            </div>
+          </div>
         </div>
-        <small class="text-muted">{t('control.homed_status')}</small>
-        <div class="mt-2 grid grid-cols-3">
-          {(['x', 'y', 'z'] as const).map(a => {
-            const ok = v.homed.includes(a)
-            return (
-              <small key={a} class={ok ? 'text-cyan' : 'text-muted'}>
-                <Pip hollow={!ok} /> {a.toUpperCase()} {t(ok ? 'control.homed' : 'control.not_homed')}
-              </small>
-            )
-          })}
+        <div class="cc2-movement-step">
+          <small class="text-muted">{t('control.step_size')}</small>
+          <div class="my-2 flex gap-2">
+            {STEPS.map(s => (
+              <Button
+                key={s}
+                variant={s === step ? 'active' : 'default'}
+                class="min-w-0 flex-1 whitespace-nowrap px-1 text-xs"
+                onClick={() => setStep(s)}
+              >
+                {s} mm
+              </Button>
+            ))}
+          </div>
         </div>
-      </div>
-    </Card>
+        {!(v.idle && ['x', 'y', 'z'].every(a => v.homed.includes(a))) && (
+          <Notice>{t('control.motion_requires_homing_commands')}</Notice>
+        )}
+        <div class="mt-4 border-t border-edge pt-3">
+          <small class="text-muted">{t('control.current_position')}</small>
+          <div class="my-2 grid grid-cols-3">
+            {(['x', 'y', 'z'] as const).map(a => (
+              <div key={a}>
+                <small class="text-muted">{a.toUpperCase()}</small>
+                <strong class="mt-1 block text-[15px]">{v.pos(a)}</strong>
+              </div>
+            ))}
+          </div>
+          <small class="text-muted">{t('control.homed_status')}</small>
+          <div class="mt-2 grid grid-cols-3">
+            {(['x', 'y', 'z'] as const).map(a => {
+              const ok = v.homed.includes(a)
+              return (
+                <small key={a} class={ok ? 'text-cyan' : 'text-muted'}>
+                  <Pip hollow={!ok} /> {a.toUpperCase()} {t(ok ? 'control.homed' : 'control.not_homed')}
+                </small>
+              )
+            })}
+          </div>
+        </div>
+      </Card>
+    </div>
   )
 }
 
@@ -247,7 +256,7 @@ const Temperatures = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
           ['blue', 'common.heated_bed', d?.heater_bed, bed, setBed, 120],
         ] as const
       ).map(([dot, label, heater, val, set, max]) => (
-        <div key={label} class="my-4 flex items-center gap-2.5">
+        <div key={label} class="cc2-temperature-row my-4 flex items-center gap-2.5">
           <Dot c={dot} />
           <span>{t(label)}</span>
           <strong class="ml-auto text-[15px]">
@@ -756,7 +765,7 @@ export const Control = () => {
         </div>
         <div class="grid content-start gap-3.5 ">
           <Temperatures d={d} v={v} />
-          <Card class="cc2-fans flex flex-col ">
+          <Card class="cc2-fans flex flex-col">
             <CardHead icon="fan" title="common.fans" />
             <div class="cc2-fan-controls flex flex-1 flex-col">
               <div class="grid gap-5">
@@ -784,16 +793,16 @@ export const Control = () => {
             </div>
           </Card>
         </div>
-        <div class="grid content-start gap-3.5 cc2-lg:col-span-2 cc2-lg:grid-cols-2 cc2-xl:col-span-1 cc2-xl:grid-cols-1 ">
+        <div class="grid content-start gap-3.5 cc2-lg:col-span-2 cc2-lg:grid-cols-2 cc2-xl:col-span-1 cc2-xl:grid-cols-1">
           <ZOffset />
           <PrintTuning compact sliders pressureAdvance />
         </div>
       </div>
       <div class="cc2-control-calibrations mt-3.5 grid items-stretch gap-3.5 cc2-xl:grid-cols-2">
         <Extruder d={d} v={v} link={link} />
-        <Card class="cc2-machine">
+        <Card class="cc2-machine flex flex-col">
           <CardHead icon="settings" title="control.machine" />
-          <div class="grid auto-rows-fr grid-cols-2 gap-2.5">
+          <div class="grid flex-1 auto-rows-fr grid-cols-2 gap-2.5">
             <Button
               class="min-h-11 gap-2"
               variant={v.lightOn ? 'active' : 'default'}

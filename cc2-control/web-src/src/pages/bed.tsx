@@ -119,7 +119,6 @@ import {
   turnsConfigured,
 } from '@/lib/mesh-align'
 import { NozzleSelect, Plates } from '@/pages/bed-plates'
-import { NozzleExpansion } from '@/pages/nozzle-expansion'
 import { type TempRow, TempValues } from '@/components/temp-values'
 import { StatusMark } from '@/components/screw-verdict'
 import { NumMark } from '@/components/num-mark'
@@ -2762,23 +2761,11 @@ export const Bed = () => {
           { id: 'align', label: t('bed.level_tab'), icon: <Icon n="target" /> },
           { id: 'tilt', label: t('tilt.tab'), icon: <Icon n="z" /> },
           { id: 'plates', label: t('bed.build_plates'), icon: <Icon n="layers" /> },
-          { id: 'nozzle', label: t('nozzle.tab'), icon: <Icon n="temp" /> },
         ]}
         value={bed}
         onChange={id => openPage('bed', id as BedTab)}
       />
-      {bed === 'align' ? (
-        <Levelling />
-      ) : bed === 'tilt' ? (
-        <SimpleTilt />
-      ) : bed === 'plates' ? (
-        <Plates />
-      ) : bed === 'nozzle' ? (
-        <NozzleExpansion />
-      ) : (
-        // Mesh tab; native calibration tools now live on the Calibrations page. Old #bed/cell links land here.
-        <MeshCard />
-      )}
+      {bed === 'align' ? <Levelling /> : bed === 'tilt' ? <SimpleTilt /> : bed === 'plates' ? <Plates /> : <MeshCard />}
     </Page>
   )
 }

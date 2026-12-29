@@ -37,21 +37,24 @@ const PAGES: Page[] = [
   'settings',
 ]
 
-// Routes live in the URL hash (#files, #bed/plates, #bed/align, #bed/nozzle): the backend only serves /, so no server change is needed.
+// Routes live in the URL hash (#files, #bed/plates, #bed/align, #calibrations/nozzle): the backend only serves /, so no server change is needed.
 // #camera is the separate camera window opened from the camera card; it is not a menu page.
-export type BedTab = 'mesh' | 'plates' | 'align' | 'tilt' | 'nozzle'
+export type BedTab = 'mesh' | 'plates' | 'align' | 'tilt'
 export type SettingsTab = 'connection' | 'integrations' | 'appearance' | 'about' | 'updates' | 'backup'
 export type AppearanceTab = 'overview' | 'themes' | 'layout' | 'widgets' | 'profiles' | 'transfer' | 'advanced'
 const SETTINGS_TABS: SettingsTab[] = ['connection', 'integrations', 'appearance', 'about', 'updates', 'backup']
 const APPEARANCE_TABS: AppearanceTab[] = ['overview', 'themes', 'layout', 'widgets', 'profiles', 'transfer', 'advanced']
 const route = () => {
-  const [p, sub] = location.hash.slice(1).split('/')
+  const [path, sub] = location.hash.slice(1).split('/')
+  // Old bookmarks select the moved tool without starting a calibration.
+  const p = path === 'bed' && (sub === 'nozzle' || sub === 'cell') ? 'calibrations' : path
   return {
+    calibration: p === 'calibrations' && (sub === 'nozzle' || sub === 'advanced' || sub === 'cell') ? sub : 'tools',
     page: (PAGES.includes(p as Page) ? p : 'dashboard') as Page,
     // #bed/screws and #bed/align, the two tabs this one replaced, both lead to Bed alignment.
     bed: (p === 'bed' && (sub === 'screws' || sub === 'align')
       ? 'align'
-      : p === 'bed' && (sub === 'plates' || sub === 'nozzle' || sub === 'tilt')
+      : p === 'bed' && (sub === 'plates' || sub === 'tilt')
         ? sub
         : 'mesh') as BedTab,
     settings: (p === 'settings' && SETTINGS_TABS.includes(sub as SettingsTab) ? sub : 'connection') as SettingsTab,
@@ -69,8 +72,12 @@ addEventListener('hashchange', () => {
 })
 export const openPage = (page: Page, bed: BedTab = 'mesh') => {
   const hash = `#${page}${page === 'bed' && bed !== 'mesh' ? `/${bed}` : ''}`
-  if (location.hash === hash) nav.set({ page, bed, camera: false })
+  if (location.hash === hash) nav.set(route())
   else location.hash = hash
+}
+
+export const openCalibration = (tab: string) => {
+  location.hash = tab === 'tools' ? '#calibrations' : `#calibrations/${tab}`
 }
 
 export const openSettings = (tab: SettingsTab = 'connection') => {

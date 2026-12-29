@@ -35,14 +35,8 @@ const ToolProgress = ({ refresh }: { refresh: () => Promise<void> }) => {
   usePoll(refresh, 500)
   return null
 }
-// inline: inside another card (the Mesh card), below a divider instead of a card of its own.
-export const CalibrationTools = ({
-  panel = 'both',
-  inline = false,
-}: {
-  panel?: 'both' | 'cell' | 'rotation'
-  inline?: boolean
-}) => {
+// Keep both cards on one native transaction and one progress poll.
+export const CalibrationTools = () => {
   const link = printer.use(),
     d = link.data
   const [data, setData] = useState<ToolStatus | null>(null)
@@ -125,18 +119,15 @@ export const CalibrationTools = ({
   const validMass = Number.isFinite(mass) && mass >= 50 && mass <= (cell?.max_grams || 0)
   const canApply = idle && !busy && !pending && !stage && current != null
   const restoreTarget = data?.configured
-  const content = (
-    <>
-      {panel !== 'rotation' && !inline && (
-        <CardHead icon="control" title={panel === 'cell' ? 'caltools.cell' : 'caltools.title'} />
-      )}
+  return (
+    <div class="cc2-native-tools">
       {data?.busy && <ToolProgress refresh={refresh} />}
-      <div class={panel === 'both' ? 'grid items-start gap-3.5 cc2-lg:grid-cols-2' : ''}>
-        {panel !== 'rotation' && (
+      <div class="grid items-stretch gap-3.5 cc2-lg:grid-cols-2">
+        <Card class="cc2-cell-tools flex flex-col">
+          <CardHead icon="target" title="caltools.cell" />
           <div class="space-y-3">
-            {panel === 'both' && <h3 class="text-base font-semibold">{t('caltools.cell')}</h3>}
-            <p class="text-xs text-muted">{t('caltools.cell_hint')}</p>
-            <div class="grid grid-cols-2 gap-2">
+            <p class="cc2-cell-hint text-xs text-muted">{t('caltools.cell_hint')}</p>
+            <div class="cc2-cell-read grid grid-cols-2 gap-2">
               <Button disabled={!idle || busy || !!stage} onClick={() => send('cell:read')}>
                 {t('caltools.read_cell')}
               </Button>
@@ -253,12 +244,12 @@ export const CalibrationTools = ({
                 </div>
               </fieldset>
             )}
-            <p class="text-xs text-muted">{t('caltools.no_automatic_motion')}</p>
           </div>
-        )}
-        {panel !== 'cell' && (
-          <div class="cc2-rotation cc2-rotation-tools space-y-2">
-            <h3 class="text-base font-semibold">Rotation Distance</h3>
+          <p class="mt-auto pt-3 text-xs text-muted">{t('caltools.no_automatic_motion')}</p>
+        </Card>
+        <Card class="cc2-rotation cc2-rotation-tools">
+          <CardHead icon="control" title="calibrations.rotation" end={t('control.extruder')} />
+          <div class="space-y-3">
             <dl class="grid grid-cols-3 gap-2 text-xs">
               <div>
                 <dt class="text-muted">{t('caltools.configured')}</dt>
@@ -310,8 +301,11 @@ export const CalibrationTools = ({
                 {t('caltools.restart')}
               </Button>
             </div>
-            <div class="cc2-rotation-calculator space-y-2 border-t border-edge pt-2">
-              <h4 class="text-xs font-medium text-cyan">{t('caltools.calculator')}</h4>
+            <details class="cc2-rotation-calculator group space-y-2 border-t border-edge pt-2">
+              <summary class="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-cyan select-none [&::-webkit-details-marker]:hidden">
+                <ChevronRight class="transition-transform group-open:rotate-90" size={16} />
+                {t('caltools.calculator')}
+              </summary>
               <p class="my-2 text-xs text-muted">{t('caltools.rotation_hint')}</p>
               <div class="grid grid-cols-2 gap-2">
                 <label class="text-xs">
@@ -349,12 +343,12 @@ export const CalibrationTools = ({
               >
                 {t('caltools.apply')}
               </Button>
-            </div>
+            </details>
             {pending && (
               <p class="text-xs text-amber">{t(data?.pending_conflict ? 'caltools.conflict' : 'caltools.pending')}</p>
             )}
           </div>
-        )}
+        </Card>
       </div>
       <p role="status" aria-live="polite" class="mt-2 text-xs">
         {error
@@ -374,25 +368,6 @@ export const CalibrationTools = ({
           {data.reports.join('\n')}
         </pre>
       )}
-    </>
-  )
-  // Inline in the Mesh card: folded by default, opened with its title row.
-  if (inline)
-    return (
-      <details class="group cc2-native-tools mb-3 rounded-lg border border-edge bg-field/40" data-bed-cell>
-        <summary class="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold select-none [&::-webkit-details-marker]:hidden">
-          <ChevronRight size={16} class="text-cyan transition-transform group-open:rotate-90" />
-          {t('caltools.cell')}
-          <span class="text-xs font-normal text-muted">{t('caltools.cell_summary')}</span>
-        </summary>
-        <div class="border-t border-edge p-3">{content}</div>
-      </details>
-    )
-  return panel === 'rotation' ? (
-    <div class="cc2-native-tools cc2-rotation-tools mt-3 border-t border-edge pt-3">{content}</div>
-  ) : panel === 'cell' ? (
-    <Card class="cc2-native-tools cc2-cell-tools">{content}</Card>
-  ) : (
-    <Card class="cc2-native-tools">{content}</Card>
+    </div>
   )
 }

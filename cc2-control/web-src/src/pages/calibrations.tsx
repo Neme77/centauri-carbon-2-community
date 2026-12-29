@@ -1,3 +1,8 @@
+import { Tabs } from '@/components/ui/tabs'
+import { Icon } from '@/components/icons'
+import { Tag, Pip } from '@/components/ui/badge'
+import { NozzleExpansion } from './nozzle-expansion'
+import { NativePanel } from './bed-plates'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from '@/components/ui/button'
 import { Card, CardHead, Page } from '@/components/ui/card'
@@ -9,7 +14,7 @@ import { t, tpl } from '@/lib/i18n'
 import { CalibrationTools } from './calibration-tools'
 import { calibrationFocus } from '@/lib/quick'
 import { usePoll } from '@/lib/poll'
-import { printer, refreshPrinter, view } from '@/lib/state'
+import { nav, openCalibration, printer, refreshPrinter, view } from '@/lib/state'
 import { store } from '@/lib/store'
 
 const InputShaper = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
@@ -24,12 +29,8 @@ const InputShaper = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
     }
   }
   usePoll(refresh, 3000)
-  const idle =
-    printer.use().ok &&
-    d?.connected &&
-    d?.machine?.status === 1 &&
-    d?.last_message_age >= 0 &&
-    d?.last_message_age <= 15
+  const fresh = printer.use().ok && d?.connected && d?.last_message_age >= 0 && d?.last_message_age <= 15
+  const idle = fresh && d?.machine?.status === 1
   const homed = ['x', 'y', 'z'].every(a => v.homed.includes(a))
   const can = idle && homed && status && !status.busy && !sending
   const start = async () => {
@@ -50,10 +51,25 @@ const InputShaper = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
   }
   const own = status?.command === 'SHAPER_CALIBRATE'
   return (
-    <Card class="cc2-shaper">
+    <Card class="cc2-shaper flex flex-col">
       <CardHead icon="settings" title="control.shaper_title" />
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-edge bg-field/60 px-3 py-2">
+        <span class="text-xs text-muted">{t('control.homed_status')}</span>
+        <div class="flex gap-2">
+          {['x', 'y', 'z'].map(axis => {
+            const known = fresh && v.homed.includes(axis)
+            return (
+              <Tag key={axis} tone={known ? 'ok' : 'default'}>
+                <Pip hollow={!known} />
+                {axis.toUpperCase()}
+                <span class="sr-only">{t(known ? 'common.homed' : 'common.not_homed')}</span>
+              </Tag>
+            )
+          })}
+        </div>
+      </div>
       <p class="mb-3 text-xs text-muted">{t('control.shaper_help')}</p>
-      <Button wide disabled={!can} onClick={start}>
+      <Button wide class="mt-auto" disabled={!can} onClick={start}>
         {t('control.shaper_start')}
       </Button>
       {!idle && <Notice>{t('common.available_when_idle')}</Notice>}
@@ -206,26 +222,68 @@ export const Calibrations = () => {
   const link = printer.use()
   const d = link.data
   const v = view(d)
-  const focus = calibrationFocus.use()
+  const { calibration: section } = nav.use()
+  const { revision } = calibrationFocus.use()
+  const tools = section === 'tools' || section === 'cell'
   useEffect(() => {
-    if (!focus.target) return
-    const card = document.querySelector(focus.target === 'shaper' ? '.cc2-shaper' : '.cc2-pid')
-    card?.scrollIntoView({ block: 'center' })
-    if (focus.target !== 'shaper') {
-      const inputs = card?.querySelectorAll<HTMLInputElement>('input')
-      inputs?.[focus.target === 'hotend' ? 0 : 1]?.focus({ preventScroll: true })
+    const { target } = calibrationFocus.get()
+    if (!tools || (!target && section !== 'cell')) return
+    const selector = section === 'cell' ? '.cc2-cell-tools' : target === 'shaper' ? '.cc2-shaper' : '.cc2-pid'
+    const card = document.querySelector<HTMLElement>(selector)
+    if (target) calibrationFocus.set({ target: '' })
+    card?.scrollIntoView({ block: 'nearest' })
+    if (!card || selector !== '.cc2-pid') return
+    const field = card.querySelectorAll<HTMLInputElement>('input')[target === 'hotend' ? 0 : 1]
+    if (!field) return
+    // PID inputs can start disabled while telemetry arrives. Never steal the user's focus later.
+    const stop = () => {
+      observer.disconnect()
+      window.clearTimeout(timer)
+      document.removeEventListener('pointerdown', stop, true)
+      document.removeEventListener('keydown', stop, true)
     }
-    calibrationFocus.set(s => ({ target: '', revision: s.revision }))
-  }, [focus.target, focus.revision])
+    const focus = () => {
+      if (field.disabled) return
+      stop()
+      if (field.isConnected && (document.activeElement === document.body || document.activeElement?.tagName === 'MAIN'))
+        field.focus({ preventScroll: true })
+    }
+    const observer = new MutationObserver(focus)
+    const timer = window.setTimeout(stop, 3000)
+    document.addEventListener('pointerdown', stop, true)
+    document.addEventListener('keydown', stop, true)
+    observer.observe(field, { attributes: true, attributeFilter: ['disabled'] })
+    focus()
+    return stop
+  }, [revision, section, tools])
   return (
     <Page title="common.calibrations" sub="calibrations.sub">
-      <div class="cc2-calibrations-grid grid items-stretch gap-3.5 cc2-lg:grid-cols-2">
-        <InputShaper d={d} v={v} />
-        <PidCalibration d={d} />
+      <div class="cc2-calibration-tabs">
+        <Tabs
+          items={[
+            { id: 'tools', label: t('calibrations.tools'), icon: <Icon n="control" /> },
+            { id: 'nozzle', label: t('nozzle.tab'), icon: <Icon n="temp" /> },
+            { id: 'advanced', label: t('appearance.advanced'), icon: <Icon n="lock" /> },
+          ]}
+          value={tools ? 'tools' : section}
+          onChange={openCalibration}
+        />
       </div>
-      <div class="cc2-calibrations-native mt-3.5">
-        <CalibrationTools />
-      </div>
+      {section === 'nozzle' ? (
+        <NozzleExpansion />
+      ) : section === 'advanced' ? (
+        <NativePanel />
+      ) : (
+        <>
+          <div class="cc2-calibrations-grid grid items-stretch gap-3.5 cc2-lg:grid-cols-2">
+            <InputShaper d={d} v={v} />
+            <PidCalibration d={d} />
+          </div>
+          <div class="cc2-calibrations-native mt-3.5">
+            <CalibrationTools />
+          </div>
+        </>
+      )}
     </Page>
   )
 }

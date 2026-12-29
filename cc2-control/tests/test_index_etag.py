@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The start page revalidates with an ETag; every other answer stays no-store.
+"""The start page revalidates with an ETag, as do translations.
 
 GET / and GET /index.html answer 200 with an ETag that is the SHA-256 of the page plus
 `Cache-Control: no-cache`, and answer a matching If-None-Match with a bodyless 304. API answers and
-/i18n/* keep `Cache-Control: no-store`.
+errors keep `Cache-Control: no-store`.
 """
 import hashlib
 import http.client
@@ -249,14 +249,15 @@ with tempfile.TemporaryDirectory(prefix="cc2-etag-") as temporary:
         assert status == 503 and data == b'{"error":"Start page is being replaced"}\n', f"/index.html empty returned {status}"
         index.write_text("<!doctype html><html><body>after the rewrite</body></html>\n", encoding="ascii")
 
-        # Everything else keeps no-store and carries no ETag.
-        for path in ("/api/version", "/api/health", "/i18n/en.json", "/definitely-not-a-route"):
+        # API and error responses keep no-store and carry no ETag.
+        for path in ("/api/version", "/api/health", "/i18n/xx.json", "/definitely-not-a-route"):
             status, headers, _ = fetch(port, path, [("If-None-Match", "*")])
             assert status != 304, f"{path}: If-None-Match must not produce a 304"
             assert headers.get("cache-control") == "no-store", f"{path}: Cache-Control {headers.get('cache-control')!r}"
             assert "etag" not in headers, f"{path}: unexpected ETag"
         status, headers, data = fetch(port, "/i18n/en.json")
         assert status == 200 and b'"a"' in data, "locale file not served"
+        assert headers["cache-control"] == "no-cache" and headers["etag"] == '"' + hashlib.sha256(data).hexdigest() + '"'
 
         # A missing page stays the plain error answer: no ETag, no revalidation.
         missing = web / "index.html"

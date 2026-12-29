@@ -11,7 +11,27 @@ evidence required by CONTRIBUTING.md before a change is selected for release.
 
 ## Where the version lives
 
-`cc2-control/VERSION` is the only place the CC2 Control version is written, and `cc2-control/FIRMWARE_VERSION` the application updater compatibility-family identifier (currently `4.4`), not the full firmware patch-release label. The Makefile passes both to the compiler, `installer/package.py` and `builder/current/prepare.py` read it, and `tests/test_version_static.py` fails if a copy appears in code. The release tag (`V4.2-R5`), the README download links and the changelog name a release and are edited by hand.
+`cc2-control/VERSION` is the only place the CC2 Control version is written, and `cc2-control/FIRMWARE_VERSION` the application updater compatibility-family identifier (currently `4.5`), not the full firmware patch-release label. The Makefile passes both to the compiler, `installer/package.py` and `builder/current/prepare.py` read it, and `tests/test_version_static.py` fails if a copy appears in code. The release tag (`V4.2-R5`), the README download links and the changelog name a release and are edited by hand.
+
+## Checking files before upload
+
+Keep the firmware and the Windows maintenance tool in separate staging directories.
+Put each named file next to its `.sha256.txt` sidecar. From the repository root run
+
+```sh
+python3 tools/release/check_downloads.py /path/to/firmware /path/to/assist
+```
+
+This checks only the file names, byte counts and hashes listed in the
+[installation guide](docs/INSTALL_COMBO.md#sha-256). It also checks the
+embedded Windows executable against its checksum and ties the optional
+display kit to the exact Combo. It never executes a package or contacts a
+printer. A match does not establish hardware support, cryptographic signature
+validity or readiness to publish. Verify the source snapshot, builder, signing
+receipts and model-specific checks separately. Record the Assist ZIP and EXE checksums,
+verify the scope of each model and document any blocked operations before
+publishing Assist. Retain the current public links
+until the corresponding GitHub assets and their checksums can be verified.
 
 ## Before tagging
 
@@ -25,6 +45,21 @@ evidence required by CONTRIBUTING.md before a change is selected for release.
 4. Check the result: `python3 -m unittest discover -s builder/current/tests -p 'test_*.py'`.
 5. CI is green on the release commit: host tests, sanitizers, ARM build, builder tests.
 6. Fill in the real-printer checklist in [`docs/TESTING.md`](docs/TESTING.md) for this exact build: firmware hash, source commit, printer base version, date, tester, pass or fail per item. Keep it with the release notes.
+
+## Panel catalog for the two Carbon models
+
+Run `node cc2-control/installer/sign-catalog.mjs INDEX.json --check` before signing. Run `node cc2-control/tests/test_catalog_45se.mjs` to check the mixed catalog with a disposable key. The live catalog stays under `cc2-control/update-channel.cc2catalog` on `develop`.
+
+| Installed base | Model | Channel | Earliest source | Required asset name |
+| --- | --- | --- | --- | --- |
+| Stable Edition | CC2 | `stable-45se-cc2` | 1.2.45 | `CC2_Control_<version>_45SE_Panel_Update.cc2update` |
+| Stable Edition | CC2L | `stable-45se-cc2l` | 1.2.45 | `CC2L_Control_<version>_45SE_Panel_Update.cc2update` |
+| R4.26 | CC2 | `stable-r426-cc2` | 1.2.40 | `CC2_Control_<version>_R426_Panel_Update.cc2update` |
+| R4.26 | CC2L | `stable-r426-cc2l` | 1.2.40 | `CC2L_Control_<version>_R426_Panel_Update.cc2update` |
+
+For each qualified source, set `firmware` to `4.5`, `from` to the exact installed version and `version` to a higher version. Give each row its own release URL. The two existing 4.4 Universal rows may continue sharing their original asset when only their channels differ. Keep the index within eight entries and 8192 UTF-8 bytes before signing.
+
+Verify the downloaded release assets, byte counts, package signatures, model rejection and source fingerprints before signing the catalog. Check the signed catalog on both target verifiers before updating the live file. The browser checks for notifications automatically. Download and installation each require operator confirmation.
 
 ## Tagging and publishing
 
