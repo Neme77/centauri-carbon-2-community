@@ -82,12 +82,16 @@ def check(firmware, assist):
                 and meta["active_display_requires_community"] is True,
                 "display prerequisites do not match")
     with zipfile.ZipFile(paths["assist"]) as tool:
-        exe = paths["assist"].name.removesuffix("-Windows-x64.zip") + ".exe"
+        # The ZIP also identifies the firmware revision. The application version stays 7.5.0.
+        stem = paths["assist"].name.removesuffix("-Windows-x64.zip")
+        exe = re.sub(r"-Rev[0-9]+-[0-9]+\.[0-9]+\.[0-9]+$", "", stem) + ".exe"
         names = unique_zip(tool)
         require([item for item in names if item.lower().endswith(".exe")] == [exe],
                 "unexpected Windows executable list")
         with tool.open(exe) as stream:
             line = checksum(stream) + "  " + exe
+        require(('`' + exe + '` · SHA-256 · `' + line.split()[0] + '`') in GUIDE.read_text(encoding="utf-8"),
+                "executable differs from installation guide")
         require(tool.read(exe + ".sha256.txt").decode("ascii").splitlines() == [line],
                 "wrong executable checksum")
     print("Staged downloads match the guide. Control", version)

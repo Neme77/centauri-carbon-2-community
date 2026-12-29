@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check or reproduce the reviewed Stable Edition ELEL container from its two signed members."""
+"""Check or reproduce the reviewed 4.5 Stable Edition ELEL container from its two signed members."""
 
 import argparse
 import hashlib
@@ -25,13 +25,13 @@ class Member(NamedTuple):
 
 # Pins cover the entire signed files, including all ELEG headers and signatures.
 MEMBERS = (
-    Member('cc2', 'CC2_4_5_Stable_Edition_SSH_Control_1_2_46.zip', 111821858,
-           '3b9efa9a5f15a6281bd76e1645a0c306eb97719ec30627e5485e5ccd019a9bb5'),
-    Member('cc2l', 'cc2l_4_5_Stable_Edition_SSH_Control_1_2_46.zip', 129161258,
-           'e615215b05128f5530e1e0db0b6213c96594dc07f82e7c957c9e835eff0ad78e'),
+    Member('cc2', 'CC2_4_5_Stable_Edition_Rev2_SSH_Control_1_2_47.zip', 111858732,
+           '0271845b39fd9107808026935011390c90e7f232a02efc8c54de83f5f9b05556'),
+    Member('cc2l', 'cc2l_4_5_Stable_Edition_Rev2_SSH_Control_1_2_47.zip', 129198148,
+           '20bc6013781083de7cf111d042e0f67f6d12e6465922352329a27973419deb0a'),
 )
-OUTPUT_NAME = 'cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_46_LAN.combo.zip.sig'
-COMBO_SHA256 = 'cb6b65806cd3a71ad7a7cd72e610c8b6788a02f581f70999de649ed70a1c8b94'
+OUTPUT_NAME = 'cc2_02.02.00.03_Community_4_5_Stable_Edition_Rev2_1_2_47.combo.zip.sig'
+COMBO_SHA256 = '07ad6b140124dcf10c66a062ae91407c84871875205a31a10126b1dcb51cd04e'
 HEADER = struct.Struct('<4sBB32s12sBII5x')
 
 

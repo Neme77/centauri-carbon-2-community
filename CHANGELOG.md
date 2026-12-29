@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [Community 4.5 Stable Edition Revision 2 / CC2 Control 1.2.47] - 2026-12-29
+
 ### Added
 
 - **Settings → Connections** accepts explicit trusted hostnames (#555, #558, **@drhead** and **Neme77**). The display name, DNS and HTTPS certificate are separate.
@@ -13,6 +15,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - RFID status checks can reuse the digest of the unchanged running application. RFID actions still read it afresh (#548, **@AJIADb9**).
 
 - Find Input Shaper, hotend and bed PID, load cell tools and Rotation Distance under **Calibrations**. Dashboard shortcuts open Input Shaper or the requested PID field (#549, **Jiří Heider [@HeiderakCZ](https://github.com/HeiderakCZ)**). The **Home All** button in Input Shaper lets you home the printer without leaving the card. Calibration still needs a separate confirmation. The 1.2.47 layout also separates nozzle expansion and protected native resets from everyday controls and keeps existing bookmarks working (**Neme77**).
+
+### Changed
+
+- CC2 Assist 7.5.0 Rev2 checks the new network and startup profiles on both models. The optional classic display kit verifies the new firmware and panel together (**Neme77**).
+
+### Fixed
+
+- Local ElegooSlicer uploads by IP and LAN code work with LAN Only disabled on the tested classic CC2. The complete Combo includes the updated native component (#544, **Neme77**).
 
 ## [Community 4.5 Stable Edition / CC2 Control 1.2.46] - 2026-12-29
 
@@ -871,7 +881,8 @@ Standalone update. The internal service version remains 1.1.31, and it does not 
 
 Earlier release details remain available through GitHub Releases, tags and Git history.
 
-[Unreleased]: https://github.com/Neme77/centauri-carbon-2-community/compare/V4.5-Stable-1.2.46...HEAD
+[Unreleased]: https://github.com/Neme77/centauri-carbon-2-community/compare/V4.5-Stable-Rev2-1.2.47...HEAD
+[Community 4.5 Stable Edition Revision 2 / CC2 Control 1.2.47]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-Stable-Rev2-1.2.47
 [Community 4.5 Stable Edition / CC2 Control 1.2.46]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-Stable-1.2.46
 [CC2 Control 1.2.40]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.40-R4.26
 [Community 4.5 RC R4.26]: https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-R4.26-RC
