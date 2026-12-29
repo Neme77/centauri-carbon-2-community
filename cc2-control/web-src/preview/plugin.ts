@@ -1080,6 +1080,8 @@ export function previewPlugin(): Plugin {
               return reply({ scene })
             case '/api/printer':
               return reply(printer())
+            case '/api/ha-mqtt':
+              return reply({ enabled: false, tls: false, ip: '', status: 'off' })
             case '/api/preferences':
               return reply(preferences)
             case '/api/appearance':

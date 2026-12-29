@@ -49,8 +49,8 @@ static void control_http_pair(int pair[2]) {
     close(listener);
 }
 
-static void request_control_http(const char *method, const char *path, const char *headers,
-                                 const char *command, const char *expected) {
+static long long request_control_http(const char *method, const char *path, const char *headers,
+                                      const char *command, const char *expected) {
     char request[512], response[512];
     int pair[2];
     control_http_pair(pair);
@@ -77,11 +77,14 @@ static void request_control_http(const char *method, const char *path, const cha
     response[got] = 0;
     if (!strstr(response, expected)) fprintf(stderr, "%s: %s", command, response);
     assert(strstr(response, expected));
+    if (!strcmp(expected,"Job state unknown") || !strcmp(expected,"motion_refreshing"))
+        assert(strstr(response,"409 Conflict"));
     if (!strcmp(command, "dump_filament")) {
         const char *token = strstr(response, "\"owner\":\"");
         if (token) assert(sscanf(token, "\"owner\":\"%47[^\"]", owner) == 1);
     }
     close(pair[1]);
+    return deadline;
 }
 
 static void request_action(const char *path, const char *command, const char *expected) {
@@ -729,8 +732,17 @@ static void mqtt_motion_first_press(void) {
     machine.motion_snapshot_at-=11;
     machine.last_snapshot_request=machine.motion_snapshot_at;
     assert(mqtt_motion_fresh(&machine));
+    long long earliest=monotonic_ms()+1000;
     request_control_http("GET","/api/printer","X-CC2-Motion: 1\r\n","","200 OK");
     expect_snapshot_request(pair[1]);
+    long long latest=monotonic_ms()+1000;
+    /* Rejected telemetry invalidates motion, but the poll reply can still arrive.
+     * Press later so a new one-second deadline would exceed the poll's window. */
+    publish_test_status(pair[1],"elegoo/test/api_status","{\"machine_status\":");
+    assert(!mqtt_motion_fresh(&machine));
+    usleep(10000);
+    long long deadline=request_control_http("POST","/api/control","","home:ALL","motion_refreshing");
+    assert(deadline>=earliest && deadline<=latest);
     publish_test_status(pair[1],own,motion_idle_snapshot);
     send_test_status(pair[1],"elegoo/test/api_status",
         "{\"method\":6000,\"result\":{\"extruder\":{\"temperature\":190}}}");
@@ -817,7 +829,8 @@ static void mqtt_motion_snapshot_refresh(void) {
     char request[2048];
     int n=recv(pair[1],request,sizeof(request),MSG_DONTWAIT);
     assert(n>0&&memmem(request,(size_t)n,"\"method\":1002",strlen("\"method\":1002")));
-    action("home:ALL","Refreshing printer state. Try again.");
+    /* A lost refresh has spent its wait. No new request means no new deadline. */
+    assert(!request_control_http("POST","/api/control","","home:ALL","motion_refreshing"));
     assert(recv(pair[1],request,sizeof(request),MSG_DONTWAIT)<0&&errno==EAGAIN);
 
     publish_test_status(pair[1],own,motion_idle_snapshot);
@@ -894,6 +907,79 @@ static void dump_recovery_job_snapshot_gap(int rejected) {
     publish_test_status(pair[1],own,"{\"method\":1002,\"result\":{\"machine_status\":{\"status\":1}}}");
     assert(!dump_recovery_job_active(&machine,&console));
     machine.job_telemetry_at-=16;
+    assert(!dump_recovery_job_active(&machine,&console));
+    dump_recovery_required=0;
+    close(pair[1]);
+    mqtt_close(&machine);
+}
+
+static void dump_recovery_sync_during_print(void) {
+    int pair[2];
+    motion_status_fixture(pair);
+    const char *own="elegoo/test/control/api_response", *motion="X-CC2-Motion: 1\r\n";
+    publish_test_status(pair[1],own,motion_idle_snapshot);
+    dump_recovery_required=1;
+    assert(!dump_recovery_job_active(&machine,&console));
+    /* A print starts just before Sync. The next poll is already due. */
+    machine.automatic_snapshot_attempts=9;
+    machine.motion_snapshot_at-=10;
+    machine.last_snapshot_request=machine.motion_snapshot_at;
+    request_action("/api/canvas/refresh","","202 Accepted");
+    request_control_http("GET","/api/printer",motion,"","200 OK");
+    assert(machine.snapshot_request_attempts==1);
+    expect_snapshot_request(pair[1]);
+    /* Rearming discovery would let a tick take the next poll after reconnect. */
+    assert(machine.automatic_snapshot_attempts==9);
+    /* A second Sync must not bypass the throttle while the reply is pending. */
+    request_action("/api/canvas/refresh","","202 Accepted");
+    request_control_http("GET","/api/printer",motion,"","200 OK");
+    assert(machine.snapshot_request_attempts==1);
+    publish_test_status(pair[1],own,
+        "{\"method\":1002,\"result\":{\"machine_status\":{\"status\":2},\"print_status\":{\"state\":\"printing\"}}}");
+    action("system:heaters_off","Printer is printing or paused");
+    dump_recovery_required=0;
+    close(pair[1]);
+    mqtt_close(&machine);
+}
+
+static void dump_recovery_disconnected(void) {
+    int pair[2];
+    motion_status_fixture(pair);
+    const char *own="elegoo/test/control/api_response";
+    publish_test_status(pair[1],own,"{\"method\":1002,\"result\":{\"machine_status\":{\"status\":2}}}");
+    dump_recovery_required=1;
+    action("system:heaters_off","Printer is printing or paused");
+    close(pair[1]);
+    mqtt_close(&machine);
+    machine.job_status_at-=16;
+    action("system:heaters_off","Job state unknown");
+    request_action("/api/recovery/reboot","REBOOT_AFTER_EMERGENCY","Job state unknown");
+    assert(!reboot_pending);
+    const char *sync="/api/canvas/refresh";
+    request_action(sync,"","503 Service Unavailable");
+    assert(!socketpair(AF_UNIX,SOCK_STREAM|SOCK_NONBLOCK,0,pair));
+    machine.fd=pair[0];
+    machine.connected=1;
+    machine.automatic_registration_attempts=machine.automatic_snapshot_attempts=9;
+    request_action(sync,"","503 Service Unavailable");
+    assert(machine.automatic_registration_attempts==9&&machine.automatic_snapshot_attempts==9);
+    action("system:heaters_off","Job state unknown");
+    request_action("/api/canvas/auto-refill","on","Filament dump motion completion is unconfirmed");
+    publish_test_status(pair[1],"elegoo/test/control/register_response",
+                        "{\"client_id\":\"control\",\"error\":\"ok\"}");
+    assert(machine.registered);
+    machine.discovery_ready_at=0;
+    request_action(sync,"","202 Accepted");
+    char request[512];
+    ssize_t n=recv(pair[1],request,sizeof(request),MSG_DONTWAIT);
+    assert(n>0 && memmem(request,(size_t)n,"\"method\":2005",strlen("\"method\":2005")));
+    mqtt_tick(&machine);
+    assert(!machine.snapshot_request_attempts&&machine.automatic_snapshot_attempts==9);
+    /* Sync alone cannot release the veto. The refused action requests the snapshot. */
+    action("system:heaters_off","Job state unknown");
+    request_action("/api/recovery/reboot","REBOOT_AFTER_EMERGENCY","Job state unknown");
+    expect_snapshot_request(pair[1]);
+    publish_test_status(pair[1],own,motion_idle_snapshot);
     assert(!dump_recovery_job_active(&machine,&console));
     dump_recovery_required=0;
     close(pair[1]);
@@ -1099,6 +1185,14 @@ int main(int argc, char **argv) {
         mqtt_foreign_reconnect();
         return 0;
     }
+    if (argc > 1 && !strcmp(argv[1], "dump-recovery-sync-during-print")) {
+        dump_recovery_sync_during_print();
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "dump-recovery-disconnected")) {
+        dump_recovery_disconnected();
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "mqtt-motion-first-press")) {
         mqtt_motion_first_press();
         return 0;
@@ -1221,6 +1315,8 @@ int main(int argc, char **argv) {
     rmdir(native_dir);
     mqtt_machine_status_envelopes();
     mqtt_token_budget();
+    dump_recovery_sync_during_print();
+    dump_recovery_disconnected();
     mqtt_motion_first_press();
     mqtt_motion_snapshot_refresh();
     homing_restores_preheat_target();

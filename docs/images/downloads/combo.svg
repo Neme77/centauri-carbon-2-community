@@ -6,5 +6,5 @@
 <rect x="15" y="16" width="38" height="36" rx="9" fill="#ffffff" fill-opacity=".12"/>
 <path d="M34 22v15m-6-6 6 6 6-6M24 40v5h20v-5" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="66" y="30" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="#ffffff">DOWNLOAD COMBO</text>
-<text x="66" y="48" font-family="Arial,sans-serif" font-size="10.4" font-weight="600" letter-spacing=".25" fill="#ffffff" fill-opacity=".9">4.5 RC R4.26 · CC2 + CC2L · SSH</text>
+<text x="66" y="48" font-family="Arial,sans-serif" font-size="10.4" font-weight="600" letter-spacing=".25" fill="#ffffff" fill-opacity=".9">4.5 STABLE · CC2 + CC2L · SSH</text>
 </svg>

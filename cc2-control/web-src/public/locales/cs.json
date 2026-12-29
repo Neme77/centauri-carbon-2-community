@@ -866,6 +866,9 @@
   "plates.save_plate": "Uložit desku",
   "plates.native_title": "Nativní kalibrace",
   "plates.native_help": "Studená tiskárna v klidu. Odeberte plát. Každý reset nahradí poslední zálohu v tiskárně. Obnovení je možné pouze do další změny dat.",
+  "plates.permissions_fix": "Zálohovat a opravit oprávnění",
+  "plates.permissions_confirm": "Uložit a ověřit soukromou kopii souboru autosave.cfg v tiskárně a změnit oprávnění ze 777 na 644? Kalibrace zůstanou beze změny.",
+  "plates.permissions_done": "Kopie ověřena a oprávnění opravena. Pro výběr skupin znovu spusťte ověření.",
   "plates.native_warning": "Před tiskem restartujte tiskárnu a proveďte znovu dotčené kalibrace.",
   "plates.reset_title": "Vymazat knihovnu plátů",
   "plates.reset_hint": "Odebere pláty, měření, trysky, korekce Z a výběr podle teploty. Kalibrace tiskárny zůstanou zachovány. Jen na studené nečinné tiskárně.",
@@ -2388,5 +2391,10 @@
   "settings.breath_unlink": "Před změnou integrace odpojte okno komory.",
   "settings.printer_options": "Možnosti tiskárny",
   "settings.adaptive_leveling": "Kalibrovat podložku před každým tiskem",
-  "settings.adaptive_leveling_hint": "Předvyplní kalibraci podložky v dialogu tisku a ve frontě: adaptivní mesh, pokud ho G-code podporuje, jinak plná síť 11 × 11, která nahradí uloženou síť strany. Pro jeden tisk ji lze v dialogu odškrtnout. Vypnuto použije uložený mesh jako dosud."
+  "settings.adaptive_leveling_hint": "Předvyplní kalibraci podložky v dialogu tisku a ve frontě: adaptivní mesh, pokud ho G-code podporuje, jinak plná síť 11 × 11, která nahradí uloženou síť strany. Pro jeden tisk ji lze v dialogu odškrtnout. Vypnuto použije uložený mesh jako dosud.",
+  "ha.share": "Sdílí pouze stav, průběh a teploty trysky a podložky. Nepřijímá příkazy.",
+  "ha.open": "Anonymní LAN bez šifrování",
+  "ha.profile": "Je nutný soukromý profil TLS",
+  "ha.retry": "Broker je nedostupný. Pokus se automaticky zopakuje",
+  "ha.clock": "Čeká se na synchronizaci času"
 }

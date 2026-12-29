@@ -866,6 +866,9 @@
   "plates.save_plate": "Platte speichern",
   "plates.native_title": "Native Kalibrierungen",
   "plates.native_help": "Drucker kalt und im Leerlauf. Platte abwählen. Jedes Zurücksetzen ersetzt die letzte Sicherung im Drucker. Wiederherstellung nur bis zur nächsten Datenänderung.",
+  "plates.permissions_fix": "Sichern und Rechte korrigieren",
+  "plates.permissions_confirm": "Eine private Kopie von autosave.cfg auf dem Drucker speichern und prüfen und dann die Rechte von 777 auf 644 setzen? Die Kalibrierungen bleiben erhalten.",
+  "plates.permissions_done": "Kopie geprüft und Rechte korrigiert. Zur Gruppenauswahl erneut prüfen.",
   "plates.native_warning": "Vor dem Drucken neu starten und die betroffenen Kalibrierungen wiederholen.",
   "plates.reset_title": "Druckplattenbibliothek leeren",
   "plates.reset_hint": "Entfernt Platten, Messungen, Düsen, Z-Korrekturen und Temperaturzuordnung. Druckerkalibrierungen bleiben erhalten. Nur bei kaltem Drucker im Leerlauf.",
@@ -2388,5 +2391,10 @@
   "settings.breath_unlink": "Vor Änderungen das Bauraum-Popup trennen.",
   "settings.printer_options": "Druckeroptionen",
   "settings.adaptive_leveling": "Druckbett vor jedem Druck kalibrieren",
-  "settings.adaptive_leveling_hint": "Wählt die Bettkalibrierung im Druckdialog und in der Warteschlange vor: adaptiv, wenn der G-code sie unterstützt, sonst ein vollständiges 11-×-11-Bettnetz, das das gespeicherte Seitennetz ersetzt. Für einen einzelnen Druck lässt es sich im Dialog abwählen. Aus verwendet das gespeicherte Netz wie bisher."
+  "settings.adaptive_leveling_hint": "Wählt die Bettkalibrierung im Druckdialog und in der Warteschlange vor: adaptiv, wenn der G-code sie unterstützt, sonst ein vollständiges 11-×-11-Bettnetz, das das gespeicherte Seitennetz ersetzt. Für einen einzelnen Druck lässt es sich im Dialog abwählen. Aus verwendet das gespeicherte Netz wie bisher.",
+  "ha.share": "Nur Status, Fortschritt, Düsen- und Betttemperatur. Keine Befehle.",
+  "ha.open": "Anonymes LAN, unverschlüsselt",
+  "ha.profile": "Privates TLS-Profil erforderlich",
+  "ha.retry": "Broker nicht erreichbar. Neuer Versuch folgt",
+  "ha.clock": "Warte auf Zeitsynchronisierung"
 }
