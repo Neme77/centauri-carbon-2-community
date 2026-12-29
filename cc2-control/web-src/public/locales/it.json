@@ -2396,5 +2396,13 @@
   "ha.open": "LAN anonima, senza cifratura",
   "ha.profile": "Serve un profilo TLS privato",
   "ha.retry": "Broker non raggiungibile. Nuovo tentativo automatico",
-  "ha.clock": "In attesa dell’ora corretta"
+  "ha.clock": "In attesa dell’ora corretta",
+  "settings.host_title": "Nomi host attendibili",
+  "settings.host_hint": "Inserisci fino a 8 nomi, uno per riga. Scrivi il nome breve e quello completo su righe separate.",
+  "settings.host_trust": "Autorizza solo i nomi assegnati a questa stampante. Per HTTPS serve un certificato valido per il nome scelto. Se rimuovi il nome in uso, riapri Control tramite IP.",
+  "settings.host_invalid": "Controlla i duplicati e i nomi non validi. Usa lettere A–Z, cifre, punti e trattini, senza URL, IP o porta.",
+  "settings.host_save": "Salva nomi",
+  "settings.host_confirm": "Sostituire l’elenco e autorizzare solo questi nomi aggiuntivi?",
+  "settings.host_clear": "Rimuovere tutti i nomi aggiuntivi?",
+  "settings.host_saved": "Nomi host attendibili salvati"
 }

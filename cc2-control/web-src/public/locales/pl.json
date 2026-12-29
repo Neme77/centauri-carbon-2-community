@@ -2396,5 +2396,13 @@
   "ha.open": "Anonimowa sieć LAN bez szyfrowania",
   "ha.profile": "Wymagany prywatny profil TLS",
   "ha.retry": "Broker niedostępny. Próba zostanie ponowiona",
-  "ha.clock": "Oczekiwanie na synchronizację czasu"
+  "ha.clock": "Oczekiwanie na synchronizację czasu",
+  "settings.host_title": "Zaufane nazwy hostów",
+  "settings.host_hint": "Wpisz do 8 nazw, po jednej w wierszu. Podaj krótką i pełną nazwę osobno.",
+  "settings.host_trust": "Zezwalaj tylko na nazwy przypisane do tej drukarki. HTTPS wymaga odpowiedniego certyfikatu. Jeśli usuniesz używaną nazwę, otwórz Control przez adres IP.",
+  "settings.host_invalid": "Sprawdź duplikaty i błędne nazwy. Użyj liter A–Z, cyfr, kropek i łączników, bez URL, adresu IP i portu.",
+  "settings.host_save": "Zapisz nazwy",
+  "settings.host_confirm": "Zastąpić listę i zezwolić tylko na te dodatkowe nazwy?",
+  "settings.host_clear": "Usunąć wszystkie dodatkowe nazwy?",
+  "settings.host_saved": "Zapisano zaufane nazwy hostów"
 }

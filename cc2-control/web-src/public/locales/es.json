@@ -2396,5 +2396,13 @@
   "ha.open": "Red local anónima, sin cifrar",
   "ha.profile": "Se necesita un perfil TLS privado",
   "ha.retry": "Servidor MQTT inaccesible. Se reintentará automáticamente",
-  "ha.clock": "Esperando la sincronización del reloj"
+  "ha.clock": "Esperando la sincronización del reloj",
+  "settings.host_title": "Nombres de host de confianza",
+  "settings.host_hint": "Introduce hasta 8 nombres, uno por línea. Escribe el nombre corto y el completo por separado.",
+  "settings.host_trust": "Autoriza solo nombres asignados a esta impresora. HTTPS requiere un certificado válido para el nombre. Si eliminas el nombre en uso, abre Control mediante la IP.",
+  "settings.host_invalid": "Comprueba si hay duplicados o nombres no válidos. Usa letras A–Z, dígitos, puntos y guiones, sin URL, IP ni puerto.",
+  "settings.host_save": "Guardar nombres",
+  "settings.host_confirm": "¿Sustituir la lista y autorizar solo estos nombres adicionales?",
+  "settings.host_clear": "¿Eliminar todos los nombres adicionales?",
+  "settings.host_saved": "Nombres de confianza guardados"
 }

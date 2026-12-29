@@ -2396,5 +2396,13 @@
   "ha.open": "Anonim LAN, şifresiz",
   "ha.profile": "Özel TLS profili gerekli",
   "ha.retry": "MQTT sunucusuna ulaşılamıyor. Otomatik tekrar denenecek",
-  "ha.clock": "Saat eşitlemesi bekleniyor"
+  "ha.clock": "Saat eşitlemesi bekleniyor",
+  "settings.host_title": "Güvenilir ana makine adları",
+  "settings.host_hint": "Her satıra bir ad olmak üzere en fazla 8 ad girin. Kısa ve tam adı ayrı ayrı yazın.",
+  "settings.host_trust": "Yalnızca bu yazıcıya atanmış adlara izin verin. HTTPS için eşleşen bir sertifika gerekir. Kullanılan adı kaldırırsanız Control’ü IP adresiyle açın.",
+  "settings.host_invalid": "Yinelenen veya geçersiz adları kontrol edin. Yalnızca A–Z harfleri, rakam, nokta ve kısa çizgi kullanın. URL, IP veya bağlantı noktası girmeyin.",
+  "settings.host_save": "Adları kaydet",
+  "settings.host_confirm": "Liste değiştirilsin ve yalnızca bu ek adlara izin verilsin mi?",
+  "settings.host_clear": "Tüm ek adlar kaldırılsın mı?",
+  "settings.host_saved": "Güvenilir adlar kaydedildi"
 }

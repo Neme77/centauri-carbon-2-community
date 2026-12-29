@@ -2396,5 +2396,13 @@
   "ha.open": "匿名局域网，未加密",
   "ha.profile": "需要专用 TLS 配置",
   "ha.retry": "无法连接 MQTT 服务器，将自动重试",
-  "ha.clock": "正在等待时钟同步"
+  "ha.clock": "正在等待时钟同步",
+  "settings.host_title": "受信任的主机名",
+  "settings.host_hint": "最多输入 8 个名称，每行一个。短名称与完整名称请分行填写。",
+  "settings.host_trust": "仅允许分配给此打印机的名称。HTTPS 需要匹配的证书。如果删除了正在使用的名称，请通过 IP 地址重新打开 Control。",
+  "settings.host_invalid": "请检查名称是否重复或无效。只能使用字母 A–Z、数字、点和连字符，不要输入网址、IP 地址或端口。",
+  "settings.host_save": "保存名称",
+  "settings.host_confirm": "替换列表并仅允许以下附加名称吗？",
+  "settings.host_clear": "移除所有附加名称吗？",
+  "settings.host_saved": "已保存受信任的主机名"
 }

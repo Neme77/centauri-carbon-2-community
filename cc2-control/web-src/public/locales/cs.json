@@ -2396,5 +2396,13 @@
   "ha.open": "Anonymní LAN bez šifrování",
   "ha.profile": "Je nutný soukromý profil TLS",
   "ha.retry": "Broker je nedostupný. Pokus se automaticky zopakuje",
-  "ha.clock": "Čeká se na synchronizaci času"
+  "ha.clock": "Čeká se na synchronizaci času",
+  "settings.host_title": "Důvěryhodné názvy hostitelů",
+  "settings.host_hint": "Zadejte až 8 názvů, každý na nový řádek. Krátký a úplný název zadejte zvlášť.",
+  "settings.host_trust": "Povolte pouze názvy přiřazené této tiskárně. HTTPS vyžaduje odpovídající certifikát. Pokud odeberete používaný název, otevřete Control přes IP adresu.",
+  "settings.host_invalid": "Zkontrolujte duplicity a neplatné názvy. Použijte písmena A–Z, číslice, tečky a spojovníky bez URL, IP adresy nebo portu.",
+  "settings.host_save": "Uložit názvy",
+  "settings.host_confirm": "Nahradit seznam a povolit jen tyto doplňkové názvy?",
+  "settings.host_clear": "Odebrat všechny doplňkové názvy?",
+  "settings.host_saved": "Důvěryhodné názvy uloženy"
 }

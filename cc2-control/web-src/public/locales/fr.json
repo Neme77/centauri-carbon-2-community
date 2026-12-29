@@ -2396,5 +2396,13 @@
   "ha.open": "Réseau local anonyme, sans chiffrement",
   "ha.profile": "Profil TLS privé requis",
   "ha.retry": "Courtier inaccessible. Nouvelle tentative automatique",
-  "ha.clock": "En attente de la mise à l’heure"
+  "ha.clock": "En attente de la mise à l’heure",
+  "settings.host_title": "Noms d’hôte de confiance",
+  "settings.host_hint": "Saisissez jusqu’à 8 noms, un par ligne. Séparez le nom court et le nom complet.",
+  "settings.host_trust": "Autorisez uniquement les noms attribués à cette imprimante. HTTPS exige un certificat correspondant. Si vous supprimez le nom utilisé, rouvrez Control via son adresse IP.",
+  "settings.host_invalid": "Vérifiez les doublons et les noms invalides. Utilisez les lettres A–Z, les chiffres, les points et les traits d’union, sans URL, IP ni port.",
+  "settings.host_save": "Enregistrer les noms",
+  "settings.host_confirm": "Remplacer la liste et autoriser uniquement ces noms supplémentaires ?",
+  "settings.host_clear": "Supprimer tous les noms supplémentaires ?",
+  "settings.host_saved": "Noms d’hôte de confiance enregistrés"
 }

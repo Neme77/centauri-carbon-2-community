@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- CC2 Control 1.2.47 for CC2 and CC2L lets you allow individual router hostnames in **Settings → Connections**. Thanks to @drhead for the report and the suggested names list ([#555](https://github.com/Neme77/centauri-carbon-2-community/issues/555)).
+
 ## [Community 4.5 Stable Edition / CC2 Control 1.2.46] - 2026-12-29
 
 ### Added

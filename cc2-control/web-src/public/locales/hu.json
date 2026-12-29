@@ -2396,5 +2396,13 @@
   "ha.open": "Névtelen LAN, titkosítás nélkül",
   "ha.profile": "Privát TLS-profil szükséges",
   "ha.retry": "Az MQTT-kiszolgáló nem érhető el. Automatikus újrapróbálkozás",
-  "ha.clock": "Várakozás az óra szinkronizálására"
+  "ha.clock": "Várakozás az óra szinkronizálására",
+  "settings.host_title": "Megbízható gépnevek",
+  "settings.host_hint": "Legfeljebb 8 nevet adj meg, soronként egyet. A rövid és a teljes név külön sorba kerüljön.",
+  "settings.host_trust": "Csak a nyomtatóhoz rendelt neveket engedélyezd. A HTTPS-hez megfelelő tanúsítvány kell. Ha törlöd a használt nevet, nyisd meg a Controlt az IP-címmel.",
+  "settings.host_invalid": "Ellenőrizd az ismétlődő vagy hibás neveket. Csak A–Z betűket, számjegyeket, pontot és kötőjelet használj, URL, IP-cím és port nélkül.",
+  "settings.host_save": "Nevek mentése",
+  "settings.host_confirm": "Lecseréled a listát, és csak ezeket a további neveket engedélyezed?",
+  "settings.host_clear": "Eltávolítod az összes további nevet?",
+  "settings.host_saved": "Megbízható gépnevek mentve"
 }

@@ -2396,5 +2396,13 @@
   "ha.open": "Rede local anónima, sem encriptação",
   "ha.profile": "É necessário um perfil TLS privado",
   "ha.retry": "Servidor MQTT indisponível. Nova tentativa automática",
-  "ha.clock": "A aguardar a sincronização do relógio"
+  "ha.clock": "A aguardar a sincronização do relógio",
+  "settings.host_title": "Nomes de host confiáveis",
+  "settings.host_hint": "Insira até 8 nomes, um por linha. Separe o nome curto do nome completo.",
+  "settings.host_trust": "Autorize apenas nomes atribuídos a esta impressora. O HTTPS exige um certificado correspondente. Se remover o nome em uso, abra o Control pelo IP.",
+  "settings.host_invalid": "Verifique nomes duplicados ou inválidos. Use letras A–Z, dígitos, pontos e hífens, sem URL, IP ou porta.",
+  "settings.host_save": "Salvar nomes",
+  "settings.host_confirm": "Substituir a lista e autorizar apenas estes nomes adicionais?",
+  "settings.host_clear": "Remover todos os nomes adicionais?",
+  "settings.host_saved": "Nomes de host confiáveis salvos"
 }

@@ -2396,5 +2396,13 @@
   "ha.open": "Anonymous LAN, unencrypted",
   "ha.profile": "Private TLS profile required",
   "ha.retry": "Broker unavailable. Retrying automatically",
-  "ha.clock": "Waiting for the clock to sync"
+  "ha.clock": "Waiting for the clock to sync",
+  "settings.host_title": "Trusted hostnames",
+  "settings.host_hint": "Enter up to 8 names, one per line. Enter short and full names separately.",
+  "settings.host_trust": "Trust only names assigned to this printer. HTTPS requires a matching certificate. If you remove the name in use, reopen Control via its IP address.",
+  "settings.host_invalid": "Check for duplicates or invalid names. Use letters A–Z, digits, dots and hyphens, without a URL, IP address or port.",
+  "settings.host_save": "Save names",
+  "settings.host_confirm": "Replace the list and trust only these additional names?",
+  "settings.host_clear": "Remove all additional names?",
+  "settings.host_saved": "Trusted hostnames saved"
 }

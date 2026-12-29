@@ -6,6 +6,7 @@
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
+#include "trusted_hosts.h"
 #if CC2_PANEL_ACCESS
 #include "panel_endpoint.h"
 #define CC2_ENDPOINT(fd,a,n,peer) pa_endpoint(fd,a,n,peer)
@@ -63,6 +64,7 @@ static int http_browser_allowed(int fd,const char *request,const char *method,co
         known|=!strcasecmp(host,address);
         if(ntohl(local.sin_addr.s_addr)>>24==127)known|=!strcasecmp(host,"localhost");
     }
+    if(!known)known=trusted_authority(host,port);
     if(!known)return 0; /* Reject DNS rebinding even when Origin equals Host. */
     const char *scheme="http";
 #if CC2_PANEL_ACCESS

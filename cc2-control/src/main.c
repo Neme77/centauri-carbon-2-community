@@ -6560,6 +6560,47 @@ static void motor_mode_tick(const mqtt_client *mqtt,console_state *console){
 
 static int installer_native_status(int canvas_only);
 #include "app_updates.h"
+
+static void trusted_response(int fd, const char *request, const char *body, size_t len,
+                             const mqtt_client *mqtt) {
+    if (trusted_storage_error) {
+        app_update_fail(fd, 503, "Trusted hostname settings unavailable");
+        return;
+    }
+    if (body) {
+        char origin[300], length[24], expected[24];
+        snprintf(expected, sizeof expected, "%zu", len);
+        /* The browser guard has already validated the origin against Host and the listener. */
+        if (http_header(request, "Origin", origin, sizeof origin) != 1 ||
+            http_header(request, "Content-Length", length, sizeof length) != 1 ||
+            strcmp(length, expected)) {
+            app_update_fail(fd, 400, "Origin and exact request length required");
+            return;
+        }
+        if (!app_update_authorized(request, mqtt)) {
+            app_update_fail(fd, 401, "LAN code confirmation required or temporarily locked");
+            return;
+        }
+        struct trusted_list next = {0};
+        int valid = trusted_parse(body, len, 1, &next);
+        if (valid < 0) {
+            app_update_fail(fd, 409, "Trusted hostnames changed. Reload before editing.");
+            return;
+        }
+        if (!valid) {
+            app_update_fail(fd, 400, "Invalid trusted hostnames");
+            return;
+        }
+        if (!trusted_save(&next)) {
+            app_update_fail(fd, 507, "Could not confirm settings on disk. Reload before editing.");
+            return;
+        }
+    }
+    char text[TRUSTED_DOC];
+    size_t size = trusted_json(text, &trusted_hosts);
+    respond(fd, 200, "OK", "application/json", text, size);
+}
+
 #include "clock_sync.h"
 #if CC2_HA_MQTT
 #include "ha_discovery.h"
@@ -6996,6 +7037,10 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
     } else if(!strcmp(path,"/api/network")) {
         if(!strcmp(method,"GET"))network_status_response(fd);
         else app_update_fail(fd,405,"Network status is read-only");
+    } else if(!strcmp(method,"GET")&&!strcmp(path,"/api/trusted-hosts")) {
+        trusted_response(fd,request,NULL,0,mqtt);
+    } else if(!strcmp(method,"POST")&&!strcmp(path,"/api/trusted-hosts")) {
+        trusted_response(fd,request,body,body_len,mqtt);
     } else if(!strcmp(method,"GET")&&!strcmp(path,"/api/network/manager")) {
         connections_status(fd,mqtt,console);
     } else if(!strcmp(method,"POST")&&!strcmp(path,"/api/network/action")) {
@@ -7594,6 +7639,7 @@ int main(int argc, char **argv) {
     if(!pending){perror("HTTP receive pool");panda_stop(&panda);close(server);mqtt_close(&mqtt);console_destroy(&console);return 1;}
     for(int i=0;i<HTTP_PENDING_MAX;i++)pending[i].fd=-1;
     http_pending *motion_wait=NULL;
+    trusted_load();
 #if CC2_HA_MQTT
     ha_boot();
 #endif

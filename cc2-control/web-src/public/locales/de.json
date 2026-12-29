@@ -2396,5 +2396,13 @@
   "ha.open": "Anonymes LAN, unverschlüsselt",
   "ha.profile": "Privates TLS-Profil erforderlich",
   "ha.retry": "Broker nicht erreichbar. Neuer Versuch folgt",
-  "ha.clock": "Warte auf Zeitsynchronisierung"
+  "ha.clock": "Warte auf Zeitsynchronisierung",
+  "settings.host_title": "Vertrauenswürdige Hostnamen",
+  "settings.host_hint": "Bis zu 8 Namen, einer pro Zeile. Kurzname und vollständiger Name gehören in getrennte Zeilen.",
+  "settings.host_trust": "Nur Namen dieses Druckers zulassen. HTTPS erfordert ein passendes Zertifikat. Falls Sie den verwendeten Namen entfernen, öffnen Sie Control über die IP-Adresse.",
+  "settings.host_invalid": "Auf doppelte oder ungültige Namen prüfen. Nur Buchstaben A–Z, Ziffern, Punkte und Bindestriche verwenden, ohne URL, IP-Adresse oder Port.",
+  "settings.host_save": "Namen speichern",
+  "settings.host_confirm": "Liste ersetzen und nur diese zusätzlichen Namen zulassen?",
+  "settings.host_clear": "Alle zusätzlichen Namen entfernen?",
+  "settings.host_saved": "Vertrauenswürdige Hostnamen gespeichert"
 }

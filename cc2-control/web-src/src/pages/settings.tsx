@@ -54,6 +54,7 @@ import {
   refreshHealth,
   refreshSetup,
 } from '@/lib/state'
+import { TrustedHosts } from '@/components/trusted-hosts'
 import { RememberLan } from '@/components/remember-lan'
 import { HomeAssistant } from '@/components/home-assistant'
 import { experimental, refreshExperiments, type ExperimentState } from '@/lib/experiments'
@@ -1001,6 +1002,7 @@ export const Settings = () => {
             <div class="grid gap-3.5">
               <Network />
               <Connection />
+              <TrustedHosts />
               <a class="rounded-md border border-edge bg-card p-4 text-cyan" href="/access">
                 {navigator.language.startsWith('it')
                   ? 'Password del pannello e disconnessione'

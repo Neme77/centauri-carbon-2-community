@@ -155,12 +155,46 @@ that do not know the key. A changed name (saved, or restored from a backup) reti
 Every request to the CC2 Control HTTP service is checked before the route is looked at (`src/http_guard.h`,
 called from `src/main.c`). A request is refused with `403` and `{"error":"Untrusted HTTP host or browser origin"}`
 when: the `Host` header is missing or is not one of the printer's own addresses or names (this stops DNS
-rebinding); an `Origin` header is present and is not `http://` plus the `Host` value; `Sec-Fetch-Site` is
+rebinding); an `Origin` header is present and does not match the listener scheme (HTTP or HTTPS) and the exact `Host` value; `Sec-Fetch-Site` is
 `cross-site`; a `Host`, `Origin`, `Sec-Fetch-Site` or `X-CC2-Request` header is repeated or malformed; or a
 `Transfer-Encoding` header is present. In addition, every request that changes something (any method other than
 `GET`, `HEAD` and `OPTIONS`, so every `POST` and `PUT` below) must carry `X-CC2-Request: 1`; without it the answer
 is the same `403`. The one exception is `POST /api/files/local` without `Origin` and `Sec-Fetch-Site` headers,
 which is how OrcaSlicer's own upload arrives. The route descriptions below do not repeat this rule.
+
+## Trusted hostnames
+
+Open **Settings → Connections → Trusted hostnames** via the printer's IP address.
+Add only names that you control and that resolve exclusively to this printer.
+For example, enter `centauri-carbon-2` and `centauri-carbon-2.home.arpa` on separate
+lines to allow both at the current port. The router must already resolve these names.
+Adding the short name gives no access to the full name or its subdomains. Control
+does not learn trusted names from DHCP or forwarded headers. HTTPS needs a
+certificate covering each name. Browser sessions and remembered LAN codes stay
+scoped to the address used. Reopen Control via its IP if you remove the active name.
+
+- `GET /api/trusted-hosts` returns the additional names as `{"hosts":[]}` by default.
+- `POST /api/trusted-hosts` replaces the list. Send the previous list returned by GET,
+  the new list, the LAN code in `X-CC2-LAN`, the browser marker, a matching `Origin`
+  and the exact `Content-Length`. The usual panel access and maintenance checks apply.
+  For example, the first save can use the following body.
+
+```json
+{"previous":[],"hosts":["centauri-carbon-2","centauri-carbon-2.home.arpa"]}
+```
+
+A successful save returns the normalized list immediately. Send an empty `hosts` array
+to clear it. Existing IP, device name and explicit `--http-host` access remain unchanged.
+Each list accepts up to eight distinct ASCII names of at most 249 characters, with
+labels of 1–63 letters, digits or internal hyphens. Names are case insensitive. URLs,
+ports, wildcards, trailing dots, IP literals, numeric final labels and `.localhost`
+names are rejected. The maximum edit body is 4096 bytes.
+
+Invalid input returns 400. A failed LAN confirmation returns 401. On a stale list
+(409), reload before editing. A storage error returns 503 or 507. Recheck the list
+via IP before making another change. The printer stores the list privately in
+`/opt/usr/cc2-trusted-hosts/hosts.json`, outside the signed application and library
+backups. If the file cannot be trusted at startup, no additional names are allowed.
 
 ## LAN access-code setup and rotation
 
