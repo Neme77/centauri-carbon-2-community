@@ -177,6 +177,8 @@ class AssemblySources(unittest.TestCase):
             frozen = {name: hashlib.sha256(combo.read(name)).hexdigest()
                       for name in combo.namelist() if name.startswith('web/') and not name.endswith('/')}
         self.assertEqual(set(frozen), names)
+        receipts = json.loads((BASE / 'tests/fixtures/combo-web.json').read_bytes())
+        self.assertEqual({name: row['plain'] for name, row in receipts.items()}, frozen)
         with zipfile.ZipFile(BASE / 'components/cc2-control/source/source.zip') as current:
             for name in names:
                 self.assertEqual(hashlib.sha256(current.read(name)).hexdigest(), digest(web.parent / name), name)
@@ -184,7 +186,7 @@ class AssemblySources(unittest.TestCase):
             self.assertEqual({name for name in profile['panel']['slot'] if name.startswith('web/')}, names)
             with self.subTest(model=profile.get('variant', 'cc2')):
                 for name in names:
-                    self.assertEqual(slot(profile, name), frozen[name], name)
+                    self.assertEqual(slot(profile, name), receipts[name]['gzip'], name)
                 key = profile['rootfs_files']['opt/inst/cc2-control/cc2-control']['input']
                 self.assertEqual(profile['inputs'][key]['sha256'], slot(profile, 'cc2-control'))
 

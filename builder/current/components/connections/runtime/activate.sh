@@ -26,7 +26,7 @@ qualify(){
     [ "$(readlink "/proc/$camera/exe")" = /opt/bin/ai_camera ] || fail camera_path
     [ "$(readlink "/proc/$printer/exe")" = /opt/usr/cc2-reactor-runtime-v2/elegoo_printer ] || fail printer_path
     [ "$(sha256sum "/proc/$camera/exe" | awk '{print $1}')" = 9df4b771d3796183634210599ef78a32aaa6705e63118376e3ab6d41f29ffb0e ] || fail running_camera_profile
-    [ "$(sha256sum "/proc/$printer/exe" | awk '{print $1}')" = 2109aa394eabd07727e45c6217936b480fd116989a86ecc9319fa1faa9074711 ] || fail running_printer_profile
+    [ "$(sha256sum "/proc/$printer/exe" | awk '{print $1}')" = 4d54ee7c0a408a16894d3bb6236a7966b4f73adbfbe115e7679a497ec6d14d35 ] || fail running_printer_profile
     for p in "$camera" "$printer";do [ "$(readlink "/proc/$p/cwd")" = / ] || fail working_directory;done
     expected=$(printf '%s\n' /opt/usr/cc2-reactor-runtime-v2/elegoo_printer /opt/inst/printer_dsp.cfg -s /opt/usr/cfg/autosave.cfg -a /tmp/elegoo_uds)
     [ "$(tr '\0' '\n' < "/proc/$printer/cmdline")" = "$expected" ] || fail printer_arguments
@@ -38,22 +38,22 @@ qualify(){
     MARKER=/opt/usr/cc2-rfid/enabled
     expected_preloads=${network_preload}$REACTOR:$CAVITY
     [ -f "$CAVITY" ] && [ ! -L "$CAVITY" ] || fail exhaust_library
-    [ "$(sha256sum "$CAVITY" | awk '{print $1}')" = 44fbb955abc75f45d9680970ad24e013974daa33526db478f01cabe4e6a763a2 ] || fail exhaust_library
+    [ "$(sha256sum "$CAVITY" | awk '{print $1}')" = 1ac951a11ad1659ddae0c0344654b625d2820b79aae4d8fd98809a6d3d24851d ] || fail exhaust_library
     # The launcher can quarantine a broken RFID installation even when
     # its files still exist. Trust only the exact, verified ROM filter.
     decoder=
     if [ "$p" = "$expected_preloads:$PASSIVE" ]; then
         [ -f "$PASSIVE" ] && [ ! -L "$PASSIVE" ] || fail rfid_filter
-        printf '%s  %s\n' 840feee0f5854c8c59d7dd53cfbbb49ee3cd67dba72f2fc8754311489662e95b "$PASSIVE" | sha256sum -c >/dev/null 2>&1 || fail rfid_filter_hash
+        printf '%s  %s\n' 36f9432617d5ac18915c94060bbe6091616a048b9807885dce694e7a14375a5c "$PASSIVE" | sha256sum -c >/dev/null 2>&1 || fail rfid_filter_hash
         decoder=$PASSIVE
     elif [ -e "$MARKER" ] || [ -L "$MARKER" ]; then
         [ -f "$MARKER" ] && [ ! -L "$MARKER" ] || fail rfid_marker
         [ "$(cat "$MARKER")" = CC2-RFID-NATIVE-R2 ] || fail rfid_marker
         [ -f "$RFID" ] && [ ! -L "$RFID" ] || fail rfid_library
-        [ "$(sha256sum "$RFID" | awk '{print $1}')" = f8f731bd44550739c8773089df3b15b7e155c298df2737b4b2a12132fa6f6f96 ] || fail rfid_library
+        [ "$(sha256sum "$RFID" | awk '{print $1}')" = 2c66dbcb2c343575ea638733aa29283bb35437cae1a484cecddd620e5dbb5fad ] || fail rfid_library
         RFID=/rom/opt/inst/cc2-rfid-base-migration/libcc2-rfid-418.so
         [ -f "$RFID" ] && [ ! -L "$RFID" ] || fail rfid_rom_library
-        printf '%s  %s\n' 03abdd1f5757fe85d258a778a45d5683e70a50dbef90ccb7b6c302958589381e "$RFID" | sha256sum -c >/dev/null 2>&1 || fail rfid_rom_hash
+        printf '%s  %s\n' 2c227c93e0faee179af2e7192308b3a77152b7c96bbf5cbb3b8fd005e7240b5c "$RFID" | sha256sum -c >/dev/null 2>&1 || fail rfid_rom_hash
         decoder=$RFID
     fi
     [ -z "$decoder" ] || expected_preloads=$expected_preloads:$decoder
@@ -77,7 +77,7 @@ qualify(){
     grep -F "$REACTOR" "/proc/$printer/maps" >/dev/null || fail reactor_mapping
     for lib in "$LIB";do
         if grep -F "$lib" "/proc/$camera/maps" "/proc/$printer/maps" >/dev/null 2>&1;then
-            [ "$(sha256sum "$lib" | awk '{print $1}')" = af45e8aabf2a3ab1375e8941f7d0fe1888acf2dbc6eb664c296a52c5bf6e4e66 ] || fail mapped_network_library
+            [ "$(sha256sum "$lib" | awk '{print $1}')" = 062df5f236ac16f90fed1f19c2860ab187b1d26feab8ca719cb16b3714853af0 ] || fail mapped_network_library
         fi
     done
 }

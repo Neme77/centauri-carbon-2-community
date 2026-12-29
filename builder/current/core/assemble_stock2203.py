@@ -1,5 +1,6 @@
 """Offline assembly of the qualified Community image from explicit, pinned inputs."""
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -21,7 +22,7 @@ from final_bindings import verify_runtime_bindings
 BASE = Path(__file__).resolve().parents[1]
 PROFILE = BASE / 'profiles/stock2203.json'
 CC2L_PROFILE = BASE / 'profiles/stock2203_cc2l.json'
-CC2L_PROFILE_SHA256 = '55bec77ca2e0bac65bb31d29c3639b48a1f5f4b536167a3d68861f0e22d9e345'
+CC2L_PROFILE_SHA256 = '8cc37f85665f92d6b7eb18e5eb40cf291f508ce76e7d73e7d9a4fa246ad27696'
 
 
 def load_profile(variant):
@@ -99,7 +100,7 @@ class Inputs:
 # The frozen Combo contains the original panel. Later standalone Panel Updates
 # must never change the signed Combo inputs or its source of record.
 COMBO_SOURCE = BASE / 'components/cc2-control/source/combo.zip'
-COMBO_SOURCE_SHA256 = '53a877eed7bd359a7bf04a2af9a4c9ef34364baa8c09021ccb107f4b919e7300'
+COMBO_SOURCE_SHA256 = '7af060d629abf60ceeb6c8b16cb7b9f39130ec99d6b37787c5f7a78ac8daf07c'
 
 
 def combo_source():
@@ -195,6 +196,25 @@ def generated_files(inputs, profile):
     return files
 
 
+def verify_web_payload(inputs, profile):
+    """Match the pinned compressed slot against the plain reviewed web tree."""
+    slot = profile['panel']['slot']
+    with combo_source() as source:
+        names = [name for name in source.namelist()
+                 if name.startswith('web/') and not name.endswith('/')]
+        selected = {name for name in slot if name.startswith('web/')}
+        if not selected or len(names) != len(selected) or set(names) != selected:
+            raise ValueError('Combo web file set differs')
+        for name in names:
+            data = inputs.read(slot[name])
+            if data[:8] != b'\x1f\x8b\x08\x00' + bytes(4):
+                raise ValueError('Expected reproducible gzip header for ' + name)
+            raw = source.read(name)
+            with gzip.GzipFile(fileobj=io.BytesIO(data), mode='rb') as packed:
+                if packed.read(len(raw) + 1) != raw:
+                    raise ValueError('Combo web content differs for ' + name)
+
+
 def verify_inputs(directory, profile):
     validate_profile(profile)
     inputs = Inputs(directory, profile)
@@ -213,6 +233,7 @@ def verify_inputs(directory, profile):
         if digest(no_links(BASE / name)) != expected:
             raise ValueError('Qualified runtime template changed: ' + name)
     validate_slot(inputs, profile)
+    verify_web_payload(inputs, profile)
     verify_recipe(profile, generated_files(inputs, profile))
     verify_runtime_bindings(inputs, profile)
     return inputs

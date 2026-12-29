@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="72" viewBox="0 0 340 72" role="img" aria-labelledby="cc2l-title">
+<title id="cc2l-title">Clean SSH C2.1 for Centauri Carbon 2 L with ST7102 only</title>
+<defs><linearGradient id="l" x2="0" y2="1"><stop stop-color="#106d78"/><stop offset="1" stop-color="#0d4b5c"/></linearGradient></defs>
+<rect x="1" y="5" width="338" height="66" rx="12" fill="#0f172a" opacity=".18"/>
+<rect x="1" y="1" width="338" height="66" rx="12" fill="url(#l)" stroke="white" stroke-opacity=".16"/>
+<rect x="15" y="16" width="38" height="36" rx="9" fill="white" fill-opacity=".12"/>
+<g fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="23" y="24" width="22" height="16" rx="2"/><path d="M34 40v4m-6 0h12m-5-16v8h5"/></g>
+<g fill="white" font-family="Arial,sans-serif"><text x="66" y="30" font-size="16" font-weight="700">CC2L CLEAN C2.1</text>
+<text x="66" y="48" font-size="10.4" font-weight="600" letter-spacing=".25" fill-opacity=".94">ST7102 ONLY · SSH · 114.9 MiB</text></g>
+</svg>

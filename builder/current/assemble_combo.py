@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check or reproduce the reviewed R4.26 ELEL container from its two signed members."""
+"""Check or reproduce the reviewed Stable Edition ELEL container from its two signed members."""
 
 import argparse
 import hashlib
@@ -25,13 +25,13 @@ class Member(NamedTuple):
 
 # Pins cover the entire signed files, including all ELEG headers and signatures.
 MEMBERS = (
-    Member('cc2', 'CC2_4_5_Control_1_2_37_SSH_R4_26_RC.zip', 110752790,
-           'ca54ddad7760027b5cb26d908c67cf0d12e79d07a3a7dda7db9bf1ce1bcba8da'),
-    Member('cc2l', 'cc2l_4_5_Control_1_2_37_SSH_R4_26_L9_RC.zip', 128092196,
-           '6112becaeb9c661ba5a7cf7fd34de9a6129fe7c5368f213fe32d883a71ad6669'),
+    Member('cc2', 'CC2_4_5_Stable_Edition_SSH_Control_1_2_46.zip', 111821858,
+           '3b9efa9a5f15a6281bd76e1645a0c306eb97719ec30627e5485e5ccd019a9bb5'),
+    Member('cc2l', 'cc2l_4_5_Stable_Edition_SSH_Control_1_2_46.zip', 129161258,
+           'e615215b05128f5530e1e0db0b6213c96594dc07f82e7c957c9e835eff0ad78e'),
 )
-OUTPUT_NAME = 'cc2_02.02.00.03_Community_4_5_R4_26_L9_RC.combo.zip.sig'
-COMBO_SHA256 = 'b01cc05cfa53c9fbf62f06f90ab2b630c4fe4d7d89b33626cf319de41792e1d5'
+OUTPUT_NAME = 'cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_46_LAN.combo.zip.sig'
+COMBO_SHA256 = 'cb6b65806cd3a71ad7a7cd72e610c8b6788a02f581f70999de649ed70a1c8b94'
 HEADER = struct.Struct('<4sBB32s12sBII5x')
 
 
@@ -116,7 +116,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--verify', type=Path, help='Read an existing Combo without writing output')
     parser.add_argument('--classic', type=Path, help='Reviewed classic CC2 signed package')
-    parser.add_argument('--cc2l', type=Path, help='Reviewed CC2L L9 signed package')
+    parser.add_argument('--cc2l', type=Path, help='Reviewed CC2L signed package')
     parser.add_argument('--output-dir', type=Path, help='Existing local directory (hard links required on POSIX)')
     args = parser.parse_args(argv)
     paths = (args.classic, args.cc2l, args.output_dir)
