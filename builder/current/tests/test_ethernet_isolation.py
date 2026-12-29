@@ -71,15 +71,31 @@ esac; }''')
             write('idle', 'test "$1" = --installer-native-idle\n')
             write('opt/usr/cc2-network-manager/profile.sh',
                   'exit 1\n' if case == 'profile' else 'test "$1" = ethernet\n')
+            # Pin the complete digests of the installed files for both models.
+            # Use synthetic bytes only in this private copy of the script.
             binaries = {
-                './proc/10/exe': '9df4b771', './proc/20/exe': '2109aa39',
-                CAVITY: '44fbb955', SHIM: 'af45e8aa', FILTER: '840feee0',
-                LEGACY: 'f8f731bd', ACTIVE: '03abdd1f',
+                './proc/10/exe': 'opt/bin/ai_camera',
+                './proc/20/exe': 'opt/bin/elegoo_printer',
+                CAVITY: 'opt/inst/cc2-printer-extensions13/libcc2-cavity-floor-r1.so',
+                SHIM: NET + 'libcc2-network-compat-r1.so',
+                FILTER: ROM + 'isolate.so',
+                LEGACY: ROM + 'payload/libcc2-rfid.so',
+                ACTIVE: ROM + 'libcc2-rfid-418.so',
             }
-            for path, prefix in binaries.items():
+            profiles = [json.loads((BASE / 'profiles' / name).read_bytes())
+                        for name in ('stock2203.json', 'stock2203_cc2l.json')]
+            for path, target in binaries.items():
                 data = ('fixture:' + path).encode()
-                script, n = re.subn(prefix + '[a-f0-9]{56}', sha(data), script)
-                self.assertEqual(n, 1)
+                digests = []
+                for profile in profiles:
+                    key = profile['rootfs_files'][target]['input']
+                    bound = profile['inputs'][key]['sha256']
+                    self.assertRegex(bound, r'^[0-9a-f]{64}$')
+                    self.assertEqual(bound, profile['expected_delta'][target][1], target)
+                    digests.append(bound)
+                self.assertEqual(digests[0], digests[1], target)
+                self.assertEqual(script.count(digests[0]), 1, target)
+                script = script.replace(digests[0], sha(data))
                 if case == 'missing' and path == FILTER:
                     continue
                 broken = {'hash': FILTER, 'broken-shim': SHIM, 'broken-printer': './proc/20/exe',

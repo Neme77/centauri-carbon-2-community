@@ -1,5 +1,5 @@
 """Exercise packaging and updater rollback without SSH or a real printer."""
-import hashlib, importlib.util, io, os, pathlib, subprocess, tarfile, tempfile, zipfile
+import gzip, hashlib, importlib.util, io, os, pathlib, subprocess, tarfile, tempfile, zipfile
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('updater',ROOT/'installer/package.py')
 pkg=importlib.util.module_from_spec(spec);spec.loader.exec_module(pkg)
@@ -7,7 +7,10 @@ with tempfile.TemporaryDirectory() as tmp:
     base=pathlib.Path(tmp);prepared=base/'prepared';(prepared/'web/locales').mkdir(parents=True)
     binary=bytearray(64);binary[:6]=b'\x7fELF\x01\x01';binary[18]=40
     (prepared/'cc2-control').write_bytes(binary)
-    (prepared/'web/index.html').write_text('UI');(prepared/'web/locales/en.json').write_text('{}')
+    packed_index = gzip.compress(b'UI', mtime=0)
+    packed_locale = gzip.compress(b'{}', mtime=0)
+    (prepared/'web/index.html.gz').write_bytes(packed_index)
+    (prepared/'web/locales/en.json.gz').write_bytes(packed_locale)
     source=base/'source.zip';source.write_bytes(b'test source');output=base/'updater.zip'
     (prepared/'cc2-https-download').write_bytes((prepared/'cc2-control').read_bytes())
     (prepared/'ca-bundle.pem').write_bytes((ROOT/'updater/ca-bundle.pem').read_bytes())
@@ -15,6 +18,13 @@ with tempfile.TemporaryDirectory() as tmp:
     (prepared/'update-runner.sh').write_bytes((ROOT/'scripts/update-runner.sh').read_bytes())
     (prepared/'updater-trusted-key.json').write_bytes((ROOT/'updater/trusted-key.json').read_bytes())
     (prepared/'THIRD_PARTY_NOTICES.txt').write_bytes((ROOT/'third-party/monocypher/LICENCE.md').read_bytes())
+    for plain in ('en.json','fr.json'):
+        stale = prepared/'web/locales'/plain
+        stale.write_text('{}')
+        try:pkg.package(prepared,ROOT/'scripts',source,output)
+        except ValueError as error:assert 'mixes plain and gzip' in str(error)
+        else:raise AssertionError('Ambiguous locale formats accepted')
+        stale.unlink()
     pkg.package(prepared,ROOT/'scripts',source,output)
     with zipfile.ZipFile(output) as z:
         files={pathlib.Path(n).name:z.read(n) for n in z.namelist()}
@@ -40,7 +50,14 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert m.mode==(0o755 if m.name in ('cc2-control','cc2-update-worker','cc2-https-download') or m.name.endswith(('.sh','.init')) else 0o644)
         for line in (stage/'SHA256SUMS').read_text().splitlines():
             digest,name=line.split('  ',1);assert hashlib.sha256((stage/name).read_bytes()).hexdigest()==digest
+        assert (stage/'web/index.html').read_bytes() == packed_index
+        assert not (stage/'web/index.html.gz').exists()
+        assert (stage/'web/locales/en.json').read_bytes() == packed_locale
+        assert not (stage/'web/locales/en.json.gz').exists()
         target=fixture/'opt/usr/cc2-control';target.mkdir(parents=True);(target/'cc2-control').write_bytes(b'OLD')
+        (target/'web/locales').mkdir(parents=True)
+        (target/'web/locales/en.json').write_bytes(b'OLD JSON')
+        (target/'web/index.html').write_bytes(b'OLD UI')
         keep=('cc2-control.conf','material-presets.json','ui-preferences.json','appearance.json','appearance.json.bak','bed-plates.json','spools.json','print-queue.json')
         for name in keep:(target/name).write_text('KEEP '+name)
         init=fixture/'init';marker=fixture/'running'
@@ -119,6 +136,10 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not list(target.parent.glob('cc2-control-backup-*')), scenario
             assert not marker.exists(), scenario
         if scenario == 'success':
+            assert (target/'web/index.html.gz').read_bytes() == packed_index
+            assert not (target/'web/index.html').exists()
+            assert (target/'web/locales/en.json.gz').read_bytes() == packed_locale
+            assert not (target/'web/locales/en.json').exists()
             # Firmware installations keep their binary in /opt/inst; their
             # /opt/usr backup contains configuration only.
             backup = next(target.parent.glob('cc2-control-backup-*'))

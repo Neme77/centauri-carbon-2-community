@@ -94,7 +94,7 @@ export const compatible = (index: Catalog | null, firmware: string, channel: str
     .sort((a, b) => (newer(a.version, b.version) ? -1 : newer(b.version, a.version) ? 1 : 0))
 }
 
-// 1.2.37 only reads 'stable'. Never expose an R4.26 model-specific package there.
+// 1.2.37 only reads 'stable'. Never expose an 4.5 Stable Edition model-specific package there.
 export const panelModel = (state: Status | null) =>
   state?.firmware === '4.5' && (state.model === 'cc2' || state.model === 'cc2l') ? state.model : ''
 
@@ -103,10 +103,10 @@ export const panelRelease = (index: Catalog | null, state: Status | null): Relea
   if (state.firmware !== '4.5') return compatible(index, state.firmware, 'stable')[0]
   const model = panelModel(state)
   if (!model || !index) return
-  const choices = compatible(index, state.firmware, 'stable-r426-' + model).filter(
+  const choices = compatible(index, state.firmware, 'stable-45se-' + model).filter(
     r =>
       r.from === state.installed &&
-      r.url.endsWith('/' + model.toUpperCase() + '_Control_' + r.version + '_R426_Panel_Update.cc2update')
+      r.url.endsWith('/' + model.toUpperCase() + '_Control_' + r.version + '_45SE_Panel_Update.cc2update')
   )
   const selected = choices[0]
   if (

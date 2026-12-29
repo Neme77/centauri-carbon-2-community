@@ -79,36 +79,38 @@ def reqhash(p,h,label):
  if a!=h: raise RuntimeError(f"{label} SHA256 mismatch\n expected {h}\n actual   {a}")
  print(f"[OK] {label}: {a[:16]}...")
 
-CC2_CONTROL_SOURCE_COMMIT='f92b4686815e4436314a220553613060cf200b2b'
-CC2_CONTROL_SOURCE_SHA256='f2b3498613371d5b2c6bd3b1ffeb9912d41e7e62ce8300b519a49b5da2be8863'
+CC2_CONTROL_SOURCE_COMMIT='07d336b643696952e36cdf4c05ba920cdf460a31'
+CC2_CONTROL_SOURCE_SHA256='2c1140aca0ce0217cef4668e5b259c11bb4a8f807c27b92d0991df0dbebc3896'
 CC2_CONTROL_FILES=('cc2-control','web/index.html','defaults/material-presets.json','start.sh','launch.sh','cc2-control.init','cc2-configure')
 CC2_UPDATE_FILES=('cc2-update-worker', 'cc2-https-download', 'update-runner.sh', 'ca-bundle.pem', 'updater-trusted-key.json', 'THIRD_PARTY_NOTICES.txt')
 # Translation files are optional and open-ended (one per language), unlike the
-# fixed files above; names are validated so only web/locales/<code>.json passes.
-CC2_CONTROL_LOCALE=re.compile(r'web/locales/[a-z]{2,5}(-[A-Z]{2})?\.json')
+# fixed files above; names are validated so only web/locales/<code>.json with an optional .gz passes.
+CC2_CONTROL_LOCALE=re.compile(r'web/locales/[a-z]{2,5}(-[A-Z]{2})?\.json(\.gz)?')
 
 def cc2_control_files(files):
  locales=sorted(k for k in files if k.startswith('web/locales/'))
  if any(not CC2_CONTROL_LOCALE.fullmatch(k) for k in locales):
   raise RuntimeError('Invalid CC2 Control locale file name')
- if locales and 'web/locales/en.json' not in locales:
+ if len({k.endswith('.gz') for k in locales})>1:
+  raise RuntimeError('Mixed plain and gzip CC2 Control locales')
+ if locales and not {'web/locales/en.json','web/locales/en.json.gz'}.intersection(locales):
   raise RuntimeError('CC2 Control locales present without web/locales/en.json')
  updates=tuple(k for k in CC2_UPDATE_FILES if k in files)
  if len(updates)!=len(CC2_UPDATE_FILES):
   raise RuntimeError('Missing or incomplete CC2 Control updater component')
- return CC2_CONTROL_FILES+updates+tuple(locales)
+ pages=tuple(name for name in ('web/index.html', 'web/index.html.gz') if name in files)
+ if len(pages)!=1:
+  raise RuntimeError('CC2 Control requires exactly one start page')
+ return tuple(name for name in CC2_CONTROL_FILES if name!='web/index.html')+pages+updates+tuple(locales)
 
 def cc2_control_destinations(root,manifest):
  app=root/'opt/inst/cc2-control'
  destinations={
-  'cc2-control':app/'cc2-control', 'web/index.html':app/'web/index.html',
   'defaults/material-presets.json':app/'defaults/material-presets.json',
   'start.sh':app/'start.sh', 'launch.sh':app/'launch.sh',
   'cc2-control.init':root/'etc/init.d/cc2-control', 'cc2-configure':root/'usr/bin/cc2-configure',
  }
- for relative in cc2_control_files(manifest['files'])[len(CC2_CONTROL_FILES):]:
-  destinations[relative]=app/relative
- return destinations
+ return {relative:destinations.get(relative,app/relative) for relative in cc2_control_files(manifest['files'])}
 
 def cc2_control_version():
  """VERSION of the pinned source snapshot; the archive hash is checked before it is trusted."""
@@ -140,10 +142,14 @@ def load_cc2_control(component,manifest_path):
  return component,manifest
 
 def install_cc2_control(root,component,manifest):
- for relative,destination in cc2_control_destinations(root,manifest).items():
+ destinations=cc2_control_destinations(root,manifest)
+ for relative,destination in destinations.items():
   destination.parent.mkdir(parents=True,exist_ok=True)
   shutil.copy2(component/relative,destination)
   os.chmod(destination,int(manifest['files'][relative]['mode'],8))
+  if relative.startswith('web/'):
+   obsolete=destination.with_suffix('') if relative.endswith('.gz') else Path(str(destination)+'.gz')
+   obsolete.unlink(missing_ok=True)
  rc=root/'etc/rc.d';rc.mkdir(parents=True,exist_ok=True)
  for name in ('S98cc2-control','K10cc2-control'):
   link=rc/name

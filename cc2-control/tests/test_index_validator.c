@@ -36,7 +36,7 @@ static answer fetch(const char *root, const char *validator) {
     char request[600];
     if (validator) snprintf(request, sizeof(request), "GET / HTTP/1.1\r\nHost: localhost\r\nIf-None-Match: %s\r\n\r\n", validator);
     else snprintf(request, sizeof(request), "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
-    serve_index(pair[0], root, request);
+    serve_index(pair[0], root, request, 0);
     close(pair[0]);
     char text[8192]; size_t used = 0; ssize_t n;
     while (used < sizeof(text) - 1 && (n = read(pair[1], text + used, sizeof(text) - 1 - used)) > 0) used += (size_t)n;

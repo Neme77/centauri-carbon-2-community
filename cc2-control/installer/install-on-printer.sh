@@ -168,29 +168,39 @@ cp "$STAGE/start.sh" "$TARGET/start.sh"
 cp "$STAGE/launch.sh" "$TARGET/launch.sh"
 cp "$STAGE/cc2-control.init" "$INIT"
 mkdir -p "$TARGET/web/locales"
-cp "$STAGE/web/index.html" "$TARGET/web/index.html"
-cp "$STAGE/web/locales/"*.json "$TARGET/web/locales/"
+# Keep the archive names accepted by older verifiers. Publish each file by rename,
+# then remove the other representation so it cannot shadow an update or downgrade.
+install_web_file() {
+    source_file="$STAGE/web/$1"
+    plain_file="$TARGET/web/$1"
+    installed=$plain_file
+    obsolete=$plain_file.gz
+    if [ "$2" = gzip ]; then
+        installed=$plain_file.gz
+        obsolete=$plain_file
+    fi
+    cp "$source_file" "$installed.new"
+    chmod 644 "$installed.new"
+    mv "$installed.new" "$installed"
+    [ "$(sha256sum "$source_file" | awk '{print $1}')" = "$(sha256sum "$installed" | awk '{print $1}')" ] ||
+        { echo "Installed checksum mismatch: $installed" >&2; exit 1; }
+    rm -f "$obsolete" "$obsolete.new"
+}
+install_web_file index.html '@INDEX_FORMAT@'
+for locale in "$STAGE/web/locales/"*.json; do
+    install_web_file "locales/${locale##*/}" '@LOCALE_FORMAT@'
+done
 cp "$STAGE/build-info.json" "$TARGET/build-info.json"
 chmod 755 "$TARGET/update-runner.sh" "$TARGET/start.sh" "$TARGET/launch.sh" "$INIT"
-chmod 644 "$TARGET/web/index.html" "$TARGET/web/locales/"*.json "$TARGET/build-info.json"
+chmod 644 "$TARGET/build-info.json"
 # Configuration, material presets, UI preferences, the plate library and the spool library are never replaced.
-for file in cc2-control cc2-update-worker cc2-https-download ca-bundle.pem update-runner.sh updater-trusted-key.json THIRD_PARTY_NOTICES.txt start.sh launch.sh web/index.html build-info.json; do
+for file in cc2-control cc2-update-worker cc2-https-download ca-bundle.pem update-runner.sh updater-trusted-key.json THIRD_PARTY_NOTICES.txt start.sh launch.sh build-info.json; do
     BEFORE=$(sha256sum "$STAGE/$file" | awk '{print $1}')
     AFTER=$(sha256sum "$TARGET/$file" | awk '{print $1}')
     [ "$BEFORE" = "$AFTER" ] || { echo "Installed checksum mismatch: $file" >&2; exit 1; }
 done
-for locale in "$STAGE/web/locales/"*.json; do
-    name=${locale##*/}
-    before=$(sha256sum "$locale" | awk '{print $1}')
-    after=$(sha256sum "$TARGET/web/locales/$name" | awk '{print $1}')
-    [ "$before" = "$after" ] || { echo "Installed locale checksum mismatch: $name" >&2; exit 1; }
-done
-# gzip copies of the start page and the locale files for browsers that accept gzip. The service sends a copy
-# only while its gzip trailer names the CRC-32 and length of the installed file, so a copy left by another
-# version is never used. Best effort: without gzip, on an error or on a full disk no copy is left and the
-# plain files are sent; the installation never fails here.
+# Legacy plain builds can still use the printer's gzip for optional copies.
 web_gzip_copies() {
-    rm -f "$TARGET/web/index.html.gz" "$TARGET/web/index.html.gz.new" "$TARGET/web/locales/"*.json.gz "$TARGET/web/locales/"*.json.gz.new
     command -v gzip >/dev/null 2>&1 || return 0
     for web_file in "$TARGET/web/index.html" "$TARGET/web/locales/"*.json; do
         [ -f "$web_file" ] || continue
@@ -202,7 +212,9 @@ web_gzip_copies() {
     done
     return 0
 }
-web_gzip_copies 2>/dev/null || true
+if [ '@INDEX_FORMAT@' != gzip ] || [ '@LOCALE_FORMAT@' != gzip ]; then
+    web_gzip_copies 2>/dev/null || true
+fi
 install_phase start-service
 "$INIT" start
 tries=0

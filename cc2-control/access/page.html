@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CC2 Control · Access</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#03131f;color:#f5fbff;font:16px/1.5 system-ui,sans-serif}
+main{width:min(92vw,28rem);margin:2rem 0;padding:clamp(1rem,5vw,2rem);background:#082030;border:1px solid #18506b;border-radius:16px}
+strong{color:#23dff0;letter-spacing:.03em}strong:before{content:'///';margin-right:.6em}h1{font-size:1.55rem;line-height:1.2}
+p,small{color:#b4cfe0}a{color:#53e0f0}label{display:block;font-size:.95rem;font-weight:600}input,button{display:block;padding:.68em .9em;width:100%;margin:.3rem 0 1rem;border-radius:.5em;border:1px solid #296079;background:#041a27;color:inherit;font:inherit}
+button{cursor:pointer;background:#00c7de;color:#021b29;font-weight:700}button[disabled]{opacity:.5}#disable{color:#ffc7be;background:transparent;border-color:#a75854}#logout{background:transparent;color:#54ddef}#msg{color:#ffdc94}section{margin-top:1rem}*:focus-visible{outline:2px solid #fff;outline-offset:3px}[hidden]{display:none}
+</style>
+<main data-mode="@MODE@">
+<strong>CC2 Control</strong>
+<h1 id="title"></h1><p id="description"></p>
+<a id="secure" hidden></a>
+<button id="logout" hidden></button>
+<form id="form" hidden autocomplete="on">
+<label id="current"><span></span><input id="old" type="password" maxlength="256" autocomplete="current-password"></label>
+<section id="fresh"><label><span id="pw"></span><input id="next" type="password" maxlength="256" autocomplete="new-password"></label>
+<label><span id="again"></span><input id="copy" type="password" maxlength="256" autocomplete="new-password"></label></section>
+<label id="confirm"><span></span><input id="lan" type="password" autocomplete="off" maxlength="127"></label>
+<button id="save" type="submit"></button>
+<button id="disable" type="button" hidden></button>
+</form>
+<p id="msg" role="status"></p><a id="back" href="/#settings/connection"></a>
+</main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const it=navigator.language.startsWith('it')
+const t=(a,b)=>it?a:b
+document.documentElement.lang=it?'it':'en'
+const m=Number(document.querySelector('main').dataset.mode)
+const ready=m===1, login=m===2, manage=m===3
+$('title').textContent=[t('Accesso al pannello','Panel access'),t('Attiva la password','Enable password'),t('Accedi','Sign in'),t('Gestisci accesso','Manage access')][m]
+$('description').textContent=m===0?t('La password richiede HTTPS. Configura prima il certificato della stampante e verifica che il browser lo riconosca.','A trusted printer certificate is required before you can set a password.'):login?t('Usa la password del pannello.','Enter your panel password.'):t('Scegli almeno 15 caratteri, fino a 256 byte. Gli altri accessi verranno chiusi. I client sulla porta 8081 senza login perderanno l’accesso.','Choose at least 15 characters, up to 256 bytes. Other sessions will end. Clients using port 8081 without sign-in will lose access.')
+if(m===0){
+ const u=new URL('/access',location.href)
+ u.protocol='https:'
+ u.port='8443'
+ $('secure').href=u.href
+ $('secure').textContent=t('Apri in HTTPS','Open HTTPS')
+ $('secure').hidden=location.protocol!=='http:'
+}
+$('current').firstElementChild.textContent=t('Password attuale','Current password')
+$('pw').textContent=t('Nuova password','New password')
+$('again').textContent=t('Ripeti password','Repeat password')
+$('confirm').firstElementChild.textContent=t('Codice LAN','LAN access code')
+$('save').textContent=login?t('Accedi','Sign in'):ready?t('Attiva password','Enable password'):t('Cambia password','Change password')
+$('logout').textContent=t('Esci','Sign out')
+$('disable').textContent=t('Disattiva protezione','Disable protection')
+$('back').textContent=t('Torna al pannello','Back to panel')
+$('back').hidden=login
+$('form').hidden=!m||location.protocol!=='https:'
+$('current').hidden=ready
+$('fresh').hidden=$('confirm').hidden=login
+$('disable').hidden=$('logout').hidden=!manage
+let busy=false
+async function send(op){
+ if(busy||location.protocol!=='https:')return
+ const change=op==='change'||op==='enable'
+ const previous=ready?'':$('old').value
+ const next=$('next').value
+ if(change&&(next!==$('copy').value||Array.from(next).length<15||new TextEncoder().encode(next).length>256||next===previous)){
+  $('msg').textContent=t('Controlla lunghezza e conferma della nuova password.','Check the length and confirmation of your new password.')
+  return
+ }
+ if(op==='disable'&&!confirm(t('Consentire di nuovo l’accesso senza password dalla rete locale?','Allow access without a password on your local network again?')))return
+ busy=true
+ document.querySelectorAll('button').forEach(b=>b.disabled=true)
+ $('msg').textContent=t('Attendi…','Please wait…')
+ const headers={'X-CC2-Request':'1','Content-Type':'text/plain;charset=UTF-8'}
+ if(op!=='logout'&&!login)headers['X-CC2-LAN']=$('lan').value
+ try{
+  const r=await fetch('/api/access/'+op,{method:'POST',headers,cache:'no-store',mode:'same-origin',redirect:'error',body:op==='logout'?'':previous+(change?'\n'+next:'')})
+  if(r.ok&&(await r.json()).ok){location.replace(op==='logout'?'/access':'/');return}
+  $('msg').textContent=r.status===429?t('Attendi un minuto.','Wait a minute.'):r.status===503?t('Accesso non disponibile. Controlla la configurazione locale.','Access unavailable. Check the local setup.'):t('Verifica i dati o accedi di nuovo.','Check your details or sign in again.')
+ }catch{$('msg').textContent=t('Esito sconosciuto. Riapri la pagina.','Status unknown. Reopen this page.')}
+ finally{$('form').reset();busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+$('form').onsubmit=e=>{e.preventDefault();send(login?'login':ready?'enable':'change')}
+$('disable').onclick=()=>send('disable')
+$('logout').onclick=()=>send('logout')
+</script></html>

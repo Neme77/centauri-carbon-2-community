@@ -55,6 +55,7 @@ import {
   refreshSetup,
 } from '@/lib/state'
 import { RememberLan } from '@/components/remember-lan'
+import { HomeAssistant } from '@/components/home-assistant'
 import { experimental, refreshExperiments, type ExperimentState } from '@/lib/experiments'
 import { forgetLanCode, rememberedLan, lanRequest, useLanCode } from '@/lib/lan-code'
 import { Updates } from './Updates'
@@ -689,6 +690,7 @@ const Integrations = () => {
       <CanvasFirmware />
       <CardHead icon="plug" title="settings.integrations" sub="settings.service_configuration_for_local" />
       <SpoolmanIntegration />
+      <HomeAssistant />
       <NativePopupsIntegration />
       <div class={row}>
         <b>{t('settings.panda_breath_compatibility')}</b>
@@ -999,6 +1001,11 @@ export const Settings = () => {
             <div class="grid gap-3.5">
               <Network />
               <Connection />
+              <a class="rounded-md border border-edge bg-card p-4 text-cyan" href="/access">
+                {navigator.language.startsWith('it')
+                  ? 'Password del pannello e disconnessione'
+                  : 'Panel password and sign out'}
+              </a>
             </div>
           )}
           {tab === 1 && (

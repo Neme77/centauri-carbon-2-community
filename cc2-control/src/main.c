@@ -234,7 +234,7 @@ static void respond(int fd, int status, const char *status_text,
         "Connection: close\r\n\r\n",
         status, status_text, content_type, (unsigned long)body_len);
     if (header_len <= 0 || (size_t)header_len >= sizeof(header)) return;
-    if (send_all(fd, header, (size_t)header_len) == 0)
+    if (send_all(fd, header, (size_t)header_len) == 0 && body)
         (void)send_all(fd, body, body_len);
 }
 
@@ -4377,7 +4377,9 @@ static void orca_lane_data_response(int fd, const mqtt_client *mqtt) {
 }
 
 static void canvas_refresh_response(int fd, mqtt_client *mqtt) {
-    if(mqtt_sync_canvas(mqtt)!=0) {
+    /* During dump recovery, Sync must not reset job discovery or its timers. */
+    int result=dump_recovery_required ? mqtt_request_canvas(mqtt) : mqtt_sync_canvas(mqtt);
+    if(result!=0) {
         const char *body="{\"accepted\":false,\"error\":\"MQTT API client is not ready\"}\n";
         respond(fd,503,"Service Unavailable","application/json; charset=utf-8",body,strlen(body));return;
     }
@@ -5007,15 +5009,10 @@ static const char *other_autosave_guard(void) {
     return NULL;
 }
 
-/* The start page revalidates instead of using no-store: the browser asks on
-   every visit, the ETag (SHA-256 of the page) tells it whether its copy is still
-   the installed one, and a match is answered with a bodyless 304. Only "/" and
-   "/index.html" use this; every other answer keeps the no-store header in respond().
-   `encoding` is "gzip" when the body is the gzip copy (its ETag is the SHA-256 of
-   those bytes, so it never equals the tag of the plain page), NULL otherwise; every
-   answer names Accept-Encoding in Vary because either form can be sent. */
-static void respond_revalidate(int fd, int status, const char *status_text,
-                               const char *body, size_t body_len, const char *etag, const char *encoding) {
+/* Only the start page and translations revalidate. The ETag identifies the bytes of the selected
+   representation, so each encoding has its own tag and even a 304 varies on Accept-Encoding. */
+static int respond_revalidate(int fd, int status, const char *status_text, const char *content_type,
+                              size_t body_len, const char *etag, const char *encoding) {
     char header[512];
     int header_len;
     if (status == 304)
@@ -5031,7 +5028,7 @@ static void respond_revalidate(int fd, int status, const char *status_text,
     else
         header_len = snprintf(header, sizeof(header),
             "HTTP/1.1 %d %s\r\n"
-            "Content-Type: text/html; charset=utf-8\r\n"
+            "Content-Type: %s\r\n"
             "%s%s%s"
             "Content-Length: %lu\r\n"
             "ETag: %s\r\n"
@@ -5040,25 +5037,20 @@ static void respond_revalidate(int fd, int status, const char *status_text,
             "X-Content-Type-Options: nosniff\r\n"
             "X-Frame-Options: DENY\r\n"
             "Connection: close\r\n\r\n",
-            status, status_text, encoding ? "Content-Encoding: " : "", encoding ? encoding : "", encoding ? "\r\n" : "",
+            status, status_text, content_type, encoding ? "Content-Encoding: " : "", encoding ? encoding : "", encoding ? "\r\n" : "",
             (unsigned long)body_len, etag);
-    if (header_len <= 0 || (size_t)header_len >= sizeof(header)) return;
-    if (send_all(fd, header, (size_t)header_len) == 0 && status != 304)
-        (void)send_all(fd, body, body_len);
+    return header_len > 0 && (size_t)header_len < sizeof(header) &&
+           send_all(fd, header, (size_t)header_len) == 0 && status != 304;
 }
 
-/* Strong validator from the content: the SHA-256 of the page, in quotes. It is made from the very bytes that are
-   sent, so it cannot describe another page than the body, and two different pages never share it, whatever their
-   size, modification time, change time, inode or device are (a switch between installed releases or firmware
-   images can give different pages the same file metadata). */
-static int index_etag(const unsigned char *page, size_t length, char *out, size_t cap) {
-    char digest[65];
+/* Hash the bytes sent, since switching releases can preserve all file metadata. */
+static void web_bytes_etag(const unsigned char *data, size_t length, char *etag) {
     sha256_state state;
     sha256_init(&state);
-    sha256_update(&state, page, length);
+    sha256_update(&state, data, length);
+    char digest[65];
     sha256_hex(&state, digest);
-    int written = snprintf(out, cap, "\"%s\"", digest);
-    return written > 0 && (size_t)written < cap;
+    snprintf(etag, 67, "\"%s\"", digest);
 }
 
 /* Does the If-None-Match value (comma-separated entity tags, "*", weak "W/"
@@ -5079,45 +5071,39 @@ static int if_none_match_matches(const char *value, const char *etag) {
     return 0;
 }
 
+static int web_headers(int fd, const char *request, const char *content_type, size_t length,
+                       const char *etag, const char *encoding) {
+    char sent[512];
+    if (http_header(request, "If-None-Match", sent, sizeof(sent)) == 1 && if_none_match_matches(sent, etag))
+        return respond_revalidate(fd, 304, "Not Modified", content_type, 0, etag, encoding);
+    return respond_revalidate(fd, 200, "OK", content_type, length, etag, encoding);
+}
+
 /* Largest start page and locale file that are read into memory and sent (the page's boundedJson in i18n.ts refuses
    a locale above 262144 characters too). A larger file gets an HTTP 500 with a plain-text reason and one log line
    per kind of file; tests/test_web_size_limits_static.py fails while the shipped files are still below these sizes. */
 #define WEB_INDEX_MAX_BYTES (1024 * 1024)
 #define WEB_LOCALE_MAX_BYTES 262144
 
-/* Answers a web file above its size limit with a reason and logs it once per process and kind of file, so a
-   browser that keeps retrying cannot fill the log. The HTTP threads run in parallel, hence the atomic flag. */
-static void respond_web_file_too_large(int fd, atomic_int *logged, const char *what, const char *limit_text) {
-    char body[160];
-    int length = snprintf(body, sizeof(body), "%s is larger than the %s limit\n", what, limit_text);
-    if (!atomic_exchange(logged, 1)) {
-        fprintf(stderr, "Web UI: %s is larger than the %s limit; answering with HTTP 500\n", what, limit_text);
-    }
-    if (length > 0 && (size_t)length < sizeof(body))
-        respond(fd, 500, "Internal Server Error", "text/plain; charset=utf-8", body, (size_t)length);
-}
 static atomic_int index_too_large_logged, locale_too_large_logged;
 
-/* respond() for a locale file: the same headers (no-store included) plus Vary: Accept-Encoding, and
-   Content-Encoding when `encoding` is set (the body is then the gzip copy). */
-static void respond_negotiated(int fd, int status, const char *status_text, const char *content_type,
-                               const char *body, size_t body_len, const char *encoding) {
-    char header[512];
-    int header_len = snprintf(header, sizeof(header),
-        "HTTP/1.1 %d %s\r\n"
-        "Content-Type: %s\r\n"
-        "%s%s%s"
-        "Content-Length: %lu\r\n"
-        "Cache-Control: no-store\r\n"
-        "Vary: Accept-Encoding\r\n"
-        "X-Content-Type-Options: nosniff\r\n"
-        "X-Frame-Options: DENY\r\n"
-        "Connection: close\r\n\r\n",
-        status, status_text, content_type, encoding ? "Content-Encoding: " : "", encoding ? encoding : "",
-        encoding ? "\r\n" : "", (unsigned long)body_len);
-    if (header_len <= 0 || (size_t)header_len >= sizeof(header)) return;
-    if (send_all(fd, header, (size_t)header_len) == 0)
-        (void)send_all(fd, body, body_len);
+typedef struct {
+    const char *name, *content_type;
+    long limit;
+    const char *limit_text;
+    atomic_int *logged;
+    int is_locale;
+} web_asset;
+
+/* Log once per kind of file, so browser retries cannot fill the log. */
+static void web_too_large(int fd, const web_asset *asset, int packed, int head) {
+    char body[160];
+    int length = snprintf(body, sizeof(body), "web/%s%s is larger than the %s limit\n",
+                          asset->name, packed ? ".gz" : "", asset->limit_text);
+    if (length <= 0 || (size_t)length >= sizeof(body)) return;
+    if (!atomic_exchange(asset->logged, 1))
+        fprintf(stderr, "Web UI: %.*s; answering with HTTP 500\n", length - 1, body);
+    respond(fd, 500, "Internal Server Error", "text/plain; charset=utf-8", head ? NULL : body, (size_t)length);
 }
 
 /* Is a weight of zero among the parameters of one Accept-Encoding entry (";q=0", ";q=0.000")? */
@@ -5190,37 +5176,68 @@ static uint32_t little_endian32(const unsigned char *p) {
    or times, so a copy replaced or damaged in place, with or without a restart of the service, is checked anew.
    16 entries cover the start page and every locale file. */
 #define WEB_GZIP_CHECKED 16
-static struct { uint32_t copy_crc, copy_size, plain_crc, plain_size; int fits, used; } web_gzip_checked[WEB_GZIP_CHECKED];
+enum web_gzip_result { WEB_GZIP_UNUSED, WEB_GZIP_INVALID, WEB_GZIP_VALID, WEB_GZIP_HASHED };
+static struct {
+    uint32_t copy_crc, copy_size, plain_crc, plain_size;
+    enum web_gzip_result result;
+    char plain_sha256[65];
+} web_gzip_checked[WEB_GZIP_CHECKED];
 static unsigned web_gzip_checked_next;
 static pthread_mutex_t web_gzip_checked_lock = PTHREAD_MUTEX_INITIALIZER;
 
-static int web_gzip_payload_fits(const unsigned char *data, size_t size, uint32_t crc, size_t plain_size) {
+static int web_hash_chunk(void *context, const unsigned char *data, size_t size) {
+    sha256_update(context, data, size);
+    return 1;
+}
+
+/* When requested, cache the identity digest with validation so either encoding can prime the next request. */
+static int web_gzip_payload_fits(const unsigned char *data, size_t size, uint32_t crc, size_t plain_size,
+                                 char *plain_sha256) {
     uint32_t copy_crc = cc2_crc32_update(0, data, size);
     pthread_mutex_lock(&web_gzip_checked_lock);
     for (unsigned i = 0; i < WEB_GZIP_CHECKED; i++) {
-        if (web_gzip_checked[i].used && web_gzip_checked[i].copy_crc == copy_crc &&
+        enum web_gzip_result result = web_gzip_checked[i].result;
+        if (result != WEB_GZIP_UNUSED && web_gzip_checked[i].copy_crc == copy_crc &&
             web_gzip_checked[i].copy_size == (uint32_t)size && web_gzip_checked[i].plain_crc == crc &&
             web_gzip_checked[i].plain_size == (uint32_t)plain_size) {
-            int fits = web_gzip_checked[i].fits;
+            if (plain_sha256 && result == WEB_GZIP_VALID) continue;
+            if (plain_sha256 && result == WEB_GZIP_HASHED)
+                memcpy(plain_sha256, web_gzip_checked[i].plain_sha256, sizeof(web_gzip_checked[i].plain_sha256));
             pthread_mutex_unlock(&web_gzip_checked_lock);
-            return fits;
+            return result != WEB_GZIP_INVALID;
         }
     }
     pthread_mutex_unlock(&web_gzip_checked_lock);
-    int fits = cc2_gzip_unpacks_to(data, size, crc, plain_size);
+
+    int fits;
+    if (plain_sha256) {
+        sha256_state hash;
+        sha256_init(&hash);
+        fits = cc2_gzip_decode(data, size, crc, plain_size, web_hash_chunk, &hash);
+        if (fits) sha256_hex(&hash, plain_sha256);
+    } else {
+        fits = cc2_gzip_unpacks_to(data, size, crc, plain_size);
+    }
+
     pthread_mutex_lock(&web_gzip_checked_lock);
     unsigned at = web_gzip_checked_next++ % WEB_GZIP_CHECKED;
     web_gzip_checked[at].copy_crc = copy_crc;
     web_gzip_checked[at].copy_size = (uint32_t)size;
     web_gzip_checked[at].plain_crc = crc;
     web_gzip_checked[at].plain_size = (uint32_t)plain_size;
-    web_gzip_checked[at].fits = fits;
-    web_gzip_checked[at].used = 1;
+    web_gzip_checked[at].result = WEB_GZIP_INVALID;
+    if (fits) {
+        web_gzip_checked[at].result = WEB_GZIP_VALID;
+        if (plain_sha256) {
+            memcpy(web_gzip_checked[at].plain_sha256, plain_sha256, sizeof(web_gzip_checked[at].plain_sha256));
+            web_gzip_checked[at].result = WEB_GZIP_HASHED;
+        }
+    }
     pthread_mutex_unlock(&web_gzip_checked_lock);
     return fits;
 }
 
-/* The gzip copy that the installer writes next to a file (<path>.gz, installer/install-on-printer.sh), read whole when it
+/* A legacy gzip copy installed next to a plain file (<path>.gz), read whole when it
    can stand in for the plain file: a regular file smaller than the plain one, a gzip member (1f 8b 08) whose trailer
    (its last 8 bytes) names exactly the CRC-32 and the length of the plain bytes, unchanged while it was read, and
    whose compressed payload really unpacks to that length and CRC-32 (gzip_check.h decodes it in a 32 KiB window
@@ -5241,7 +5258,7 @@ static unsigned char *web_gzip_twin(const char *path, uint32_t crc, size_t plain
         if (data && (fread(data, 1, size, file) != size || fstat(fileno(file), &after) != 0 ||
                      !same_file_state(&info, &after) || data[0] != 0x1f || data[1] != 0x8b || data[2] != 8 ||
                      little_endian32(data + size - 8) != crc || little_endian32(data + size - 4) != (uint32_t)plain_size ||
-                     !web_gzip_payload_fits(data, size, crc, plain_size))) {
+                     !web_gzip_payload_fits(data, size, crc, plain_size, NULL))) {
             free(data);
             data = NULL;
         }
@@ -5253,9 +5270,9 @@ static unsigned char *web_gzip_twin(const char *path, uint32_t crc, size_t plain
 
 /* Sends the gzip copy of the web file open in `file` (`size` bytes from its start; `measured`, when given, is its
    state before reading) and returns 1. Returns 0 with `file` back at its start when the copy cannot stand in for it,
-   and the caller sends the plain file as before. The start page (index = 1) keeps its ETag and 304 answer. */
+   and the caller sends the plain file as before. */
 static int serve_gzip_twin(int fd, FILE *file, const char *path, size_t size, const struct stat *measured,
-                           const char *request, int index) {
+                           const char *request, const char *content_type, int head) {
     uint32_t crc;
     struct stat after;
     size_t length = 0;
@@ -5263,35 +5280,117 @@ static int serve_gzip_twin(int fd, FILE *file, const char *path, size_t size, co
     if (web_file_crc32(file, size, &crc) &&
         (!measured || (fstat(fileno(file), &after) == 0 && same_file_state(measured, &after))))
         packed = web_gzip_twin(path, crc, size, &length);
-    char etag[80];
-    if (!packed || (index && !index_etag(packed, length, etag, sizeof(etag)))) {
-        free(packed);
+    if (!packed) {
         rewind(file);
         return 0;
     }
-    if (index) {
-        char sent[512]; /* A longer value is not ours; it is ignored and the page is sent. */
-        if (http_header(request, "If-None-Match", sent, sizeof(sent)) == 1 && if_none_match_matches(sent, etag))
-            respond_revalidate(fd, 304, "Not Modified", NULL, 0, etag, "gzip");
-        else
-            respond_revalidate(fd, 200, "OK", (const char *)packed, length, etag, "gzip");
-    } else
-        respond_negotiated(fd, 200, "OK", "application/json; charset=utf-8", (const char *)packed, length, "gzip");
+    char etag[67];
+    web_bytes_etag(packed, length, etag);
+    if (web_headers(fd, request, content_type, length, etag, "gzip") && !head)
+        (void)send_all(fd, (const char *)packed, length);
     free(packed);
     return 1;
 }
 
-static void serve_index(int fd, const char *web_root, const char *request) {
-    char path[PATH_MAX_LOCAL];
-    if (snprintf(path, sizeof(path), "%s/index.html", web_root) >= (int)sizeof(path)) {
+static void web_unavailable(int fd, const web_asset *asset, int head) {
+    const char *error = asset->is_locale ? "{\"error\":\"Translation is being replaced\"}\n" :
+                                           "{\"error\":\"Start page is being replaced\"}\n";
+    respond(fd, 503, "Service Unavailable", "application/json; charset=utf-8", head ? NULL : error, strlen(error));
+}
+
+static int web_send_chunk(void *context, const unsigned char *data, size_t size) {
+    return send_all(*(int *)context, (const char *)data, size) == 0;
+}
+
+/* New installations store only the gzip member. Read one compressed snapshot so a replacement cannot
+   change the body after validation. The cached identity digest avoids decoding again until sending a GET body. */
+static int serve_packed_web_file(int fd, const char *path, const web_asset *asset, const char *request, int head) {
+    FILE *file = fopen(path, "rb");
+    if (!file) return 0;
+    struct stat info, after;
+    unsigned char *packed = NULL;
+    size_t length = 0;
+    if (fstat(fileno(file), &info) == 0 && S_ISREG(info.st_mode)) {
+        if (info.st_size > asset->limit) {
+            fclose(file);
+            web_too_large(fd, asset, 1, head);
+            return 1;
+        }
+        if (info.st_size >= 18) {
+            length = (size_t)info.st_size;
+            packed = malloc(length);
+        }
+    }
+    int read_ok = packed && fread(packed, 1, length, file) == length &&
+                  fstat(fileno(file), &after) == 0 && same_file_state(&info, &after);
+    fclose(file);
+    if (!read_ok) {
+        free(packed);
+        web_unavailable(fd, asset, head);
+        return 1;
+    }
+
+    uint32_t crc = little_endian32(packed + length - 8);
+    size_t plain_size = little_endian32(packed + length - 4);
+    int gzip = accepts_gzip(request);
+    char plain_sha256[65], etag[67];
+    if (plain_size > (size_t)asset->limit) {
+        /* ISIZE alone can be bogus during replacement. Validate without sending any decoded bytes. */
+        if (web_gzip_payload_fits(packed, length, crc, plain_size, NULL))
+            web_too_large(fd, asset, 0, head);
+        else
+            web_unavailable(fd, asset, head);
+    } else if (!plain_size || !web_gzip_payload_fits(packed, length, crc, plain_size, plain_sha256)) {
+        web_unavailable(fd, asset, head);
+    } else {
+        if (gzip) web_bytes_etag(packed, length, etag);
+        else snprintf(etag, sizeof(etag), "\"%s\"", plain_sha256);
+        if (web_headers(fd, request, asset->content_type, gzip ? length : plain_size, etag, gzip ? "gzip" : NULL) && !head) {
+            if (gzip) (void)send_all(fd, (const char *)packed, length);
+            else (void)cc2_gzip_decode(packed, length, crc, plain_size, web_send_chunk, &fd);
+        }
+    }
+    free(packed);
+    return 1;
+}
+
+/* Stable B pins the file names in a signed slot. Only unmanaged installs
+ * may select between a plain file and a .gz sibling on disk. */
+#if defined(CC2_MANAGED_GZIP_LOCALES) && CC2_MANAGED_GZIP_LOCALES && (!defined(CC2_MANAGED_GZIP_INDEX) || !CC2_MANAGED_GZIP_INDEX)
+#error Managed gzip locales require the signed gzip index
+#endif
+static void serve_web_file(int fd, const char *web_root, const web_asset *asset, const char *request, int head) {
+    char path[PATH_MAX_LOCAL], packed_path[PATH_MAX_LOCAL];
+    if (snprintf(path, sizeof(path), "%s/%s", web_root, asset->name) >= (int)sizeof(path)) {
         const char *body = "Web root path is too long\n";
-        respond(fd, 500, "Internal Server Error", "text/plain; charset=utf-8", body, strlen(body));
+        respond(fd, 500, "Internal Server Error", "text/plain; charset=utf-8", head ? NULL : body, strlen(body));
         return;
     }
+#if defined(CC2_MANAGED_GZIP_INDEX) && CC2_MANAGED_GZIP_INDEX
+    int managed = !asset->is_locale;
+#if defined(CC2_MANAGED_GZIP_LOCALES) && CC2_MANAGED_GZIP_LOCALES
+    managed = 1;
+#endif
+    if (managed) {
+        if (!serve_packed_web_file(fd, path, asset, request, head)) {
+            if (asset->is_locale && errno == ENOENT)
+                respond(fd, 404, "Not Found", asset->content_type, head ? NULL : "{}\n", 3);
+            else
+                web_unavailable(fd, asset, head);
+        }
+        return;
+    }
+#endif
     FILE *file = fopen(path, "rb");
     if (!file) {
+        if (errno == ENOENT && snprintf(packed_path, sizeof(packed_path), "%s.gz", path) < (int)sizeof(packed_path) &&
+            serve_packed_web_file(fd, packed_path, asset, request, head)) return;
+        if (asset->is_locale) {
+            respond(fd, 404, "Not Found", asset->content_type, head ? NULL : "{}\n", 3);
+            return;
+        }
         const char *body = "Dashboard file not found\n";
-        respond(fd, 500, "Internal Server Error", "text/plain; charset=utf-8", body, strlen(body));
+        respond(fd, 500, "Internal Server Error", "text/plain; charset=utf-8", head ? NULL : body, strlen(body));
         return;
     }
     /* The length comes from one fstat of the opened file and exactly that many bytes are read. The file is measured
@@ -5309,9 +5408,9 @@ static void serve_index(int fd, const char *web_root, const char *request) {
     long size;
     if (measured) {
         if (info.st_size < 0) { fclose(file); return; }
-        if (info.st_size > WEB_INDEX_MAX_BYTES) {
+        if (info.st_size > asset->limit) {
             fclose(file);
-            respond_web_file_too_large(fd, &index_too_large_logged, "web/index.html", "1 MiB");
+            web_too_large(fd, asset, 0, head);
             return;
         }
         size = (long)info.st_size;
@@ -5319,45 +5418,45 @@ static void serve_index(int fd, const char *web_root, const char *request) {
         if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return; }
         size = ftell(file);
         if (size < 0) { fclose(file); return; }
-        if (size > WEB_INDEX_MAX_BYTES) {
+        if (size > asset->limit) {
             fclose(file);
-            respond_web_file_too_large(fd, &index_too_large_logged, "web/index.html", "1 MiB");
+            web_too_large(fd, asset, 0, head);
             return;
         }
         rewind(file);
     }
     if (size == 0) {
         fclose(file);
-        const char *error = "{\"error\":\"Start page is being replaced\"}\n";
-        respond(fd, 503, "Service Unavailable", "application/json; charset=utf-8", error, strlen(error));
+        web_unavailable(fd, asset, head);
         return;
     }
-    /* A browser that takes gzip gets the installed gzip copy while it is the gzip form of exactly this page; the page is
-       then only read through CRC-32, never held whole. Otherwise, and when the copy does not fit, the page below. */
-    if (accepts_gzip(request) && serve_gzip_twin(fd, file, path, (size_t)size, measured ? &info : NULL, request, 1)) {
+    /* Check a legacy gzip copy against the plain file before trusting it. */
+    if (accepts_gzip(request) && serve_gzip_twin(fd, file, path, (size_t)size, measured ? &info : NULL,
+                                                request, asset->content_type, head)) {
         fclose(file);
         return;
     }
     char *body = malloc((size_t)size);
     if (!body) { fclose(file); return; }
     size_t read_len = fread(body, 1, (size_t)size, file);
-    int unchanged = !measured || (fstat(fileno(file), &after) == 0 && after.st_size == info.st_size &&
-                                  after.st_mtim.tv_sec == info.st_mtim.tv_sec && after.st_mtim.tv_nsec == info.st_mtim.tv_nsec &&
-                                  after.st_ctim.tv_sec == info.st_ctim.tv_sec && after.st_ctim.tv_nsec == info.st_ctim.tv_nsec);
+    int unchanged = !measured || (fstat(fileno(file), &after) == 0 && same_file_state(&info, &after));
     fclose(file);
-    char etag[80];
-    if (read_len != (size_t)size || !unchanged || !index_etag((const unsigned char *)body, read_len, etag, sizeof(etag))) {
-        const char *error = "{\"error\":\"Start page is being replaced\"}\n";
-        respond(fd, 503, "Service Unavailable", "application/json; charset=utf-8", error, strlen(error));
+    if (read_len != (size_t)size || !unchanged) {
+        web_unavailable(fd, asset, head);
         free(body);
         return;
     }
-    char sent[512]; /* A longer value is not ours; it is ignored and the page is sent. */
-    if (http_header(request, "If-None-Match", sent, sizeof(sent)) == 1 && if_none_match_matches(sent, etag))
-        respond_revalidate(fd, 304, "Not Modified", NULL, 0, etag, NULL);
-    else
-        respond_revalidate(fd, 200, "OK", body, read_len, etag, NULL);
+    char etag[67];
+    web_bytes_etag((const unsigned char *)body, read_len, etag);
+    if (web_headers(fd, request, asset->content_type, read_len, etag, NULL) && !head)
+        (void)send_all(fd, body, read_len);
     free(body);
+}
+
+static void serve_index(int fd, const char *web_root, const char *request, int head) {
+    const web_asset page = {"index.html", "text/html; charset=utf-8", WEB_INDEX_MAX_BYTES, "1 MiB",
+                            &index_too_large_logged, 0};
+    serve_web_file(fd, web_root, &page, request, head);
 }
 
 /* Locale codes accepted in /i18n/<code>.json requests: 2-5 lowercase letters,
@@ -5374,10 +5473,8 @@ static int locale_code_valid(const char *code, size_t length) {
            code[letters + 2] >= 'A' && code[letters + 2] <= 'Z';
 }
 
-/* Serves cc2-control/web/locales/<code>.json. The UI loads en.json as a
-   fallback plus the requested locale, so a missing or partial file degrades
-   to English strings instead of breaking the page. */
-static void serve_locale(int fd, const char *web_root, const char *request_path, const char *request) {
+/* The UI falls back to bundled English strings when a translation is unavailable. */
+static void serve_locale(int fd, const char *web_root, const char *request_path, const char *request, int head) {
     const char *name = request_path + strlen("/i18n/");
     size_t name_len = strlen(name);
     static const char suffix[] = ".json";
@@ -5385,43 +5482,14 @@ static void serve_locale(int fd, const char *web_root, const char *request_path,
         strcmp(name + name_len - (sizeof(suffix) - 1), suffix) != 0 ||
         !locale_code_valid(name, name_len - (sizeof(suffix) - 1))) {
         const char *body = "Not found\n";
-        respond(fd, 404, "Not Found", "text/plain; charset=utf-8", body, strlen(body));
+        respond(fd, 404, "Not Found", "text/plain; charset=utf-8", head ? NULL : body, strlen(body));
         return;
     }
-    char path[PATH_MAX_LOCAL];
-    if (snprintf(path, sizeof(path), "%s/locales/%s", web_root, name) >= (int)sizeof(path)) {
-        const char *body = "Locale path is too long\n";
-        respond(fd, 500, "Internal Server Error", "text/plain; charset=utf-8", body, strlen(body));
-        return;
-    }
-    FILE *file = fopen(path, "rb");
-    if (!file) {
-        const char *body = "{}\n";
-        respond(fd, 404, "Not Found", "application/json; charset=utf-8", body, strlen(body));
-        return;
-    }
-    if (fseek(file, 0, SEEK_END) != 0) { fclose(file); return; }
-    long size = ftell(file);
-    if (size < 0) { fclose(file); return; }
-    if (size > WEB_LOCALE_MAX_BYTES) {
-        fclose(file);
-        char what[64];
-        snprintf(what, sizeof(what), "web/locales/%s", name);
-        respond_web_file_too_large(fd, &locale_too_large_logged, what, "256 KiB");
-        return;
-    }
-    rewind(file);
-    if (size > 0 && accepts_gzip(request) && serve_gzip_twin(fd, file, path, (size_t)size, NULL, request, 0)) {
-        fclose(file);
-        return;
-    }
-    char *body = malloc((size_t)size);
-    if (!body) { fclose(file); return; }
-    size_t read_len = fread(body, 1, (size_t)size, file);
-    fclose(file);
-    if (read_len == (size_t)size)
-        respond_negotiated(fd, 200, "OK", "application/json; charset=utf-8", body, read_len, NULL);
-    free(body);
+    char relative[64];
+    if (snprintf(relative, sizeof(relative), "locales/%s", name) >= (int)sizeof(relative)) return;
+    const web_asset locale = {relative, "application/json; charset=utf-8", WEB_LOCALE_MAX_BYTES, "256 KiB",
+                              &locale_too_large_logged, 1};
+    serve_web_file(fd, web_root, &locale, request, head);
 }
 
 static size_t content_length_from_headers(const char *request) {
@@ -6493,6 +6561,9 @@ static void motor_mode_tick(const mqtt_client *mqtt,console_state *console){
 static int installer_native_status(int canvas_only);
 #include "app_updates.h"
 #include "clock_sync.h"
+#if CC2_HA_MQTT
+#include "ha_discovery.h"
+#endif
 /* Browser appearance storage (themes, layouts, widgets and profiles). */
 #include "appearance.h"
 #include "firmware_versions.h"
@@ -6612,12 +6683,20 @@ static const char *query_head_filament(void) {
 #include "native_groups.h"
 #include "rfid_reconcile_http.h"
 
+#if CC2_PANEL_ACCESS
+#include "panel_access.h"
+#include "panel_tls.h"
+#include "panel_camera.h"
+#endif
 #define HTTP_PENDING_MAX 8
 typedef struct {
     int fd;
     size_t used;
     struct timespec started;
     long long motion_deadline;
+#if CC2_PANEL_ACCESS
+    struct pa_link link;
+#endif
     char request[REQUEST_MAX+1];
 } http_pending;
 
@@ -6835,7 +6914,11 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
     }
     char method[16], path[2048], version[16];
     if (sscanf(request, "%15s %2047s %15s", method, path, version) != 3) return 0;
-    if(!http_browser_allowed(fd,request,method,path,service_http_port,http_host_alias)){
+    int target_port=service_http_port;
+#if CC2_PANEL_ACCESS
+    if(pa_current.secure)target_port=CC2_TLS_PORT;
+#endif
+    if(!http_browser_allowed(fd,request,method,path,target_port,http_host_alias)){
         const char *error="{\"error\":\"Untrusted HTTP host or browser origin\"}\n";
         respond(fd,403,"Forbidden","application/json; charset=utf-8",error,strlen(error));return 0;
     }
@@ -6845,6 +6928,15 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
     if(!header_end){header_end=strstr(request,"\n\n");separator=2;}
     const char *body=header_end?header_end+separator:request+used;
     size_t body_len=header_end&&used>=(size_t)(body-request)?used-(size_t)(body-request):0;
+#if CC2_PANEL_ACCESS
+    int gate=pa_gate(fd,pa_current.secure,request,method,path,body,body_len,mqtt);
+    if(gate>=0){
+        if(!strncmp(path,"/api/access/",12))mbedtls_platform_zeroize(request,used);
+        return gate;
+    }
+    if(pa_current.secure&&!strcmp(method,"GET")&&!strcmp(path,"/camera/"))
+        return pa_camera(fd,query,request);
+#endif
     /* Every printer change is refused while another session owns the printer; the measurement after a screw hold time
      * asks the same function (screws_measure_check). */
     int control_post = !strcmp(method, "POST") && !strcmp(path, "/api/control");
@@ -6862,8 +6954,9 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
     }
     if (dump_recovery_required && control_post && body_len == sizeof("system:heaters_off") - 1 &&
         !memcmp(body, "system:heaters_off", body_len)) {
-        if (dump_recovery_job_active(mqtt, console))
-            control_reject(fd, 409, "Printer is printing or paused");
+        int job = dump_recovery_job_active(mqtt, console);
+        if (job)
+            control_reject(fd, 409, job == DUMP_JOB_UNKNOWN ? DUMP_JOB_UNKNOWN_MESSAGE : "Printer is printing or paused");
         else if (dump_recovery_backlogged(mqtt, console))
             control_reject(fd, 409, "Printer telemetry is still being read");
         else
@@ -6871,7 +6964,8 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
         return 0;
     }
     if (dump_blocks_motion() && strcmp(method, "GET") && strcmp(method, "HEAD") &&
-        !(dump_recovery_required && !strcmp(method, "POST") && !strcmp(path, "/api/recovery/reboot")) &&
+        !(dump_recovery_required && !strcmp(method, "POST") &&
+          (!strcmp(path, "/api/recovery/reboot") || !strcmp(path, "/api/canvas/refresh"))) &&
         !(control_post && body_len == sizeof("system:emergency_stop") - 1 &&
           !memcmp(body, "system:emergency_stop", body_len)) &&
         !(!strcmp(method, "POST") && !strcmp(path, "/api/console/command") &&
@@ -6971,10 +7065,10 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
         return header_end ? orca_upload_start(fd,request,used,(size_t)(body-request),mqtt):0;
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/gcode-files/upload")==0) {
         return header_end ? gcode_upload_start(fd,request,query,used,(size_t)(body-request),mqtt):0;
-    } else if (strcmp(method,"GET")==0 && (strcmp(path,"/")==0 || strcmp(path,"/index.html")==0)) {
-        serve_index(fd, web_root, request);
-    } else if (strcmp(method,"GET")==0 && strncmp(path,"/i18n/",6)==0) {
-        serve_locale(fd, web_root, path, request);
+    } else if ((!strcmp(method,"GET") || !strcmp(method,"HEAD")) && (!strcmp(path,"/") || !strcmp(path,"/index.html"))) {
+        serve_index(fd, web_root, request, !strcmp(method, "HEAD"));
+    } else if ((!strcmp(method,"GET") || !strcmp(method,"HEAD")) && !strncmp(path,"/i18n/",6)) {
+        serve_locale(fd, web_root, path, request, !strcmp(method, "HEAD"));
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/orca/pending-print")==0) {
         orca_pending_response(fd);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/orca/pending-print/clear")==0) {
@@ -7219,6 +7313,12 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
         spools_dismiss_response(fd,body,body_len);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spools/adjust")==0) {
         spools_adjust_response(fd,body,body_len);
+#if CC2_HA_MQTT
+    } else if (!strcmp(method,"GET") && !strcmp(path,"/api/ha-mqtt")) {
+        ha_status_response(fd);
+    } else if (!strcmp(method,"POST") && !strcmp(path,"/api/ha-mqtt")) {
+        ha_put_response(fd,request,body,body_len,mqtt);
+#endif
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman")==0) {
         spoolman_config_response(fd,body,body_len);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/spoolman")==0) {
@@ -7280,8 +7380,11 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
             if(!fresh||backlogged){
                 int refreshing=!fresh&&mqtt_refresh_motion_snapshot(mqtt);
                 if((refreshing||backlogged)&&motion_deadline&&!*motion_deadline){
-                    *motion_deadline=monotonic_ms()+1000;
-                    return HTTP_DEFER_MOTION;
+                    long long now=monotonic_ms();
+                    if(backlogged||mqtt->snapshot_wait_until_ms>now){
+                        *motion_deadline=backlogged?now+1000:mqtt->snapshot_wait_until_ms;
+                        return HTTP_DEFER_MOTION;
+                    }
                 }
                 if(!backlogged&&(refreshing||(motion_deadline&&*motion_deadline))){
                     const char *error="{\"accepted\":false,\"code\":\"motion_refreshing\",\"error\":\"Refreshing printer state. Try again.\"}\n";
@@ -7463,6 +7566,9 @@ int main(int argc, char **argv) {
         perror("bind"); close(server); return 1;
     }
     if (listen(server, 8) < 0) { perror("listen"); close(server); return 1; }
+#if CC2_PANEL_ACCESS
+    int secure_listener=pa_start();
+#endif
     panda_server panda;
     if (panda_start(&panda, panda_port, port, gcode_internal_root) != 0) {
         perror("panda bridge");
@@ -7488,6 +7594,9 @@ int main(int argc, char **argv) {
     if(!pending){perror("HTTP receive pool");panda_stop(&panda);close(server);mqtt_close(&mqtt);console_destroy(&console);return 1;}
     for(int i=0;i<HTTP_PENDING_MAX;i++)pending[i].fd=-1;
     http_pending *motion_wait=NULL;
+#if CC2_HA_MQTT
+    ha_boot();
+#endif
     while (running) {
         bk_tick();
         mqtt_tick(&mqtt);
@@ -7505,6 +7614,12 @@ int main(int argc, char **argv) {
         fd_set read_set;
         FD_ZERO(&read_set); FD_SET(server,&read_set);
         int max_fd=server;
+#if CC2_PANEL_ACCESS
+        if(secure_listener>=0){
+            FD_SET(secure_listener,&read_set);
+            if(secure_listener>max_fd)max_fd=secure_listener;
+        }
+#endif
         if(mqtt.fd>=0){FD_SET(mqtt.fd,&read_set);if(mqtt.fd>max_fd)max_fd=mqtt.fd;}
         if(telemetry.fd>=0){FD_SET(telemetry.fd,&read_set);if(telemetry.fd>max_fd)max_fd=telemetry.fd;}
         int receiving=0;
@@ -7576,21 +7691,29 @@ int main(int argc, char **argv) {
         struct timespec now;clock_gettime(CLOCK_MONOTONIC,&now);
         sw_tick((long long)now.tv_sec * 1000 + now.tv_nsec / 1000000);
         if (spools_available) spoolman_tick((long long)now.tv_sec * 1000 + now.tv_nsec / 1000000);
+#if CC2_HA_MQTT
+        ha_tick(&mqtt,(long long)now.tv_sec*1000+now.tv_nsec/1000000);
+#endif
         for(int i=0;i<HTTP_PENDING_MAX;i++){
             http_pending *p=&pending[i];if(p->fd<0||p==motion_wait)continue;
             double age=(double)(now.tv_sec-p->started.tv_sec)+(now.tv_nsec-p->started.tv_nsec)/1e9;
+            int receive_timeout=2;
+#if CC2_PANEL_ACCESS
+            if(p->link.secure)receive_timeout=10;
+            pa_current=p->link;
+#endif
             /* Probe every pending nonblocking socket before expiring it.
              * Readiness is a scheduling hint: an empty/stale select result
              * must not discard bytes that are already queued on the socket. */
             ssize_t n=recv(p->fd,p->request+p->used,REQUEST_MAX-p->used,MSG_DONTWAIT);
             if(n<0&&(errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR)){
-                if(age>=2){close(p->fd);p->fd=-1;}
+                if(age>=receive_timeout){close(p->fd);p->fd=-1;}
                 continue;
             }
             if(n<=0){close(p->fd);p->fd=-1;continue;}
             p->used+=(size_t)n;p->request[p->used]=0;
             int complete=http_request_complete(p->request,p->used);
-            if(!complete){if(age>=2){close(p->fd);p->fd=-1;}continue;}
+            if(!complete){if(age>=receive_timeout){close(p->fd);p->fd=-1;}continue;}
             int fd=p->fd;p->fd=-1;
             int flags=fcntl(fd,F_GETFL,0);
             if(flags<0||fcntl(fd,F_SETFL,flags&~O_NONBLOCK)<0){close(fd);continue;}
@@ -7614,14 +7737,33 @@ int main(int argc, char **argv) {
                 close(motion_wait->fd);motion_wait->fd=-1;motion_wait=NULL;
             }else if(motion_wait_finished(motion_wait->motion_deadline,&mqtt,&console)){
                 int fd=motion_wait->fd;
+#if CC2_PANEL_ACCESS
+                pa_current=motion_wait->link;
+#endif
                 if(!dispatch_client(fd,motion_wait->request,motion_wait->used,web_root,&mqtt,&console,
                                    &motion_wait->motion_deadline))close(fd);
                 motion_wait->fd=-1;motion_wait=NULL;
             }
         }
         if(first_run_restart_requested){running=0;continue;}
-        if(!FD_ISSET(server,&read_set))continue;
-        int client = accept(server, NULL, NULL);
+        int client;
+#if CC2_PANEL_ACCESS
+        struct pa_link link={0};
+        static int favor_tls;
+        if(secure_listener>=0&&FD_ISSET(secure_listener,&read_set)&&
+           (!FD_ISSET(server,&read_set)||favor_tls)){
+            favor_tls=0;
+            client=pa_accept(secure_listener,&link);
+            if(client<0)continue;
+        }else
+#endif
+        {
+            if(!FD_ISSET(server,&read_set))continue;
+#if CC2_PANEL_ACCESS
+            favor_tls=1;
+#endif
+            client=accept(server,NULL,NULL);
+        }
         if (client < 0) {
             if (errno == EINTR) continue;
             perror("accept"); break;
@@ -7641,6 +7783,9 @@ int main(int argc, char **argv) {
         if(client>=FD_SETSIZE||flags<0||fcntl(client,F_SETFL,flags|O_NONBLOCK)<0){close(client);continue;}
         pending[slot].fd=client;pending[slot].used=0;pending[slot].request[0]=0;
         pending[slot].motion_deadline=0;
+#if CC2_PANEL_ACCESS
+        pending[slot].link=link;
+#endif
         clock_gettime(CLOCK_MONOTONIC,&pending[slot].started);
         if (first_run_restart_requested) {
             fprintf(stderr, "First-run configuration saved; requesting a clean CC2 Control restart\n");
@@ -7648,7 +7793,14 @@ int main(int argc, char **argv) {
         }
     }
     for(int i=0;i<HTTP_PENDING_MAX;i++)if(pending[i].fd>=0)close(pending[i].fd);
+#if CC2_PANEL_ACCESS
+    if(secure_listener>=0)close(secure_listener);
+    mbedtls_platform_zeroize(pending,sizeof(*pending)*HTTP_PENDING_MAX);
+#endif
     free(pending);
+#if CC2_HA_MQTT
+    ha_stop();
+#endif
     bk_discard();
     spools_flush();
     object_query_close();

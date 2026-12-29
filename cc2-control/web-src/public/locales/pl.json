@@ -866,6 +866,9 @@
   "plates.save_plate": "Zapisz płytę",
   "plates.native_title": "Kalibracje natywne",
   "plates.native_help": "Gdy drukarka jest zimna i bezczynna, odznacz płytę. Każde zerowanie zastępuje ostatnią kopię w drukarce. Przywracanie działa tylko do kolejnej zmiany danych.",
+  "plates.permissions_fix": "Zapisz kopię i popraw uprawnienia",
+  "plates.permissions_confirm": "Zapisać i sprawdzić prywatną kopię autosave.cfg na drukarce, a następnie zmienić uprawnienia z 777 na 644? Kalibracje pozostaną bez zmian.",
+  "plates.permissions_done": "Kopia sprawdzona, uprawnienia poprawione. Sprawdź ponownie, aby wybrać grupy.",
   "plates.native_warning": "Przed drukowaniem uruchom drukarkę ponownie i powtórz wybrane kalibracje.",
   "plates.reset_title": "Wyczyść bibliotekę płyt",
   "plates.reset_hint": "Usuwa płyty, pomiary, dysze, korekty Z i dobór według temperatury. Kalibracje drukarki pozostają. Tylko na zimnej, bezczynnej drukarce.",
@@ -2388,5 +2391,10 @@
   "settings.breath_unlink": "Przed zmianą integracji odłącz okno komory.",
   "settings.printer_options": "Opcje drukarki",
   "settings.adaptive_leveling": "Kalibruj stół przed każdym wydrukiem",
-  "settings.adaptive_leveling_hint": "Wstępnie zaznacza kalibrację stołu w oknie drukowania i w kolejce: adaptacyjną, jeśli G-code ją obsługuje, w przeciwnym razie pełną siatkę 11 × 11, która zastępuje zapisaną siatkę strony. Można ją odznaczyć dla jednego wydruku. Wyłączone używa zapisanej siatki jak dotychczas."
+  "settings.adaptive_leveling_hint": "Wstępnie zaznacza kalibrację stołu w oknie drukowania i w kolejce: adaptacyjną, jeśli G-code ją obsługuje, w przeciwnym razie pełną siatkę 11 × 11, która zastępuje zapisaną siatkę strony. Można ją odznaczyć dla jednego wydruku. Wyłączone używa zapisanej siatki jak dotychczas.",
+  "ha.share": "Udostępnia tylko stan, postęp i temperatury dyszy oraz stołu. Nie przyjmuje poleceń.",
+  "ha.open": "Anonimowa sieć LAN bez szyfrowania",
+  "ha.profile": "Wymagany prywatny profil TLS",
+  "ha.retry": "Broker niedostępny. Próba zostanie ponowiona",
+  "ha.clock": "Oczekiwanie na synchronizację czasu"
 }

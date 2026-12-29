@@ -37,7 +37,8 @@ def get(url):
 
 binary = Path(sys.argv[1]).resolve()
 runner = shlex.split(os.environ.get("CC2_TEST_RUNNER", ""))
-web_root = binary.parent / "web" if (binary.parent / "web/index.html").is_file() else ROOT / "web"
+dist_web = binary.parent / "web"
+web_root = dist_web if any((dist_web / name).is_file() for name in ("index.html", "index.html.gz")) else ROOT / "web"
 
 with tempfile.TemporaryDirectory(prefix="cc2-smoke-") as temporary:
     state = Path(temporary)
@@ -124,6 +125,10 @@ with tempfile.TemporaryDirectory(prefix="cc2-smoke-") as temporary:
         # Browser remembering checks the supplied code without returning it or
         # mutating printer configuration, preferences or MQTT registration.
         original = (state / "cc2-control.conf").read_bytes()
+        request = urllib.request.Request(base + "/api/access/verify", data=b"", method="POST",
+            headers={"X-CC2-LAN": "smoke"})
+        status, _ = get(request)
+        assert status == 403, "LAN verification must require the browser marker"
         for candidate, expected in [("wrong", 401), ("smoke", 200)]:
             req = urllib.request.Request(base + "/api/access/verify", data=b"", method="POST",
                 headers={"X-CC2-Request": "1", "X-CC2-LAN": candidate})

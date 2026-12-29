@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""The installer writes the gzip copies of the start page and the locale files, and an update never fails on them.
-
-installer/install-on-printer.sh first removes every index.html.gz and locales/*.json.gz (and any half-written
-*.gz.new), then writes one copy per installed file through <file>.gz.new and mv. Without gzip, when gzip fails or
-the disk is full, no copy and no *.gz.new is left and the installation still passes. The sequence install ->
-older installer (no copies) -> restore -> install again is served by the real service after every step: the copy
-is used only while it is the gzip form of the installed file, a copy left by another version never is. A power loss
-while packing leaves at most a *.gz.new, which the next installation removes.
-"""
+"""Exercise gzip-only packages, downgrades, and optional copies for legacy plain builds."""
 import gzip
 import hashlib
 import http.client
@@ -43,16 +35,21 @@ def locale(code, label):
     return ('{"common.ok":"' + (code + ' ' + label + ' ') * 2000 + '"}\n').encode()
 
 
-def build_package(base, label):
+def build_package(base, label, packed_index=False, packed_locales=False):
     """A package as installer/package.py writes it, with this checkout's installer and the given web files."""
     prepared = base / ('prepared-' + label)
     (prepared / 'web/locales').mkdir(parents=True)
     arm = bytearray(64); arm[:6] = b'\x7fELF\x01\x01'; arm[18] = 40
     for name in ('cc2-control', 'cc2-https-download', 'cc2-update-worker'):
         (prepared / name).write_bytes(bytes(arm))
-    (prepared / 'web/index.html').write_bytes(page(label))
+    if packed_index:
+        (prepared / 'web/index.html.gz').write_bytes(gzip.compress(page(label), mtime=0))
+    else:
+        (prepared / 'web/index.html').write_bytes(page(label))
     for code in LOCALES:
-        (prepared / 'web/locales' / (code + '.json')).write_bytes(locale(code, label))
+        data = locale(code, label)
+        name = code + ('.json.gz' if packed_locales else '.json')
+        (prepared / 'web/locales' / name).write_bytes(gzip.compress(data, mtime=0) if packed_locales else data)
     (prepared / 'ca-bundle.pem').write_bytes((ROOT / 'updater/ca-bundle.pem').read_bytes())
     (prepared / 'update-runner.sh').write_bytes((ROOT / 'scripts/update-runner.sh').read_bytes())
     (prepared / 'updater-trusted-key.json').write_bytes((ROOT / 'updater/trusted-key.json').read_bytes())
@@ -64,7 +61,7 @@ def build_package(base, label):
         payload = next(z.read(n) for n in z.namelist() if n.endswith('cc2-control-payload.tar.gz'))
     with tarfile.open(fileobj=io.BytesIO(payload), mode='r:gz') as t:
         names = [m.name for m in t.getmembers()]
-    assert not any(n.endswith('.gz') for n in names), 'The package must carry no gzip copy: ' + repr(names)
+    assert not any(n.endswith('.gz') for n in names), 'The package must use the legacy web member names: ' + repr(names)
     return payload, bytes(arm)
 
 
@@ -115,8 +112,8 @@ class Printer:
         script = script.replace('"$STAGE/cc2-control" --installer-native-idle', ':')
         assert script.count(GZIP_CALL) == 1, 'installer no longer calls web_gzip_copies once'
         if older_installer:
-            # The installers of every release before this one: the same steps without the copies.
-            script = script.replace(GZIP_CALL, '')
+            # Simulate a pre-copy installer. It never touches gzip files.
+            script = script.replace(GZIP_CALL, ':\n').replace('rm -f "$obsolete" "$obsolete.new"', ':')
         run = self.base / ('run-' + str(self.runs) + '.sh'); run.write_text(script)
         result = subprocess.run(['sh', str(run)], env=dict(os.environ, PATH=path or (str(self.commands) + ':' + os.environ['PATH'])),
                                 capture_output=True, text=True, timeout=120)
@@ -229,6 +226,45 @@ with tempfile.TemporaryDirectory(prefix='cc2-install-gzip-') as temporary:
     new, _ = build_package(base, 'new')
     older, _ = build_package(base, 'older')
 
+    # Downgrade from a gzip-only package to a plain package whose older installer
+    # leaves the newer gzip members in place.
+    compressed, _ = build_package(base, 'gzip-only', packed_index=True, packed_locales=True)
+    printer = Printer(base / 'gzip-only-downgrade')
+    printer.install(new)
+    no_gzip = path_without(printer.commands, 'gzip')
+    printer.install(compressed, path=no_gzip)
+    web = printer.target / 'web'
+    assert not list((web / 'locales').glob('*.json')) and not printer.leftovers()
+    for code in LOCALES:
+        member = web / 'locales' / (code + '.json.gz')
+        assert member.read_bytes() == gzip.compress(locale(code, 'gzip-only'), mtime=0)
+        assert member.stat().st_mode & 0o777 == 0o644
+    assert not (web / 'index.html').exists()
+    installed_gzip = (web / 'index.html.gz').read_bytes()
+    assert gzip.decompress(installed_gzip) == page('gzip-only')
+    served(printer, 'gzip-only install', 'gzip-only', packed=True)
+
+    printer.install(older, older_installer=True)
+    assert (web / 'index.html').read_bytes() == page('older')
+    assert (web / 'index.html.gz').read_bytes() == installed_gzip
+    assert len(printer.copies()) == 1 + len(LOCALES)
+    served(printer, 'gzip-only to plain downgrade', 'older', packed=False)
+    printer.restore()
+    served(printer, 'restore gzip-only', 'gzip-only', packed=True)
+
+    # A gzip-only install must not invoke a compressor even if one is present.
+    (printer.commands / 'gzip').write_text('#!/bin/sh\ntouch "' + str(base / 'invoked') + '"\nexit 1\n')
+    (printer.commands / 'gzip').chmod(0o755)
+    printer.install(compressed)
+    assert not (base / 'invoked').exists()
+    served(printer, 'gzip-only reinstall', 'gzip-only', packed=True)
+
+    # The previous distribution had a packed page and plain locales.
+    mixed, _ = build_package(base, 'previous', packed_index=True)
+    (printer.commands / 'gzip').unlink()
+    printer.install(mixed)
+    served(printer, 'packed page with plain locales', 'previous', packed=True)
+
     # Upgrade over an installation from before the copies (two releases back or more, no copy at all), with
     # a stale copy and half-written copies left over: every copy is the gzip form of the installed file.
     printer = Printer(base / 'skip')
@@ -295,5 +331,5 @@ with tempfile.TemporaryDirectory(prefix='cc2-install-gzip-') as temporary:
     printer.install(new)
     assert printer.copies() == sorted('web/locales/' + code + '.json.gz' for code in LOCALES), printer.copies()
     assert printer.leftovers() == []
-print('PASS: installer gzip copies on upgrade over a pre-copy installation, downgrade by an older package, upgrade again and restore '
+print('PASS: pre-compressed translations, no printer compression, legacy copies, downgrade, upgrade and restore '
       '(served by the service after each), without gzip, on a gzip error, on a full disk and after a power loss')

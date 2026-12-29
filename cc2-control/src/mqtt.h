@@ -38,7 +38,7 @@ typedef struct {
     int connected;
     int registered;
     int register_sent;
-    int snapshot_sent;
+    long long snapshot_wait_until_ms;
     time_t last_registration_request;
     time_t last_snapshot_request;
     unsigned int registration_attempts;

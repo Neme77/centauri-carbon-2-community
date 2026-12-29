@@ -312,7 +312,14 @@ export const Network = () => {
           <p role="status">{t('network.confirm_description')}</p>
           <div class="mt-2 flex flex-wrap items-center gap-2">
             {p.origin && !here && (
-              <a class="rounded-md border border-cyan px-3 py-2 text-cyan [overflow-wrap:anywhere]" href={p.origin}>
+              <a
+                class="rounded-md border border-cyan px-3 py-2 text-cyan [overflow-wrap:anywhere]"
+                href={
+                  location.protocol === 'https:' && location.port === '8443' && /^\d{1,3}(\.\d{1,3}){3}$/.test(p.ip)
+                    ? 'https://' + p.ip + ':8443/#settings/connection'
+                    : p.origin
+                }
+              >
                 {t('network.open_connection')}: {p.ip}
               </a>
             )}

@@ -127,7 +127,7 @@ void mqtt_close(mqtt_client *c) {
     invalidate_motion(c);
     if(c->fd>=0)close(c->fd);
     c->fd=-1; c->connected=0; c->registered=0; c->register_sent=0;
-    c->snapshot_sent=0; c->input_len=0;c->discard_remaining=0;
+    c->snapshot_wait_until_ms=0; c->input_len=0;c->discard_remaining=0;
     c->last_registration_request=0;
     c->registration_attempts=0; c->snapshot_request_attempts=0;
     /* General snapshot belongs to this MQTT session, just like Canvas. */
@@ -173,7 +173,10 @@ static int send_snapshot_request(mqtt_client *c) {
     snprintf(topic,sizeof(topic),"elegoo/%s/%s/api_request",c->serial,c->client_id);
     snprintf(payload,sizeof(payload),"{\"method\":1002,\"id\":1002}");
     if(mqtt_publish(c,topic,payload)<0)return -1;
-    c->snapshot_sent=1;
+    /* Any motion command waiting for this refresh shares the same deadline. */
+    struct timespec sent;
+    clock_gettime(CLOCK_MONOTONIC,&sent);
+    c->snapshot_wait_until_ms=(long long)sent.tv_sec*1000+sent.tv_nsec/1000000+1000;
     c->last_snapshot_request=time(NULL);
     c->snapshot_request_attempts++;
     return 0;
@@ -222,7 +225,7 @@ static int discovery_due(unsigned int attempts,time_t last,time_t now) {
 static void recover_registration(mqtt_client *c) {
     if(!c->connected || !c->registered)return;
     invalidate_motion(c);
-    c->registered=0;c->register_sent=0;c->snapshot_sent=0;
+    c->registered=0;c->register_sent=0;c->snapshot_wait_until_ms=0;
     c->last_registration_request=0;
     /* Snapshot budget survives automatic registration recovery. */
     c->automatic_registration_attempts=0;
@@ -237,7 +240,7 @@ static void recover_registration(mqtt_client *c) {
 
 size_t mqtt_discovery_diagnostic(const mqtt_client *c,char *out,size_t capacity) {
     const char *state=!c->connected?"disconnected":c->canvas_discovery_complete&&c->registered?"complete":
-        (!c->registered&&c->automatic_registration_attempts>=DISCOVERY_LIMIT)||
+        !c->registered&&c->automatic_registration_attempts>=DISCOVERY_LIMIT?"registration exhausted (Sync outside dump recovery)":
         (c->registered&&c->automatic_canvas_attempts>=DISCOVERY_LIMIT)?"exhausted; use Sync":
         time(NULL)<c->discovery_ready_at?"settling":"discovering";
     int n=snprintf(out,capacity,
@@ -910,6 +913,7 @@ static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json
     c->last_message=now; c->messages++;
     if(snapshot){
         capture_snapshot(c,json,len);
+        c->snapshot_wait_until_ms=0;
         c->motion_snapshot_at=c->job_telemetry_at=now;
     }else if(envelope_method==6000&&c->job_telemetry_at){
         c->job_telemetry_at=now;

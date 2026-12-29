@@ -40,6 +40,16 @@ class FirmwareUpdater(unittest.TestCase):
                            ('ca','ca-bundle.pem'), ('runner','update-runner.sh')):
             self.assertIn(f'--update-{flag} "$BASE/{name}"', start)
 
+    def test_precompressed_start_page_destination(self):
+        files = dict.fromkeys(b.CC2_CONTROL_FILES+b.CC2_UPDATE_FILES)
+        del files['web/index.html']
+        files['web/index.html.gz'] = None
+        destinations = b.cc2_control_destinations(Path('/image'), {'files': files})
+        self.assertEqual(destinations['web/index.html.gz'], Path('/image/opt/inst/cc2-control/web/index.html.gz'))
+        files['web/index.html'] = None
+        with self.assertRaisesRegex(RuntimeError, 'exactly one start page'):
+            b.cc2_control_files(files)
+
     def test_helper_architecture_checked_without_app_version_string(self):
         path = Mock()
         elf = bytearray(64)

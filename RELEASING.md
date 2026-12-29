@@ -11,7 +11,27 @@ evidence required by CONTRIBUTING.md before a change is selected for release.
 
 ## Where the version lives
 
-`cc2-control/VERSION` is the only place the CC2 Control version is written, and `cc2-control/FIRMWARE_VERSION` the application updater compatibility-family identifier (currently `4.4`), not the full firmware patch-release label. The Makefile passes both to the compiler, `installer/package.py` and `builder/current/prepare.py` read it, and `tests/test_version_static.py` fails if a copy appears in code. The release tag (`V4.2-R5`), the README download links and the changelog name a release and are edited by hand.
+`cc2-control/VERSION` is the only place the CC2 Control version is written, and `cc2-control/FIRMWARE_VERSION` the application updater compatibility-family identifier (currently `4.5`), not the full firmware patch-release label. The Makefile passes both to the compiler, `installer/package.py` and `builder/current/prepare.py` read it, and `tests/test_version_static.py` fails if a copy appears in code. The release tag (`V4.2-R5`), the README download links and the changelog name a release and are edited by hand.
+
+## Checking files before upload
+
+Keep the firmware and the Windows maintenance tool in separate staging directories.
+Put each named file next to its `.sha256.txt` sidecar. From the repository root run
+
+```sh
+python3 tools/release/check_downloads.py /path/to/firmware /path/to/assist
+```
+
+This checks only the file names, byte counts and hashes listed in the
+[installation guide](docs/INSTALL_COMBO.md#sha-256). It also checks the
+embedded Windows executable against its checksum and ties the optional
+display kit to the exact Combo. It never executes a package or contacts a
+printer. A match does not establish hardware support, cryptographic signature
+validity or readiness to publish. Verify the source snapshot, builder, signing
+receipts and model-specific checks separately. Record the Assist ZIP and EXE checksums,
+verify the scope of each model and document any blocked operations before
+publishing Assist. Retain the current public links
+until the corresponding GitHub assets and their checksums can be verified.
 
 ## Before tagging
 

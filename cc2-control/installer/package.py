@@ -78,10 +78,26 @@ def package(prepared, scripts, source, output, camera_runtime=None, connections_
         raise ValueError('Updater init must launch the persistent installation')
     for path in sorted((prepared / 'web').rglob('*')):
         if path.is_file(): files[path.relative_to(prepared).as_posix()] = path.read_bytes()
+    # Installed verifiers require the original archive paths. Only the payload's
+    # installer adds the .gz suffix, independently for the page and the locales.
+    packed_index = files.pop('web/index.html.gz', None)
+    if packed_index is not None:
+        if 'web/index.html' in files:
+            raise ValueError('Prepared UI contains two start pages')
+        files['web/index.html'] = packed_index
+    locales = [name for name in files if name.startswith('web/locales/')]
+    packed_locales = any(name.endswith('.json.gz') for name in locales)
+    if packed_locales:
+        if not all(name.endswith('.json.gz') for name in locales):
+            raise ValueError('Prepared UI mixes plain and gzip translations')
+        for name in locales:
+            files[name.removesuffix('.gz')] = files.pop(name)
     if 'web/index.html' not in files or 'web/locales/en.json' not in files:
         raise ValueError('Prepared UI is incomplete')
     for name in ('install-on-printer.sh', 'restore-on-printer.sh'):
         text = (HERE / name).read_text().replace('@BINARY_SHA256@', binary_hash).replace('@VERSION@', version).replace('@FIRMWARE_VERSION@', FIRMWARE_VERSION).replace('@PRINTER_SHA256@', COMPATIBILITY['printer_sha256']).replace('@DAEMON_SHA256@', COMPATIBILITY['daemon_sha256'])
+        text = text.replace('@INDEX_FORMAT@', 'gzip' if packed_index is not None else 'identity')
+        text = text.replace('@LOCALE_FORMAT@', 'gzip' if packed_locales else 'identity')
         text = text.replace('@CAMERA_RESTORE_FUNCTION@', CAMERA_RESTORE)
         text = text.replace('@CAMERA_COMPONENT_FUNCTIONS@', camera_functions(HERE / 'camera', camera_runtime) if camera_runtime else '')
         text = text.replace('@CAMERA_COMPONENT_PREFLIGHT@', 'camera_unpack\nCC2_CAMERA_INSTALLER_PROBE="$STAGE/cc2-control" sh "$CAMERA_SOURCE/manage.sh" check' if camera_runtime else '')
