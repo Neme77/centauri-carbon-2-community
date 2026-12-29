@@ -1650,6 +1650,7 @@
   "caltools.read_cell": "读取传感器",
   "caltools.diagnose": "运行诊断",
   "caltools.no_automatic_motion": "不会自动加热、挤出或移动。结果将保持显示。",
+  "caltools.rotation_title": "每转移动距离",
   "caltools.rotation_hint": "计算前请读取当前值。齿轮比和微步设置保持不变。范围：0.01–1000 毫米。",
   "caltools.configured": "配置值",
   "caltools.saved": "已保存覆盖值",

@@ -1650,6 +1650,7 @@
   "caltools.read_cell": "Lire le capteur",
   "caltools.diagnose": "Lancer le diagnostic",
   "caltools.no_automatic_motion": "Aucune chauffe, extrusion ou mouvement automatique. Les résultats restent visibles.",
+  "caltools.rotation_title": "Distance par tour",
   "caltools.rotation_hint": "Lire la valeur active avant le calcul. Rapport d’engrenage et micropas inchangés. Plage : 0,01–1000 mm.",
   "caltools.configured": "Configurée",
   "caltools.saved": "Valeur enregistrée",

@@ -1650,6 +1650,7 @@
   "caltools.read_cell": "Přečíst snímač",
   "caltools.diagnose": "Spustit diagnostiku",
   "caltools.no_automatic_motion": "Bez automatického ohřevu, extruze nebo pohybu. Výsledky zůstávají viditelné.",
+  "caltools.rotation_title": "Vzdálenost na otáčku",
   "caltools.rotation_hint": "Před výpočtem přečtěte aktivní hodnotu. Převod a mikrokroky se nemění. Rozsah: 0,01–1000 mm.",
   "caltools.configured": "Konfigurace",
   "caltools.saved": "Uložená hodnota",

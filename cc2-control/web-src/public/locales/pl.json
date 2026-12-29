@@ -1650,6 +1650,7 @@
   "caltools.read_cell": "Odczytaj czujnik",
   "caltools.diagnose": "Uruchom diagnostykę",
   "caltools.no_automatic_motion": "Bez automatycznego grzania, ekstruzji i ruchu. Wyniki pozostają widoczne.",
+  "caltools.rotation_title": "Odległość na obrót",
   "caltools.rotation_hint": "Przed obliczeniem odczytaj wartość aktywną. Przełożenie i mikrokroki bez zmian. Zakres: 0,01–1000 mm.",
   "caltools.configured": "Konfiguracja",
   "caltools.saved": "Zapisana wartość",

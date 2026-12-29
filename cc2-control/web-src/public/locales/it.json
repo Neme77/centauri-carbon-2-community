@@ -1650,6 +1650,7 @@
   "caltools.read_cell": "Leggi cella",
   "caltools.diagnose": "Esegui diagnosi",
   "caltools.no_automatic_motion": "Nessun riscaldamento, estrusione o movimento automatico. I risultati restano visibili.",
+  "caltools.rotation_title": "Distanza per giro",
   "caltools.rotation_hint": "Leggi il valore attivo prima del calcolo. Rapporto ingranaggi e microstep restano invariati. Intervallo: 0,01–1000 mm.",
   "caltools.configured": "Configurato",
   "caltools.saved": "Override salvato",

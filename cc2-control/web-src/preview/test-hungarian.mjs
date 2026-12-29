@@ -50,6 +50,7 @@ try {
       if (tab === 'control') {
         assert.equal(await page.getByRole('heading', { name: labels['common.control'], exact: true }).count(), 1)
         assert.equal(await page.locator('.cc2-fans input[type=number]').count(), 3)
+        await page.getByRole('heading', { name: labels['caltools.rotation_title'], exact: true }).waitFor()
       }
       if (tab === 'canvas') {
         const reset = page.getByRole('button', { name: labels['canvas.reset_all'], exact: true })

@@ -1650,6 +1650,7 @@
   "caltools.read_cell": "Leer célula",
   "caltools.diagnose": "Ejecutar diagnóstico",
   "caltools.no_automatic_motion": "Sin calentamiento, extrusión ni movimiento automáticos. Los resultados permanecen visibles.",
+  "caltools.rotation_title": "Distancia por vuelta",
   "caltools.rotation_hint": "Lee el valor activo antes del cálculo. Relación de engranajes y micropasos sin cambios. Rango: 0,01–1000 mm.",
   "caltools.configured": "Configurado",
   "caltools.saved": "Valor guardado",

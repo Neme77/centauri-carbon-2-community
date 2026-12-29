@@ -258,7 +258,7 @@ export const CalibrationTools = ({
         )}
         {panel !== 'cell' && (
           <div class="cc2-rotation space-y-2">
-            <h3 class="text-base font-semibold">Rotation Distance</h3>
+            <h3 class="text-base font-semibold">{t('caltools.rotation_title')}</h3>
             <dl class="grid grid-cols-3 gap-2 text-xs">
               <div>
                 <dt class="text-muted">{t('caltools.configured')}</dt>

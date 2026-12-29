@@ -1605,6 +1605,7 @@
   "caltools.read_cell": "Ler célula de carga",
   "caltools.diagnose": "Executar diagnóstico",
   "caltools.no_automatic_motion": "Sem aquecimento, extrusão ou movimento automáticos. Os resultados permanecem visíveis.",
+  "caltools.rotation_title": "Distância por rotação",
   "caltools.rotation_hint": "Leia o valor ativo antes de calcular. A relação de engrenagens e os micropassos não mudam. Faixa: 0.01–1000 mm.",
   "caltools.configured": "Configurado",
   "caltools.saved": "Substituição guardada",

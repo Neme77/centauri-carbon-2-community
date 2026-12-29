@@ -1650,6 +1650,7 @@
   "caltools.read_cell": "Read load cell",
   "caltools.diagnose": "Run diagnosis",
   "caltools.no_automatic_motion": "No automatic heating, extrusion or movement. Results stay visible.",
+  "caltools.rotation_title": "Rotation Distance",
   "caltools.rotation_hint": "Read the active value before calculating. Gear ratio and microsteps are unchanged. Range: 0.01–1000 mm.",
   "caltools.configured": "Configured",
   "caltools.saved": "Saved override",

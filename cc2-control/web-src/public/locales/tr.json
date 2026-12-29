@@ -1650,6 +1650,7 @@
   "caltools.read_cell": "Yük hücresini oku",
   "caltools.diagnose": "Tanılamayı çalıştır",
   "caltools.no_automatic_motion": "Otomatik ısıtma, ekstrüzyon veya hareket yok. Sonuçlar görünür kalır.",
+  "caltools.rotation_title": "Devir başına mesafe",
   "caltools.rotation_hint": "Hesaplamadan önce etkin değeri okuyun. Dişli oranı ve mikro adımlar değişmez. Aralık: 0,01–1000 mm.",
   "caltools.configured": "Yapılandırılan",
   "caltools.saved": "Kayıtlı geçersiz kılma",

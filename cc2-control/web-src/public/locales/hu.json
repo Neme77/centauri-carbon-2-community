@@ -1650,6 +1650,7 @@
   "caltools.read_cell": "Cella leolvasása",
   "caltools.diagnose": "Diagnosztika indítása",
   "caltools.no_automatic_motion": "Nincs automatikus fűtés, extrudálás vagy mozgás. Az eredmények láthatók maradnak.",
+  "caltools.rotation_title": "Egy fordulatra jutó elmozdulás",
   "caltools.rotation_hint": "Számítás előtt olvasd ki az aktív értéket. Az áttétel és a mikrolépések változatlanok. Tartomány: 0,01–1000 mm.",
   "caltools.configured": "Konfigurált",
   "caltools.saved": "Mentett felülírás",

@@ -1650,6 +1650,7 @@
   "caltools.read_cell": "Load Cell lesen",
   "caltools.diagnose": "Diagnose ausführen",
   "caltools.no_automatic_motion": "Kein automatisches Heizen, Extrudieren oder Bewegen. Die Ergebnisse bleiben sichtbar.",
+  "caltools.rotation_title": "Weg pro Umdrehung",
   "caltools.rotation_hint": "Den aktiven Wert vor dem Berechnen lesen. Übersetzungsverhältnis und Mikroschritte bleiben unverändert. Bereich: 0,01–1000 mm.",
   "caltools.configured": "Konfiguriert",
   "caltools.saved": "Gespeicherte Überschreibung",
