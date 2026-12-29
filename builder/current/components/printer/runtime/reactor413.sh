@@ -8,7 +8,7 @@ if [ "${1:-}" = --prepare-only ]; then
     PREPARE_ONLY=1
     shift
 fi
-EXPECTED=2109aa394eabd07727e45c6217936b480fd116989a86ecc9319fa1faa9074711
+EXPECTED=4d54ee7c0a408a16894d3bb6236a7966b4f73adbfbe115e7679a497ec6d14d35
 cc2_boot_note() {
     case "$1" in reactor|extensions|camera) ;; *) return 0;; esac
     [ "$(id -u)" = 0 ] || return 0

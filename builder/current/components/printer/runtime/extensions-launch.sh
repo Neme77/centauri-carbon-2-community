@@ -30,15 +30,15 @@ native_fallback() {
     for evidence in "$marker" "$journal" "$pending"; do
         [ ! -e "$evidence" ] && [ ! -L "$evidence" ] || stop
     done
-    matches /opt/bin/elegoo_printer 2109aa394eabd07727e45c6217936b480fd116989a86ecc9319fa1faa9074711 || stop
+    matches /opt/bin/elegoo_printer 4d54ee7c0a408a16894d3bb6236a7966b4f73adbfbe115e7679a497ec6d14d35 || stop
     cc2_boot_note extensions 'FALLBACK=verified_native_source runtime_image_refused'
     exec /opt/bin/elegoo_printer "$@"
 }
-matches "$native" 2109aa394eabd07727e45c6217936b480fd116989a86ecc9319fa1faa9074711 || native_fallback "$@"
+matches "$native" 4d54ee7c0a408a16894d3bb6236a7966b4f73adbfbe115e7679a497ec6d14d35 || native_fallback "$@"
 reactor=$base/libcc2-reactor-v2.so
 matches "$reactor" 05f6be9de1a6bf0f216fc4b0c27f6bcd3662f1a265edf7b0a00ab0b50ac5ba17 || stop
 cavity=$source/libcc2-cavity-floor-r1.so
-matches "$cavity" 44fbb955abc75f45d9680970ad24e013974daa33526db478f01cabe4e6a763a2 || stop
+matches "$cavity" 1ac951a11ad1659ddae0c0344654b625d2820b79aae4d8fd98809a6d3d24851d || stop
 preloads=$reactor:$cavity
 retire=/opt/inst/cc2-rfid13/retire-inactive
 if [ -e "$retire" ] || [ -L "$retire" ]; then
@@ -53,7 +53,7 @@ fi
 if [ -e "$journal" ] || [ -L "$journal" ]; then
     [ -f "$journal" ] && [ ! -L "$journal" ] || stop
     recovery_worker=$source/recover-worker
-    matches "$recovery_worker" b05dadfc65409e6329b2ee281501fea51335248f5dbe298946f8be6c4180d420 || stop
+    matches "$recovery_worker" 891950e670d0e9c28ae7f5edf005a5875872deafd1dc88c9e04f3d2170a0b358 || stop
     status=0
     "$recovery_worker" --boot-policy || status=$?
     if [ "$status" -eq 20 ]; then
@@ -68,7 +68,7 @@ if [ -e "$journal" ] || [ -L "$journal" ]; then
             [ -f "$marker" ] && [ ! -L "$marker" ] || stop
             [ "$(cat "$marker")" = CC2-RFID-NATIVE-R2 ] || stop
             guard=/opt/usr/cc2-rfid/libcc2-rfid.so
-            matches "$guard" f8f731bd44550739c8773089df3b15b7e155c298df2737b4b2a12132fa6f6f96 || stop
+            matches "$guard" 2c66dbcb2c343575ea638733aa29283bb35437cae1a484cecddd620e5dbb5fad || stop
             preloads=$preloads:$guard
             ;;
         *) stop;;
