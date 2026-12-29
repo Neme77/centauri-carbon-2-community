@@ -1643,8 +1643,6 @@
   "grille.open_accepted": "打开命令已接受。实际位置尚未验证。",
   "grille.close_accepted": "关闭命令已接受。实际位置尚未验证。",
   "grille.idle_required": "仅在空闲、加热器关闭且无热床加热会话时可用。",
-  "caltools.cell_summary": "读取传感器、诊断、去皮、引导校准",
-  "caltools.title": "原生校准工具",
   "caltools.cell": "称重传感器",
   "caltools.cell_hint": "读取传感器或运行原生诊断（约 10 秒）。",
   "caltools.read_cell": "读取传感器",

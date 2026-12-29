@@ -1643,8 +1643,6 @@
   "grille.open_accepted": "Açma komutu kabul edildi. Fiziksel konum doğrulanmadı.",
   "grille.close_accepted": "Kapatma komutu kabul edildi. Fiziksel konum doğrulanmadı.",
   "grille.idle_required": "Boştayken, ısıtıcılar kapalıyken ve yatak ısıtma oturumu yokken kullanılabilir.",
-  "caltools.cell_summary": "sensörü oku, tanılama, sıfırlama, adım adım kalibrasyon",
-  "caltools.title": "Yerel kalibrasyon araçları",
   "caltools.cell": "Yük hücresi",
   "caltools.cell_hint": "Sensörü okuyun veya yerel tanılamayı çalıştırın (yaklaşık 10 saniye).",
   "caltools.read_cell": "Yük hücresini oku",

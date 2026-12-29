@@ -1643,8 +1643,6 @@
   "grille.open_accepted": "Nyitási parancs elfogadva. A fizikai helyzet nincs ellenőrizve.",
   "grille.close_accepted": "Zárási parancs elfogadva. A fizikai helyzet nincs ellenőrizve.",
   "grille.idle_required": "Nyugalmi állapotban, kikapcsolt fűtéssel és aktív tárgyasztalfűtési munkamenet nélkül érhető el.",
-  "caltools.cell_summary": "érzékelő olvasása, diagnosztika, tárázás, vezetett kalibrálás",
-  "caltools.title": "Natív kalibrációs eszközök",
   "caltools.cell": "Erőmérő cella",
   "caltools.cell_hint": "Érzékelő leolvasása vagy natív diagnosztika (kb. 10 másodperc).",
   "caltools.read_cell": "Cella leolvasása",

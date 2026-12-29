@@ -1598,8 +1598,6 @@
   "grille.open_accepted": "Comando de abertura aceito. A posição física não é verificada.",
   "grille.close_accepted": "Comando de fechamento aceito. A posição física não é verificada.",
   "grille.idle_required": "Disponível com a impressora ociosa, aquecedores desligados e sem sessão de aquecimento da mesa.",
-  "caltools.cell_summary": "ler o sensor, diagnóstico, tara, calibração guiada",
-  "caltools.title": "Ferramentas nativas de calibração",
   "caltools.cell": "Célula de carga",
   "caltools.cell_hint": "Leia o sensor ou execute o diagnóstico nativo (cerca de 10 segundos).",
   "caltools.read_cell": "Ler célula de carga",

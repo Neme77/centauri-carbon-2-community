@@ -1643,8 +1643,6 @@
   "grille.open_accepted": "Commande d’ouverture acceptée. Position physique non vérifiée.",
   "grille.close_accepted": "Commande de fermeture acceptée. Position physique non vérifiée.",
   "grille.idle_required": "Disponible au repos, chauffages éteints et sans session de chauffe du plateau.",
-  "caltools.cell_summary": "lire le capteur, diagnostic, tarage, calibration guidée",
-  "caltools.title": "Outils de calibration natifs",
   "caltools.cell": "Cellule de charge",
   "caltools.cell_hint": "Lire le capteur ou lancer le diagnostic natif (environ 10 secondes).",
   "caltools.read_cell": "Lire le capteur",

@@ -1643,8 +1643,6 @@
   "grille.open_accepted": "Příkaz k otevření přijat. Fyzická poloha není ověřena.",
   "grille.close_accepted": "Příkaz k zavření přijat. Fyzická poloha není ověřena.",
   "grille.idle_required": "Dostupné v klidu, s vypnutým ohřevem a bez relace ohřevu podložky.",
-  "caltools.cell_summary": "čtení snímače, diagnostika, tárování, vedená kalibrace",
-  "caltools.title": "Nativní kalibrační nástroje",
   "caltools.cell": "Snímač síly",
   "caltools.cell_hint": "Přečtěte snímač nebo spusťte nativní diagnostiku (asi 10 sekund).",
   "caltools.read_cell": "Přečíst snímač",

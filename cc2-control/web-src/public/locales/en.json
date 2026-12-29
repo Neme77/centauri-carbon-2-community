@@ -1643,8 +1643,6 @@
   "grille.open_accepted": "Open command accepted. Physical position is not verified.",
   "grille.close_accepted": "Close command accepted. Physical position is not verified.",
   "grille.idle_required": "Available when idle, with heaters off and no bed-heating session.",
-  "caltools.cell_summary": "read the sensor, diagnosis, tare, guided calibration",
-  "caltools.title": "Native calibration tools",
   "caltools.cell": "Load cell",
   "caltools.cell_hint": "Read the sensor or run the native diagnosis (about 10 seconds).",
   "caltools.read_cell": "Read load cell",

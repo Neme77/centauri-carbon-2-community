@@ -1643,8 +1643,6 @@
   "grille.open_accepted": "Öffnen-Befehl akzeptiert. Die physische Position ist nicht überprüft.",
   "grille.close_accepted": "Schließen-Befehl akzeptiert. Die physische Position ist nicht überprüft.",
   "grille.idle_required": "Verfügbar im Idle-Zustand, bei ausgeschalteten Heizungen und ohne Bettheizungssitzung.",
-  "caltools.cell_summary": "Sensor lesen, Diagnose, Tarieren, geführte Kalibrierung",
-  "caltools.title": "Native Kalibrierwerkzeuge",
   "caltools.cell": "Load Cell",
   "caltools.cell_hint": "Den Sensor lesen oder die native Diagnose ausführen (etwa 10 Sekunden).",
   "caltools.read_cell": "Load Cell lesen",

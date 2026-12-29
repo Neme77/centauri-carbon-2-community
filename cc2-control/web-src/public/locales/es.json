@@ -1643,8 +1643,6 @@
   "grille.open_accepted": "Comando de apertura aceptado. Posición física no verificada.",
   "grille.close_accepted": "Comando de cierre aceptado. Posición física no verificada.",
   "grille.idle_required": "Disponible en reposo, con los calentadores apagados y sin sesión de calentamiento de la cama.",
-  "caltools.cell_summary": "leer el sensor, diagnóstico, tarar, calibración guiada",
-  "caltools.title": "Herramientas de calibración nativas",
   "caltools.cell": "Célula de carga",
   "caltools.cell_hint": "Lee el sensor o ejecuta el diagnóstico nativo (unos 10 segundos).",
   "caltools.read_cell": "Leer célula",

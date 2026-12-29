@@ -1643,8 +1643,6 @@
   "grille.open_accepted": "Comando di apertura accettato. Posizione fisica non verificata.",
   "grille.close_accepted": "Comando di chiusura accettato. Posizione fisica non verificata.",
   "grille.idle_required": "Disponibile a riposo, con riscaldatori spenti e nessuna sessione di riscaldamento del piatto.",
-  "caltools.cell_summary": "leggi il sensore, diagnosi, tara, calibrazione guidata",
-  "caltools.title": "Strumenti di calibrazione nativi",
   "caltools.cell": "Cella di carico",
   "caltools.cell_hint": "Leggi il sensore o esegui la diagnosi nativa (circa 10 secondi).",
   "caltools.read_cell": "Leggi cella",
