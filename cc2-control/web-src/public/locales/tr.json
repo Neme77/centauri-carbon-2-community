@@ -2399,7 +2399,7 @@
   "calibrations.sub": "Titreşim, sıcaklık, yük hücresi ve ekstrüzyon",
   "calibrations.tools": "Araçlar",
   "calibrations.reset": "Sıfırlama ve geri yükleme",
-  "calibrations.rotation": "Dönüş mesafesi",
+  "calibrations.rotation": "Devir başına mesafe",
   "settings.host_title": "Güvenilir ana makine adları",
   "settings.host_hint": "Her satıra bir ad olmak üzere en fazla 8 ad girin. Kısa ve tam adı ayrı ayrı yazın.",
   "settings.host_trust": "Yalnızca bu yazıcıya atanmış adlara izin verin. HTTPS için eşleşen bir sertifika gerekir. Kullanılan adı kaldırırsanız Control’ü IP adresiyle açın.",
@@ -2415,5 +2415,5 @@
   "light.end": "Başarılı baskıdan sonra",
   "light.keep": "Olduğu gibi bırak",
   "light.blink": "İki kez yanıp sön ve kapan",
-  "light.hint": "Zamanlayıcı baskıdan sonra da geçerlidir. Işığı elle tekrar açarsanız sonraki etkinliğe kadar açık kalır."
+  "light.hint": "Zamanlayıcı yalnızca yazıcı boştayken çalışır. Bu, baskı sonrası için de geçerlidir. Işığı her açtığınızda süre baştan başlar."
 }

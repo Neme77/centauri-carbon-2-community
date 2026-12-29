@@ -2399,7 +2399,7 @@
   "calibrations.sub": "振动、温度、称重传感器和挤出",
   "calibrations.tools": "工具",
   "calibrations.reset": "重置与恢复",
-  "calibrations.rotation": "旋转距离",
+  "calibrations.rotation": "每转移动距离",
   "settings.host_title": "受信任的主机名",
   "settings.host_hint": "最多输入 8 个名称，每行一个。短名称与完整名称请分行填写。",
   "settings.host_trust": "仅允许分配给此打印机的名称。HTTPS 需要匹配的证书。如果删除了正在使用的名称，请通过 IP 地址重新打开 Control。",
@@ -2415,5 +2415,5 @@
   "light.end": "打印成功后",
   "light.keep": "保持原状",
   "light.blink": "闪烁两次后关灯",
-  "light.hint": "打印结束后空闲计时器仍然有效。手动重新开灯后，灯会一直亮到打印机下次活动。"
+  "light.hint": "仅在打印机空闲时计时，打印结束后也适用。每次重新开灯时，计时器都会从零开始重新计时。"
 }

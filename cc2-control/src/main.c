@@ -6398,13 +6398,14 @@ static void control_response(int fd,console_state *console,mqtt_client *mqtt,con
             respond(fd,400,"Bad Request","application/json",error,strlen(error));return;
         }
         pthread_mutex_lock(&console->lock);int busy=console->busy;pthread_mutex_unlock(&console->lock);
-        if(!busy)light_override(&light_state);
+        if(!busy)light_cancel(&light_state);
         if(busy||mqtt_set_light(mqtt,!strcmp(action,"light:on"))!=0){
             const char *error=busy?
                 "{\"accepted\":false,\"error\":\"Another command is running\"}\n":
                 "{\"accepted\":false,\"error\":\"Printer did not acknowledge the light command\"}\n";
             respond(fd,409,"Conflict","application/json",error,strlen(error));return;
         }
+        light_override(&light_state);
         const char *ok="{\"accepted\":true}\n";
         respond(fd,202,"Accepted","application/json",ok,strlen(ok));return;
     }

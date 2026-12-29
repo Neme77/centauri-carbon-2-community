@@ -81,15 +81,31 @@ static void light_response(int fd, const char *request, const char *body, size_t
             return;
         }
     }
-    char text[96];
+    char text[320];
     int n = light_encode(text, sizeof text, light_config);
+    if (!body) {
+        const struct light_policy *p = &light_state;
+        const char *state = !light_config.idle_minutes ? "disabled" :
+            !p->observed ? "unavailable" : p->edges ? "blinking" :
+            !p->last.idle ? "blocked" : !p->last.on ? "off" : p->spent ? "sent" :
+            p->holding ? "waiting" : p->idle_since ? "counting" : "ready";
+        long long remain = light_config.idle_minutes * 60000LL;
+        if (p->idle_since) remain -= p->observed - p->idle_since;
+        if (remain < 0 || p->spent || !p->idle_since) remain = 0;
+        n -= 2; /* Replace the closing brace and newline, GET only. */
+        n += snprintf(text + n, sizeof text - (size_t)n,
+            ",\"timer\":{\"state\":\"%s\",\"remaining_s\":%lld,\"holds\":%lu,"
+            "\"resets\":%lu,\"last_reset\":\"%s\"}}\n", state, (remain + 999) / 1000,
+            p->holds, p->resets, p->last_reset ? p->last_reset : "none");
+    }
     respond(fd, 200, "OK", "application/json", text, (size_t)n);
 }
 
 static int light_observe(const mqtt_client *m, console_state *console, long long now,
                          struct light_sample *s) {
     time_t wall = time(NULL);
-    if (!mqtt_job_session_live(m, wall) || !mqtt_recent(m->last_message, wall) ||
+    if (!m->connected || !m->registered || !m->snapshot_len || !m->job_telemetry_at ||
+        !m->last_message || wall < m->last_message || wall < m->job_telemetry_at ||
         !m->have_machine_status || !m->motion_status_at || m->fd < 0 || mqtt_stopping(m) ||
         telemetry.stop_report.status == CC2_STATUS_STOPPING ||
         !uds_fresh(&telemetry) || !telemetry.have_light || !telemetry.light_binary ||
@@ -132,6 +148,11 @@ static int light_observe(const mqtt_client *m, console_state *console, long long
         !z_offset_pending && runout.x.fd < 0 && !usb_start_active() && !queue.active_id &&
         !(queue.complete_ms && !strcmp(queue.after, "auto")) &&
         print_watch.state != PRINT_WATCH_WATCHING && now >= analysis_start_until;
+    if (!mqtt_job_session_live(m, wall) || !mqtt_recent(m->last_message, wall)) {
+        s->waiting = s->idle && !m->job_state_active;
+        s->idle = 0;
+        return 0;
+    }
     return 1;
 }
 
@@ -141,14 +162,14 @@ static void auto_light_tick(mqtt_client *m, console_state *console) {
     if (now >= light_state.observed && light_state.observed && now - light_state.observed < 200) return;
     struct light_sample sample = {0};
     if (!now || !light_observe(m, console, now, &sample)) {
-        light_gap(&light_state);
+        if (!light_hold(&light_state, sample, now)) light_gap(&light_state);
         return;
     }
     /* Let both readers finish queued messages before consuming a transition. */
     struct pollfd fds[] = {{m->fd, POLLIN, 0}, {telemetry.fd, POLLIN, 0}};
     if (m->input_len || m->large || m->discard_remaining || telemetry.used || poll(fds, 2, 0) != 0) {
         if (!sample.idle) {
-            light_state.idle_since = 0;
+            if (light_state.idle_since) light_reset_timer(&light_state, "guard");
             if (light_state.edges) light_cancel(&light_state);
         }
         return;
@@ -161,7 +182,18 @@ static void auto_light_tick(mqtt_client *m, console_state *console) {
     struct light_sample live = {0};
     if (printer_change_blocked() || !app_update_local_idle(console) ||
         !light_observe(m, console, monotonic_ms(), &live) ||
-        ((!power || light_state.edges) && !live.idle) || poll(fds, 2, 0) != 0) {
+        ((!power || light_state.edges) && !live.idle)) {
+        if (light_state.idle_due) {
+            light_state.spent = 0;
+            light_reset_timer(&light_state, "admission");
+        }
+        light_cancel(&light_state);
+        return;
+    }
+    if (poll(fds, 2, 0) != 0) {
+        /* No bytes sent. Reconsider an expired idle interval after the
+         * queued message, without replaying a start or a blink. */
+        if (light_state.idle_due) light_state.spent = light_state.idle_due = 0;
         light_cancel(&light_state);
         return;
     }

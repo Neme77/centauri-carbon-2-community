@@ -11,7 +11,7 @@ struct light_options {
 };
 struct light_sample {
     enum pe_state native, reported;
-    int status, idle, on, active;
+    int status, idle, on, active, waiting;
     unsigned long changes, mqtt_session, registration, native_session;
     unsigned long reply;
     int error;
@@ -20,7 +20,9 @@ struct light_policy {
     struct light_sample last;
     long long observed, idle_since, start_until, finish_until, sent_at, off_until;
     int spent, printing, edges, target;
-    unsigned long pending;
+    unsigned long pending, holds, resets;
+    int holding, idle_due;
+    const char *last_reset;
 };
 
 static inline void light_cancel(struct light_policy *p) {
@@ -29,17 +31,44 @@ static inline void light_cancel(struct light_policy *p) {
     p->start_until = p->finish_until = 0;
 }
 
+static inline void light_reset_timer(struct light_policy *p, const char *reason) {
+    if (p->idle_since) ++p->resets;
+    p->idle_since = 0;
+    p->holding = p->idle_due = 0;
+    p->last_reset = reason;
+}
+
+/* Cancel the old sequence, including a queued finish. Only a confirmed
+ * idle, lit sample can start a new interval. Never turn the lamp on here. */
 static inline void light_override(struct light_policy *p) {
     light_cancel(p);
     p->off_until = 0;
-    p->spent = 1;
+    p->printing = p->spent = 0;
+    light_reset_timer(p, "manual");
 }
 
-/* A gap discards pending transitions. Preserve a manual override until a
- * confirmed busy period, even if a telemetry link briefly reconnects. */
+/* Do not retry an uncertain OFF just because a connection was lost. */
 static inline void light_gap(struct light_policy *p) {
-    int spent = p->spent;
-    *p = (struct light_policy){.spent = spent};
+    if (p->idle_since) light_reset_timer(p, "gap");
+    *p = (struct light_policy){.spent = p->spent, .holds = p->holds,
+        .resets = p->resets, .last_reset = p->last_reset, .last = p->last};
+}
+
+static inline int light_continuous(const struct light_policy *p, struct light_sample s, long long now) {
+    return p->observed && now >= p->observed && now - p->observed <= 5000 &&
+        p->last.mqtt_session == s.mqtt_session && p->last.registration == s.registration &&
+        p->last.native_session == s.native_session;
+}
+
+/* A short MQTT freshness delay is not itself activity. Only hold an
+ * existing steady idle interval with a live native source. The observed
+ * timestamp stays frozen: repeated calls cannot extend the 5 s limit. */
+static inline int light_hold(struct light_policy *p, struct light_sample s, long long now) {
+    if (!s.waiting || !p->idle_since || p->spent || p->edges || p->pending ||
+        !s.on || s.changes != p->last.changes || !light_continuous(p, s, now)) return 0;
+    if (!p->holding) ++p->holds;
+    p->holding = 1;
+    return 1;
 }
 
 /* The first observed state is a baseline. No startup or reconnect replay.
@@ -47,15 +76,18 @@ static inline void light_gap(struct light_policy *p) {
 static inline int light_decide(struct light_policy *p, struct light_options opt,
                                struct light_sample s, long long now) {
     struct light_sample prev = p->last;
-    if (!p->observed || now < p->observed || now - p->observed > 5000 ||
-        prev.mqtt_session != s.mqtt_session || prev.registration != s.registration ||
-        prev.native_session != s.native_session) {
+    p->idle_due = 0;
+    if (!light_continuous(p, s, now)) {
         light_gap(p);
+        if (!prev.on || !s.on || prev.changes != s.changes) p->spent = 0;
         prev = s;
+    } else if (p->holding) {
+        p->idle_since += now - p->observed;
+        p->holding = 0;
     }
     p->observed = now;
     p->last = s;
-    if (!s.idle) p->idle_since = 0;
+    if (!s.idle && p->idle_since) light_reset_timer(p, s.active ? "activity" : "guard");
     if (!s.on || now > p->off_until) p->off_until = 0;
 
     /* Count actual pin edges, including two changes in a single batch.
@@ -103,7 +135,8 @@ static inline int light_decide(struct light_policy *p, struct light_options opt,
         if (s.active) p->spent = 0;
         return -1;
     }
-    if (!p->idle_since) p->idle_since = now;
+    if (s.on && !p->idle_since && opt.idle_minutes && !p->spent && !p->edges)
+        p->idle_since = now;
     if (p->finish_until) {
         int finish = s.native == PE_DONE && now <= p->finish_until;
         p->finish_until = 0;
@@ -127,9 +160,10 @@ static inline int light_decide(struct light_policy *p, struct light_options opt,
         p->pending = 0;
         return !s.on;
     }
-    if (!p->spent && opt.idle_minutes && now - p->idle_since >= opt.idle_minutes * 60000LL) {
-        p->spent = 1;
-        if (s.on) return 0;
+    if (s.on && !p->spent && p->idle_since && opt.idle_minutes &&
+        now - p->idle_since >= opt.idle_minutes * 60000LL) {
+        p->idle_due = p->spent = 1;
+        return 0;
     }
     return -1;
 }

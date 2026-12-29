@@ -2415,5 +2415,5 @@
   "light.end": "After a successful print",
   "light.keep": "Leave unchanged",
   "light.blink": "Blink twice, then turn off",
-  "light.hint": "Only when idle. Turning the light back on manually cancels the timer until the next activity. The timer also applies after printing."
+  "light.hint": "The timer runs only while the printer is idle, including after a print. Each time you turn the light back on, the full interval starts again."
 }

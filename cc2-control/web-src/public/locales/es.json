@@ -2399,7 +2399,7 @@
   "calibrations.sub": "Vibraciones, temperatura, célula de carga y extrusión",
   "calibrations.tools": "Herramientas",
   "calibrations.reset": "Restablecer y restaurar",
-  "calibrations.rotation": "Distancia de rotación",
+  "calibrations.rotation": "Distancia por vuelta",
   "settings.host_title": "Nombres de host de confianza",
   "settings.host_hint": "Introduce hasta 8 nombres, uno por línea. Escribe el nombre corto y el completo por separado.",
   "settings.host_trust": "Autoriza solo nombres asignados a esta impresora. HTTPS requiere un certificado válido para el nombre. Si eliminas el nombre en uso, abre Control mediante la IP.",
@@ -2415,5 +2415,5 @@
   "light.end": "Tras una impresión correcta",
   "light.keep": "Sin cambios",
   "light.blink": "Parpadear dos veces y apagar",
-  "light.hint": "El temporizador también se aplica después de imprimir. Si vuelves a encender la luz a mano, seguirá encendida hasta la próxima actividad."
+  "light.hint": "El temporizador solo avanza cuando la impresora está inactiva, incluso después de imprimir. Cada vez que vuelvas a encender la luz, el tiempo se contará desde cero."
 }

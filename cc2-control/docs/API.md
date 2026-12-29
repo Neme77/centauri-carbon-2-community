@@ -219,8 +219,14 @@ CC2 Control 1.2.47 runs the optional light rules on the printer, even with no
 browser open. Find them in **Settings → Integrations → Printer options**.
 They work independently of Home Assistant and its broker.
 
-- `GET /api/auto-light` reads the current settings. The default response is
-  `{"idle":0,"start":false,"finish":"keep"}`. Saving these values disables all rules.
+- `GET /api/auto-light` returns the settings and a read-only `timer` object.
+  The default settings are `{"idle":0,"start":false,"finish":"keep"}`.
+  Save only those three fields. Their default values disable all rules.
+  The timer reports its state (disabled, unavailable, blocked, ready,
+  off, blinking, waiting, counting or sent), remaining_s rounded up
+  at the last observation (0 without a countdown), holds, resets and
+  last_reset. Sent means an attempt was made, not a confirmed pin change.
+  Counters cover the current process since its last settings save.
 - `POST /api/auto-light` replaces all three settings as a JSON object (160 bytes
   maximum). Send `X-CC2-Request: 1` and the printer's `X-CC2-LAN` header. The
   usual browser, access and maintenance checks apply. On success it returns
@@ -229,10 +235,15 @@ They work independently of Home Assistant and its broker.
   code 401, a busy printer operation 409 and a failed save 507. Unsafe or
   unreadable settings at startup disable automation and return 503.
 - `idle` accepts 0 (disabled), 5, 10 or 30 minutes. The timer starts with a
-  confirmed idle interval, including after a print. Control requests at most
-  one idle shutoff per interval. A manual light command in Control or a
-  detected manual change at the lamp cancels the timer for the rest of that
-  interval. Renewed activity allows another interval.
+  confirmed idle interval with the lamp on, including after a print.
+  Turning the lamp back on in Control or at the display starts the full
+  interval again. A manual change cancels pending flashes. Blink steps
+  do not count as manual changes. Activity, loss of a session or a gap
+  over five seconds requires a new interval. A brief MQTT freshness delay
+  can pause the clock for up to five seconds from the last trusted sample
+  while native idle remains confirmed. No command is sent while waiting.
+  A frame arriving at the deadline defers the decision until both sources
+  are checked again. Control attempts at most one shutoff per interval.
 - `start` is a boolean. When enabled, a confirmed new print turns the light on
   if needed. Resume, startup and reconnection do not replay a start.
 - `finish` accepts `"keep"` (leave the light unchanged), `"off"` or

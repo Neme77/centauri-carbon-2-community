@@ -2399,7 +2399,7 @@
   "calibrations.sub": "Schwingungen, Temperatur, Wägezelle und Extrusion",
   "calibrations.tools": "Werkzeuge",
   "calibrations.reset": "Zurücksetzen und wiederherstellen",
-  "calibrations.rotation": "Rotationsdistanz",
+  "calibrations.rotation": "Weg pro Umdrehung",
   "settings.host_title": "Vertrauenswürdige Hostnamen",
   "settings.host_hint": "Bis zu 8 Namen, einer pro Zeile. Kurzname und vollständiger Name gehören in getrennte Zeilen.",
   "settings.host_trust": "Nur Namen dieses Druckers zulassen. HTTPS erfordert ein passendes Zertifikat. Falls Sie den verwendeten Namen entfernen, öffnen Sie Control über die IP-Adresse.",
@@ -2415,5 +2415,5 @@
   "light.end": "Nach erfolgreichem Druck",
   "light.keep": "Unverändert lassen",
   "light.blink": "Zweimal blinken und ausschalten",
-  "light.hint": "Der Timer gilt auch nach dem Druck. Nach manuellem Einschalten bleibt das Licht bis zur nächsten Aktivität an."
+  "light.hint": "Der Timer läuft nur im Leerlauf, auch nach dem Druck. Bei jedem erneuten Einschalten des Lichts beginnt die eingestellte Zeit von vorn."
 }

@@ -2399,7 +2399,7 @@
   "calibrations.sub": "Drgania, temperatura, czujnik siły i ekstruzja",
   "calibrations.tools": "Narzędzia",
   "calibrations.reset": "Reset i przywracanie",
-  "calibrations.rotation": "Dystans obrotu",
+  "calibrations.rotation": "Odległość na obrót",
   "settings.host_title": "Zaufane nazwy hostów",
   "settings.host_hint": "Wpisz do 8 nazw, po jednej w wierszu. Podaj krótką i pełną nazwę osobno.",
   "settings.host_trust": "Zezwalaj tylko na nazwy przypisane do tej drukarki. HTTPS wymaga odpowiedniego certyfikatu. Jeśli usuniesz używaną nazwę, otwórz Control przez adres IP.",
@@ -2415,5 +2415,5 @@
   "light.end": "Po udanym wydruku",
   "light.keep": "Bez zmian",
   "light.blink": "Mignij dwa razy i wyłącz",
-  "light.hint": "Minutnik działa także po wydruku. Po ręcznym włączeniu światło pozostanie włączone do następnej aktywności."
+  "light.hint": "Czas jest odliczany tylko podczas bezczynności drukarki, również po zakończeniu druku. Każde ponowne włączenie światła rozpoczyna odliczanie od zera."
 }

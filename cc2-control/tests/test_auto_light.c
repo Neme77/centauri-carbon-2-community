@@ -35,10 +35,10 @@ static void check_timers(void) {
     s.on=0; ++s.changes;
     assert(light_decide(&p,all,s,303000)==-1);
     s.on=1; ++s.changes;
-    for (int t=304;t<=620;t++) assert(light_decide(&p,all,s,1000LL*t)==-1);
+    for (int t=304;t<=620;t++) assert(light_decide(&p,all,s,1000LL*t)==(t==604 ? 0 : -1));
     assert(p.spent);
     ++s.native_session;
-    assert(light_decide(&p,all,s,621000)==-1 && p.idle_since==621000 && p.spent);
+    assert(light_decide(&p,all,s,621000)==-1 && !p.idle_since && p.spent);
     s.active=1; s.idle=0;
     assert(light_decide(&p,all,s,622000)==-1 && !p.spent);
     s.active=0; s.idle=1;
@@ -113,9 +113,9 @@ static void check_prints(void) {
     p=blinking(); done.error=0;
     assert(light_decide(&p,all,done,3600)==-1 && p.edges); /* No change at the pin. */
     done.changes=2;
-    assert(light_decide(&p,all,done,3800)==-1 && !p.edges && p.spent);
+    assert(light_decide(&p,all,done,3800)==-1 && !p.edges && !p.spent && p.idle_since==3800);
     p=blinking(); light_override(&p);
-    assert(!p.edges && !p.pending && p.spent);
+    assert(!p.edges && !p.pending && !p.spent && !p.idle_since);
     p=blinking(); job.on=0; job.changes=1;
     assert(light_decide(&p,all,job,2450)==1 && !p.edges);
     p=blinking(); done=job_sample(PE_DONE); done.idle=0;

@@ -2399,7 +2399,7 @@
   "calibrations.sub": "Vibrations, température, cellule de charge et extrusion",
   "calibrations.tools": "Outils",
   "calibrations.reset": "Réinitialisation et restauration",
-  "calibrations.rotation": "Distance de rotation",
+  "calibrations.rotation": "Distance par tour",
   "settings.host_title": "Noms d’hôte de confiance",
   "settings.host_hint": "Saisissez jusqu’à 8 noms, un par ligne. Séparez le nom court et le nom complet.",
   "settings.host_trust": "Autorisez uniquement les noms attribués à cette imprimante. HTTPS exige un certificat correspondant. Si vous supprimez le nom utilisé, rouvrez Control via son adresse IP.",
@@ -2415,5 +2415,5 @@
   "light.end": "Après une impression réussie",
   "light.keep": "Ne rien changer",
   "light.blink": "Deux clignotements puis extinction",
-  "light.hint": "La minuterie fonctionne aussi après impression. Si vous rallumez la lumière manuellement, elle restera allumée jusqu’à la prochaine activité."
+  "light.hint": "La minuterie fonctionne uniquement lorsque l’imprimante est inactive, y compris après une impression. Chaque fois que vous rallumez la lumière, le décompte repart de zéro."
 }
