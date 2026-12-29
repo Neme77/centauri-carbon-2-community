@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check or reproduce the reviewed 4.5 Stable Edition ELEL container from its two signed members."""
+"""Check or reproduce the reviewed Stable Edition ELEL container from its two signed members."""
 
 import argparse
 import hashlib
