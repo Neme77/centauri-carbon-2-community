@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Stop hashing the CC2 Control program seven times for every RFID status check. On printers with the Canvas RFID component this took about half a second per check, every 5 seconds and for every open page, and delayed other requests. RFID actions still verify the program again (#548, **AJIADb9**).
 
-## [Community 4.5 Stable Edition / CC2 Control 1.2.46] - 2026-12-28
+## [Community 4.5 Stable Edition / CC2 Control 1.2.46] - 2026-12-29
 
 ### Added
 
