@@ -21,56 +21,58 @@ static int history_task_id(const char *text,size_t length,char out[72]) {
 
 /* Absent size keeps the legacy HTTP route. A present but invalid value
  * must never downgrade a local download to an unverified transfer. */
-static off_t history_video_size(const char *item,const char *end) {
-    const char *p=json_member(item,end,"time_lapse_video_size");
-    if(!p)return 0;
-    int quoted=*p=='"';
-    if(quoted)p++;
+static off_t history_video_size(yyjson_val *item) {
+    yyjson_val *v=yyjson_obj_get(item,"time_lapse_video_size");
+    if(!v)return 0;
+    if(yyjson_is_sint(v)){int64_t n=yyjson_get_sint(v);return n>0?(off_t)n:-1;}
+    if(yyjson_is_uint(v)){uint64_t n=yyjson_get_uint(v);return n>0&&n<=(uint64_t)INT64_MAX?(off_t)n:-1;}
+    const char *s=cc2_json_val_str(v);
+    if(!s||!*s)return -1;
     int64_t value=0;
-    while(p<end && *p>='0' && *p<='9') {
-        int digit=*p++-'0';
+    for(const char *p=s;*p;p++) {
+        if(*p<'0'||*p>'9')return -1;
+        int digit=*p-'0';
         if(value>(INT64_MAX-digit)/10)return -1;
         value=value*10+digit;
     }
-    if(!value || (quoted && (p==end || *p++!='"')))return -1;
-    p=json_skip_space(p,end);
-    return p<end && (*p==',' || *p=='}')?(off_t)value:-1;
+    return value>0?(off_t)value:-1;
 }
 
 /* One task of the cached reply, by exact task_id: its video status and raw video URL. */
 static int history_task_details(const mqtt_client *mqtt,const char *id,int *video_status,
                                 char *url,size_t url_cap,off_t *local_size) {
     if(!mqtt->history)return 0;
-    const char *end=mqtt->history+mqtt->history_len,*root=json_skip_space(mqtt->history,end);
-    const char *root_end,*result_end,*list_end;
-    if(root>=end||*root!='{'||!(root_end=json_container_end(root,end)))return 0;
-    const char *result=json_member_object(root,root_end,"result",'{',&result_end);
-    const char *list=result?json_member_object(result,result_end,"history_task_list",'[',&list_end):NULL;
-    if(!list)return 0;
-    size_t id_length=strlen(id);int found=0;
-    for(const char *item=json_next_element(list,list_end);item;) {
-        const char *item_end=json_container_end(item,list_end),*text;int length;
-        if(!item_end)return 0;
-        if(json_member_raw_string(item,item_end,"task_id",&text,&length)&&
-           (size_t)length==id_length&&!memcmp(text,id,id_length)) {
-            if(found)return 0; /* ambiguous task */
+    yyjson_doc *doc=cc2_json_parse(mqtt->history,mqtt->history_len);
+    yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
+    yyjson_val *result=root?cc2_json_obj(root,"result"):NULL;
+    yyjson_val *list=result?cc2_json_arr(result,"history_task_list"):NULL;
+    if(!list){yyjson_doc_free(doc);return 0;}
+    int found=0;
+    size_t idx,max;yyjson_val *item;
+    yyjson_arr_foreach(list,idx,max,item) {
+        if(!yyjson_is_obj(item)){yyjson_doc_free(doc);return 0;}
+        const char *tid=cc2_json_str(item,"task_id");
+        if(tid&&!strcmp(tid,id)) {
+            if(found){yyjson_doc_free(doc);return 0;} /* ambiguous task */
             found=1;
-            if(!json_member_int(item,item_end,"time_lapse_video_status",video_status))*video_status=-1;
+            if(!cc2_json_int(item,"time_lapse_video_status",video_status))*video_status=-1;
             url[0]=0;
-            if(json_member_raw_string(item,item_end,"time_lapse_video_url",&text,&length)) {
-                /* Escaped names are refused rather than decoded. */
-                if(length<0||(size_t)length>=url_cap||memchr(text,'\\',(size_t)length)||memchr(text,0,(size_t)length))return 0;
-                memcpy(url,text,(size_t)length);url[length]=0;
+            yyjson_val *uv=yyjson_obj_get(item,"time_lapse_video_url");
+            if(uv&&yyjson_is_str(uv)) {
+                const char *us=cc2_json_val_str(uv);
+                size_t ulen=us?yyjson_get_len(uv):url_cap;
+                if(!us||ulen>=url_cap||memchr(us,'\\',ulen)||memchr(us,'"',ulen)){yyjson_doc_free(doc);return 0;}
+                memcpy(url,us,ulen+1);
             }
             if(local_size) {
-                *local_size=history_video_size(item,item_end);
+                *local_size=history_video_size(item);
                 int state;
-                if(*local_size>0 && (!json_member_int(item,item_end,"task_status",&state) ||
+                if(*local_size>0 && (!cc2_json_int(item,"task_status",&state) ||
                    state<1 || state>3))*local_size=-1;
             }
         }
-        item=json_next_element(item_end,list_end);
     }
+    yyjson_doc_free(doc);
     return found;
 }
 
@@ -125,21 +127,24 @@ static void history_response(int fd,const mqtt_client *mqtt) {
  * cache/database. Rendering/printing and stale state fail closed. */
 static int history_terminal_task(const mqtt_client *mqtt,const char *id) {
     if(!mqtt->history)return 0;
-    const char *end=mqtt->history+mqtt->history_len,*root=json_skip_space(mqtt->history,end);
-    const char *root_end,*result_end,*list_end;
-    if(root>=end||*root!='{'||!(root_end=json_container_end(root,end)))return 0;
-    const char *result=json_member_object(root,root_end,"result",'{',&result_end);
-    const char *list=result?json_member_object(result,result_end,"history_task_list",'[',&list_end):NULL;
-    if(!list)return 0;
-    for(const char *item=json_next_element(list,list_end);item;) {
-        const char *item_end=json_container_end(item,list_end),*text;int length,status;
-        if(!item_end)return 0;
-        if(json_member_raw_string(item,item_end,"task_id",&text,&length)&&
-           (size_t)length==strlen(id)&&!memcmp(text,id,(size_t)length))
-            return json_member_int(item,item_end,"task_status",&status)&&status>=1&&status<=3;
-        item=json_next_element(item_end,list_end);
+    yyjson_doc *doc=cc2_json_parse(mqtt->history,mqtt->history_len);
+    yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
+    yyjson_val *result=root?cc2_json_obj(root,"result"):NULL;
+    yyjson_val *list=result?cc2_json_arr(result,"history_task_list"):NULL;
+    if(!list){yyjson_doc_free(doc);return 0;}
+    int ok=0;
+    size_t idx,max;yyjson_val *item;
+    yyjson_arr_foreach(list,idx,max,item) {
+        if(!yyjson_is_obj(item))break;
+        const char *tid=cc2_json_str(item,"task_id");
+        int status;
+        if(tid&&!strcmp(tid,id)) {
+            ok=cc2_json_int(item,"task_status",&status)&&status>=1&&status<=3;
+            break;
+        }
     }
-    return 0;
+    yyjson_doc_free(doc);
+    return ok;
 }
 static void history_delete_response(int fd,mqtt_client *mqtt,const char *body,size_t len) {
     const char *error=NULL;int code=400;time_t now=time(NULL);

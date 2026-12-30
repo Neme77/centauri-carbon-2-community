@@ -9,15 +9,21 @@
 #include <assert.h>
 
 static char *fixture(const char *original,const char *model,const char *firmware,const char *version,int schema,size_t *size) {
-    const char *end=original+strlen(original),*de,*se;
-    const char *data=json_member_object(original,end,"data",'{',&de);
+    yyjson_doc *doc=cc2_json_parse(original,strlen(original));
+    assert(doc);
+    yyjson_val *data=cc2_json_obj(yyjson_doc_get_root(doc),"data");
     assert(data);
-    const char *sections=json_member_object(data,de,"sections",'{',&se);
+    yyjson_val *sec=cc2_json_obj(data,"sections");
+    assert(sec);
+    size_t sec_len=0;
+    char *sections=yyjson_val_write(sec,0,&sec_len);
+    yyjson_doc_free(doc);
     assert(sections);
     char *inner=malloc(BK_MAX),*result=malloc(BK_MAX);
     assert(inner&&result);
     int n=snprintf(inner,BK_MAX,"{\"model\":\"%s\",\"firmware\":\"%s\",\"version\":\"%s\",\"created\":1700000000,\"sections\":%.*s}",
-        model,firmware,version,(int)(se-sections),sections);
+        model,firmware,version,(int)sec_len,sections);
+    free(sections);
     assert(n>0&&(unsigned)n<BK_MAX);
     int m=snprintf(result,BK_MAX,"{\"format\":\"cc2-control-backup\",\"schema\":%d,\"crc32\":\"%08x\",\"data\":%s}\n",schema,bk_crc(inner,(size_t)n),inner);
     assert(m>0&&(unsigned)m<BK_MAX);

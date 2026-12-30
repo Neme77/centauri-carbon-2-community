@@ -1,7 +1,7 @@
 #ifndef CC2_CANVAS_STATE_H
 #define CC2_CANVAS_STATE_H
 #include "mqtt.h"
-#include "canvas_json.h"
+#include "cc2_json.h"
 #include <time.h>
 enum canvas_slot_kind { CV_UNKNOWN,CV_EMPTY,CV_PRESENT,CV_LOADED,CV_TRANSITION };
 enum canvas_reason { CR_NONE,CR_UNAVAILABLE,CR_EMPTY,CR_BUSY,CR_HEAD_OCCUPIED,CR_NOT_LOADED,CR_ALREADY_LOADED,CR_TRANSITION,CR_UNASSIGNED_HEAD };
@@ -25,43 +25,42 @@ static inline int canvas_source_valid(const mqtt_client *m) {
    &&snapshot_length>0&&snapshot_length<sizeof(m->canvas_snapshot)
    &&m->canvas_direct_known;
 }
-static inline const char *canvas_child(const char *p,const char *end,const char *key,const char **child_end) {
- return p?ccv_json_member_object(p,end,key,'{',child_end):NULL;
-}
 /* Parse only the connected module and exact tray id. Missing/duplicate entries
  * are unknown, never inferred to be empty. Values from material strings cannot
  * masquerade as top-level status fields.
  */
 static inline int canvas_reported_status(const mqtt_client *m,int slot) {
- size_t length;const char *p=mqtt_canvas_snapshot(m,&length),*end=p+length,*re=end,*ie=end,*le=end;
- if(slot<0||slot>3||p==end||*p!='{'||ccv_json_container_end(p,end)!=end)return -1;
- const char *result=canvas_child(p,end,"result",&re);
- const char *info=canvas_child(result,re,"canvas_info",&ie);
- const char *list=info?ccv_json_member_object(info,ie,"canvas_list",'[',&le):NULL;
- if(!list)return -1;
+ size_t length;const char *p=mqtt_canvas_snapshot(m,&length);
+ if(slot<0||slot>3||!length)return -1;
+ char pool[16384];
+ yyjson_doc *doc=cc2_json_parse_pool(p,length,pool,sizeof(pool));
+ if(!doc)doc=cc2_json_parse(p,length);
+ yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
+ yyjson_val *result=root?cc2_json_obj(root,"result"):NULL;
+ yyjson_val *info=result?cc2_json_obj(result,"canvas_info"):NULL;
+ yyjson_val *list=info?cc2_json_arr(info,"canvas_list"):NULL;
+ if(!list){yyjson_doc_free(doc);return -1;}
  int found=-1,modules=0;
- for(p=list+1;p<le;){
-  p=ccv_json_skip_space(p,le);if(p>=le||*p==']')break;
-  if(*p!='{')return -1;
-  const char *me=ccv_json_container_end(p,le);if(!me)return -1;
+ size_t idx,max;yyjson_val *mod;
+ yyjson_arr_foreach(list,idx,max,mod){
+  if(!yyjson_is_obj(mod)){yyjson_doc_free(doc);return -1;}
   double connected;
-  if(ccv_numeric(p,me,"connected",&connected)&&connected==1){
-   if(++modules!=1)return -1;
-   const char *te,*trays=ccv_json_member_object(p,me,"tray_list",'[',&te);if(!trays)return -1;
-   for(const char *t=trays+1;t<te;){
-    t=ccv_json_skip_space(t,te);if(t>=te||*t==']')break;
-    if(*t!='{')return -1;
-    const char *se=ccv_json_container_end(t,te);if(!se)return -1;
+  if(cc2_json_num(mod,"connected",&connected)&&connected==1){
+   if(++modules!=1){yyjson_doc_free(doc);return -1;}
+   yyjson_val *trays=cc2_json_arr(mod,"tray_list");
+   if(!trays){yyjson_doc_free(doc);return -1;}
+   size_t tidx,tmax;yyjson_val *t;
+   yyjson_arr_foreach(trays,tidx,tmax,t){
+    if(!yyjson_is_obj(t)){yyjson_doc_free(doc);return -1;}
     double id,value;
-    if(ccv_numeric(t,se,"tray_id",&id)&&id==slot){
-     if(found!=-1||!ccv_numeric(t,se,"status",&value)||value<0||value>2||value!=floor(value))return -1;
+    if(cc2_json_num(t,"tray_id",&id)&&id==slot){
+     if(found!=-1||!cc2_json_num(t,"status",&value)||value<0||value>2||value!=floor(value)){yyjson_doc_free(doc);return -1;}
      found=(int)value;
     }
-    t=ccv_json_skip_space(se,te);if(t<te&&*t==',')t++;else if(t>=te||*t!=']')return -1;
    }
   }
-  p=ccv_json_skip_space(me,le);if(p<le&&*p==',')p++;else if(p>=le||*p!=']')return -1;
  }
+ yyjson_doc_free(doc);
  return found;
 }
 /* Explicit native-load recovery is separate from ordinary Load/Unload.

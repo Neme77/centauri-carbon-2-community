@@ -507,54 +507,52 @@ static void spools_job_finish(const char *result) {
 
 /* ---- trays ------------------------------------------------------------------------------- */
 
-static void spool_tray_text(char *out, size_t cap, const char *obj, const char *end, const char *key) {
-    const char *text; int length;
+static void spool_tray_text(char *out, size_t cap, yyjson_val *obj, const char *key) {
+    const char *text = cc2_json_str(obj, key);
     out[0] = 0;
-    if (json_member_raw_string(obj, end, key, &text, &length) && length >= 0) spool_clean(out, cap, text, (size_t)length);
+    if (text) spool_clean(out, cap, text, strlen(text));
 }
 
 /* The trays of the connected Canvas module in the cached snapshot. Returns 0 when no
  * connected module reported its trays. */
 static int spools_trays(const mqtt_client *mqtt, spool_tray trays[4]) {
     memset(trays, 0, sizeof(spool_tray) * 4);
-    const char *snapshot = mqtt->canvas_snapshot, *end = snapshot + mqtt->canvas_snapshot_len;
-    const char *root = json_skip_space(snapshot, end), *root_end, *result_end, *info_end, *list_end, *trays_end;
-    if (!mqtt->canvas_snapshot_len || root >= end || *root != '{' || !(root_end = json_container_end(root, end))) return 0;
-    const char *result = json_member_object(root, root_end, "result", '{', &result_end);
-    const char *info = result ? json_member_object(result, result_end, "canvas_info", '{', &info_end) : NULL;
-    const char *list = info ? json_member_object(info, info_end, "canvas_list", '[', &list_end) : NULL;
-    if (!list) return 0;
-    const char *module = NULL, *module_end = NULL;
-    for (const char *item = json_next_element(list, list_end); item;) {
-        const char *item_end = json_container_end(item, list_end);
+    if (!mqtt->canvas_snapshot_len) return 0;
+    char pool[16384];
+    yyjson_doc *doc = cc2_json_parse_pool(mqtt->canvas_snapshot, mqtt->canvas_snapshot_len, pool, sizeof(pool));
+    if (!doc) doc = cc2_json_parse(mqtt->canvas_snapshot, mqtt->canvas_snapshot_len);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    yyjson_val *result = root ? cc2_json_obj(root, "result") : NULL;
+    yyjson_val *info = result ? cc2_json_obj(result, "canvas_info") : NULL;
+    yyjson_val *list = info ? cc2_json_arr(info, "canvas_list") : NULL;
+    if (!list) { yyjson_doc_free(doc); return 0; }
+    yyjson_val *module = NULL;
+    size_t idx, max; yyjson_val *item;
+    yyjson_arr_foreach(list, idx, max, item) {
+        if (!yyjson_is_obj(item)) { yyjson_doc_free(doc); return 0; }
         int connected = 0;
-        if (!item_end) return 0;
-        if (json_member_int(item, item_end, "connected", &connected) && connected == 1) {
-            module = item; module_end = item_end; break;
-        }
-        item = json_next_element(item_end, list_end);
+        if (cc2_json_int(item, "connected", &connected) && connected == 1) { module = item; break; }
     }
-    const char *tray_list = module ? json_member_object(module, module_end, "tray_list", '[', &trays_end) : NULL;
-    if (!tray_list) return 0;
-    for (const char *tray = json_next_element(tray_list, trays_end); tray;) {
-        const char *tray_end = json_container_end(tray, trays_end);
+    yyjson_val *tray_list = module ? cc2_json_arr(module, "tray_list") : NULL;
+    if (!tray_list) { yyjson_doc_free(doc); return 0; }
+    yyjson_val *tray;
+    yyjson_arr_foreach(tray_list, idx, max, tray) {
+        if (!yyjson_is_obj(tray)) { yyjson_doc_free(doc); return 0; }
         int id, status;
-        if (!tray_end) return 0;
-        if (json_member_int(tray, tray_end, "tray_id", &id) && id >= 0 && id < 4) {
+        if (cc2_json_int(tray, "tray_id", &id) && id >= 0 && id < 4) {
             spool_tray *t = &trays[id];
-            const char *text; int length;
             t->have = 1;
             /* Without a status the tray counts as filled: only edits are seen then. */
-            t->status = json_member_int(tray, tray_end, "status", &status) && status >= 0 && status <= 2 ? status : 1;
-            spool_tray_text(t->type, sizeof(t->type), tray, tray_end, "filament_type");
-            spool_tray_text(t->name, sizeof(t->name), tray, tray_end, "filament_name");
-            spool_tray_text(t->brand, sizeof(t->brand), tray, tray_end, "brand");
-            spool_tray_text(t->code, sizeof(t->code), tray, tray_end, "filament_code");
-            if (!json_member_raw_string(tray, tray_end, "filament_color", &text, &length) || length < 0 ||
-                !spool_color(t->color, text, (size_t)length)) t->color[0] = 0;
+            t->status = cc2_json_int(tray, "status", &status) && status >= 0 && status <= 2 ? status : 1;
+            spool_tray_text(t->type, sizeof(t->type), tray, "filament_type");
+            spool_tray_text(t->name, sizeof(t->name), tray, "filament_name");
+            spool_tray_text(t->brand, sizeof(t->brand), tray, "brand");
+            spool_tray_text(t->code, sizeof(t->code), tray, "filament_code");
+            const char *col = cc2_json_str(tray, "filament_color");
+            if (!col || !spool_color(t->color, col, strlen(col))) t->color[0] = 0;
         }
-        tray = json_next_element(tray_end, trays_end);
     }
+    yyjson_doc_free(doc);
     return 1;
 }
 
@@ -904,60 +902,38 @@ static int spools_save(void) {
     return result;
 }
 
-static int spools_text_member(const char *obj, const char *end, const char *key, char *out, size_t cap, size_t max,
+static int spools_text_member(yyjson_val *obj, const char *key, char *out, size_t cap, size_t max,
                               int empty_ok) {
-    const char *text; int length;
+    const char *text = cc2_json_str(obj, key);
     out[0] = 0;
-    if (!json_member_raw_string(obj, end, key, &text, &length) || length < 0 || (size_t)length > max ||
-        (size_t)length >= cap) return 0;
-    memcpy(out, text, (size_t)length); out[length] = 0;
+    if (!text) return 0;
+    size_t length = strlen(text);
+    if (length > max || length >= cap) return 0;
+    memcpy(out, text, length + 1);
     return spool_text_ok(out, max, empty_ok);
 }
 
-/* A JSON string as json_builder_string wrote it, unescaped. */
-static int spools_raw_member(const char *obj, const char *end, const char *key, char *out, size_t cap) {
-    const char *text; int length; size_t n = 0;
-    if (!json_member_raw_string(obj, end, key, &text, &length) || length < 0) return 0;
-    for (int i = 0; i < length; ++i) {
-        char ch = text[i];
-        if (ch == '\\') {
-            if (++i >= length) return 0;
-            ch = text[i];
-            if (ch == 'u') {
-                unsigned int value = 0;
-                for (int k = 0; k < 4; ++k) {
-                    if (++i >= length || !isxdigit((unsigned char)text[i])) return 0;
-                    value = value * 16 + (unsigned int)(isdigit((unsigned char)text[i]) ? text[i] - '0' : (tolower((unsigned char)text[i]) - 'a' + 10));
-                }
-                if (!value || value >= 32) return 0;
-                ch = (char)value;
-            } else if (ch != '"' && ch != '\\' && ch != '/') return 0;
-        }
-        if (n + 1 >= cap) return 0;
-        out[n++] = ch;
-    }
-    out[n] = 0;
-    return 1;
+static int spools_raw_member(yyjson_val *obj, const char *key, char *out, size_t cap) {
+    return cc2_json_str_copy(obj, key, out, cap);
 }
 
-static int spools_bool_member(const char *obj, const char *end, const char *key, int *out) {
-    const char *value = json_member(obj, end, key);
-    if (value && end - value >= 4 && !memcmp(value, "true", 4)) { *out = 1; return 1; }
-    if (value && end - value >= 5 && !memcmp(value, "false", 5)) { *out = 0; return 1; }
-    return 0;
+static int spools_bool_member(yyjson_val *obj, const char *key, int *out) {
+    return cc2_json_bool(obj, key, out);
 }
 
-static int spools_id_member(const char *obj, const char *end, const char *key, char out[SPOOL_ID_LEN + 1]) {
-    const char *text; int length;
+static int spools_id_member(yyjson_val *obj, const char *key, char out[SPOOL_ID_LEN + 1]) {
+    const char *text = cc2_json_str(obj, key);
     out[0] = 0;
-    if (!json_member_raw_string(obj, end, key, &text, &length) || (length && length != SPOOL_ID_LEN)) return 0;
-    memcpy(out, text, (size_t)length); out[length] = 0;
+    if (!text) return 0;
+    size_t length = strlen(text);
+    if (length && length != SPOOL_ID_LEN) return 0;
+    memcpy(out, text, length + 1);
     return !length || spool_id_ok(out);
 }
 
-static int spools_time_member(const char *obj, const char *end, const char *key, long long *out) {
+static int spools_time_member(yyjson_val *obj, const char *key, long long *out) {
     double value;
-    if (!plates_member_double(obj, end, key, &value) || value < 0 || value > 1e11 || value != floor(value)) return 0;
+    if (!plates_member_double(obj, key, &value) || value < 0 || value > 1e11 || value != floor(value)) return 0;
     *out = (long long)value;
     return 1;
 }
@@ -969,156 +945,149 @@ static int spoolman_id_ok(const char *text) {
     return 1;
 }
 
-static int spools_parse_entry(const char *obj, const char *end, spool_entry *s) {
-    const char *text; int length;
+static int spools_parse_entry(yyjson_val *obj, spool_entry *s) {
     memset(s, 0, sizeof(*s));
-    int ok = spools_id_member(obj, end, "id", s->id) && s->id[0] &&
-        spools_text_member(obj, end, "name", s->name, sizeof(s->name), SPOOL_TEXT_MAX, 1) &&
-        spools_text_member(obj, end, "brand", s->brand, sizeof(s->brand), SPOOL_TEXT_MAX, 1) &&
-        spools_text_member(obj, end, "material", s->material, sizeof(s->material), SPOOL_MATERIAL_MAX, 0) &&
-        spools_text_member(obj, end, "note", s->note, sizeof(s->note), SPOOL_TEXT_MAX, 1) &&
-        json_member_raw_string(obj, end, "color", &text, &length) && length == 7 &&
-        spool_color(s->color, text, (size_t)length) &&
-        plates_member_double(obj, end, "diameter", &s->diameter) && s->diameter >= 1 && s->diameter <= 3.5 &&
-        plates_member_double(obj, end, "density", &s->density) && s->density >= 0.5 && s->density <= 3 &&
-        plates_member_double(obj, end, "net", &s->net) && s->net >= 1 && s->net <= 20000 &&
-        plates_member_double(obj, end, "remaining", &s->remaining) && s->remaining >= -1e6 && s->remaining <= 25000 &&
-        plates_member_double(obj, end, "tare", &s->tare) && s->tare >= 0 && s->tare <= 5000 &&
-        plates_member_double(obj, end, "low", &s->low) && s->low >= 0 && s->low <= 20000 &&
-        plates_member_double(obj, end, "price", &s->price) && s->price >= 0 && s->price <= 1e7 &&
-        spools_time_member(obj, end, "created", &s->created) && spools_time_member(obj, end, "used", &s->used) &&
-        spools_bool_member(obj, end, "archived", &s->archived);
+    const char *color = cc2_json_str(obj, "color");
+    int ok = spools_id_member(obj, "id", s->id) && s->id[0] &&
+        spools_text_member(obj, "name", s->name, sizeof(s->name), SPOOL_TEXT_MAX, 1) &&
+        spools_text_member(obj, "brand", s->brand, sizeof(s->brand), SPOOL_TEXT_MAX, 1) &&
+        spools_text_member(obj, "material", s->material, sizeof(s->material), SPOOL_MATERIAL_MAX, 0) &&
+        spools_text_member(obj, "note", s->note, sizeof(s->note), SPOOL_TEXT_MAX, 1) &&
+        color && strlen(color) == 7 && spool_color(s->color, color, 7) &&
+        plates_member_double(obj, "diameter", &s->diameter) && s->diameter >= 1 && s->diameter <= 3.5 &&
+        plates_member_double(obj, "density", &s->density) && s->density >= 0.5 && s->density <= 3 &&
+        plates_member_double(obj, "net", &s->net) && s->net >= 1 && s->net <= 20000 &&
+        plates_member_double(obj, "remaining", &s->remaining) && s->remaining >= -1e6 && s->remaining <= 25000 &&
+        plates_member_double(obj, "tare", &s->tare) && s->tare >= 0 && s->tare <= 5000 &&
+        plates_member_double(obj, "low", &s->low) && s->low >= 0 && s->low <= 20000 &&
+        plates_member_double(obj, "price", &s->price) && s->price >= 0 && s->price <= 1e7 &&
+        spools_time_member(obj, "created", &s->created) && spools_time_member(obj, "used", &s->used) &&
+        spools_bool_member(obj, "archived", &s->archived);
     if (!ok) return 0;
-    if (json_member(obj, end, "optical") &&
-        (!json_member_raw_string(obj, end, "optical", &text, &length) || length < 0 ||
-         !spool_optical(s, text, (size_t)length))) return 0;
+    if (yyjson_obj_get(obj, "optical")) {
+        const char *opt = cc2_json_str(obj, "optical");
+        if (!opt || !spool_optical(s, opt, strlen(opt))) return 0;
+    }
     /* Optional, added after v1: a save file from before this field exists without
      * it entirely, which must still load every spool rather than fail the whole
      * entry -- so this is checked separately from the mandatory fields above. */
     s->spoolman_id[0] = 0;
-    if (json_member_raw_string(obj, end, "spoolman_id", &text, &length) && length >= 0 &&
-        (size_t)length <= SPOOLMAN_ID_MAX) {
-        memcpy(s->spoolman_id, text, (size_t)length);
-        s->spoolman_id[length] = 0;
+    const char *smid = cc2_json_str(obj, "spoolman_id");
+    if (smid && strlen(smid) <= SPOOLMAN_ID_MAX) {
+        strcpy(s->spoolman_id, smid);
         if (!spoolman_id_ok(s->spoolman_id)) s->spoolman_id[0] = 0;
     }
     /* Also optional. Out-of-range or missing values mean "nothing pending", never a failed load. */
-    if (!s->spoolman_id[0] || !plates_member_double(obj, end, "spoolman_unsent", &s->spoolman_unsent) ||
+    if (!s->spoolman_id[0] || !plates_member_double(obj, "spoolman_unsent", &s->spoolman_unsent) ||
         s->spoolman_unsent < 0 || s->spoolman_unsent > 1e6) s->spoolman_unsent = 0;
-    if (!s->spoolman_id[0] || !plates_member_double(obj, end, "spoolman_inflight", &s->spoolman_inflight) ||
+    if (!s->spoolman_id[0] || !plates_member_double(obj, "spoolman_inflight", &s->spoolman_inflight) ||
         s->spoolman_inflight < 0 || s->spoolman_inflight > 1e6) s->spoolman_inflight = 0;
-    if (!s->spoolman_inflight || !plates_member_double(obj, end, "spoolman_base", &s->spoolman_base) ||
+    if (!s->spoolman_inflight || !plates_member_double(obj, "spoolman_base", &s->spoolman_base) ||
         s->spoolman_base < 0 || s->spoolman_base > 1e9) s->spoolman_base = -1;
     int auto_archived = 0;
     s->spoolman_auto_archived = s->archived && s->spoolman_id[0] &&
-        spools_bool_member(obj, end, "spoolman_auto_archived", &auto_archived) && auto_archived;
+        spools_bool_member(obj, "spoolman_auto_archived", &auto_archived) && auto_archived;
     int stale = 0;
-    s->spoolman_stale = s->spoolman_id[0] && spools_bool_member(obj, end, "spoolman_stale", &stale) && stale;
+    s->spoolman_stale = s->spoolman_id[0] && spools_bool_member(obj, "spoolman_stale", &stale) && stale;
     return 1;
 }
 
 /* One entry of the list of amounts not sent to Spoolman. One that cannot be read is left out, never a failed load. */
-static int spools_parse_held(const char *obj, const char *end, spoolman_held_entry *h) {
-    const char *text; int length;
+static int spools_parse_held(yyjson_val *obj, spoolman_held_entry *h) {
     double id, reason, grams;
     memset(h, 0, sizeof(*h));
-    if (!plates_member_double(obj, end, "id", &id) || id < 1 || id > 4e9 || id != floor(id) ||
-        !plates_member_double(obj, end, "reason", &reason) || reason < SPOOLMAN_HELD_LOGIN ||
+    const char *smid = cc2_json_str(obj, "spoolman_id");
+    if (!plates_member_double(obj, "id", &id) || id < 1 || id > 4e9 || id != floor(id) ||
+        !plates_member_double(obj, "reason", &reason) || reason < SPOOLMAN_HELD_LOGIN ||
         reason > SPOOLMAN_HELD_UNSURE || reason != floor(reason) ||
-        !plates_member_double(obj, end, "grams", &grams) || !(grams > 0) || grams > 1e6 ||
-        !spools_id_member(obj, end, "spool", h->spool) ||
-        !spools_text_member(obj, end, "name", h->name, sizeof(h->name), SPOOL_TEXT_MAX, 1) ||
-        !spools_time_member(obj, end, "time", &h->time) ||
-        !json_member_raw_string(obj, end, "spoolman_id", &text, &length) || length < 0 || length > SPOOLMAN_ID_MAX)
+        !plates_member_double(obj, "grams", &grams) || !(grams > 0) || grams > 1e6 ||
+        !spools_id_member(obj, "spool", h->spool) ||
+        !spools_text_member(obj, "name", h->name, sizeof(h->name), SPOOL_TEXT_MAX, 1) ||
+        !spools_time_member(obj, "time", &h->time) ||
+        !smid || strlen(smid) > SPOOLMAN_ID_MAX)
         return 0;
-    memcpy(h->spoolman_id, text, (size_t)length); h->spoolman_id[length] = 0;
+    strcpy(h->spoolman_id, smid);
     if (!spoolman_id_ok(h->spoolman_id)) return 0;
     h->id = (unsigned)id; h->reason = (int)reason; h->grams = grams;
     /* A request was out when CC2 Control stopped: it may have been applied, so it is never sent again. */
     int sending = 0;
-    if (spools_bool_member(obj, end, "sending", &sending) && sending) h->reason = SPOOLMAN_HELD_UNSURE;
+    if (spools_bool_member(obj, "sending", &sending) && sending) h->reason = SPOOLMAN_HELD_UNSURE;
     return 1;
 }
 
-static int spools_parse_tray(const char *obj, const char *end, spool_tray *t) {
-    const char *text; int length;
+static int spools_parse_tray(yyjson_val *obj, spool_tray *t) {
     memset(t, 0, sizeof(*t));
-    if (!json_member_int(obj, end, "status", &t->status) || t->status < 0 || t->status > 2 ||
-        !spools_text_member(obj, end, "type", t->type, sizeof(t->type), SPOOL_MATERIAL_MAX, 1) ||
-        !spools_text_member(obj, end, "name", t->name, sizeof(t->name), 64, 1) ||
-        !spools_text_member(obj, end, "brand", t->brand, sizeof(t->brand), 64, 1) ||
-        !spools_text_member(obj, end, "code", t->code, sizeof(t->code), 16, 1) ||
-        !json_member_raw_string(obj, end, "color", &text, &length) ||
-        (length && (length != 7 || !spool_color(t->color, text, (size_t)length)))) return 0;
+    const char *color = cc2_json_str(obj, "color");
+    if (!cc2_json_int(obj, "status", &t->status) || t->status < 0 || t->status > 2 ||
+        !spools_text_member(obj, "type", t->type, sizeof(t->type), SPOOL_MATERIAL_MAX, 1) ||
+        !spools_text_member(obj, "name", t->name, sizeof(t->name), 64, 1) ||
+        !spools_text_member(obj, "brand", t->brand, sizeof(t->brand), 64, 1) ||
+        !spools_text_member(obj, "code", t->code, sizeof(t->code), 16, 1) ||
+        !color || (color[0] && (strlen(color) != 7 || !spool_color(t->color, color, 7)))) return 0;
     t->have = 1;
     return 1;
 }
 
-static int spools_parse_slot(const char *obj, const char *end, spool_slot *s) {
+static int spools_parse_slot(yyjson_val *obj, spool_slot *s) {
     memset(s, 0, sizeof(*s));
-    if (!spools_id_member(obj, end, "spool", s->spool) || !spools_id_member(obj, end, "last", s->last) ||
-        !json_member_int(obj, end, "question", &s->question) || s->question < 0 || s->question > 2 ||
-        (s->question && s->spool[0]) || !spools_time_member(obj, end, "question_since", &s->question_since) ||
-        !plates_member_double(obj, end, "question_mm", &s->question_mm) || fabs(s->question_mm) > 1e9 ||
-        !spools_text_member(obj, end, "question_job", s->question_job, sizeof(s->question_job), SPOOL_JOB_MAX, 1) ||
-        (json_member(obj, end, "question_uuid") &&
-         !spools_raw_member(obj, end, "question_uuid", s->question_uuid, sizeof(s->question_uuid))))
+    if (!spools_id_member(obj, "spool", s->spool) || !spools_id_member(obj, "last", s->last) ||
+        !cc2_json_int(obj, "question", &s->question) || s->question < 0 || s->question > 2 ||
+        (s->question && s->spool[0]) || !spools_time_member(obj, "question_since", &s->question_since) ||
+        !plates_member_double(obj, "question_mm", &s->question_mm) || fabs(s->question_mm) > 1e9 ||
+        !spools_text_member(obj, "question_job", s->question_job, sizeof(s->question_job), SPOOL_JOB_MAX, 1) ||
+        (yyjson_obj_get(obj, "question_uuid") &&
+         !spools_raw_member(obj, "question_uuid", s->question_uuid, sizeof(s->question_uuid))))
         return 0;
-    const char *seen = json_member(obj, end, "seen"), *seen_end;
+    yyjson_val *seen = yyjson_obj_get(obj, "seen");
     if (!seen) return 0;
-    if (*seen == '{') {
-        seen_end = json_container_end(seen, end);
-        return seen_end && spools_parse_tray(seen, seen_end, &s->seen);
-    }
-    return end - seen >= 4 && !memcmp(seen, "null", 4);
+    if (yyjson_is_obj(seen)) return spools_parse_tray(seen, &s->seen);
+    return yyjson_is_null(seen);
 }
 
-static int spools_parse_job(const char *obj, const char *end, spool_job *job) {
-    const char *list, *list_end = NULL;
+static int spools_parse_job(yyjson_val *obj, spool_job *job) {
     memset(job, 0, sizeof(*job));
-    if (!spools_bool_member(obj, end, "active", &job->active) ||
-        !spools_bool_member(obj, end, "baseline", &job->baseline) ||
-        !json_member_int(obj, end, "last_tray", &job->last_tray) || job->last_tray < -1 || job->last_tray > 3 ||
-        !plates_member_double(obj, end, "used", &job->used) || fabs(job->used) > 1e9 ||
-        !plates_member_double(obj, end, "duration", &job->duration) || job->duration < -1 || job->duration > 1e9 ||
-        !spools_time_member(obj, end, "started", &job->started) ||
-        !spools_text_member(obj, end, "result", job->result, sizeof(job->result), sizeof(job->result) - 1, 1)) return 0;
+    if (!spools_bool_member(obj, "active", &job->active) ||
+        !spools_bool_member(obj, "baseline", &job->baseline) ||
+        !cc2_json_int(obj, "last_tray", &job->last_tray) || job->last_tray < -1 || job->last_tray > 3 ||
+        !plates_member_double(obj, "used", &job->used) || fabs(job->used) > 1e9 ||
+        !plates_member_double(obj, "duration", &job->duration) || job->duration < -1 || job->duration > 1e9 ||
+        !spools_time_member(obj, "started", &job->started) ||
+        !spools_text_member(obj, "result", job->result, sizeof(job->result), sizeof(job->result) - 1, 1)) return 0;
     /* Files written before the count between trays have none. */
     double between;
-    if (plates_member_double(obj, end, "between", &between) && fabs(between) <= 1e9) job->between = between;
+    if (plates_member_double(obj, "between", &between) && fabs(between) <= 1e9) job->between = between;
     /* A name that cannot be restored only loses the print in progress. */
-    if (!spools_raw_member(obj, end, "file", job->file, sizeof(job->file)) ||
-        !spools_raw_member(obj, end, "uuid", job->uuid, sizeof(job->uuid))) job->active = 0;
-    list = json_member_object(obj, end, "slots", '[', &list_end);
-    int i = 0;
-    for (const char *item = list ? json_next_element(list, list_end) : NULL; item; ++i) {
-        const char *item_end = json_container_end(item, list_end);
-        if (!item_end || i >= SPOOL_SLOTS || !plates_member_double(item, item_end, "mm", &job->mm[i]) ||
-            !plates_member_double(item, item_end, "grams", &job->grams[i]) || fabs(job->mm[i]) > 1e9 ||
-            fabs(job->grams[i]) > 1e7 || !spools_id_member(item, item_end, "spool", job->spool[i])) return 0;
-        item = json_next_element(item_end, list_end);
+    if (!spools_raw_member(obj, "file", job->file, sizeof(job->file)) ||
+        !spools_raw_member(obj, "uuid", job->uuid, sizeof(job->uuid))) job->active = 0;
+    yyjson_val *list = cc2_json_arr(obj, "slots");
+    if (!list || yyjson_arr_size(list) != SPOOL_SLOTS) return 0;
+    size_t idx, max; yyjson_val *item;
+    yyjson_arr_foreach(list, idx, max, item) {
+        if (!yyjson_is_obj(item) || !plates_member_double(item, "mm", &job->mm[idx]) ||
+            !plates_member_double(item, "grams", &job->grams[idx]) || fabs(job->mm[idx]) > 1e9 ||
+            fabs(job->grams[idx]) > 1e7 || !spools_id_member(item, "spool", job->spool[idx])) return 0;
     }
-    if (!job->active) { memset(job, 0, sizeof(*job)); job->last_tray = -1; return list && i == SPOOL_SLOTS; }
+    if (!job->active) { memset(job, 0, sizeof(*job)); job->last_tray = -1; return 1; }
     job->started_ms = spools_clock() - SPOOL_MATCH_MS; /* the print was running before this process */
-    return list && i == SPOOL_SLOTS;
+    return 1;
 }
 
-static int spools_parse_event(const char *obj, const char *end, spool_event *e) {
-    const char *text; int length;
+static int spools_parse_event(yyjson_val *obj, spool_event *e) {
     memset(e, 0, sizeof(*e));
-    if (!spools_time_member(obj, end, "time", &e->time) || !spools_id_member(obj, end, "spool", e->spool) ||
-        !json_member_int(obj, end, "slot", &e->slot) || e->slot < -1 || e->slot >= SPOOL_SLOTS ||
-        !plates_member_double(obj, end, "grams", &e->grams) || fabs(e->grams) > 1e7 ||
-        !plates_member_double(obj, end, "mm", &e->mm) || fabs(e->mm) > 1e9 ||
-        !spools_text_member(obj, end, "job", e->job, sizeof(e->job), SPOOL_JOB_MAX, 1) ||
-        !spools_text_member(obj, end, "result", e->result, sizeof(e->result), sizeof(e->result) - 1, 1) ||
-        !json_member_raw_string(obj, end, "kind", &text, &length)) return 0;
+    const char *kind = cc2_json_str(obj, "kind");
+    if (!spools_time_member(obj, "time", &e->time) || !spools_id_member(obj, "spool", e->spool) ||
+        !cc2_json_int(obj, "slot", &e->slot) || e->slot < -1 || e->slot >= SPOOL_SLOTS ||
+        !plates_member_double(obj, "grams", &e->grams) || fabs(e->grams) > 1e7 ||
+        !plates_member_double(obj, "mm", &e->mm) || fabs(e->mm) > 1e9 ||
+        !spools_text_member(obj, "job", e->job, sizeof(e->job), SPOOL_JOB_MAX, 1) ||
+        !spools_text_member(obj, "result", e->result, sizeof(e->result), sizeof(e->result) - 1, 1) ||
+        !kind) return 0;
     static const char *kinds[] = {"print", "runout", "correction", "new"};
     for (size_t k = 0; k < sizeof(kinds) / sizeof(kinds[0]); ++k)
-        if ((size_t)length == strlen(kinds[k]) && !memcmp(text, kinds[k], (size_t)length)) e->kind = "prcn"[k];
-    if (json_member(obj, end, "job_uuid") &&
+        if (!strcmp(kind, kinds[k])) e->kind = "prcn"[k];
+    if (yyjson_obj_get(obj, "job_uuid") &&
         ((e->kind != 'p' && e->kind != 'r') ||
-         !spools_raw_member(obj, end, "job_uuid", e->job_uuid, sizeof(e->job_uuid)))) return 0;
+         !spools_raw_member(obj, "job_uuid", e->job_uuid, sizeof(e->job_uuid)))) return 0;
     return e->kind != 0;
 }
 
@@ -1138,38 +1107,37 @@ static void spools_load(void) {
         return;
     }
     spools_error = "The spool library file is unreadable";
-    const char *end = text + length, *root = json_skip_space(text, end), *root_end, *list, *list_end = NULL, *job,
-               *job_end = NULL;
-    int version, ok = 0;
-    if (root < end && *root == '{' && (root_end = json_container_end(root, end)) &&
-        json_member_int(root, root_end, "version", &version) && version == 1 &&
-        spools_bool_member(root, root_end, "enabled", &spools.enabled) &&
-        (job = json_member_object(root, root_end, "job", '{', &job_end)) &&
-        spools_parse_job(job, job_end, &spools.job)) {
-        list = json_member_object(root, root_end, "spools", '[', &list_end);
+    yyjson_doc *doc = cc2_json_parse(text, length);
+    free(text);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    yyjson_val *job = root ? cc2_json_obj(root, "job") : NULL;
+    int version = 0, ok = 0;
+    if (root && yyjson_is_obj(root) &&
+        cc2_json_int(root, "version", &version) && version == 1 &&
+        spools_bool_member(root, "enabled", &spools.enabled) &&
+        job && spools_parse_job(job, &spools.job)) {
+        yyjson_val *list = cc2_json_arr(root, "spools");
         ok = list != NULL;
-        for (const char *item = list ? json_next_element(list, list_end) : NULL; ok && item;) {
-            const char *item_end = json_container_end(item, list_end);
+        size_t idx, max; yyjson_val *item;
+        if (ok) yyjson_arr_foreach(list, idx, max, item) {
             spool_entry *s = &spools.spools[spools.count];
-            ok = item_end && spools.count < SPOOLS_MAX && spools_parse_entry(item, item_end, s) && !spool_find(s->id);
-            if (ok) { spools.count++; item = json_next_element(item_end, list_end); }
+            ok = yyjson_is_obj(item) && spools.count < SPOOLS_MAX && spools_parse_entry(item, s) && !spool_find(s->id);
+            if (!ok) break;
+            spools.count++;
         }
-        list = ok ? json_member_object(root, root_end, "slots", '[', &list_end) : NULL;
-        int slot = 0;
-        ok = list != NULL;
-        for (const char *item = list ? json_next_element(list, list_end) : NULL; ok && item; ++slot) {
-            const char *item_end = json_container_end(item, list_end);
-            ok = item_end && slot < SPOOL_SLOTS && spools_parse_slot(item, item_end, &spools.slots[slot]);
-            if (ok) item = json_next_element(item_end, list_end);
+        list = ok ? cc2_json_arr(root, "slots") : NULL;
+        ok = ok && list != NULL && yyjson_arr_size(list) == SPOOL_SLOTS;
+        if (ok) yyjson_arr_foreach(list, idx, max, item) {
+            ok = yyjson_is_obj(item) && spools_parse_slot(item, &spools.slots[idx]);
+            if (!ok) break;
         }
-        ok = ok && slot == SPOOL_SLOTS;
-        list = ok ? json_member_object(root, root_end, "log", '[', &list_end) : NULL;
+        list = ok ? cc2_json_arr(root, "log") : NULL;
         ok = ok && list != NULL;
-        for (const char *item = list ? json_next_element(list, list_end) : NULL; ok && item;) {
-            const char *item_end = json_container_end(item, list_end);
-            ok = item_end && spools.log_count < SPOOL_LOG_MAX &&
-                 spools_parse_event(item, item_end, &spools.log[spools.log_count]);
-            if (ok) { spools.log_count++; item = json_next_element(item_end, list_end); }
+        if (ok) yyjson_arr_foreach(list, idx, max, item) {
+            ok = yyjson_is_obj(item) && spools.log_count < SPOOL_LOG_MAX &&
+                 spools_parse_event(item, &spools.log[spools.log_count]);
+            if (!ok) break;
+            spools.log_count++;
         }
         /* A binding to a spool that is gone is dropped; one spool in two places is damage. */
         for (int i = 0; ok && i < SPOOL_SLOTS; ++i) {
@@ -1180,68 +1148,64 @@ static void spools_load(void) {
         /* Optional, added after v1: a save file from before Spoolman sync existed
          * has no such keys at all, which is not a load failure -- just no sync. */
         if (ok) {
-            const char *text2; int len2;
-            if (!json_member_raw_string(root, root_end, "spoolman_url", &text2, &len2) || len2 < 0 ||
-                (size_t)len2 > SPOOLMAN_URL_MAX) spools.spoolman_url[0] = 0;
-            else { memcpy(spools.spoolman_url, text2, (size_t)len2); spools.spoolman_url[len2] = 0; }
-            if (!json_member_raw_string(root, root_end, "spoolman_basic_auth", &text2, &len2) || len2 < 0 ||
-                (size_t)len2 > SPOOLMAN_AUTH_MAX) spools.spoolman_basic_auth[0] = 0;
-            else { memcpy(spools.spoolman_basic_auth, text2, (size_t)len2); spools.spoolman_basic_auth[len2] = 0; }
+            const char *s = cc2_json_str(root, "spoolman_url");
+            if (!s || strlen(s) > SPOOLMAN_URL_MAX) spools.spoolman_url[0] = 0;
+            else strcpy(spools.spoolman_url, s);
+            s = cc2_json_str(root, "spoolman_basic_auth");
+            if (!s || strlen(s) > SPOOLMAN_AUTH_MAX) spools.spoolman_basic_auth[0] = 0;
+            else strcpy(spools.spoolman_basic_auth, s);
             /* Also optional: a file from before the list of unsent amounts has none of these keys. */
             double last = 0;
-            if (plates_member_double(root, root_end, "spoolman_held_last_id", &last) && last >= 0 && last <= 4e9 && last == floor(last))
+            if (plates_member_double(root, "spoolman_held_last_id", &last) && last >= 0 && last <= 4e9 && last == floor(last))
                 spools.held_last_id = (unsigned)last;
-            const char *held_end = NULL, *held = json_member_object(root, root_end, "spoolman_held", '[', &held_end);
-            for (const char *item = held ? json_next_element(held, held_end) : NULL; item;) {
-                const char *item_end = json_container_end(item, held_end);
-                if (!item_end) break;
+            yyjson_val *held = cc2_json_arr(root, "spoolman_held");
+            if (held) yyjson_arr_foreach(held, idx, max, item) {
+                if (!yyjson_is_obj(item)) break;
                 spoolman_held_entry entry;
                 int duplicate = 0;
-                if (spools_parse_held(item, item_end, &entry) && spools.held_count < SPOOLMAN_HELD_MAX) {
+                if (spools_parse_held(item, &entry) && spools.held_count < SPOOLMAN_HELD_MAX) {
                     for (int i = 0; i < spools.held_count; ++i) if (spools.held[i].id == entry.id) duplicate = 1;
                     if (!duplicate) {
                         spools.held[spools.held_count++] = entry;
                         if (entry.id > spools.held_last_id) spools.held_last_id = entry.id;
                     }
                 }
-                item = json_next_element(item_end, held_end);
             }
             /* Also optional: a file from before the slot field has neither key (off, default key). A key that is not
              * one Spoolman accepts is replaced by the default rather than failing the whole library. */
-            if (json_member(root, root_end, "spoolman_slot_sync") &&
-                !spools_bool_member(root, root_end, "spoolman_slot_sync", &spools.spoolman_slot_sync)) ok = 0;
-            if (json_member(root, root_end, "spoolman_slot_used") &&
-                !spools_bool_member(root, root_end, "spoolman_slot_used", &spools.spoolman_slot_used)) ok = 0;
+            if (yyjson_obj_get(root, "spoolman_slot_sync") &&
+                !spools_bool_member(root, "spoolman_slot_sync", &spools.spoolman_slot_sync)) ok = 0;
+            if (yyjson_obj_get(root, "spoolman_slot_used") &&
+                !spools_bool_member(root, "spoolman_slot_used", &spools.spoolman_slot_used)) ok = 0;
             if (spools.spoolman_slot_sync) spools.spoolman_slot_used = 1;   /* a file from before the flag */
-            if (json_member_raw_string(root, root_end, "spoolman_slot_key", &text2, &len2) && len2 > 0 &&
-                len2 <= SPOOLMAN_SLOT_KEY_MAX) {
-                memcpy(spools.spoolman_slot_key, text2, (size_t)len2); spools.spoolman_slot_key[len2] = 0;
+            s = cc2_json_str(root, "spoolman_slot_key");
+            if (s && s[0] && strlen(s) <= SPOOLMAN_SLOT_KEY_MAX) {
+                strcpy(spools.spoolman_slot_key, s);
                 if (!spoolman_slot_key_ok(spools.spoolman_slot_key)) spools.spoolman_slot_key[0] = 0;
             }
-            const char *retired_end = NULL, *retired = json_member_object(root, root_end, "spoolman_slot_retired", '[', &retired_end);
-            for (const char *item = retired ? json_next_element(retired, retired_end) : NULL; item;) {
-                const char *item_end = json_container_end(item, retired_end);
-                if (!item_end) break;
+            yyjson_val *retired = cc2_json_arr(root, "spoolman_slot_retired");
+            if (retired) yyjson_arr_foreach(retired, idx, max, item) {
+                if (!yyjson_is_obj(item)) break;
                 spoolman_slot_identity r; memset(&r, 0, sizeof(r));
-                const char *t; int n;
+                const char *rk = cc2_json_str(item, "key");
+                const char *rn = cc2_json_str(item, "name");
                 if (spools.slot_retired_count < SPOOLMAN_SLOT_RETIRED_MAX &&
-                    json_member_raw_string(item, item_end, "key", &t, &n) && n > 0 && n <= SPOOLMAN_SLOT_KEY_MAX &&
-                    (memcpy(r.key, t, (size_t)n), spoolman_slot_key_ok(r.key)) &&
-                    json_member_raw_string(item, item_end, "name", &t, &n) && n > 0 && n <= PRINTER_NAME_MAX &&
-                    printer_name_valid(t, (size_t)n)) {
-                    memcpy(r.name, t, (size_t)n);
+                    rk && rk[0] && strlen(rk) <= SPOOLMAN_SLOT_KEY_MAX &&
+                    (strcpy(r.key, rk), spoolman_slot_key_ok(r.key)) &&
+                    rn && rn[0] && strlen(rn) <= PRINTER_NAME_MAX &&
+                    printer_name_valid(rn, strlen(rn))) {
+                    strcpy(r.name, rn);
                     spools.slot_retired[spools.slot_retired_count++] = r;
                 }
-                item = json_next_element(item_end, retired_end);
             }
             /* Existing configured installations stay enabled; fresh installs are off. */
-            if (!json_member(root, root_end, "spoolman_enabled"))
+            if (!yyjson_obj_get(root, "spoolman_enabled"))
                 spools.spoolman_enabled = spools.spoolman_url[0] != 0;
-            else if (!spools_bool_member(root, root_end, "spoolman_enabled", &spools.spoolman_enabled))
+            else if (!spools_bool_member(root, "spoolman_enabled", &spools.spoolman_enabled))
                 ok = 0;
         }
     }
-    free(text);
+    yyjson_doc_free(doc);
     if (ok) { spools_available = 1; spools_error = ""; }
     else { memset(&spools, 0, sizeof(spools)); spools.job.last_tray = -1; }
 }

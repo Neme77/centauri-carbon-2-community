@@ -528,48 +528,33 @@ static void plates_autosave_copy_path(char *out, size_t cap) { snprintf(out, cap
 
 /* ---- printer memory and offset ----------------------------------------------- */
 
-static int plates_json_double(const char *p, const char *end, double *out, const char **after) {
-    const char *stop = p;
-    while (stop < end && (isdigit((unsigned char)*stop) || strchr("+-.eE", *stop))) stop++;
-    if (!autosave_number(p, (size_t)(stop - p), out)) return 0;
-    if (after) *after = stop;
-    return 1;
+static int plates_member_double(yyjson_val *obj, const char *key, double *out) {
+    return cc2_json_num(obj, key, out);
 }
 
-static int plates_member_double(const char *obj, const char *end, const char *key, double *out) {
-    const char *value = json_member(obj, end, key), *after = NULL;
-    if (!value || !plates_json_double(value, end, out, &after)) return 0;
-    /* "9bad" is not a number: the scan stops at the first non-digit, so the next character has to end the value. */
-    after = json_skip_space(after, end);
-    return after == end || *after == ',' || *after == '}' || *after == ']';
-}
-
-static int plates_member_count(const char *obj, const char *end, const char *key, int *out) {
+static int plates_member_count(yyjson_val *obj, const char *key, int *out) {
     double value;
-    if (!plates_member_double(obj, end, key, &value) || value != floor(value) || fabs(value) > 1000) return 0;
+    if (!cc2_json_num(obj, key, &value) || value != floor(value) || fabs(value) > 1000) return 0;
     *out = (int)value; return 1;
 }
 
 /* [[n,...],...] row by row into m->points; sets the counts it saw. */
-static int plates_json_points(const char *p, const char *end, plate_mesh *m) {
+static int plates_json_points(yyjson_val *arr, plate_mesh *m) {
+    if (!yyjson_is_arr(arr)) return 0;
     int rows = 0, cols = -1;
-    p = json_skip_space(p, end);
-    if (p >= end || *p != '[') return 0;
-    for (p = json_skip_space(p + 1, end); p < end && *p == '[';) {
+    size_t ridx, rmax; yyjson_val *row;
+    yyjson_arr_foreach(arr, ridx, rmax, row) {
+        if (!yyjson_is_arr(row) || rows >= PLATE_GRID_MAX) return 0;
         int count = 0;
-        for (p = json_skip_space(p + 1, end); p < end && *p != ']';) {
-            if (count >= PLATE_GRID_MAX || rows >= PLATE_GRID_MAX ||
-                !plates_json_double(p, end, &m->points[rows * PLATE_GRID_MAX + count], &p)) return 0;
+        size_t cidx, cmax; yyjson_val *cell;
+        yyjson_arr_foreach(row, cidx, cmax, cell) {
+            if (count >= PLATE_GRID_MAX || !cc2_json_val_num(cell, &m->points[rows * PLATE_GRID_MAX + count])) return 0;
             count++;
-            p = json_skip_space(p, end);
-            if (p < end && *p == ',') p = json_skip_space(p + 1, end);
         }
-        if (p >= end || !count || (cols >= 0 && count != cols)) return 0;
+        if (!count || (cols >= 0 && count != cols)) return 0;
         cols = count; rows++;
-        p = json_skip_space(p + 1, end);
-        if (p < end && *p == ',') p = json_skip_space(p + 1, end);
     }
-    if (p >= end || *p != ']' || !rows) return 0;
+    if (!rows) return 0;
     for (int r = 1; r < rows; ++r) /* drop the PLATE_GRID_MAX stride */
         memmove(&m->points[r * cols], &m->points[r * PLATE_GRID_MAX], (size_t)cols * sizeof(double));
     m->x_count = cols; m->y_count = rows;
@@ -577,16 +562,16 @@ static int plates_json_points(const char *p, const char *end, plate_mesh *m) {
 }
 
 /* Mesh parameters with the same names in bed_mesh.profiles and in the library file. */
-static int plates_json_params(const char *obj, const char *end, plate_mesh *m) {
-    const char *algo; int algo_len, x, y;
-    if (!plates_member_count(obj, end, "x_count", &x) || !plates_member_count(obj, end, "y_count", &y) ||
-        x != m->x_count || y != m->y_count || !plates_member_count(obj, end, "mesh_x_pps", &m->x_pps) ||
-        !plates_member_count(obj, end, "mesh_y_pps", &m->y_pps) || !plates_member_double(obj, end, "min_x", &m->min_x) ||
-        !plates_member_double(obj, end, "max_x", &m->max_x) || !plates_member_double(obj, end, "min_y", &m->min_y) ||
-        !plates_member_double(obj, end, "max_y", &m->max_y) || !plates_member_double(obj, end, "tension", &m->tension) ||
-        !json_member_raw_string(obj, end, "algo", &algo, &algo_len) || algo_len <= 0 ||
-        (size_t)algo_len >= sizeof(m->algo)) return 0;
-    memcpy(m->algo, algo, (size_t)algo_len); m->algo[algo_len] = 0;
+static int plates_json_params(yyjson_val *obj, plate_mesh *m) {
+    int x, y;
+    const char *algo = cc2_json_str(obj, "algo");
+    if (!plates_member_count(obj, "x_count", &x) || !plates_member_count(obj, "y_count", &y) ||
+        x != m->x_count || y != m->y_count || !plates_member_count(obj, "mesh_x_pps", &m->x_pps) ||
+        !plates_member_count(obj, "mesh_y_pps", &m->y_pps) || !plates_member_double(obj, "min_x", &m->min_x) ||
+        !plates_member_double(obj, "max_x", &m->max_x) || !plates_member_double(obj, "min_y", &m->min_y) ||
+        !plates_member_double(obj, "max_y", &m->max_y) || !plates_member_double(obj, "tension", &m->tension) ||
+        !algo || !algo[0] || strlen(algo) >= sizeof(m->algo)) return 0;
+    strcpy(m->algo, algo);
     return 1;
 }
 
@@ -598,21 +583,23 @@ static int plates_memory_reply(char side,plate_mesh *mesh,const char *reply,size
     return plates_memory_profile_reply(plate_slot(side),mesh,reply,length);
 }
 static int plates_memory_profile_reply(const char *name,plate_mesh *mesh,const char *reply,size_t length) {
-    const char *end = reply + length, *root = json_skip_space(reply, end), *root_end, *e1, *e2, *e3, *e4, *e5, *e6;
     int found = -1;
-    if (root < end && *root == '{' && (root_end = json_container_end(root, end))) {
-        const char *result = json_member_object(root, root_end, "result", '{', &e1);
-        const char *status = result ? json_member_object(result, e1, "status", '{', &e2) : NULL;
-        const char *bed = status ? json_member_object(status, e2, "bed_mesh", '{', &e3) : NULL;
-        const char *profiles = bed ? json_member_object(bed, e3, "profiles", '{', &e4) : NULL;
-        const char *slot = profiles ? json_member_object(profiles, e4, name, '{', &e5) : NULL;
-        const char *params = slot ? json_member_object(slot, e5, "mesh_params", '{', &e6) : NULL;
-        const char *points = slot ? json_member(slot, e5, "points") : NULL;
+    yyjson_doc *doc = cc2_json_parse(reply, length);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    if (root && yyjson_is_obj(root)) {
+        yyjson_val *result = cc2_json_obj(root, "result");
+        yyjson_val *status = result ? cc2_json_obj(result, "status") : NULL;
+        yyjson_val *bed = status ? cc2_json_obj(status, "bed_mesh") : NULL;
+        yyjson_val *profiles = bed ? cc2_json_obj(bed, "profiles") : NULL;
+        yyjson_val *slot = profiles ? cc2_json_obj(profiles, name) : NULL;
+        yyjson_val *params = slot ? cc2_json_obj(slot, "mesh_params") : NULL;
+        yyjson_val *points = slot ? yyjson_obj_get(slot, "points") : NULL;
         memset(mesh, 0, sizeof(*mesh));
         if (profiles && !slot) found = 0;
-        else if (params && points && plates_json_points(points, e5, mesh) && plates_json_params(params, e6, mesh) &&
+        else if (params && points && plates_json_points(points, mesh) && plates_json_params(params, mesh) &&
                  plate_mesh_valid(mesh)) found = 1;
     }
+    yyjson_doc_free(doc);
     return found;
 }
 static int plates_memory_slot(char side,plate_mesh *mesh) {
@@ -624,41 +611,37 @@ static int plates_memory_slot(char side,plate_mesh *mesh) {
 /* Read the actually applied mesh, not just the stored profiles. */
 static const char plates_active_query[] =
     "{\"id\":203,\"method\":\"objects/query\",\"params\":{\"objects\":{\"bed_mesh\":[\"profile_name\",\"probed_matrix\",\"mesh_min\",\"mesh_max\"]}}}\003";
-static int plates_pair(const char *obj, const char *end, const char *key, double *x, double *y) {
-    const char *p = json_member(obj, end, key);
-    if (!p || *p != '[') return 0;
-    p = json_skip_space(p + 1, end);
-    if (!plates_json_double(p, end, x, &p)) return 0;
-    p = json_skip_space(p, end);
-    if (p >= end || *p++ != ',') return 0;
-    p = json_skip_space(p, end);
-    if (!plates_json_double(p, end, y, &p)) return 0;
-    p = json_skip_space(p, end);
-    return p < end && *p == ']';
+static int plates_pair(yyjson_val *obj, const char *key, double *x, double *y) {
+    yyjson_val *arr = cc2_json_arr(obj, key);
+    if (!arr || yyjson_arr_size(arr) != 2) return 0;
+    return cc2_json_val_num(yyjson_arr_get(arr, 0), x) && cc2_json_val_num(yyjson_arr_get(arr, 1), y);
 }
 static int plates_active_reply(char side, const plate_mesh *expected, const char *reply, size_t length) {
-    const char *end=reply+length, *root=json_skip_space(reply,end), *e0,*e1,*e2,*e3;
-    if (root>=end || *root!='{' || !(e0=json_container_end(root,end))) return 0;
-    const char *result=json_member_object(root,e0,"result",'{',&e1);
-    const char *status=result?json_member_object(result,e1,"status",'{',&e2):NULL;
-    const char *bed=status?json_member_object(status,e2,"bed_mesh",'{',&e3):NULL;
-    const char *name=NULL; int count=0;
-    if (!bed || !json_member_raw_string(bed,e3,"profile_name",&name,&count) ||
-        (size_t)count!=strlen(plate_slot(side)) || memcmp(name,plate_slot(side),(size_t)count)) return 0;
-    const char *points=json_member(bed,e3,"probed_matrix");
-    plate_mesh actual=*expected;
-    return points && plates_json_points(points,e3,&actual) &&
-        plates_pair(bed,e3,"mesh_min",&actual.min_x,&actual.min_y) &&
-        plates_pair(bed,e3,"mesh_max",&actual.max_x,&actual.max_y) &&
-        plate_mesh_valid(&actual) && plate_mesh_equal(expected,&actual,0);
+    yyjson_doc *doc = cc2_json_parse(reply, length);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    yyjson_val *result = root ? cc2_json_obj(root, "result") : NULL;
+    yyjson_val *status = result ? cc2_json_obj(result, "status") : NULL;
+    yyjson_val *bed = status ? cc2_json_obj(status, "bed_mesh") : NULL;
+    const char *name = bed ? cc2_json_str(bed, "profile_name") : NULL;
+    if (!bed || !name || strcmp(name, plate_slot(side))) { yyjson_doc_free(doc); return 0; }
+    yyjson_val *points = yyjson_obj_get(bed, "probed_matrix");
+    plate_mesh actual = *expected;
+    int ok = points && plates_json_points(points, &actual) &&
+        plates_pair(bed, "mesh_min", &actual.min_x, &actual.min_y) &&
+        plates_pair(bed, "mesh_max", &actual.max_x, &actual.max_y) &&
+        plate_mesh_valid(&actual) && plate_mesh_equal(expected, &actual, 0);
+    yyjson_doc_free(doc);
+    return ok;
 }
 static int plates_activate_slot(char side, const plate_mesh *expected);
 
 /* A gcode/script reply without an error. */
 static int plates_reply_ok(const char *reply, size_t length) {
-    const char *end = reply + length, *root = json_skip_space(reply, end);
-    const char *root_end = root < end && *root == '{' ? json_container_end(root, end) : NULL;
-    return root_end && json_member(root, root_end, "result") && !json_member(root, root_end, "error");
+    yyjson_doc *doc = cc2_json_parse(reply, length);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    int ok = root && yyjson_is_obj(root) && yyjson_obj_get(root, "result") && !yyjson_obj_get(root, "error");
+    yyjson_doc_free(doc);
+    return ok;
 }
 
 /* Runs one script of JSON-escaped G-code lines; 0 when the printer accepted it. */
@@ -840,132 +823,93 @@ static int plates_save(void) {
     return result;
 }
 
-static int plates_parse_id(const char *obj, const char *end, const char *key, char out[PLATE_ID_LEN + 1]) {
-    const char *text; int length;
+static int plates_parse_id(yyjson_val *obj, const char *key, char out[PLATE_ID_LEN + 1]) {
+    const char *text = cc2_json_str(obj, key);
     out[0] = 0;
-    if (!json_member_raw_string(obj, end, key, &text, &length) || (length && length != PLATE_ID_LEN)) return 0;
-    memcpy(out, text, (size_t)length); out[length] = 0;
+    if (!text) return 0;
+    size_t length = strlen(text);
+    if (length && length != PLATE_ID_LEN) return 0;
+    memcpy(out, text, length + 1);
     return !length || plate_id_valid(out);
 }
 
-static int plates_parse_name(const char *obj, const char *end, char out[PLATE_NAME_MAX + 1]) {
-    const char *text; int length;
+static int plates_parse_name(yyjson_val *obj, char out[PLATE_NAME_MAX + 1]) {
+    const char *text = cc2_json_str(obj, "name");
     memset(out, 0, PLATE_NAME_MAX + 1);
-    if (!json_member_raw_string(obj, end, "name", &text, &length) || length <= 0 || length > PLATE_NAME_MAX) return 0;
-    memcpy(out, text, (size_t)length);
+    if (!text || !text[0] || strlen(text) > PLATE_NAME_MAX) return 0;
+    strcpy(out, text);
     return plate_name_valid(out);
 }
 
-static int plates_parse_mesh(const char *obj, const char *end, plate_mesh *m) {
-    const char *mesh_end, *mesh = json_member_object(obj, end, "mesh", '{', &mesh_end);
-    const char *points = mesh ? json_member(mesh, mesh_end, "points") : NULL;
-    return points && plates_json_points(points, mesh_end, m) && plates_json_params(mesh, mesh_end, m) &&
-           plates_member_double(mesh, mesh_end, "offset", &m->offset) && plate_mesh_valid(m);
+static int plates_parse_mesh(yyjson_val *obj, plate_mesh *m) {
+    yyjson_val *mesh = cc2_json_obj(obj, "mesh");
+    yyjson_val *points = mesh ? yyjson_obj_get(mesh, "points") : NULL;
+    return points && plates_json_points(points, m) && plates_json_params(mesh, m) &&
+           plates_member_double(mesh, "offset", &m->offset) && plate_mesh_valid(m);
 }
 
-/* A measurement time is a non-negative decimal integer that fits in a signed 64-bit. Reading it as a
- * double would round 2^53+1 and turn 2^63-1 into a value the next load rejects. */
-static int plates_time_ended(const char *p, const char *end) {
-    p = json_skip_space(p, end);
-    return p == end || *p == ',' || *p == '}' || *p == ']';
-}
-
-/* Digits of the significand, with the point `exp` places to the right of `int_len`. A fractional
- * digit must be zero: strtod would round 1700000000.00000001 to the whole second. */
-static int plates_time_scale(const char *ints, int int_len, const char *frac, int frac_len, int exp, long long *out) {
-    int total = int_len + frac_len;
-    long long point = (long long)int_len + exp;
-    if (point < 0) point = 0;
-    for (long long i = point; i < total; ++i) {
-        char digit = i < int_len ? ints[i] : frac[i - int_len];
-        if (digit != '0') return 0;
+static int plates_member_time(yyjson_val *obj, const char *key, long long *out) {
+    yyjson_val *v = yyjson_obj_get(obj, key);
+    if (!v) return 0;
+    if (yyjson_is_sint(v)) {
+        int64_t n = yyjson_get_sint(v);
+        if (n < 0) return 0;
+        *out = (long long)n;
+        return 1;
     }
-    /* Leading zeros are not width. 0.0000000000017e21 is 1700000000, and the digit loop rejects a real overflow. */
-    unsigned long long acc = 0;
-    for (long long i = 0; i < point; ++i) {
-        unsigned digit = 0;
-        if (i < total) digit = (unsigned)((i < int_len ? ints[i] : frac[i - int_len]) - '0');
-        if (acc > 922337203685477580ULL || (acc == 922337203685477580ULL && digit > 7)) return 0;
-        acc = acc * 10u + digit;
+    if (yyjson_is_uint(v)) {
+        uint64_t n = yyjson_get_uint(v);
+        if (n > (uint64_t)LLONG_MAX) return 0;
+        *out = (long long)n;
+        return 1;
     }
-    *out = (long long)acc;
-    return 1;
-}
-
-static int plates_member_time(const char *obj, const char *end, const char *key, long long *out) {
-    const char *p = json_member(obj, end, key);
-    if (!p) return 0;
-    p = json_skip_space(p, end);
-    const char *ints = p;
-    if (p >= end || !isdigit((unsigned char)*p)) return 0;
-    while (p < end && isdigit((unsigned char)*p)) p++;
-    int int_len = (int)(p - ints);
-    const char *frac = NULL;
-    int frac_len = 0;
-    if (p < end && *p == '.') {
-        p++;
-        frac = p;
-        if (p >= end || !isdigit((unsigned char)*p)) return 0; /* "9." is not a JSON number */
-        while (p < end && isdigit((unsigned char)*p)) p++;
-        frac_len = (int)(p - frac);
+    if (yyjson_is_real(v)) {
+        double d = yyjson_get_real(v);
+        if (!isfinite(d) || d < 0 || d > 9007199254740992.0 || floor(d) != d) return 0;
+        *out = (long long)d;
+        return 1;
     }
-    int exp = 0;
-    if (p < end && (*p == 'e' || *p == 'E')) {
-        int sign = 1;
-        p++;
-        if (p < end && (*p == '+' || *p == '-')) { sign = *p == '-' ? -1 : 1; p++; }
-        if (p >= end || !isdigit((unsigned char)*p)) return 0;
-        while (p < end && isdigit((unsigned char)*p)) {
-            if (exp > 100000) return 0;
-            exp = exp * 10 + (*p - '0');
-            p++;
-        }
-        exp *= sign;
-    }
-    /* "9bad" is not a number. 1700000000.0 and 1.7e9 are the same second; a nonzero fraction is not. */
-    if (!plates_time_ended(p, end)) return 0;
-    return plates_time_scale(ints, int_len, frac, frac_len, exp, out);
+    return 0;
 }
 
 /* A plate; in a version 1 file it carries its only mesh, which becomes a measurement. */
-static int plates_parse_plate(const char *obj, const char *end, int version, plate_entry *p, plate_measure *legacy) {
-    const char *text; int length;
+static int plates_parse_plate(yyjson_val *obj, int version, plate_entry *p, plate_measure *legacy) {
     memset(p, 0, sizeof(*p));
-    if (!plates_parse_id(obj, end, "id", p->id) || !p->id[0] || !plates_parse_name(obj, end, p->name) ||
-        !json_member_raw_string(obj, end, "side", &text, &length) || length != 1 || (text[0] != 'A' && text[0] != 'B'))
+    const char *side = cc2_json_str(obj, "side");
+    if (!plates_parse_id(obj, "id", p->id) || !p->id[0] || !plates_parse_name(obj, p->name) ||
+        !side || strlen(side) != 1 || (side[0] != 'A' && side[0] != 'B'))
         return 0;
-    p->side = text[0];
-    if (!plates_member_double(obj, end, "z_offset", &p->z) || fabs(p->z) > PLATE_Z_LIMIT + 1e-9) return 0;
-    if (version >= 2) return plates_parse_id(obj, end, "measure", p->measure) && (version == 3 || p->measure[0]);
+    p->side = side[0];
+    if (!plates_member_double(obj, "z_offset", &p->z) || fabs(p->z) > PLATE_Z_LIMIT + 1e-9) return 0;
+    if (version >= 2) return plates_parse_id(obj, "measure", p->measure) && (version == 3 || p->measure[0]);
     memset(legacy, 0, sizeof(*legacy));
-    if (!plates_member_time(obj, end, "measured", &legacy->measured)) return 0;
+    if (!plates_member_time(obj, "measured", &legacy->measured)) return 0;
     memcpy(legacy->plate, p->id, sizeof(legacy->plate));
     legacy->temp = PLATE_TEMP_V1;
-    return plates_parse_mesh(obj, end, &legacy->mesh);
+    return plates_parse_mesh(obj, &legacy->mesh);
 }
 
-static int plates_parse_measure(const char *obj, const char *end, plate_measure *m) {
+static int plates_parse_measure(yyjson_val *obj, plate_measure *m) {
     memset(m, 0, sizeof(*m));
-    if (!plates_parse_id(obj, end, "id", m->id) || !m->id[0] || !plates_parse_id(obj, end, "plate", m->plate) ||
-        !m->plate[0] || !json_member_int(obj, end, "temp", &m->temp) || m->temp < PLATE_TEMP_MIN ||
-        m->temp > PLATE_TEMP_MAX || !plates_parse_id(obj, end, "nozzle", m->nozzle) ||
-        !plates_member_time(obj, end, "measured", &m->measured)) return 0;
-    if (!plates_parse_mesh(obj, end, &m->mesh)) return 0;
-    const char *prior_raw = json_member(obj, end, "prior");
+    if (!plates_parse_id(obj, "id", m->id) || !m->id[0] || !plates_parse_id(obj, "plate", m->plate) ||
+        !m->plate[0] || !cc2_json_int(obj, "temp", &m->temp) || m->temp < PLATE_TEMP_MIN ||
+        m->temp > PLATE_TEMP_MAX || !plates_parse_id(obj, "nozzle", m->nozzle) ||
+        !plates_member_time(obj, "measured", &m->measured)) return 0;
+    if (!plates_parse_mesh(obj, &m->mesh)) return 0;
+    yyjson_val *prior_raw = yyjson_obj_get(obj, "prior");
     if (!prior_raw) return 1;
     /* Present means a real previous mesh. null, an array or a timestamp that cannot be stored is corrupt. */
-    const char *prior_end, *prior = json_member_object(obj, end, "prior", '{', &prior_end);
-    if (!prior || !plates_member_time(prior, prior_end, "measured", &m->prior_measured) ||
-        !plates_parse_mesh(prior, prior_end, &m->prior)) return 0;
+    if (!yyjson_is_obj(prior_raw) || !plates_member_time(prior_raw, "measured", &m->prior_measured) ||
+        !plates_parse_mesh(prior_raw, &m->prior)) return 0;
     m->has_prior = 1;
     return 1;
 }
 
-static int plates_parse_nozzle(const char *obj, const char *end, plate_nozzle *n) {
+static int plates_parse_nozzle(yyjson_val *obj, plate_nozzle *n) {
     memset(n, 0, sizeof(*n));
-    return plates_parse_id(obj, end, "id", n->id) && n->id[0] && plates_parse_name(obj, end, n->name) &&
-           plates_member_double(obj, end, "diameter", &n->diameter) && n->diameter >= 0.1 - 1e-9 &&
-           n->diameter <= 2.0 + 1e-9 && plates_member_double(obj, end, "z_offset", &n->z) &&
+    return plates_parse_id(obj, "id", n->id) && n->id[0] && plates_parse_name(obj, n->name) &&
+           plates_member_double(obj, "diameter", &n->diameter) && n->diameter >= 0.1 - 1e-9 &&
+           n->diameter <= 2.0 + 1e-9 && plates_member_double(obj, "z_offset", &n->z) &&
            fabs(n->z) <= PLATE_NOZZLE_Z_LIMIT + 1e-9;
 }
 
@@ -992,49 +936,48 @@ static void plates_new_id(char out[PLATE_ID_LEN + 1]) {
 }
 
 /* Each list of the root object, element by element; 0 when an element does not parse. */
-typedef int (*plates_element)(const char *obj, const char *end, void *context);
-static int plates_parse_list(const char *root, const char *root_end, const char *key, plates_element parse, void *context) {
-    const char *list_end, *list = json_member_object(root, root_end, key, '[', &list_end);
+typedef int (*plates_element)(yyjson_val *obj, void *context);
+static int plates_parse_list(yyjson_val *root, const char *key, plates_element parse, void *context) {
+    yyjson_val *list = cc2_json_arr(root, key);
     if (!list) return 0;
-    for (const char *item = json_next_element(list, list_end); item;) {
-        const char *item_end = json_container_end(item, list_end);
-        if (!item_end || !parse(item, item_end, context)) return 0;
-        item = json_next_element(item_end, list_end);
+    size_t idx, max; yyjson_val *item;
+    yyjson_arr_foreach(list, idx, max, item) {
+        if (!yyjson_is_obj(item) || !parse(item, context)) return 0;
     }
     return 1;
 }
-static int plates_load_nozzle(const char *obj, const char *end, void *context) {
+static int plates_load_nozzle(yyjson_val *obj, void *context) {
     (void)context;
     if (plates.nozzle_count >= PLATE_NOZZLES_MAX) return 0;
     plate_nozzle *n = &plates.nozzles[plates.nozzle_count];
-    if (!plates_parse_nozzle(obj, end, n) || plates_id_taken(n->id)) return 0;
+    if (!plates_parse_nozzle(obj, n) || plates_id_taken(n->id)) return 0;
     for (int i = 0; i < plates.nozzle_count; ++i) if (!strcmp(plates.nozzles[i].name, n->name)) return 0;
     plates.nozzle_count++;
     return 1;
 }
-static int plates_load_plate(const char *obj, const char *end, void *context) {
+static int plates_load_plate(yyjson_val *obj, void *context) {
     int version = *(int *)context;
     if (plates.count >= PLATES_MAX || (version < 2 && plates.measure_count >= PLATE_MEASURES_MAX)) return 0;
     plate_entry *p = &plates.plates[plates.count];
     plate_measure *legacy = &plates.measures[plates.measure_count];
-    if (!plates_parse_plate(obj, end, version, p, legacy) || plates_id_taken(p->id)) return 0;
+    if (!plates_parse_plate(obj, version, p, legacy) || plates_id_taken(p->id)) return 0;
     for (int i = 0; i < plates.count; ++i) if (!strcmp(plates.plates[i].name, p->name)) return 0;
     plates.count++;
     if (version < 2) plates.measure_count++; /* its id is given once every id is known */
     return 1;
 }
-static int plates_load_measure(const char *obj, const char *end, void *context) {
+static int plates_load_measure(yyjson_val *obj, void *context) {
     (void)context;
     if (plates.measure_count >= PLATE_MEASURES_MAX) return 0;
     plate_measure *m = &plates.measures[plates.measure_count];
-    if (!plates_parse_measure(obj, end, m) || plates_id_taken(m->id)) return 0;
+    if (!plates_parse_measure(obj, m) || plates_id_taken(m->id)) return 0;
     plates.measure_count++;
     return 1;
 }
-static int plates_load_uncalibrated(const char *obj, const char *end, void *context) {
+static int plates_load_uncalibrated(yyjson_val *obj, void *context) {
     (void)context;
     int draft = 3;
-    return plates_load_plate(obj, end, &draft) && !plates.plates[plates.count - 1].measure[0];
+    return plates_load_plate(obj, &draft) && !plates.plates[plates.count - 1].measure[0];
 }
 
 /* Every reference points at an entry of the right kind. */
@@ -1066,31 +1009,33 @@ static void plates_load(void) {
         return;
     }
     plates_error = "The plate library file is unreadable";
-    const char *end = text + length, *root = json_skip_space(text, end), *root_end;
+    yyjson_doc *doc = cc2_json_parse(text, length);
+    free(text);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
     int version = 0, ok = 0;
-    if (root < end && *root == '{' && (root_end = json_container_end(root, end)) &&
-        json_member_int(root, root_end, "version", &version) && (version == 1 || version == 2) &&
-        plates_parse_id(root, root_end, "current", plates.current) &&
-        plates_parse_id(root, root_end, "pending", plates.pending)) {
+    if (root && yyjson_is_obj(root) &&
+        cc2_json_int(root, "version", &version) && (version == 1 || version == 2) &&
+        plates_parse_id(root, "current", plates.current) &&
+        plates_parse_id(root, "pending", plates.pending)) {
         if (version == 2)
-            ok = plates_parse_id(root, root_end, "nozzle", plates.nozzle) &&
-                 plates_parse_list(root, root_end, "nozzles", plates_load_nozzle, NULL) &&
-                 plates_parse_list(root, root_end, "plates", plates_load_plate, &version) &&
-                 plates_parse_list(root, root_end, "measures", plates_load_measure, NULL) &&
-                 (!json_member(root, root_end, "uncalibrated") ||
-                  plates_parse_list(root, root_end, "uncalibrated", plates_load_uncalibrated, NULL));
+            ok = plates_parse_id(root, "nozzle", plates.nozzle) &&
+                 plates_parse_list(root, "nozzles", plates_load_nozzle, NULL) &&
+                 plates_parse_list(root, "plates", plates_load_plate, &version) &&
+                 plates_parse_list(root, "measures", plates_load_measure, NULL) &&
+                 (!yyjson_obj_get(root, "uncalibrated") ||
+                  plates_parse_list(root, "uncalibrated", plates_load_uncalibrated, NULL));
         else {
-            ok = plates_parse_list(root, root_end, "plates", plates_load_plate, &version);
+            ok = plates_parse_list(root, "plates", plates_load_plate, &version);
             for (int i = 0; ok && i < plates.measure_count; ++i) {
                 plates_new_id(plates.measures[i].id);
                 memcpy(plates.plates[i].measure, plates.measures[i].id, sizeof(plates.plates[i].measure));
             }
         }
-        const char *match = json_member(root, root_end, "match_temperature");
-        plates.match = match && root_end - match >= 4 && !memcmp(match, "true", 4);
+        int match = 0;
+        plates.match = cc2_json_bool(root, "match_temperature", &match) && match;
         ok = ok && plates_consistent();
     }
-    free(text);
+    yyjson_doc_free(doc);
     if (!ok) { memset(&plates, 0, sizeof(plates)); return; }
     plates_available = 1; plates_error = "";
     if (version == 1 && plates_save() != 0)
@@ -1924,10 +1869,13 @@ static int plates_exchange_step_outcome(plates_exchange *x,const char *query,cha
     for(int turn=0;turn<4;turn++){
         char *separator=x->used?memchr(x->buffer,3,x->used):NULL;
         if(separator){
-            size_t frame=(size_t)(separator-x->buffer);const char *end=x->buffer+frame;
-            const char *root=json_skip_space(x->buffer,end),*root_end=root<end&&*root=='{'?json_container_end(root,end):NULL;
-            int id=-1;
-            if(root_end&&json_member_int(root,root_end,"id",&id)&&id==x->id){
+            size_t frame=(size_t)(separator-x->buffer);
+            int id=-1, matched=0;
+            yyjson_doc *doc=cc2_json_parse(x->buffer,frame);
+            yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
+            if(root&&yyjson_is_obj(root)&&cc2_json_int(root,"id",&id)&&id==x->id)matched=1;
+            yyjson_doc_free(doc);
+            if(matched){
                 char *body=malloc(frame+1);if(!body)goto failed;
                 memcpy(body,x->buffer,frame);body[frame]=0;*reply=body;*length=frame;plates_exchange_close(x);return 1;
             }
@@ -2004,19 +1952,22 @@ static void plates_late_finish(const char *result) {
 static const char plates_layer_query[] =
     "{\"id\":203,\"method\":\"objects/query\",\"params\":{\"objects\":{\"print_stats\":[\"filename\",\"info\"]}}}\003";
 static int plates_layer_reply(const char *reply, size_t length) { /* 1 layer 0 of the current file, 0 not, -1 unknown */
-    const char *end = reply + length, *root = json_skip_space(reply, end), *e0, *e1, *e2, *e3, *e4, *name;
-    int count = 0; double layer = 0;
-    if (root >= end || *root != '{' || !(e0 = json_container_end(root, end))) return -1;
-    const char *result = json_member_object(root, e0, "result", '{', &e1);
-    const char *status = result ? json_member_object(result, e1, "status", '{', &e2) : NULL;
-    const char *ps = status ? json_member_object(status, e2, "print_stats", '{', &e3) : NULL;
-    if (!ps || !telemetry.have_filename || !json_member_raw_string(ps, e3, "filename", &name, &count) ||
-        (size_t)count != strlen(telemetry.filename) || memcmp(name, telemetry.filename, (size_t)count)) return -1;
-    const char *info = json_member_object(ps, e3, "info", '{', &e4), *v = info ? json_member(info, e4, "current_layer") : NULL;
-    if (!v) return -1;
-    if (end - v >= 4 && !memcmp(v, "null", 4)) return 1;
-    if (!plates_json_double(v, e4, &layer, NULL)) return -1;
-    return layer == 0 ? 1 : 0;
+    yyjson_doc *doc = cc2_json_parse(reply, length);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    yyjson_val *result = root ? cc2_json_obj(root, "result") : NULL;
+    yyjson_val *status = result ? cc2_json_obj(result, "status") : NULL;
+    yyjson_val *ps = status ? cc2_json_obj(status, "print_stats") : NULL;
+    const char *name = ps ? cc2_json_str(ps, "filename") : NULL;
+    int res = -1;
+    if (ps && telemetry.have_filename && name && !strcmp(name, telemetry.filename)) {
+        yyjson_val *info = cc2_json_obj(ps, "info");
+        yyjson_val *v = info ? yyjson_obj_get(info, "current_layer") : NULL;
+        double layer = 0;
+        if (v && yyjson_is_null(v)) res = 1;
+        else if (v && cc2_json_val_num(v, &layer)) res = layer == 0 ? 1 : 0;
+    }
+    yyjson_doc_free(doc);
+    return res;
 }
 static void plates_late_layer(long long now) {
     if (plates_late.q.fd < 0 && now - plates_late.asked < 2000) return;
@@ -2504,24 +2455,25 @@ static int plates_probe_completed(const console_state *console) {
     while(p<end){
         const char *line=memchr(p,'\n',(size_t)(end-p));
         if(!line)return 0; /* incomplete frame: evidence is uncertain */
-        const char *root=json_skip_space(p,line);p=line+1;
-        if(root==line)continue;
-        if(line-root>=2 && root[0]=='>' && root[1]==' ')continue;
-        const char *re=*root=='{'?json_container_end(root,line):NULL;
-        if(!re || json_skip_space(re,line)!=line || json_member(root,re,"error"))return 0;
-        const char *report_end,*report=json_member_object(root,re,"report",'{',&report_end);
-        if(!report)continue; /* RPC ACKs and object snapshots are not completion. */
+        const char *s=p;p=line+1;
+        while(s<line&&isspace((unsigned char)*s))s++;
+        if(s==line)continue;
+        if(line-s>=2 && s[0]=='>' && s[1]==' ')continue;
+        yyjson_doc *doc=cc2_json_parse(s,(size_t)(line-s));
+        yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
+        if(!root || !yyjson_is_obj(root) || yyjson_obj_get(root,"error")){yyjson_doc_free(doc);return 0;}
+        yyjson_val *report=cc2_json_obj(root,"report");
+        if(!report){yyjson_doc_free(doc);continue;} /* RPC ACKs and object snapshots are not completion. */
         double code=0,level=0;
-        if(json_member(report,report_end,"error_code") && !plates_member_double(report,report_end,"error_code",&code))return 0;
-        if(json_member(report,report_end,"error_level") && !plates_member_double(report,report_end,"error_level",&level))return 0;
-        if(code==704 || (code!=0 && level<=2))return 0;
-        const char *text;int length;
-        if(!json_member_raw_string(report,report_end,"message",&text,&length))continue;
-        if(length>=3 && !memcmp(text,"// ",3)){text+=3;length-=3;}
-        if((length>=3 && !memcmp(text,"!! ",3)) ||
-           (length==22 && !memcmp(text,"Bed Mesh State: failed",22)))return 0;
-        static const char done[]="Mesh Bed Leveling Complete";
-        if((size_t)length==sizeof(done)-1 && !memcmp(text,done,sizeof(done)-1))complete=1;
+        if(yyjson_obj_get(report,"error_code") && !plates_member_double(report,"error_code",&code)){yyjson_doc_free(doc);return 0;}
+        if(yyjson_obj_get(report,"error_level") && !plates_member_double(report,"error_level",&level)){yyjson_doc_free(doc);return 0;}
+        if(code==704 || (code!=0 && level<=2)){yyjson_doc_free(doc);return 0;}
+        const char *text=cc2_json_str(report,"message");
+        if(!text){yyjson_doc_free(doc);continue;}
+        if(!strncmp(text,"// ",3))text+=3;
+        if(!strncmp(text,"!! ",3) || !strcmp(text,"Bed Mesh State: failed")){yyjson_doc_free(doc);return 0;}
+        if(!strcmp(text,"Mesh Bed Leveling Complete"))complete=1;
+        yyjson_doc_free(doc);
     }
     return complete;
 }

@@ -39,8 +39,8 @@ $(BUILD):
 # - if making the list fails, the program is not linked, and the next build tries again.
 # The list comes from a separate -MM run because -MMD -MF over several sources keeps only the last source's headers.
 # BACKEND_DEFS belongs to both runs.
-BACKEND_SOURCES := src/main.c src/mqtt.c src/console.c src/control.c src/panda.c src/uds.c src/network_status.c
-BACKEND_DEFS := -DCC2_NETWORK_STATUS_LIBRARY -DCC2_HA_MQTT=1 -DCC2_PANEL_ACCESS=1 -I$(TLS)/include
+BACKEND_SOURCES := src/main.c src/mqtt.c src/console.c src/control.c src/panda.c src/uds.c src/network_status.c third-party/yyjson/yyjson.c
+BACKEND_DEFS := -DCC2_NETWORK_STATUS_LIBRARY -DCC2_HA_MQTT=1 -DCC2_PANEL_ACCESS=1 -I$(TLS)/include -Ithird-party/yyjson
 HA_LIBS := $(TLS)/library/libmbedtls.a $(TLS)/library/libmbedx509.a $(TLS)/library/libmbedcrypto.a
 BACKEND_DEPS := $(BUILD)/cc2-control.d
 
@@ -97,7 +97,7 @@ dist: dist-web $(TARGET) $(UPDATE_WORKER) $(HTTPS_DOWNLOAD)
 	cp updater/ca-bundle.pem $(DIST)/ca-bundle.pem
 	cp scripts/update-runner.sh $(DIST)/update-runner.sh
 	cp updater/trusted-key.json $(DIST)/updater-trusted-key.json
-	cat third-party/monocypher/LICENCE.md third-party/mbedtls-3.6.7.tar.LICENSE third-party/HTTPS-NOTICE.md > $(DIST)/THIRD_PARTY_NOTICES.txt
+	cat third-party/monocypher/LICENCE.md third-party/mbedtls-3.6.7.tar.LICENSE third-party/yyjson/LICENSE third-party/HTTPS-NOTICE.md > $(DIST)/THIRD_PARTY_NOTICES.txt
 	cp scripts/start.sh $(DIST)/start.sh
 	cp scripts/launch.sh $(DIST)/launch.sh
 	cp scripts/cc2-control.init $(DIST)/cc2-control.init

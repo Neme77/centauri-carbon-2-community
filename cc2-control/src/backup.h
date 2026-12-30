@@ -112,8 +112,11 @@ static int bk_capture(char *data[4],size_t lengths[4]) {
     int n=snprintf(prefs,sizeof(prefs),"{\"language\":\"%s\",\"theme\":\"%s\",\"quick1\":\"%s\",\"quick2\":\"%s\",\"quick3\":\"%s\",\"quick4\":\"%s\",\"camera_persistent\":%s%s}\n",
         preferences_language(),preferences_theme(),preferences_quick_action(0),preferences_quick_action(1),
         preferences_quick_action(2),preferences_quick_action(3),preferences_camera_persistent()?"true":"false",adaptive_member);
-    const char *array_end=custom+strlen(custom);
-    int empty=*json_skip_space(custom+1,array_end)==']';
+    int empty=1;
+    {yyjson_doc *cdoc=cc2_json_parse(custom,strlen(custom));
+     yyjson_val *croot=cdoc?yyjson_doc_get_root(cdoc):NULL;
+     if(croot&&yyjson_is_arr(croot))empty=yyjson_arr_size(croot)==0;
+     yyjson_doc_free(cdoc);}
     if(n>0&&(size_t)n<sizeof(prefs))data[0]=preferences_with_custom(prefs,empty?"[]":custom,0);
     free(custom);
     if(!data[0])return 0;
@@ -134,11 +137,13 @@ static int bk_sections(char *data[4],size_t lengths[4]) {
     /* Also refuse unreadable current data rather than export a misleading backup. */
     backup_data *check=calloc(1,sizeof(*check));
     if(!check)return 0;
-    int ok=bk_json(data[0],lengths[0])&&bk_preferences(data[0],data[0]+lengths[0],check->preferences,check->custom_buttons)&&
-        bk_json(data[1],lengths[1])&&bk_materials(json_skip_space(data[1],data[1]+lengths[1]),
-            data[1]+lengths[1],check->materials)&&
-        bk_json(data[2],lengths[2])&&bk_plates(data[2],data[2]+lengths[2],&check->plate_data)&&
-        bk_json(data[3],lengths[3])&&bk_spools(data[3],data[3]+lengths[3],&check->spool_data);
+    yyjson_doc *d0=bk_json_doc(data[0],lengths[0]),*d1=bk_json_doc(data[1],lengths[1]),
+               *d2=bk_json_doc(data[2],lengths[2]),*d3=bk_json_doc(data[3],lengths[3]);
+    int ok=d0&&bk_preferences(yyjson_doc_get_root(d0),check->preferences,check->custom_buttons)&&
+        d1&&bk_materials(yyjson_doc_get_root(d1),check->materials)&&
+        d2&&bk_plates(yyjson_doc_get_root(d2),&check->plate_data)&&
+        d3&&bk_spools(yyjson_doc_get_root(d3),&check->spool_data);
+    yyjson_doc_free(d0);yyjson_doc_free(d1);yyjson_doc_free(d2);yyjson_doc_free(d3);
     free(check);
     return ok;
 }

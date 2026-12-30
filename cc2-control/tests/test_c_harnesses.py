@@ -6,11 +6,12 @@ import subprocess
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-FLAGS = ["-O2", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-D_POSIX_C_SOURCE=200809L", "-pthread", *os.environ.get("CC2_TEST_CFLAGS", "").split()]
-BACKEND = [ROOT / "src/mqtt.c", ROOT / "src/console.c", ROOT / "src/control.c", ROOT / "src/panda.c", ROOT / "src/uds.c", ROOT / "src/network_status.c"]
+FLAGS = ["-O2", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-D_POSIX_C_SOURCE=200809L", "-pthread", f"-I{ROOT / 'third-party/yyjson'}", *os.environ.get("CC2_TEST_CFLAGS", "").split()]
+YYJSON = ROOT / "third-party/yyjson/yyjson.c"
+BACKEND = [ROOT / "src/mqtt.c", ROOT / "src/console.c", ROOT / "src/control.c", ROOT / "src/panda.c", ROOT / "src/uds.c", ROOT / "src/network_status.c", YYJSON]
 HARNESSES = {
     "test_firmware_versions.c": [],
-    "test_panda_metadata.c": [],
+    "test_panda_metadata.c": [YYJSON],
     "test_maintenance_barrier.c": [],
     "test_maintenance_api.c": BACKEND,
     "test_rfid_runtime.c": [],
@@ -20,9 +21,9 @@ HARNESSES = {
     "test_backup.c": BACKEND,
     "test_native_groups.c": BACKEND,
     "test_backup_compatibility.c": BACKEND,
-    "test_external_filament.c": [ROOT / "src/control.c"],
-    "test_canvas_state.c": [ROOT / "src/control.c"],
-    "test_canvas_recovery_load.c": [ROOT / "src/control.c"],
+    "test_external_filament.c": [ROOT / "src/control.c", YYJSON],
+    "test_canvas_state.c": [ROOT / "src/control.c", YYJSON],
+    "test_canvas_recovery_load.c": [ROOT / "src/control.c", YYJSON],
     "test_app_update_guards.c": BACKEND,
     "test_trusted_hosts.c": BACKEND,
     "test_trusted_https.c": [],
@@ -68,7 +69,7 @@ HARNESSES = {
     "test_active_scan_abort.c": BACKEND,
     "test_screw_session_safety.c": BACKEND,
     "test_screw_bed_temp.c": BACKEND,
-    "test_screw_quick_corner.c": [ROOT / "src/control.c"],
+    "test_screw_quick_corner.c": [ROOT / "src/control.c", YYJSON],
     "test_active_scan_hold.c": BACKEND,
     "test_external_feed.c": BACKEND,
     "test_filament_metadata.c": BACKEND,
@@ -89,19 +90,19 @@ HARNESSES = {
     "test_light_api.c": BACKEND,
     "test_grille_api.c": BACKEND,
     "test_rotation_core.c": [],
-    "test_load_cell_guide_core.c": [],
+    "test_load_cell_guide_core.c": [YYJSON],
     "test_calibration_tools.c": BACKEND,
     "test_history_api.c": BACKEND,
     "test_timelapse_local.c": BACKEND,
     "test_print_events.c": BACKEND,
     "test_print_completion.c": BACKEND,
-    "test_uds.c": [ROOT / "src/uds.c", ROOT / "src/mqtt.c"],
+    "test_uds.c": [ROOT / "src/uds.c", ROOT / "src/mqtt.c", YYJSON],
     "test_canvas_uds.c": BACKEND,
     "test_experiments.c": BACKEND,
     "test_bed_drying.c": BACKEND,
     "test_dump_filament.c": BACKEND,
     "test_filament_source.c": [],
-    "test_display_progress.c": [ROOT / "src/uds.c", ROOT / "src/mqtt.c"],
+    "test_display_progress.c": [ROOT / "src/uds.c", ROOT / "src/mqtt.c", YYJSON],
     "test_custom_buttons.c": BACKEND,
     "test_nozzle_expansion.c": BACKEND,
     "test_chamber_preheat.c": BACKEND,
@@ -136,17 +137,20 @@ HARNESSES = {
     "test_spoolman.c": BACKEND,
     "test_spoolman_slot.c": BACKEND,
     "test_queue_tracking.c": BACKEND,
-    "test_control_actions.c": [ROOT / "src/control.c"],
-    "test_nozzle_target_limits.c": [ROOT / "src/control.c"],
-    "test_screw_history.c": [ROOT / "src/control.c"],
-    "test_screw_ist.c": [ROOT / "src/control.c"],
-    "test_screw_end_reason.c": [ROOT / "src/control.c"],
-    "test_screw_console_error.c": [ROOT / "src/control.c"],
+    "test_control_actions.c": [ROOT / "src/control.c", YYJSON],
+    "test_nozzle_target_limits.c": [ROOT / "src/control.c", YYJSON],
+    "test_screw_history.c": [ROOT / "src/control.c", YYJSON],
+    "test_screw_ist.c": [ROOT / "src/control.c", YYJSON],
+    "test_screw_end_reason.c": [ROOT / "src/control.c", YYJSON],
+    "test_screw_console_error.c": [ROOT / "src/control.c", YYJSON],
 }
 
 with tempfile.TemporaryDirectory(prefix="cc2-c-harness-") as temporary:
+    yyjson_obj = pathlib.Path(temporary) / "yyjson.o"
+    subprocess.run(["cc", *FLAGS, "-c", str(YYJSON), "-o", str(yyjson_obj)], check=True)
     for name, sources in HARNESSES.items():
         binary = pathlib.Path(temporary) / name[:-2]
-        subprocess.run(["cc", *FLAGS, str(ROOT / "tests" / name), *map(str, sources), "-o", str(binary), "-lm"], check=True)
+        resolved = [yyjson_obj if s == YYJSON else s for s in sources]
+        subprocess.run(["cc", *FLAGS, str(ROOT / "tests" / name), *map(str, resolved), "-o", str(binary), "-lm"], check=True)
         subprocess.run([str(binary)], cwd=temporary, check=True)
         print(f"PASS: {name}")

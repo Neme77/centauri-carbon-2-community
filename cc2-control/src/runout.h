@@ -212,15 +212,13 @@ static int runout_refresh(void) {
 /* ---- Canvas slots, from the snapshot the Canvas page uses (MQTT or the UDS variant). */
 typedef struct { int known, status; char type[32], color[8]; double min_temp, max_temp; } runout_slot;
 
-static int runout_text(const char *o, const char *e, const char *key, char *out, size_t cap) {
-    const char *v = ccv_json_member(o, e, key);
-    if (!v || *v != '"') return 0;
-    const char *end = ccv_json_string_end(v, e);
-    if (!end) return 0;
-    size_t n = (size_t)(end - v) - 2;
+static int runout_text(yyjson_val *o, const char *key, char *out, size_t cap) {
+    const char *s = cc2_json_str(o, key);
+    if (!s) return 0;
+    size_t n = strlen(s);
     if (n >= cap) return 0;
     for (size_t i = 0; i < n; ++i) {
-        unsigned char c = (unsigned char)v[1 + i];
+        unsigned char c = (unsigned char)s[i];
         if (c < 32 || c == '\\' || c == '"' || c == '<' || c == '>' || c == '&') return 0;
         out[i] = (char)c;
     }
@@ -230,43 +228,43 @@ static int runout_text(const char *o, const char *e, const char *key, char *out,
 static int runout_slots(const mqtt_client *m, runout_slot slots[4]) {
     memset(slots, 0, 4 * sizeof(*slots));
     if (!canvas_source_valid(m)) return 0;
-    size_t length; const char *p = mqtt_canvas_snapshot(m, &length), *end = p + length;
-    const char *re = end, *ie = end, *le = end;
-    const char *result = canvas_child(p, end, "result", &re);
-    const char *info = canvas_child(result, re, "canvas_info", &ie);
-    const char *list = info ? ccv_json_member_object(info, ie, "canvas_list", '[', &le) : NULL;
-    if (!list) return 0;
+    size_t length; const char *p = mqtt_canvas_snapshot(m, &length);
+    char pool[16384];
+    yyjson_doc *doc = cc2_json_parse_pool(p, length, pool, sizeof(pool));
+    if (!doc) doc = cc2_json_parse(p, length);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    yyjson_val *result = root ? cc2_json_obj(root, "result") : NULL;
+    yyjson_val *info = result ? cc2_json_obj(result, "canvas_info") : NULL;
+    yyjson_val *list = info ? cc2_json_arr(info, "canvas_list") : NULL;
+    if (!list) { yyjson_doc_free(doc); return 0; }
     int modules = 0;
-    for (p = list + 1; p < le;) {
-        p = ccv_json_skip_space(p, le); if (p >= le || *p == ']') break;
-        if (*p != '{') return 0;
-        const char *me = ccv_json_container_end(p, le); if (!me) return 0;
+    size_t idx, max; yyjson_val *mod;
+    yyjson_arr_foreach(list, idx, max, mod) {
+        if (!yyjson_is_obj(mod)) { yyjson_doc_free(doc); return 0; }
         double connected;
-        if (ccv_numeric(p, me, "connected", &connected) && connected == 1) {
-            if (++modules != 1) return 0;
-            const char *te, *trays = ccv_json_member_object(p, me, "tray_list", '[', &te);
-            if (!trays) return 0;
-            for (const char *t = trays + 1; t < te;) {
-                t = ccv_json_skip_space(t, te); if (t >= te || *t == ']') break;
-                if (*t != '{') return 0;
-                const char *se = ccv_json_container_end(t, te); if (!se) return 0;
+        if (cc2_json_num(mod, "connected", &connected) && connected == 1) {
+            if (++modules != 1) { yyjson_doc_free(doc); return 0; }
+            yyjson_val *trays = cc2_json_arr(mod, "tray_list");
+            if (!trays) { yyjson_doc_free(doc); return 0; }
+            size_t tidx, tmax; yyjson_val *t;
+            yyjson_arr_foreach(trays, tidx, tmax, t) {
+                if (!yyjson_is_obj(t)) { yyjson_doc_free(doc); return 0; }
                 double id, status, low = 0, high = 0;
                 char type[32], color[16];
-                if (ccv_numeric(t, se, "tray_id", &id) && id >= 0 && id <= 3 && id == floor(id) &&
-                    ccv_numeric(t, se, "status", &status) && runout_text(t, se, "filament_type", type, sizeof(type)) &&
-                    runout_text(t, se, "filament_color", color, sizeof(color))) {
+                if (cc2_json_num(t, "tray_id", &id) && id >= 0 && id <= 3 && id == floor(id) &&
+                    cc2_json_num(t, "status", &status) && runout_text(t, "filament_type", type, sizeof(type)) &&
+                    runout_text(t, "filament_color", color, sizeof(color))) {
                     runout_slot *s = &slots[(int)id];
                     s->known = 1; s->status = (int)status;
                     snprintf(s->type, sizeof(s->type), "%s", type);
                     if (color[0] == '#' && strlen(color) == 7) memcpy(s->color, color, sizeof(s->color));
-                    if (ccv_numeric(t, se, "min_nozzle_temp", &low)) s->min_temp = low;
-                    if (ccv_numeric(t, se, "max_nozzle_temp", &high)) s->max_temp = high;
+                    if (cc2_json_num(t, "min_nozzle_temp", &low)) s->min_temp = low;
+                    if (cc2_json_num(t, "max_nozzle_temp", &high)) s->max_temp = high;
                 }
-                t = ccv_json_skip_space(se, te); if (t < te && *t == ',') t++; else if (t >= te || *t != ']') return 0;
             }
         }
-        p = ccv_json_skip_space(me, le); if (p < le && *p == ',') p++; else if (p >= le || *p != ']') return 0;
     }
+    yyjson_doc_free(doc);
     return modules == 1;
 }
 
@@ -416,12 +414,17 @@ static void runout_tick(const mqtt_client *m) {
             }
             return;
         }
-        const char *end = reply ? reply + length : NULL;
-        const char *error = reply ? json_member(reply, end, "error") : NULL;
-        runout.stage = result > 0 && !error ? RO_DONE : RO_FAILED;
+        int has_error = 0;
+        if (reply) {
+            yyjson_doc *doc = cc2_json_parse(reply, length);
+            yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+            has_error = root && yyjson_is_obj(root) && yyjson_obj_get(root, "error") != NULL;
+            yyjson_doc_free(doc);
+        }
+        runout.stage = result > 0 && !has_error ? RO_DONE : RO_FAILED;
         snprintf(runout.message, sizeof(runout.message), "%s",
                  result < 0 ? (runout.reply_deadline_set ? "No reply from the printer within 10 minutes; check the print" : "Could not send the command to the printer")
-                            : error ? "The printer refused the command" : "");
+                            : has_error ? "The printer refused the command" : "");
         free(reply);
         return;
     }

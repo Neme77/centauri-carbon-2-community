@@ -146,20 +146,28 @@ static void drying_command(const char *script) {
 }
 /* Exact correlated success, not a substring in an unsolicited report. */
 static int drying_result(const char *text,size_t length,int help) {
-    const char *end=text+length,*root=json_skip_space(text,end);
-    const char *root_end=root<end&&*root=='{'?json_container_end(root,end):NULL;
-    if(!root_end||json_skip_space(root_end,end)!=end||json_member(root,root_end,"error"))return 0;
-    int id=-1;if(!json_member_int(root,root_end,"id",&id)||id!=(help?203:204))return 0;
-    const char *result=json_member(root,root_end,"result");
-    if(!result)return 0;
-    if(!help){const char *re=*result=='{'?json_container_end(result,root_end):NULL;
-        return re&&json_skip_space(result+1,re)==re-1;}
-    const char *re=result<root_end&&*result=='{'?json_container_end(result,root_end):NULL;
-    /* gcode/help lists commands with help text, not every registered G/M-code.
-     * Require the native safety lease here. M140 still needs its own correlated
-     * script acknowledgement and fresh target readback before holding heat. */
-    return re&&json_member(result,re,"SET_HEATER_BED_IDLE_TIMEOUT")&&
-        (!drying.preheat||json_member(result,re,"SET_CAVITY_TEMPERATURE_MODE"));
+    char pool[16384];
+    yyjson_doc *doc=cc2_json_parse_pool(text,length,pool,sizeof(pool));
+    if(!doc)doc=cc2_json_parse(text,length);
+    yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
+    int ok=0;
+    if(root&&yyjson_is_obj(root)&&!yyjson_obj_get(root,"error")){
+        int id=-1;
+        yyjson_val *result=cc2_json_obj(root,"result");
+        if(cc2_json_int(root,"id",&id)&&id==(help?203:204)&&result){
+            if(!help){
+                ok=yyjson_obj_size(result)==0;
+            }else{
+                /* gcode/help lists commands with help text, not every registered G/M-code.
+                 * Require the native safety lease here. M140 still needs its own correlated
+                 * script acknowledgement and fresh target readback before holding heat. */
+                ok=yyjson_obj_get(result,"SET_HEATER_BED_IDLE_TIMEOUT")&&
+                    (!drying.preheat||yyjson_obj_get(result,"SET_CAVITY_TEMPERATURE_MODE"));
+            }
+        }
+    }
+    yyjson_doc_free(doc);
+    return ok;
 }
 /* Aux fan PWM: 20 % while the chamber is more than 5 C short, tapering to off at the target. */
 static int drying_fan_want(double chamber) {

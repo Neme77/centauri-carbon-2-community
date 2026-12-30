@@ -155,17 +155,18 @@ static int breath_panda_write(breath_io *io,int target){
 }
 static int breath_exchange(breath_io *io,const breath_config *cfg,int change,const breath_state *before,breath_state *out){
     char buf[16385];
-    breath_json root;
+    breath_json root={NULL,NULL};
     int panda=cfg->type=='P';
     if(!(panda?breath_panda(io,cfg,buf):breath_dragon(io,cfg,NULL,buf)) ||
-       !breath_document(buf,&root)||!breath_state_read(root,cfg->type,out))return 0;
+       !breath_document(buf,&root)||!breath_state_read(root,cfg->type,out)){breath_json_free(&root);return 0;}
+    breath_json_free(&root);
     if(change<0)return 1;
     if(!breath_change_ok(before,out,change))return 0;
     if(panda){
         if(!breath_panda_write(io,change))return 0;
         breath_disconnect(io);
         /* Some firmwares never echo the new settings. Only a fresh connection counts. */
-        if(!breath_panda(io,cfg,buf)||!breath_document(buf,&root))return 0;
+        if(!breath_panda(io,cfg,buf)||!breath_document(buf,&root)){breath_json_free(&root);return 0;}
     }else{
         unsigned char r[8];
         if(!breath_random(r,sizeof(r)))return 0;
@@ -177,10 +178,12 @@ static int breath_exchange(breath_io *io,const breath_config *cfg,int change,con
             "\"actor\":{\"kind\":\"web\",\"id\":\"cc2-display\"},\"command\":%s}",id,out->revision,command);
         breath_disconnect(io);
         if(!breath_dragon(io,cfg,body,buf)||!breath_document(buf,&root)||!breath_word(root,"ok","true") ||
-           !breath_id(root,"request_id",ack,sizeof(ack))||strcmp(id,ack))return 0;
-        root=breath_sub(root,"state");
+           !breath_id(root,"request_id",ack,sizeof(ack))||strcmp(id,ack)){breath_json_free(&root);return 0;}
+        root.val=breath_sub(root,"state").val;
     }
-    return breath_state_read(root,cfg->type,out) && out->editable && out->on==!!change &&
+    int ok=breath_state_read(root,cfg->type,out) && out->editable && out->on==!!change &&
         (!change||out->target==change) && !strcmp(out->device,before->device) &&
         !strcmp(out->boot,before->boot) && out->threshold==before->threshold;
+    breath_json_free(&root);
+    return ok;
 }

@@ -34,6 +34,7 @@
 #include "panda.h"
 #include "console.h"
 #include "control.h"
+#include "cc2_json.h"
 #include "canvas_state.h"
 #include "maintenance_barrier.h"
 #include "uds.h"
@@ -4236,120 +4237,44 @@ static void canvas_response(int fd, const mqtt_client *mqtt) {
 /* OrcaSlicer's Moonraker printer agent connects through /server/info and pulls
  * filament slots from the AFC lane_data namespace. Lanes are built from the
  * connected Canvas module in the cached snapshot, the same module the web UI shows. */
-static const char *json_string_end(const char *p,const char *end){
-    for(++p;p<end;++p){
-        if(*p=='\\'){if(++p>=end)return NULL;}
-        else if(*p=='"')return p+1;
-    }
-    return NULL;
-}
-
-static const char *json_container_end(const char *p,const char *end){
-    int depth=0;
-    while(p<end){
-        if(*p=='"'){p=json_string_end(p,end);if(!p)return NULL;continue;}
-        if(*p=='{'||*p=='[')depth++;
-        else if((*p=='}'||*p==']')&&--depth==0)return p+1;
-        p++;
-    }
-    return NULL;
-}
-
-static const char *json_skip_space(const char *p,const char *end){
-    while(p<end&&isspace((unsigned char)*p))p++;
-    return p;
-}
-
-/* Returns the start of the value of a top-level member of the object [obj,end). */
-static const char *json_member(const char *obj,const char *end,const char *key){
-    size_t key_len=strlen(key);
-    const char *p=obj+1;
-    while(1){
-        p=json_skip_space(p,end);
-        if(p<end&&*p==',')p=json_skip_space(p+1,end);
-        if(p>=end||*p!='"')return NULL;
-        const char *key_end=json_string_end(p,end);if(!key_end)return NULL;
-        int match=(size_t)(key_end-p-2)==key_len&&memcmp(p+1,key,key_len)==0;
-        p=json_skip_space(key_end,end);
-        if(p>=end||*p!=':')return NULL;
-        p=json_skip_space(p+1,end);
-        if(p>=end)return NULL;
-        if(match)return p;
-        if(*p=='{'||*p=='[')p=json_container_end(p,end);
-        else if(*p=='"')p=json_string_end(p,end);
-        else while(p<end&&*p!=','&&*p!='}')p++;
-        if(!p)return NULL;
-    }
-}
-
-static const char *json_member_object(const char *obj,const char *end,const char *key,char open,const char **value_end){
-    const char *value=json_member(obj,end,key);
-    if(!value||*value!=open)return NULL;
-    *value_end=json_container_end(value,end);
-    return *value_end?value:NULL;
-}
-
-static int json_member_int(const char *obj,const char *end,const char *key,int *out){
-    const char *value=json_member(obj,end,key);
-    if(!value||!(isdigit((unsigned char)*value)||*value=='-'))return 0;
-    /* atoi has no defined result for a number outside int (it truncated 2147483648 to -2147483648): such a number, and a
-     * sign without digits, are "not present", like a missing member. */
-    char *digits_end;errno=0;
-    long number=strtol(value,&digits_end,10);
-    if(digits_end==value||errno==ERANGE||number<INT_MIN||number>INT_MAX)return 0;
-    *out=(int)number;return 1;
-}
-
-/* Raw JSON string contents without quotes; escapes stay as they are. */
-static int json_member_raw_string(const char *obj,const char *end,const char *key,const char **text,int *length){
-    const char *value=json_member(obj,end,key);
-    if(!value||*value!='"')return 0;
-    const char *value_end=json_string_end(value,end);
-    if(!value_end)return 0;
-    *text=value+1;*length=(int)(value_end-value-2);return 1;
-}
-
-/* Iterates the elements of the array [array,end). */
-static const char *json_next_element(const char *p,const char *end){
-    p=json_skip_space(p,end);
-    if(p<end&&(*p=='['||*p==','))p=json_skip_space(p+1,end);
-    return p<end&&*p=='{'?p:NULL;
-}
 
 static void lane_data_build(const mqtt_client *mqtt,json_builder *builder){
-    size_t snapshot_length;const char *snapshot=mqtt_canvas_snapshot(mqtt,&snapshot_length),*end=snapshot+snapshot_length;
-    const char *root=json_skip_space(snapshot,end),*root_end,*result_end,*info_end,*list_end,*trays_end;
-    if(root>=end||*root!='{'||!(root_end=json_container_end(root,end)))return;
-    const char *result=json_member_object(root,root_end,"result",'{',&result_end);
-    const char *info=result?json_member_object(result,result_end,"canvas_info",'{',&info_end):NULL;
-    const char *list=info?json_member_object(info,info_end,"canvas_list",'[',&list_end):NULL;
-    if(!list)return;
-    const char *module=NULL,*module_end=NULL;
-    for(const char *item=json_next_element(list,list_end);item;){
-        const char *item_end=json_container_end(item,list_end);
-        if(!item_end)return;
-        int connected=0,is_connected=json_member_int(item,item_end,"connected",&connected)&&connected==1;
-        if(!module||is_connected){module=item;module_end=item_end;}
+    size_t snapshot_length;const char *snapshot=mqtt_canvas_snapshot(mqtt,&snapshot_length);
+    char pool[16384];
+    yyjson_doc *doc=cc2_json_parse_pool(snapshot,snapshot_length,pool,sizeof(pool));
+    if(!doc)doc=cc2_json_parse(snapshot,snapshot_length);
+    yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
+    yyjson_val *result=root?cc2_json_obj(root,"result"):NULL;
+    yyjson_val *info=result?cc2_json_obj(result,"canvas_info"):NULL;
+    yyjson_val *list=info?cc2_json_arr(info,"canvas_list"):NULL;
+    if(!list){yyjson_doc_free(doc);return;}
+    yyjson_val *module=NULL;
+    size_t idx,max;yyjson_val *item;
+    yyjson_arr_foreach(list,idx,max,item){
+        if(!yyjson_is_obj(item)){yyjson_doc_free(doc);return;}
+        int connected=0,is_connected=cc2_json_int(item,"connected",&connected)&&connected==1;
+        if(!module||is_connected)module=item;
         if(is_connected)break;
-        item=json_next_element(item_end,list_end);
     }
-    const char *trays=module?json_member_object(module,module_end,"tray_list",'[',&trays_end):NULL;
-    if(!trays)return;
+    yyjson_val *trays=module?cc2_json_arr(module,"tray_list"):NULL;
+    if(!trays){yyjson_doc_free(doc);return;}
     int count=0;
-    for(const char *tray=json_next_element(trays,trays_end);tray;){
-        const char *tray_end=json_container_end(tray,trays_end);
-        if(!tray_end)return;
-        int tray_id,nozzle=0,material_len=0,color_len=0;
-        const char *material="",*color="";
-        if(json_member_int(tray,tray_end,"tray_id",&tray_id)&&tray_id>=0){
-            json_member_raw_string(tray,tray_end,"filament_type",&material,&material_len);
-            json_member_raw_string(tray,tray_end,"filament_color",&color,&color_len);
-            json_member_int(tray,tray_end,"max_nozzle_temp",&nozzle);
-            json_builder_printf(builder,"%s\"lane%d\":{\"lane\":\"%d\",\"material\":\"%.*s\",\"color\":\"%.*s\",\"nozzle_temp\":%d,\"bed_temp\":0}",
-                count++?",":"",tray_id+1,tray_id,material_len,material,color_len,color,nozzle);
+    yyjson_val *tray;
+    yyjson_arr_foreach(trays,idx,max,tray){
+        if(!yyjson_is_obj(tray)){yyjson_doc_free(doc);return;}
+        int tray_id=0,nozzle=0;
+        if(cc2_json_int(tray,"tray_id",&tray_id)&&tray_id>=0){
+            const char *material=cc2_json_str(tray,"filament_type");
+            const char *color=cc2_json_str(tray,"filament_color");
+            cc2_json_int(tray,"max_nozzle_temp",&nozzle);
+            json_builder_printf(builder,"%s\"lane%d\":{\"lane\":\"%d\",\"material\":",count++?",":"",tray_id+1,tray_id);
+            json_builder_string(builder,material?material:"");
+            json_builder_printf(builder,",\"color\":");
+            json_builder_string(builder,color?color:"");
+            json_builder_printf(builder,",\"nozzle_temp\":%d,\"bed_temp\":0}",nozzle);
         }
-        tray=json_next_element(tray_end,trays_end);
     }
+    yyjson_doc_free(doc);
 }
 
 static void orca_server_info_response(int fd, const mqtt_client *mqtt) {
@@ -4530,15 +4455,15 @@ static int uds_query_json(const char *query, char **result_out, size_t *length_o
         char *terminator = object_query_used ? memchr(object_query_buffer, 3, object_query_used) : NULL;
         if (terminator) {
             size_t length = (size_t)(terminator - object_query_buffer);
-            const char *end = object_query_buffer + length;
-            const char *root = json_skip_space(object_query_buffer, end);
-            const char *root_end = root < end && *root == '{' ? json_container_end(root, end) : NULL;
-            const char *value = root_end && json_skip_space(root_end, end) == end ?
-                json_member(root, root_end, "id") : NULL;
-            char *number_end = NULL;
-            unsigned long received = value ? strtoul(value, &number_end, 10) : 0;
-            int matches = value && isdigit((unsigned char)*value) && received == id &&
-                number_end < root_end && (*number_end == ',' || *number_end == '}' || isspace((unsigned char)*number_end));
+            int matches = 0;
+            yyjson_doc *doc = cc2_json_parse(object_query_buffer, length);
+            yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+            long long received = -1;
+            if (root && yyjson_is_obj(root) && cc2_json_i64(root, "id", &received) &&
+                received >= 0 && (unsigned long)received == id) {
+                matches = 1;
+            }
+            yyjson_doc_free(doc);
             char *result = matches ? malloc(length + 1) : NULL;
             if (matches && !result) goto failed;
             if (matches) { memcpy(result, object_query_buffer, length); result[length] = 0; }
@@ -4587,23 +4512,13 @@ static int canvas_color_table_clear(void) {
         free(reply);
         return -1;
     }
-    const char *end = reply + length, *root = json_skip_space(reply, end);
-    const char *root_end = root < end && *root == '{' ? json_container_end(root, end) : NULL;
-    int acknowledged = root_end && json_member(root, root_end, "result") &&
-                       !json_member(root, root_end, "error");
+    yyjson_doc *doc = cc2_json_parse(reply, length);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    int acknowledged = root && yyjson_is_obj(root) &&
+                       yyjson_obj_get(root, "result") && !yyjson_obj_get(root, "error");
+    yyjson_doc_free(doc);
     free(reply);
     return acknowledged ? 0 : -1;
-}
-
-static const char *exclude_object_payload(char *json, size_t length) {
-    const char marker[] = "\"exclude_object\"";
-    char *cursor = strstr(json, marker);
-    if (!cursor || (size_t)(cursor - json) >= length) return NULL;
-    cursor += sizeof(marker) - 1;
-    while ((size_t)(cursor - json) < length && isspace((unsigned char)*cursor)) cursor++;
-    if ((size_t)(cursor - json) >= length || *cursor++ != ':') return NULL;
-    while ((size_t)(cursor - json) < length && isspace((unsigned char)*cursor)) cursor++;
-    return (size_t)(cursor - json) < length && *cursor == '{' ? cursor : NULL;
 }
 
 static int cache_exclude_objects(const char *job) {
@@ -4611,22 +4526,24 @@ static int cache_exclude_objects(const char *job) {
         "{\"id\":202,\"method\":\"objects/query\",\"params\":{\"objects\":{\"exclude_object\":[\"objects\"]}}}\003";
     char *response = NULL; size_t response_len = 0;
     if (uds_query_json(query, &response, &response_len) != 0) return -1;
-    const char *payload = exclude_object_payload(response, response_len);
-    if (!payload) { free(response); return -1; }
-    const char *payload_end = json_container_end(payload, response + response_len);
-    const char *objects = json_member(payload, payload_end, "objects"), *objects_end = NULL;
-    /* The printer reports null until a job defines its objects. */
-    if (objects && payload_end - objects >= 4 && memcmp(objects, "null", 4) == 0) {
-        objects = "[]"; objects_end = objects + 2;
-    } else if (objects && *objects == '[') {
-        objects_end = json_container_end(objects, payload_end);
-    }
-    if (!objects_end) { free(response); return -1; }
-    size_t objects_len = (size_t)(objects_end - objects);
-    char *copy = malloc(objects_len + 1);
-    if (!copy) { free(response); return -1; }
-    memcpy(copy, objects, objects_len); copy[objects_len] = '\0';
+    yyjson_doc *doc = cc2_json_parse(response, response_len);
     free(response);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    yyjson_val *result = root ? cc2_json_obj(root, "result") : NULL;
+    yyjson_val *status = result ? cc2_json_obj(result, "status") : NULL;
+    yyjson_val *payload = status ? cc2_json_obj(status, "exclude_object") : NULL;
+    if (!payload && root) payload = cc2_json_obj(root, "exclude_object");
+    yyjson_val *objects = payload ? yyjson_obj_get(payload, "objects") : NULL;
+    char *copy = NULL; size_t objects_len = 0;
+    /* The printer reports null until a job defines its objects. */
+    if (objects && yyjson_is_null(objects)) {
+        copy = malloc(3);
+        if (copy) { memcpy(copy, "[]", 3); objects_len = 2; }
+    } else if (objects && yyjson_is_arr(objects)) {
+        copy = yyjson_val_write(objects, YYJSON_WRITE_NOFLAG, &objects_len);
+    }
+    yyjson_doc_free(doc);
+    if (!copy) return -1;
     free(exclude_objects_cache);
     exclude_objects_cache = copy;
     exclude_objects_cache_len = objects_len;
@@ -4690,29 +4607,41 @@ static void exclude_objects_response(int fd, const mqtt_client *mqtt) {
         exclude_dynamic_cache_ms = now_ms;
         dynamic_owned = 0; /* cache owns this allocation */
     }
-    const char *payload = exclude_object_payload(dynamic, dynamic_len);
-    if (!payload) {
+    yyjson_doc *doc = cc2_json_parse(dynamic, dynamic_len);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    yyjson_val *result = root ? cc2_json_obj(root, "result") : NULL;
+    yyjson_val *status = result ? cc2_json_obj(result, "status") : NULL;
+    yyjson_val *ex = status ? cc2_json_obj(status, "exclude_object") : NULL;
+    int nested = ex != NULL;
+    if (!ex && root) ex = cc2_json_obj(root, "exclude_object");
+    if (!ex) {
+        yyjson_doc_free(doc);
         if (dynamic_owned) free(dynamic);
         const char *error = "{\"available\":false,\"error\":\"Invalid object status response\"}\n";
         respond(fd,503,"Service Unavailable","application/json; charset=utf-8",error,strlen(error));
         return;
     }
 
-    size_t prefix_len = (size_t)(payload + 1 - dynamic);
-    size_t capacity = dynamic_len + exclude_objects_cache_len + 32;
-    char *body = malloc(capacity);
-    if (!body) { if (dynamic_owned) free(dynamic); return; }
-    memcpy(body, dynamic, prefix_len);
-    int inserted = snprintf(body + prefix_len, capacity - prefix_len,
-                            "\"objects\":%s,", exclude_objects_cache);
-    if (inserted < 0 || (size_t)inserted >= capacity - prefix_len) {
-        free(body); if (dynamic_owned) free(dynamic); return;
+    yyjson_mut_doc *mdoc = yyjson_doc_mut_copy(doc, NULL);
+    yyjson_doc_free(doc);
+    yyjson_doc *odoc = cc2_json_parse(exclude_objects_cache, exclude_objects_cache_len);
+    yyjson_mut_val *mroot = mdoc ? yyjson_mut_doc_get_root(mdoc) : NULL;
+    yyjson_mut_val *mres = (mroot && nested) ? yyjson_mut_obj_get(mroot, "result") : NULL;
+    yyjson_mut_val *mstat = mres ? yyjson_mut_obj_get(mres, "status") : NULL;
+    yyjson_mut_val *mex = nested ? (mstat ? yyjson_mut_obj_get(mstat, "exclude_object") : NULL)
+                                 : (mroot ? yyjson_mut_obj_get(mroot, "exclude_object") : NULL);
+    yyjson_mut_val *mobj = (mdoc && odoc) ? yyjson_val_mut_copy(mdoc, yyjson_doc_get_root(odoc)) : NULL;
+    yyjson_doc_free(odoc);
+    size_t body_len = 0;
+    char *body = NULL;
+    if (mex && mobj && yyjson_mut_obj_put(mex, yyjson_mut_str(mdoc, "objects"), mobj)) {
+        body = yyjson_mut_write(mdoc, 0, &body_len);
     }
-    size_t body_len = prefix_len + (size_t)inserted;
-    memcpy(body + body_len, dynamic + prefix_len, dynamic_len - prefix_len);
-    body_len += dynamic_len - prefix_len;
-    respond(fd,200,"OK","application/json; charset=utf-8",body,body_len);
-    free(body);
+    yyjson_mut_doc_free(mdoc);
+    if (body) {
+        respond(fd,200,"OK","application/json; charset=utf-8",body,body_len);
+        free(body);
+    }
     if (dynamic_owned) free(dynamic);
 }
 
@@ -4763,9 +4692,13 @@ static void filament_source_response(int fd,console_state *console,mqtt_client *
         "{\"id\":207,\"method\":\"gcode/script\",\"params\":{\"script\":\"USED_CANVAS_DEV USED_CANVAS=1\"}}\003";
     reply=NULL;size=0;
     int sent=external_uds(query,&reply,&size)==0&&reply;
-    const char *end=sent?reply+size:NULL,*root=sent?ccv_json_skip_space(reply,end):NULL;
-    const char *re=root&&root<end&&*root=='{'?ccv_json_container_end(root,end):NULL;
-    int acknowledged=re&&ccv_json_skip_space(re,end)==end&&ccv_json_member(root,re,"result")&&!ccv_json_member(root,re,"error");
+    int acknowledged=0;
+    if(sent){
+        yyjson_doc *doc=cc2_json_parse(reply,size);
+        yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
+        acknowledged=root&&yyjson_is_obj(root)&&yyjson_obj_get(root,"result")&&!yyjson_obj_get(root,"error");
+        yyjson_doc_free(doc);
+    }
     free(reply);
     if(!acknowledged){const char *error="{\"error\":\"Native source command was not acknowledged; selection was not updated\"}";
         respond(fd,503,"Service Unavailable","application/json",error,strlen(error));return;}
@@ -4888,16 +4821,25 @@ static const char *printer_name_get(void) { return printer_name_value; }
 static int extract_json_string(const char *input, const char *key, char *out, size_t out_cap);
 /* Reads the name from the preferences file again (start, a saved preference, a restored backup); anything missing or
  * not valid is the default. */
+static char *preferences_read_file(void) {
+    FILE *file = fopen(ui_preferences_path, "rb");
+    if (!file) return NULL;
+    size_t cap = 16384;
+    char *body = malloc(cap);
+    if (!body) { fclose(file); return NULL; }
+    size_t length = fread(body, 1, cap - 1, file);
+    fclose(file);
+    body[length] = '\0';
+    return body;
+}
 static void printer_name_load(void) {
     snprintf(printer_name_value, sizeof(printer_name_value), "%s", PRINTER_NAME_DEFAULT);
-    FILE *file = fopen(ui_preferences_path, "rb");
-    if (!file) return;
-    char body[513], name[PRINTER_NAME_MAX + 1];
-    size_t length = fread(body, 1, sizeof(body) - 1, file);
-    fclose(file);
-    body[length] = 0;
+    char *body = preferences_read_file();
+    if (!body) return;
+    char name[PRINTER_NAME_MAX + 1];
     if (extract_json_string(body, "printer_name", name, sizeof(name)) && printer_name_valid(name, strlen(name)))
         snprintf(printer_name_value, sizeof(printer_name_value), "%s", name);
+    free(body);
 }
 #include "spools.h"
 /* The exclusive sessions during which the request dispatcher refuses every printer change; the print
@@ -4974,23 +4916,41 @@ static void mesh_response(int fd) {
     }
     close(uds); reply[used] = 0;
     /* The reply's bed_mesh object gets the profiles as its last member. */
-    const char *end = reply + used, *root = json_skip_space(reply, end), *e0, *e1, *e2, *e3;
-    const char *result = root < end && *root == '{' && (e0 = json_container_end(root, end)) ? json_member_object(root, e0, "result", '{', &e1) : NULL;
-    const char *status = result ? json_member_object(result, e1, "status", '{', &e2) : NULL;
-    const char *bed = status ? json_member_object(status, e2, "bed_mesh", '{', &e3) : NULL;
-    if (!bed) { free(reply); mesh_fail(fd, used ? "Unexpected mesh response" : "No mesh response"); return; }
-    json_builder b = {malloc(MESH_REPLY_MAX + 32768), 0, MESH_REPLY_MAX + 32768, 0};
-    if (!b.data) { free(reply); mesh_fail(fd, "Out of memory"); return; }
-    size_t head = (size_t)(e3 - 1 - reply); /* up to the bed_mesh object's closing brace */
-    json_builder_printf(&b, "%.*s", (int)head, reply);
-    const char *inside = json_skip_space(bed + 1, e3 - 1);
-    json_builder_printf(&b, "%s", inside < e3 - 1 ? "," : "");
-    mesh_profiles_json(&b);
-    json_builder_printf(&b, "%.*s", (int)(used - head), reply + head);
+    yyjson_doc *doc = cc2_json_parse(reply, used);
     free(reply);
-    if (b.failed) { free(b.data); mesh_fail(fd, "Mesh response too large"); return; }
-    respond(fd, 200, "OK", "application/json; charset=utf-8", b.data, b.length);
-    free(b.data);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    yyjson_val *result = root ? cc2_json_obj(root, "result") : NULL;
+    yyjson_val *status = result ? cc2_json_obj(result, "status") : NULL;
+    yyjson_val *bed = status ? cc2_json_obj(status, "bed_mesh") : NULL;
+    if (!bed) { yyjson_doc_free(doc); mesh_fail(fd, used ? "Unexpected mesh response" : "No mesh response"); return; }
+    json_builder prof = {malloc(32768), 0, 32768, 0};
+    if (!prof.data) { yyjson_doc_free(doc); mesh_fail(fd, "Out of memory"); return; }
+    json_builder_printf(&prof, "{");
+    mesh_profiles_json(&prof);
+    json_builder_printf(&prof, "}");
+    yyjson_doc *pdoc = !prof.failed ? cc2_json_parse(prof.data, prof.length) : NULL;
+    free(prof.data);
+    yyjson_mut_doc *mdoc = pdoc ? yyjson_doc_mut_copy(doc, NULL) : NULL;
+    yyjson_doc_free(doc);
+    if (!mdoc) { yyjson_doc_free(pdoc); mesh_fail(fd, "Out of memory"); return; }
+    yyjson_mut_val *mroot = yyjson_mut_doc_get_root(mdoc);
+    yyjson_mut_val *mres = yyjson_mut_obj_get(mroot, "result");
+    yyjson_mut_val *mst = yyjson_mut_obj_get(mres, "status");
+    yyjson_mut_val *mbed = yyjson_mut_obj_get(mst, "bed_mesh");
+    yyjson_val *proot = yyjson_doc_get_root(pdoc);
+    size_t pidx, pmax; yyjson_val *pk, *pv;
+    yyjson_obj_foreach(proot, pidx, pmax, pk, pv) {
+        yyjson_mut_val *mk = yyjson_mut_strncpy(mdoc, yyjson_get_str(pk), yyjson_get_len(pk));
+        yyjson_mut_val *mv = yyjson_val_mut_copy(mdoc, pv);
+        if (mk && mv) yyjson_mut_obj_add(mbed, mk, mv);
+    }
+    yyjson_doc_free(pdoc);
+    size_t out_len = 0;
+    char *out = yyjson_mut_write(mdoc, YYJSON_WRITE_NOFLAG, &out_len);
+    yyjson_mut_doc_free(mdoc);
+    if (!out) { mesh_fail(fd, "Mesh response too large"); return; }
+    respond(fd, 200, "OK", "application/json; charset=utf-8", out, out_len);
+    free(out);
 }
 
 static const char *pending_autosave_guard(void) {
@@ -5584,16 +5544,30 @@ static void setup_configure_response(int fd, mqtt_client *mqtt,
 
 static int preset_json_safe(const char *body,size_t len) {
     if(!body||len<2||len>8192)return 0;
-    while(len&&isspace((unsigned char)*body)){body++;len--;}
-    while(len&&isspace((unsigned char)body[len-1]))len--;
-    if(len<2||body[0]!='['||body[len-1]!=']')return 0;
-    if(!strstr(body,"\"name\"")||!strstr(body,"\"nozzle\"")||!strstr(body,"\"bed\""))return 0;
     for(size_t i=0;i<len;i++){
         unsigned char ch=(unsigned char)body[i];
         if(isalnum(ch)||isspace(ch)||strchr("[]{}\":,._+#-",ch))continue;
         return 0;
     }
-    return 1;
+    char pool[16384];
+    yyjson_doc *doc=cc2_json_parse_pool(body,len,pool,sizeof(pool));
+    if(!doc)doc=cc2_json_parse(body,len);
+    yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
+    int ok=0;
+    if(root&&yyjson_is_arr(root)){
+        size_t idx,max;yyjson_val *item;
+        int has_name=0,has_nozzle=0,has_bed=0;
+        yyjson_arr_foreach(root,idx,max,item){
+            if(yyjson_is_obj(item)){
+                if(yyjson_obj_get(item,"name"))has_name=1;
+                if(yyjson_obj_get(item,"nozzle"))has_nozzle=1;
+                if(yyjson_obj_get(item,"bed"))has_bed=1;
+            }
+        }
+        ok=has_name&&has_nozzle&&has_bed;
+    }
+    yyjson_doc_free(doc);
+    return ok;
 }
 
 static void presets_get_response(int fd) {
@@ -5619,23 +5593,30 @@ static void presets_put_response(int fd,const char *body,size_t body_len) {
     respond(fd,200,"OK","application/json; charset=utf-8",ok,strlen(ok));
 }
 
-/* Reads the value of "key":"..." out of a compact JSON object. Returns 0
-   (leaving out untouched) if the key is absent or the value does not fit
+/* Reads the value of "key":"..." out of a JSON object. Returns 0
+   (leaving out untouched) if the key is absent, empty, or does not fit
    out_cap, including the terminator. */
 static int extract_json_string(const char *input, const char *key, char *out, size_t out_cap) {
-    char needle[32];
-    int written = snprintf(needle, sizeof(needle), "\"%s\":\"", key);
-    if (written <= 0 || (size_t)written >= sizeof(needle)) return 0;
-    const char *start = strstr(input, needle);
-    if (!start) return 0;
-    start += written;
-    const char *end = strchr(start, '"');
-    if (!end) return 0;
-    size_t length = (size_t)(end - start);
-    if (length == 0 || length >= out_cap) return 0;
-    memcpy(out, start, length);
-    out[length] = '\0';
-    return 1;
+    if (!input || !key || !out || out_cap == 0) return 0;
+    size_t len = strlen(input);
+    char pool[8192];
+    yyjson_doc *doc = cc2_json_parse_pool(input, len, pool, sizeof(pool));
+    if (!doc) doc = cc2_json_parse(input, len);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    int ok = 0;
+    if (root && yyjson_is_obj(root)) {
+        yyjson_val *v = yyjson_obj_get(root, key);
+        const char *s = cc2_json_val_str(v);
+        if (s) {
+            size_t slen = yyjson_get_len(v);
+            if (slen > 0 && slen < out_cap) {
+                memcpy(out, s, slen + 1);
+                ok = 1;
+            }
+        }
+    }
+    yyjson_doc_free(doc);
+    return ok;
 }
 
 /* Any locale that has a web/locales/<code>.json file is valid: the backend
@@ -5646,15 +5627,12 @@ static int extract_json_string(const char *input, const char *key, char *out, si
 static const char *preferences_language(void) {
     static char language[9];
     language[0] = '\0';
-    FILE *file = fopen(ui_preferences_path, "rb");
-    if (!file) return language;
-    char body[96];
-    size_t length = fread(body, 1, sizeof(body) - 1, file);
-    fclose(file);
-    body[length] = '\0';
+    char *body = preferences_read_file();
+    if (!body) return language;
     char code[9];
     if (extract_json_string(body, "language", code, sizeof(code)) && locale_code_valid(code, strlen(code)))
         memcpy(language, code, strlen(code) + 1);
+    free(body);
     return language;
 }
 
@@ -5674,17 +5652,14 @@ static int theme_valid(const char *code, size_t length) {
 
 static const char *preferences_theme(void) {
     static char theme[25] = "dark";
-    FILE *file = fopen(ui_preferences_path, "rb");
-    if (!file) return "dark";
-    char body[160];
-    size_t length = fread(body, 1, sizeof(body) - 1, file);
-    fclose(file);
-    body[length] = '\0';
+    char *body = preferences_read_file();
+    if (!body) return "dark";
     char code[25];
     if (extract_json_string(body, "theme", code, sizeof(code)) && theme_valid(code, strlen(code)))
         memcpy(theme, code, strlen(code) + 1);
     else
         memcpy(theme, "dark", 5);
+    free(body);
     return theme;
 }
 
@@ -5711,13 +5686,12 @@ static const char *preferences_quick_action(int slot) {
     static const char *const keys[4] = {"quick1", "quick2", "quick3", "quick4"};
     if (slot < 0 || slot >= 4) return quick_action_defaults[0];
     snprintf(actions[slot], sizeof(actions[slot]), "%s", quick_action_defaults[slot]);
-    FILE *file = fopen(ui_preferences_path, "rb");
-    if (!file) return actions[slot];
-    char body[512], value[32];
-    size_t length = fread(body, 1, sizeof(body) - 1, file);
-    fclose(file); body[length] = '\0';
+    char *body = preferences_read_file();
+    if (!body) return actions[slot];
+    char value[32];
     if (extract_json_string(body, keys[slot], value, sizeof(value)) && quick_action_valid(value))
         snprintf(actions[slot], sizeof(actions[slot]), "%s", value);
+    free(body);
     return actions[slot];
 }
 
@@ -5749,12 +5723,11 @@ static int preferences_adaptive_value(const char *body) {
 
 /* Calibrate the bed before every print started without an explicit leveling choice. */
 static int preferences_adaptive_leveling(void) {
-    FILE *file = fopen(ui_preferences_path, "rb");
-    if (!file) return 0;
-    char body[1024];
-    size_t length = fread(body, 1, sizeof(body) - 1, file);
-    fclose(file); body[length] = 0;
-    return preferences_adaptive_value(body) == 1;
+    char *body = preferences_read_file();
+    if (!body) return 0;
+    int enabled = preferences_adaptive_value(body) == 1;
+    free(body);
+    return enabled;
 }
 
 static int preferences_camera_persistent(void) {

@@ -1,4 +1,4 @@
-#include "connections/json.h"
+#include "cc2_json.h"
 
 enum { CUSTOM_BUTTON_MAX = 8, CUSTOM_LABEL_MAX = 48, CUSTOM_JSON_MAX = 9500, UI_PREFERENCES_MAX = 10000 };
 
@@ -12,37 +12,36 @@ static int custom_text_valid(const char *text, size_t max, int multiline) {
     return nonblank;
 }
 
-static int custom_buttons_valid(const ng_json *json, int array) {
-    if (array < 0 || json->v[array].type != '[' || json->v[array].count > CUSTOM_BUTTON_MAX) return 0;
-    for (int i = array + 1; i < json->v[array].next; i = json->v[i].next) {
-        if (json->v[i].type != '{' || json->v[i].count != 2 ||
-            !custom_text_valid(ng_string(json, i, "label"), CUSTOM_LABEL_MAX, 0) ||
-            !custom_text_valid(ng_string(json, i, "gcode"), CONSOLE_COMMAND_MAX - 1, 1)) return 0;
+static int custom_buttons_valid(yyjson_val *array) {
+    if (!yyjson_is_arr(array) || yyjson_arr_size(array) > CUSTOM_BUTTON_MAX) return 0;
+    size_t idx, max;
+    yyjson_val *item;
+    yyjson_arr_foreach(array, idx, max, item) {
+        if (!yyjson_is_obj(item) || yyjson_obj_size(item) != 2 ||
+            !custom_text_valid(cc2_json_str(item, "label"), CUSTOM_LABEL_MAX, 0) ||
+            !custom_text_valid(cc2_json_str(item, "gcode"), CONSOLE_COMMAND_MAX - 1, 1)) return 0;
     }
     return 1;
 }
 
-/* Return the array's exact JSON for the revision and for preserving it across preference saves. */
-static const char *custom_buttons_member(const char *object, const char *end, const char **array_end) {
-    const char *array = json_member(object, end, "custom_buttons");
-    if (!array || *array != '[') return NULL;
-    *array_end = json_container_end(array, end);
-    return *array_end ? array : NULL;
-}
-
-/* An absent member is valid for files and backups from older versions. */
-static int custom_buttons_extract(const char *text, size_t length, const char **list, size_t *size) {
-    ng_json json;
-    *list = NULL;
-    *size = 0;
-    if (!ng_json_parse(&json,text,length) || json.v[0].type != '{') return 0;
-    int index = ng_member(&json,0,"custom_buttons");
-    if (index < 0) return 1;
-    if (!custom_buttons_valid(&json,index)) return 0;
-    const char *end;
-    *list = custom_buttons_member(json_skip_space(text,text+length),text+length,&end);
-    if (!*list || end-*list > CUSTOM_JSON_MAX) return 0;
-    *size = (size_t)(end-*list);
+/* An absent member is valid for files and backups from older versions.
+ * Returns a newly allocated JSON string in *out_list (or NULL if absent). */
+static int custom_buttons_extract_alloc(const char *text, size_t length, char **out_list) {
+    *out_list = NULL;
+    yyjson_doc *doc = cc2_json_parse(text, length);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    if (!root || !yyjson_is_obj(root) || !cc2_json_no_dup_keys(root)) {
+        yyjson_doc_free(doc);
+        return 0;
+    }
+    yyjson_val *arr = yyjson_obj_get(root, "custom_buttons");
+    if (!arr) { yyjson_doc_free(doc); return 1; }
+    if (!custom_buttons_valid(arr)) { yyjson_doc_free(doc); return 0; }
+    size_t size = 0;
+    char *written = yyjson_val_write(arr, YYJSON_WRITE_NOFLAG, &size);
+    yyjson_doc_free(doc);
+    if (!written || size > CUSTOM_JSON_MAX) { free(written); return 0; }
+    *out_list = written;
     return 1;
 }
 
@@ -93,31 +92,23 @@ static int preferences_quarantine(const char *repaired) {
     return 1;
 }
 
-/* Walk the validated source in token order to preserve the other members,
- * including when the bad member uses an escaped key. */
-static int preferences_drop_custom(char *file, size_t length) {
-    ng_json json;
-    if (!ng_json_parse(&json,file,length)) return 0;
-    int custom = ng_member(&json,0,"custom_buttons");
-    if (custom < 0) return 0;
-    const char *end = file+length, *p = json_skip_space(file,end)+1, *previous = NULL;
-    for (int i=1;i<json.v[0].next;i=json.v[i+1].next) {
-        const char *key = json_skip_space(p,end);
-        const char *value = json_skip_space(json_string_end(key,end),end)+1;
-        p = json_skip_space(value,end);
-        if (*p=='{' || *p=='[') p=json_container_end(p,end);
-        else if (*p=='"') p=json_string_end(p,end);
-        else while (*p!=',' && *p!='}') p++;
-        p=json_skip_space(p,end);
-        if (i+1==custom) {
-            const char *from = previous ? previous : key;
-            if (!previous && *p==',') p++;
-            memmove(file+(from-file),p,(size_t)(end-p)+1);
-            return 1;
-        }
-        previous=p++;
+/* Remove only the invalid custom_buttons member while preserving all other
+ * preferences, including when the bad member used an escaped key. */
+static char *preferences_drop_custom(const char *file, size_t length) {
+    yyjson_doc *doc = cc2_json_parse(file, length);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    if (!root || !yyjson_is_obj(root) || !cc2_json_no_dup_keys(root) ||
+        !yyjson_obj_get(root, "custom_buttons")) {
+        yyjson_doc_free(doc);
+        return NULL;
     }
-    return 0;
+    yyjson_mut_doc *mdoc = yyjson_doc_mut_copy(doc, NULL);
+    yyjson_doc_free(doc);
+    if (!mdoc) return NULL;
+    yyjson_mut_obj_remove_key(yyjson_mut_doc_get_root(mdoc), "custom_buttons");
+    char *out = yyjson_mut_write(mdoc, YYJSON_WRITE_NOFLAG, NULL);
+    yyjson_mut_doc_free(mdoc);
+    return out;
 }
 
 static char *custom_buttons_load(void) {
@@ -128,13 +119,13 @@ static char *custom_buttons_load(void) {
         size_t length = 0;
         char *file = plates_read_file(ui_preferences_path,UI_PREFERENCES_MAX,&length);
         if (!file) return NULL;
-        const char *list;
-        size_t size;
-        int valid = custom_buttons_extract(file,length,&list,&size);
-        char *copy = valid ? (list ? strndup(list,size) : strdup("[]")) : NULL;
+        char *list = NULL;
+        int valid = custom_buttons_extract_alloc(file,length,&list);
+        char *copy = valid ? (list ? list : strdup("[]")) : NULL;
         if (!valid) {
-            const char *repaired = preferences_drop_custom(file,length) ? file : NULL;
+            char *repaired = preferences_drop_custom(file,length);
             if (preferences_quarantine(repaired)) copy = strdup("[]");
+            free(repaired);
         }
         free(file);
         return copy;
@@ -145,23 +136,36 @@ static char *custom_buttons_load(void) {
 /* Insert the custom list into a canonical preferences document, or replace just
  * its existing member. */
 static char *preferences_with_custom(const char *prefs, const char *list, int explicit_empty) {
-    size_t length = strlen(prefs);
-    const char *root = json_skip_space(prefs, prefs + length);
-    const char *end = root < prefs + length && *root == '{' ? json_container_end(root, prefs + length) : NULL;
-    if (!end || json_skip_space(end, prefs + length) != prefs + length) return NULL;
-    const char *array_end;
-    const char *array = custom_buttons_member(root, end, &array_end);
-    char *merged = malloc(length + strlen(list) + 24);
-    if (!merged) return NULL;
-    if (array) {
-        snprintf(merged, length + strlen(list) + 24, "%.*s%s%s", (int)(array - prefs), prefs, list, array_end);
-    } else if (!explicit_empty && !strcmp(list,"[]")) {
-        strcpy(merged,prefs);
-    } else {
-        const char *separator = json_skip_space(root + 1, end) == end - 1 ? "" : ",";
-        snprintf(merged, length + strlen(list) + 24, "%.*s%s\"custom_buttons\":%s}\n",
-                 (int)(end - 1 - prefs), prefs, separator, list);
+    yyjson_doc *pdoc = cc2_json_parse(prefs, strlen(prefs));
+    yyjson_val *proot = pdoc ? yyjson_doc_get_root(pdoc) : NULL;
+    if (!proot || !yyjson_is_obj(proot)) { yyjson_doc_free(pdoc); return NULL; }
+    yyjson_doc *ldoc = cc2_json_parse(list, strlen(list));
+    yyjson_val *lroot = ldoc ? yyjson_doc_get_root(ldoc) : NULL;
+    if (!lroot || !yyjson_is_arr(lroot)) { yyjson_doc_free(pdoc); yyjson_doc_free(ldoc); return NULL; }
+    if (!yyjson_obj_get(proot, "custom_buttons") && !explicit_empty && yyjson_arr_size(lroot) == 0) {
+        yyjson_doc_free(pdoc); yyjson_doc_free(ldoc);
+        return strdup(prefs);
     }
+    yyjson_mut_doc *mdoc = yyjson_doc_mut_copy(pdoc, NULL);
+    yyjson_doc_free(pdoc);
+    if (!mdoc) { yyjson_doc_free(ldoc); return NULL; }
+    yyjson_mut_val *mroot = yyjson_mut_doc_get_root(mdoc);
+    yyjson_mut_val *marr = yyjson_val_mut_copy(mdoc, lroot);
+    yyjson_doc_free(ldoc);
+    if (!marr) { yyjson_mut_doc_free(mdoc); return NULL; }
+    yyjson_mut_val *existing = yyjson_mut_obj_get(mroot, "custom_buttons");
+    if (existing) {
+        yyjson_mut_obj_replace(mroot, yyjson_mut_str(mdoc, "custom_buttons"), marr);
+    } else {
+        yyjson_mut_obj_add(mroot, yyjson_mut_str(mdoc, "custom_buttons"), marr);
+    }
+    size_t len = 0;
+    char *written = yyjson_mut_write(mdoc, YYJSON_WRITE_NOFLAG, &len);
+    yyjson_mut_doc_free(mdoc);
+    if (!written) return NULL;
+    char *merged = malloc(len + 2);
+    if (merged) { memcpy(merged, written, len); merged[len] = '\n'; merged[len + 1] = 0; }
+    free(written);
     return merged;
 }
 
@@ -191,14 +195,23 @@ static void custom_buttons_response(int fd, int put, const char *body, size_t le
         return;
     }
 
-    ng_json json;
-    double revision;
-    const char *root = json_skip_space(body, body + length), *array_end;
-    const char *array = NULL;
-    if (length <= CUSTOM_JSON_MAX + 80 && ng_json_parse(&json, body, length) &&
-        ng_number(&json, 0, "revision", &revision) && custom_buttons_valid(&json, ng_member(&json, 0, "custom_buttons")))
-        array = custom_buttons_member(root, body + length, &array_end);
-    if (!array || array_end - array > CUSTOM_JSON_MAX) {
+    double revision = -1;
+    char *list = NULL;
+    if (length <= CUSTOM_JSON_MAX + 80) {
+        yyjson_doc *doc = cc2_json_parse(body, length);
+        yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+        yyjson_val *arr = root && yyjson_is_obj(root) && cc2_json_no_dup_keys(root) &&
+                          cc2_json_num(root, "revision", &revision)
+                          ? yyjson_obj_get(root, "custom_buttons") : NULL;
+        if (arr && custom_buttons_valid(arr)) {
+            size_t lsize = 0;
+            char *written = yyjson_val_write(arr, YYJSON_WRITE_NOFLAG, &lsize);
+            if (written && lsize <= CUSTOM_JSON_MAX) list = written;
+            else free(written);
+        }
+        yyjson_doc_free(doc);
+    }
+    if (!list) {
         plates_fail(fd, 400, "Invalid custom console buttons");
     } else if (revision != cc2_crc32_update(0, current, strlen(current))) {
         plates_fail(fd, 409, "Custom buttons changed in another browser. Reload the list before editing.");
@@ -206,11 +219,10 @@ static void custom_buttons_response(int fd, int put, const char *body, size_t le
         size_t prefs_length;
         char *prefs = plates_read_file(ui_preferences_path, UI_PREFERENCES_MAX, &prefs_length);
         const char *base = prefs ? prefs : errno == ENOENT ? "{}" : NULL;
-        char *list = strndup(array, (size_t)(array_end - array));
-        if (list && base && preferences_write_custom(base, list)) custom_buttons_reply(fd, list);
+        if (base && preferences_write_custom(base, list)) custom_buttons_reply(fd, list);
         else plates_fail(fd, 503, "Cannot save custom console buttons");
         free(prefs);
-        free(list);
     }
+    free(list);
     free(current);
 }

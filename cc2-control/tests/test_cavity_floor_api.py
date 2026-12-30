@@ -12,8 +12,8 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-FLAGS = ["-O2", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-D_POSIX_C_SOURCE=200809L", "-pthread", *os.environ.get("CC2_TEST_CFLAGS", "").split()]
-BACKEND = [ROOT / "src/mqtt.c", ROOT / "src/console.c", ROOT / "src/control.c", ROOT / "src/panda.c", ROOT / "src/uds.c", ROOT / "src/network_status.c"]
+FLAGS = ["-O2", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-D_POSIX_C_SOURCE=200809L", "-pthread", f"-I{ROOT / 'third-party/yyjson'}", *os.environ.get("CC2_TEST_CFLAGS", "").split()]
+BACKEND = [ROOT / "src/mqtt.c", ROOT / "src/console.c", ROOT / "src/control.c", ROOT / "src/panda.c", ROOT / "src/uds.c", ROOT / "src/network_status.c", ROOT / "third-party/yyjson/yyjson.c"]
 
 if not sys.platform.startswith("linux") or os.geteuid() != 0:
     print("SKIP: test_cavity_floor_api.c needs Linux and root, because the cavity floor files must be root-owned (CI: sudo -n python3 tests/test_cavity_floor_api.py)")

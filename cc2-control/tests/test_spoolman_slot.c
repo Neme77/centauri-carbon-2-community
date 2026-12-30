@@ -115,35 +115,27 @@ static void fk_patch(int fd, fk_spool *s, const char *body) {
     fk.patches++;
     snprintf(fk.last_patch, sizeof(fk.last_patch), "%s", body);
     if (fk.patch_status) { fk_reply(fd, fk.patch_status, "{\"message\":\"no\"}", -1); return; }
-    const char *end = body + strlen(body), *root = json_skip_space(body, end), *xe;
-    const char *root_end = root < end && *root == '{' ? json_container_end(root, end) : NULL;
-    const char *extra = root_end ? json_member_object(root, root_end, "extra", '{', &xe) : NULL;
-    if (!extra) { fk_reply(fd, 422, "{\"detail\":\"bad body\"}", -1); return; }
-    if (json_member(root, root_end, "location") || json_member(root, root_end, "comment")) fk.patch_multi = 1;
+    yyjson_doc *doc = cc2_json_parse(body, strlen(body));
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    yyjson_val *extra = root ? cc2_json_obj(root, "extra") : NULL;
+    if (!extra) { yyjson_doc_free(doc); fk_reply(fd, 422, "{\"detail\":\"bad body\"}", -1); return; }
+    if (yyjson_obj_get(root, "location") || yyjson_obj_get(root, "comment")) fk.patch_multi = 1;
     int members = 0;
-    for (const char *p = json_skip_space(extra + 1, xe); p < xe && *p == '"';) {
-        const char *key_end = json_string_end(p, xe);
-        assert(key_end);
-        char key[96]; size_t kn = (size_t)(key_end - p - 2); assert(kn < sizeof(key)); memcpy(key, p + 1, kn); key[kn] = 0;
-        const char *value = json_skip_space(key_end, xe);
-        assert(*value == ':'); value = json_skip_space(value + 1, xe);
-        const char *value_end;
+    size_t idx, max; yyjson_val *k, *v;
+    yyjson_obj_foreach(extra, idx, max, k, v) {
+        const char *key = cc2_json_val_str(k); assert(key);
         int second = fk.key2[0] && !strcmp(key, fk.key2);
         if (++members > 1 || (strcmp(key, fk.key) && !second)) fk.patch_multi = 1;
-        if (strcmp(key, fk.key) && !second && strcmp(key, "shelf")) { fk_reply(fd, 400, "{\"message\":\"Unknown extra field\"}", -1); return; }
+        if (strcmp(key, fk.key) && !second && strcmp(key, "shelf")) { yyjson_doc_free(doc); fk_reply(fd, 400, "{\"message\":\"Unknown extra field\"}", -1); return; }
         const fk_field *def = NULL;
         for (int i = 0; fk.reg_on && i < fk.reg_n; ++i) if (!strcmp(fk.reg[i].key, key)) def = &fk.reg[i];
-        if (fk.reg_on && !def) { fk_reply(fd, 400, "{\"message\":\"Unknown extra field\"}", -1); return; }
+        if (fk.reg_on && !def) { yyjson_doc_free(doc); fk_reply(fd, 400, "{\"message\":\"Unknown extra field\"}", -1); return; }
         char *target = second ? s->slot2 : s->slot;
-        if (!strncmp(value, "null", 4)) {
-            if (fk.old_no_null) { fk_reply(fd, 422, "{\"detail\":\"none is not an allowed value\"}", -1); return; }
+        if (yyjson_is_null(v)) {
+            if (fk.old_no_null) { yyjson_doc_free(doc); fk_reply(fd, 422, "{\"detail\":\"none is not an allowed value\"}", -1); return; }
             if (!fk.patch_ignore) target[0] = 0;
-            value_end = value + 4;
         } else {
-            assert(*value == '"');
-            value_end = json_string_end(value, xe);
-            char stored[160];
-            assert(spoolman_unescape(value + 1, (int)(value_end - value - 2), stored, sizeof(stored)));
+            const char *stored = cc2_json_val_str(v); assert(stored);
             char choice[170];
             size_t sn = strlen(stored);
             assert(sn >= 2 && stored[0] == '"' && stored[sn - 1] == '"');
@@ -151,12 +143,11 @@ static void fk_patch(int fd, fk_spool *s, const char *body) {
             int allowed = 0;
             if (def) for (int i = 0; i < def->n; ++i) { char c[80]; snprintf(c, sizeof(c), "|%s|", def->choices[i]); allowed |= !strcmp(c, choice); }
             else allowed = strstr(fk.choices, choice) != NULL;
-            if (!allowed) { fk_reply(fd, 400, "{\"message\":\"Value is not a valid choice.\"}", -1); return; }
+            if (!allowed) { yyjson_doc_free(doc); fk_reply(fd, 400, "{\"message\":\"Value is not a valid choice.\"}", -1); return; }
             if (!fk.patch_ignore) snprintf(target, 160, "%s", stored);
         }
-        const char *p2 = json_skip_space(value_end, xe);
-        p = p2 < xe && *p2 == ',' ? json_skip_space(p2 + 1, xe) : p2;
     }
+    yyjson_doc_free(doc);
     char out[2048];
     fk_spool_json(out, sizeof(out), s);
     fk_reply(fd, 200, out, -1);
@@ -196,21 +187,31 @@ static void fk_field_post(int fd, const char *key, const char *body) {
     fk.field_posts++;
     snprintf(fk.last_field_post, sizeof(fk.last_field_post), "%s", body);
     if (fk.field_post_status) { fk_reply(fd, fk.field_post_status, "{\"message\":\"no\"}", -1); return; }
-    const char *end = body + strlen(body), *root = json_skip_space(body, end), *re = json_container_end(root, end);
-    assert(re);
+    yyjson_doc *doc = cc2_json_parse(body, strlen(body));
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
+    assert(root && yyjson_is_obj(root));
     fk_field nf; memset(&nf, 0, sizeof(nf));
-    const char *t; int n;
-    assert(json_member_raw_string(root, re, "name", &t, &n) && n > 0 && n < 80); memcpy(nf.name, t, (size_t)n);
-    assert(json_member_raw_string(root, re, "field_type", &t, &n) && n < 16); memcpy(nf.type, t, (size_t)n);
-    if (json_member_raw_string(root, re, "default_value", &t, &n) && n < 64) memcpy(nf.def, t, (size_t)n);
-    (void)spools_bool_member(root, re, "multi_choice", &nf.multi);
-    int order = 0; if (json_member_int(root, re, "order", &order)) nf.order = order;
-    const char *ce, *ch = json_member_object(root, re, "choices", '[', &ce);
-    for (const char *c = ch ? json_skip_space(ch + 1, ce) : NULL; c && c < ce && *c == '"';) {
-        const char *c_end = json_string_end(c, ce);
-        snprintf(nf.choices[nf.n++], 64, "%.*s", (int)(c_end - c - 2), c + 1);
-        c = json_skip_space(c_end, ce); if (c < ce && *c == ',') c = json_skip_space(c + 1, ce);
+    const char *t;
+    t = cc2_json_str(root, "name"); assert(t && t[0] && strlen(t) < 80); strcpy(nf.name, t);
+    t = cc2_json_str(root, "field_type"); assert(t && strlen(t) < 16); strcpy(nf.type, t);
+    yyjson_val *dv = yyjson_obj_get(root, "default_value");
+    if (dv && yyjson_is_str(dv)) {
+        size_t dl = 0;
+        char *ds = yyjson_val_write(dv, YYJSON_WRITE_NOFLAG, &dl);
+        if (ds && dl >= 2 && dl - 2 < sizeof(nf.def)) { memcpy(nf.def, ds + 1, dl - 2); nf.def[dl - 2] = 0; }
+        free(ds);
     }
+    (void)cc2_json_bool(root, "multi_choice", &nf.multi);
+    int order = 0; if (cc2_json_int(root, "order", &order)) nf.order = order;
+    yyjson_val *ch = cc2_json_arr(root, "choices");
+    if (ch) {
+        size_t idx, max; yyjson_val *item;
+        yyjson_arr_foreach(ch, idx, max, item) {
+            const char *s = cc2_json_val_str(item);
+            if (s) snprintf(nf.choices[nf.n++], 64, "%s", s);
+        }
+    }
+    yyjson_doc_free(doc);
     snprintf(nf.key, sizeof(nf.key), "%s", key);
     fk_field *old = NULL;
     for (int i = 0; i < fk.reg_n; ++i) if (!strcmp(fk.reg[i].key, key)) old = &fk.reg[i];
@@ -757,8 +758,9 @@ static void test_settings_endpoint_and_persistence(void) {
     data = spools_encode_ex(&spools, &length, 1);
     assert(!strstr(data, "spoolman_slot"));
     spool_store *restored = malloc(sizeof(*restored));
-    const char *end = data + length, *root = json_skip_space(data, end), *root_end = json_container_end(root, end);
-    assert(root_end && bk_spools(root, root_end, restored));
+    yyjson_doc *sdoc = bk_json_doc(data, length);
+    assert(sdoc && bk_spools(yyjson_doc_get_root(sdoc), restored));
+    yyjson_doc_free(sdoc);
     assert(!restored->spoolman_slot_sync && !restored->spoolman_slot_key[0]);
     free(restored); free(data);
     teardown();
@@ -862,23 +864,26 @@ static void test_printer_name_setting(void) {
     assert(spools.slot_retired_count == 2);       /* Farm 07 left's labels go too */
     /* Backups: the name is carried when it is not the default, checked, and otherwise left out. */
     char out[512], custom[CUSTOM_JSON_MAX+1];
+    yyjson_doc *pdoc;
     const char *with = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
                        "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"printer_name\":\"Left\"}";
-    assert(bk_preferences(with, with + strlen(with), out, custom) && strstr(out, "\"printer_name\":\"Left\""));
+    pdoc = bk_json_doc(with, strlen(with)); assert(pdoc && bk_preferences(yyjson_doc_get_root(pdoc), out, custom) && strstr(out, "\"printer_name\":\"Left\"")); yyjson_doc_free(pdoc);
     const char *plain = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
                         "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"printer_name\":\"CC2\"}";
-    assert(bk_preferences(plain, plain + strlen(plain), out, custom) && !strstr(out, "printer_name"));
+    pdoc = bk_json_doc(plain, strlen(plain)); assert(pdoc && bk_preferences(yyjson_doc_get_root(pdoc), out, custom) && !strstr(out, "printer_name")); yyjson_doc_free(pdoc);
     const char *bad_name = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
                            "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"printer_name\":\"a/b\"}";
-    assert(!bk_preferences(bad_name, bad_name + strlen(bad_name), out, custom));
+    pdoc = bk_json_doc(bad_name, strlen(bad_name)); assert(pdoc && !bk_preferences(yyjson_doc_get_root(pdoc), out, custom)); yyjson_doc_free(pdoc);
     /* The bed calibration default is carried only when on and must be a boolean. */
     const char *adaptive_on = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
                               "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"adaptive_leveling\":true}";
-    assert(bk_preferences(adaptive_on, adaptive_on + strlen(adaptive_on), out, custom) &&
+    pdoc = bk_json_doc(adaptive_on, strlen(adaptive_on));
+    assert(pdoc && bk_preferences(yyjson_doc_get_root(pdoc), out, custom) &&
            strstr(out, "\"adaptive_leveling\":true") && !strstr(out, "printer_name"));
+    yyjson_doc_free(pdoc);
     const char *adaptive_bad = "{\"language\":\"en\",\"theme\":\"dark\",\"quick1\":\"home:ALL\",\"quick2\":\"system:heaters_off\",\"quick3\":\"system:fans_off\","
                                "\"quick4\":\"system:motors_off\",\"camera_persistent\":false,\"adaptive_leveling\":\"yes\"}";
-    assert(!bk_preferences(adaptive_bad, adaptive_bad + strlen(adaptive_bad), out, custom));
+    pdoc = bk_json_doc(adaptive_bad, strlen(adaptive_bad)); assert(pdoc && !bk_preferences(yyjson_doc_get_root(pdoc), out, custom)); yyjson_doc_free(pdoc);
     assert(prefs_put("{\"adaptive_leveling\":true}") == 200 && preferences_adaptive_leveling());
     assert(call(prefs_get_handler, "") == 200 && strstr(response, "\"adaptive_leveling\":true"));
     assert(prefs_put("{\"adaptive_leveling\":false}") == 200 && !preferences_adaptive_leveling() &&

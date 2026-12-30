@@ -418,72 +418,14 @@ static int spoolman_request(const char *host, int port, const char *basic_auth, 
     return spoolman_request_ex(host, port, basic_auth, method, path, body, reply, reply_cap, NULL);
 }
 
-/* A JSON string's contents (escapes still in) as UTF-8 text. Spoolman's own JSON writer (Starlette, ensure_ascii off)
- * sends umlauts as UTF-8 and escapes only quotes, backslashes and control characters, but \uXXXX is valid JSON and
- * a proxy may use it. A surrogate pair is one character, a lone surrogate becomes U+FFFD, \u0000 is refused. */
-static int spoolman_hex4(const char *in, int length, int at, unsigned int *out) {
-    if (at < 0 || at + 4 > length) return 0;
-    unsigned int value = 0;
-    for (int k = 0; k < 4; ++k) {
-        unsigned char c = (unsigned char)in[at + k];
-        if (!isxdigit(c)) return 0;
-        value = value * 16 + (unsigned int)(isdigit(c) ? c - '0' : tolower(c) - 'a' + 10);
-    }
-    *out = value;
-    return 1;
-}
-
-static int spoolman_unescape(const char *in, int length, char *out, size_t cap) {
-    size_t o = 0;
-    for (int i = 0; i < length; ++i) {
-        unsigned int cp = (unsigned char)in[i];
-        if (in[i] != '\\') {                      /* plain text, UTF-8 included, goes through byte for byte */
-            if (o + 1 >= cap) return 0;
-            out[o++] = in[i];
-            continue;
-        }
-        if (++i >= length) return 0;
-        switch (in[i]) {
-        case '"': cp = '"'; break;
-        case '\\': cp = '\\'; break;
-        case '/': cp = '/'; break;
-        case 'b': cp = '\b'; break;
-        case 'f': cp = '\f'; break;
-        case 'n': cp = '\n'; break;
-        case 'r': cp = '\r'; break;
-        case 't': cp = '\t'; break;
-        case 'u': {
-            unsigned int high, low;
-            if (!spoolman_hex4(in, length, i + 1, &high)) return 0;
-            i += 4;
-            cp = high;
-            if (high >= 0xd800 && high <= 0xdbff) {
-                if (i + 6 < length && in[i + 1] == '\\' && in[i + 2] == 'u' && spoolman_hex4(in, length, i + 3, &low) &&
-                    low >= 0xdc00 && low <= 0xdfff) { cp = 0x10000 + ((high - 0xd800) << 10) + (low - 0xdc00); i += 6; }
-                else cp = 0xfffd;
-            } else if (high >= 0xdc00 && high <= 0xdfff) cp = 0xfffd;
-            break;
-        }
-        default: return 0;
-        }
-        if (!cp) return 0;
-        size_t need = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
-        if (o + need >= cap) return 0;
-        if (need == 1) out[o++] = (char)cp;
-        else if (need == 2) { out[o++] = (char)(0xc0 | (cp >> 6)); out[o++] = (char)(0x80 | (cp & 63)); }
-        else if (need == 3) { out[o++] = (char)(0xe0 | (cp >> 12)); out[o++] = (char)(0x80 | ((cp >> 6) & 63)); out[o++] = (char)(0x80 | (cp & 63)); }
-        else { out[o++] = (char)(0xf0 | (cp >> 18)); out[o++] = (char)(0x80 | ((cp >> 12) & 63)); out[o++] = (char)(0x80 | ((cp >> 6) & 63)); out[o++] = (char)(0x80 | (cp & 63)); }
-    }
-    out[o] = 0;
-    return 1;
-}
-
 /* A flat Spoolman spool object -> the fields we use, each through the library's bounded parsers: numbers must
  * be finite and in range, texts must pass spool_text_ok. A field that fails is simply absent, never trusted. */
-static int spoolman_text(const char *obj, const char *end, const char *key, char *out, size_t cap, size_t max, int empty_ok) {
-    const char *raw; int length;
-    if (json_member_raw_string(obj, end, key, &raw, &length) && length >= 0 && spoolman_unescape(raw, length, out, cap) &&
-        spool_text_ok(out, max, empty_ok)) return 1;
+static int spoolman_text(yyjson_val *obj, const char *key, char *out, size_t cap, size_t max, int empty_ok) {
+    const char *s = cc2_json_str(obj, key);
+    if (s && strlen(s) < cap && spool_text_ok(s, max, empty_ok)) {
+        strcpy(out, s);
+        return 1;
+    }
     out[0] = 0;
     return 0;
 }
@@ -500,9 +442,9 @@ static int spoolman_colour(const char *hex, int length, char out[8]) {
 }
 
 /* A number member that must lie in [min, max]; absent, null or out of range leaves `out` untouched and returns 0. */
-static int spoolman_number(const char *obj, const char *end, const char *key, double min, double max, double *out) {
+static int spoolman_number(yyjson_val *obj, const char *key, double min, double max, double *out) {
     double value;
-    if (!plates_member_double(obj, end, key, &value) || value < min || value > max) return 0;
+    if (!cc2_json_num(obj, key, &value) || value < min || value > max) return 0;
     *out = value;
     return 1;
 }
@@ -531,63 +473,68 @@ static _Thread_local const char *spoolman_slot_parse_key, *spoolman_slot_parse_k
 /* Spoolman keeps an extra field value as JSON text inside a JSON string: a choice "CC2 Canvas 1" arrives as
  * "extra":{"cc2_slot":"\"CC2 Canvas 1\""}. A null or missing member is no value. `*read` once the object is there;
  * `*other` for a value that is not a short plain string (a number, a list, something too long). */
-static void spoolman_parse_slot_key(const char *extra, const char *xe, const char *key, int *read, int *other,
+static void spoolman_parse_slot_key(yyjson_val *extra, const char *key, int *read, int *other,
                                     char out[SPOOLMAN_SLOT_TEXT_MAX + 1]) {
     *read = 1;
-    const char *value = json_member(extra, xe, key);
-    if (!value || !strncmp(value, "null", 4)) return;
-    const char *raw; int length;
-    char outer[SPOOLMAN_SLOT_TEXT_MAX * 2 + 8];
-    size_t n;
-    if (!json_member_raw_string(extra, xe, key, &raw, &length) || length < 0 ||
-        !spoolman_unescape(raw, length, outer, sizeof(outer)) || (n = strlen(outer)) < 2 || outer[0] != '"' ||
-        outer[n - 1] != '"' || json_string_end(outer, outer + n) != outer + n ||
-        !spoolman_unescape(outer + 1, (int)n - 2, out, SPOOLMAN_SLOT_TEXT_MAX + 1)) {
+    yyjson_val *value = yyjson_obj_get(extra, key);
+    if (!value || yyjson_is_null(value)) return;
+    const char *outer = cc2_json_val_str(value);
+    if (!outer) { out[0] = 0; *other = 1; return; }
+    yyjson_doc *inner_doc = cc2_json_parse(outer, yyjson_get_len(value));
+    yyjson_val *inner_val = inner_doc ? yyjson_doc_get_root(inner_doc) : NULL;
+    const char *inner = cc2_json_val_str(inner_val);
+    if (!inner || yyjson_get_len(inner_val) > SPOOLMAN_SLOT_TEXT_MAX) {
         out[0] = 0; *other = 1;
+    } else {
+        memcpy(out, inner, yyjson_get_len(inner_val) + 1);
     }
+    yyjson_doc_free(inner_doc);
 }
-static void spoolman_parse_slot(const char *obj, const char *end, spoolman_spool *e) {
-    const char *xe, *extra = json_member_object(obj, end, "extra", '{', &xe);
+static void spoolman_parse_slot(yyjson_val *obj, spoolman_spool *e) {
+    yyjson_val *extra = cc2_json_obj(obj, "extra");
     if (!extra) return;
-    spoolman_parse_slot_key(extra, xe, spoolman_slot_parse_key, &e->slot_read, &e->slot_other, e->slot);
+    spoolman_parse_slot_key(extra, spoolman_slot_parse_key, &e->slot_read, &e->slot_other, e->slot);
     if (spoolman_slot_parse_key2)
-        spoolman_parse_slot_key(extra, xe, spoolman_slot_parse_key2, &e->slot2_read, &e->slot2_other, e->slot2);
+        spoolman_parse_slot_key(extra, spoolman_slot_parse_key2, &e->slot2_read, &e->slot2_other, e->slot2);
 }
 
-static int spoolman_parse_spool(const char *obj, const char *end, spoolman_spool *e) {
+static int spoolman_parse_spool(yyjson_val *obj, spoolman_spool *e) {
     memset(e, 0, sizeof(*e));
     double id;
-    if (!plates_member_double(obj, end, "id", &id) || id < 1 || id > 999999999999999.0 || id != floor(id)) return 0;
+    if (!cc2_json_num(obj, "id", &id) || id < 1 || id > 999999999999999.0 || id != floor(id)) return 0;
     snprintf(e->spoolman_id, sizeof(e->spoolman_id), "%.0f", id);
-    e->have_remaining = plates_member_double(obj, end, "remaining_weight", &e->remaining) &&
+    e->have_remaining = cc2_json_num(obj, "remaining_weight", &e->remaining) &&
                         e->remaining >= -1e6 && e->remaining <= 25000;
-    e->have_used = plates_member_double(obj, end, "used_weight", &e->used) && e->used >= 0 && e->used <= 1e7;
+    e->have_used = cc2_json_num(obj, "used_weight", &e->used) && e->used >= 0 && e->used <= 1e7;
     double initial = 0, filament_weight = 0, spool_tare = 0, filament_tare = 0, vendor_tare = 0;
-    int have_initial = spoolman_number(obj, end, "initial_weight", 0, 25000, &initial);
-    int have_spool_tare = spoolman_number(obj, end, "spool_weight", 0, 5000, &spool_tare);
+    int have_initial = spoolman_number(obj, "initial_weight", 0, 25000, &initial);
+    int have_spool_tare = spoolman_number(obj, "spool_weight", 0, 5000, &spool_tare);
     int have_filament_weight = 0, have_filament_tare = 0, have_vendor_tare = 0;
-    spools_bool_member(obj, end, "archived", &e->archived);
-    const char *fe, *filament = json_member_object(obj, end, "filament", '{', &fe);
+    cc2_json_bool(obj, "archived", &e->archived);
+    yyjson_val *filament = cc2_json_obj(obj, "filament");
     if (filament) {
-        spoolman_text(filament, fe, "material", e->material, sizeof(e->material), SPOOL_MATERIAL_MAX, 0);
-        spoolman_text(filament, fe, "name", e->name, sizeof(e->name), SPOOL_TEXT_MAX, 1);
-        const char *hex; int length;
-        if (json_member_raw_string(filament, fe, "color_hex", &hex, &length) && length >= 0) spoolman_colour(hex, length, e->color);
+        spoolman_text(filament, "material", e->material, sizeof(e->material), SPOOL_MATERIAL_MAX, 0);
+        spoolman_text(filament, "name", e->name, sizeof(e->name), SPOOL_TEXT_MAX, 1);
+        const char *hex = cc2_json_str(filament, "color_hex");
+        if (hex) spoolman_colour(hex, (int)strlen(hex), e->color);
         /* A multi-colour filament has no color_hex: its first colour is the main one ("FF0000,00FF00,0000FF"). */
-        if (!e->color[0] && json_member_raw_string(filament, fe, "multi_color_hexes", &hex, &length) && length > 0) {
-            const char *comma = memchr(hex, ',', (size_t)length);
-            spoolman_colour(hex, comma ? (int)(comma - hex) : length, e->color);
+        if (!e->color[0]) {
+            hex = cc2_json_str(filament, "multi_color_hexes");
+            if (hex && hex[0]) {
+                const char *comma = strchr(hex, ',');
+                spoolman_colour(hex, comma ? (int)(comma - hex) : (int)strlen(hex), e->color);
+            }
         }
         /* The maker, as the brand: the same text checks as every other text from Spoolman. */
-        const char *ve, *vendor = json_member_object(filament, fe, "vendor", '{', &ve);
+        yyjson_val *vendor = cc2_json_obj(filament, "vendor");
         if (vendor) {
-            spoolman_text(vendor, ve, "name", e->brand, sizeof(e->brand), SPOOL_TEXT_MAX, 0);
-            have_vendor_tare = spoolman_number(vendor, ve, "empty_spool_weight", 0, 5000, &vendor_tare);
+            spoolman_text(vendor, "name", e->brand, sizeof(e->brand), SPOOL_TEXT_MAX, 0);
+            have_vendor_tare = spoolman_number(vendor, "empty_spool_weight", 0, 5000, &vendor_tare);
         }
-        if (!plates_member_double(filament, fe, "density", &e->density) || e->density < 0.5 || e->density > 3)
+        if (!cc2_json_num(filament, "density", &e->density) || e->density < 0.5 || e->density > 3)
             e->density = 0;
-        have_filament_weight = spoolman_number(filament, fe, "weight", 1e-9, 25000, &filament_weight);
-        have_filament_tare = spoolman_number(filament, fe, "spool_weight", 0, 5000, &filament_tare);
+        have_filament_weight = spoolman_number(filament, "weight", 1e-9, 25000, &filament_weight);
+        have_filament_tare = spoolman_number(filament, "spool_weight", 0, 5000, &filament_tare);
     }
     /* Spoolman computes remaining_weight itself: max(initial_weight - used, 0) when the spool has its own start
      * weight, else max(filament.weight - used, 0), else it leaves the field out. When the field is missing but
@@ -602,7 +549,7 @@ static int spoolman_parse_spool(const char *obj, const char *end, spoolman_spool
     e->net = net >= 1 && net <= 20000 ? net : 0;
     /* The empty spool's weight, as Spoolman resolves it: the spool's, else the filament's, else the maker's. */
     e->tare = have_spool_tare ? spool_tare : have_filament_tare ? filament_tare : have_vendor_tare ? vendor_tare : 0;
-    if (spoolman_slot_parse_key) spoolman_parse_slot(obj, end, e);
+    if (spoolman_slot_parse_key) spoolman_parse_slot(obj, e);
     return 1;
 }
 
@@ -614,39 +561,81 @@ typedef struct { int elements, parsed, bad, consumed; } spoolman_page_info;
  * valid id), is counted in `bad` and skipped -- it does not end the list. Returns how many were read (at most
  * `max`; any more are only counted in `elements`, and the next request has to start after `consumed`), or -1 when
  * the text is not a well-formed array. */
+static int spoolman_hex4_u(const char *p) {
+    int v = 0;
+    for (int i = 0; i < 4; ++i) {
+        unsigned char c = (unsigned char)p[i];
+        int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+        if (d < 0) return -1;
+        v = (v << 4) | d;
+    }
+    return v;
+}
+/* Parse a Spoolman JSON reply; if strict UTF-8 fails only because of a lone UTF-16
+ * surrogate escape (\uD800-\uDFFF), replace lone surrogates with U+FFFD and retry. */
+static yyjson_doc *spoolman_parse_json(const char *json) {
+    if (!json) return NULL;
+    size_t len = strlen(json);
+    yyjson_doc *doc = cc2_json_parse(json, len);
+    if (doc || !memchr(json, '\\', len)) return doc;
+    char *copy = malloc(len + 1);
+    if (!copy) return NULL;
+    memcpy(copy, json, len + 1);
+    int changed = 0, in_str = 0;
+    for (size_t i = 0; i < len; ++i) {
+        if (!in_str) { if (copy[i] == '"') in_str = 1; continue; }
+        if (copy[i] == '"') { in_str = 0; continue; }
+        if (copy[i] == '\\' && i + 1 < len) {
+            char e = copy[i + 1];
+            if (e == 'u') {
+                int u = (i + 6 <= len) ? spoolman_hex4_u(copy + i + 2) : -1;
+                if (u < 0) {
+                    copy[i + 1] = 't'; changed = 1;
+                } else if (u >= 0xD800 && u <= 0xDBFF) {
+                    int low = (i + 12 <= len && copy[i + 6] == '\\' && copy[i + 7] == 'u') ? spoolman_hex4_u(copy + i + 8) : -1;
+                    if (low >= 0xDC00 && low <= 0xDFFF) { i += 11; continue; }
+                    memcpy(copy + i + 2, "fffd", 4); changed = 1; i += 5; continue;
+                } else if (u >= 0xDC00 && u <= 0xDFFF) {
+                    memcpy(copy + i + 2, "fffd", 4); changed = 1; i += 5; continue;
+                } else { i += 5; continue; }
+            } else if (!strchr("\"\\/bfnrt", e)) {
+                copy[i + 1] = 't'; changed = 1;
+            }
+            i++;
+        }
+    }
+    if (changed) doc = cc2_json_parse(copy, len);
+    free(copy);
+    return doc;
+}
+
 static int spoolman_parse_page(const char *json, spoolman_spool *out, int max, spoolman_page_info *info) {
     spoolman_page_info none; if (!info) info = &none;
     memset(info, 0, sizeof(*info));
-    const char *end = json + strlen(json), *list = json_skip_space(json, end);
-    if (list >= end || *list != '[') return -1;
-    const char *list_end = json_container_end(list, end);
-    if (!list_end) return -1;
-    const char *p = json_skip_space(list + 1, list_end);
+    yyjson_doc *doc = spoolman_parse_json(json);
+    yyjson_val *list = doc ? yyjson_doc_get_root(doc) : NULL;
+    if (!list || !yyjson_is_arr(list)) { yyjson_doc_free(doc); return -1; }
     int full = 0;
-    while (p < list_end && *p != ']') {
-        const char *item_end;
-        if (*p == '{' || *p == '[') item_end = json_container_end(p, list_end);
-        else if (*p == '"') item_end = json_string_end(p, list_end);
-        else { item_end = p; while (item_end < list_end && *item_end != ',' && *item_end != ']') ++item_end; }
-        if (!item_end) return -1;
+    size_t idx, arr_max; yyjson_val *item;
+    yyjson_arr_foreach(list, idx, arr_max, item) {
         info->elements++;
-        if (!full && *p == '{' && info->parsed >= max) full = 1;           /* no room for this one, nor for what follows */
+        if (!full && yyjson_is_obj(item) && info->parsed >= max) full = 1; /* no room for this one, nor for what follows */
         if (!full) {
             info->consumed++;
-            if (*p == '{' && spoolman_parse_spool(p, item_end, &out[info->parsed])) info->parsed++;
+            if (yyjson_is_obj(item) && spoolman_parse_spool(item, &out[info->parsed])) info->parsed++;
             else info->bad++;
         }
-        p = json_skip_space(item_end, list_end);
-        if (p < list_end && *p == ',') p = json_skip_space(p + 1, list_end);
     }
+    yyjson_doc_free(doc);
     return info->parsed;
 }
 
 static int spoolman_parse_one(const char *json, spoolman_spool *out) {
-    const char *end = json + strlen(json), *obj = json_skip_space(json, end);
-    if (obj >= end || *obj != '{') return 0;
-    const char *obj_end = json_container_end(obj, end);
-    return obj_end && spoolman_parse_spool(obj, obj_end, out);
+    yyjson_doc *doc = spoolman_parse_json(json);
+    yyjson_val *obj = doc ? yyjson_doc_get_root(doc) : NULL;
+    int ok = obj && yyjson_is_obj(obj) && spoolman_parse_spool(obj, out);
+    yyjson_doc_free(doc);
+    return ok;
 }
 
 static pthread_mutex_t spoolman_catalog_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -1036,50 +1025,41 @@ static void spoolman_run_job(const spoolman_job_batch *batch, int index, const c
 
 /* The spool extra field definitions, GET /api/v1/field/spool, into a heap buffer the caller frees. NULL with `*code` set
  * when they could not be read (`*code` is 200 for an answer that is not a list). */
-static char *spoolman_fields_get(const char *host, int port, const char *base, const char *auth, int *code,
-                                 const char **list, const char **list_end) {
+static yyjson_doc *spoolman_fields_get(const char *host, int port, const char *base, const char *auth, int *code) {
     char path[SPOOLMAN_PATH_MAX + 64], *reply = malloc(SPOOLMAN_BODY_MAX);
     snprintf(path, sizeof(path), "%s/api/v1/field/spool", base);
     *code = reply ? spoolman_request(host, port, auth, "GET", path, NULL, reply, SPOOLMAN_BODY_MAX) : SPOOLMAN_E_NOSEND;
-    const char *end = reply ? reply + strlen(reply) : NULL, *l = reply ? json_skip_space(reply, end) : NULL;
-    *list = l;
-    *list_end = *code == 200 && l < end && *l == '[' ? json_container_end(l, end) : NULL;
-    if (!*list_end) { free(reply); return NULL; }
-    return reply;
+    yyjson_doc *doc = (*code == 200 && reply) ? cc2_json_parse(reply, strlen(reply)) : NULL;
+    free(reply);
+    if (!doc || !yyjson_is_arr(yyjson_doc_get_root(doc))) { yyjson_doc_free(doc); return NULL; }
+    return doc;
 }
 
-/* The definition of `key` in that list, or NULL; [*f, *f_end) is the object. */
-static const char *spoolman_field_find(const char *list, const char *list_end, const char *key, const char **f_end) {
-    for (const char *f = json_next_element(list, list_end); f;) {
-        const char *e = json_container_end(f, list_end);
-        if (!e) return NULL;
-        const char *raw; int length;
-        if (json_member_raw_string(f, e, "key", &raw, &length) && (size_t)length == strlen(key) && !memcmp(raw, key, (size_t)length)) {
-            *f_end = e;
-            return f;
-        }
-        f = json_next_element(e, list_end);
+/* The definition of `key` in that list, or NULL. */
+static yyjson_val *spoolman_field_find(yyjson_val *list, const char *key) {
+    size_t idx, max; yyjson_val *f;
+    yyjson_arr_foreach(list, idx, max, f) {
+        if (!yyjson_is_obj(f)) return NULL;
+        const char *k = cc2_json_str(f, "key");
+        if (k && !strcmp(k, key)) return f;
     }
     return NULL;
 }
 
 /* A single choice field? Then the labels it offers are marked in `offered` and 1 is returned. */
-static int spoolman_field_choices(const char *f, const char *f_end, const void *labels, int offered[SPOOL_SLOTS]) {
-    const char *raw; int length, multi = 0;
-    const char *ce = NULL, *choices = json_member_object(f, f_end, "choices", '[', &ce);
+static int spoolman_field_choices(yyjson_val *f, const void *labels, int offered[SPOOL_SLOTS]) {
+    const char *ft = cc2_json_str(f, "field_type");
+    int multi = 0;
+    yyjson_val *choices = cc2_json_arr(f, "choices");
     memset(offered, 0, sizeof(int) * SPOOL_SLOTS);
-    if (!json_member_raw_string(f, f_end, "field_type", &raw, &length) || length != 6 || memcmp(raw, "choice", 6) ||
-        (spools_bool_member(f, f_end, "multi_choice", &multi) && multi) || !choices) return 0;
-    for (const char *c = json_skip_space(choices + 1, ce); c < ce && *c == '"';) {
-        const char *c_end = json_string_end(c, ce);
-        if (!c_end) break;
-        char text[SPOOLMAN_SLOT_TEXT_MAX + 1];
-        if (spoolman_unescape(c + 1, (int)(c_end - c - 2), text, sizeof(text))) {
+    if (!ft || strcmp(ft, "choice") || (cc2_json_bool(f, "multi_choice", &multi) && multi) || !choices) return 0;
+    size_t idx, max; yyjson_val *c;
+    yyjson_arr_foreach(choices, idx, max, c) {
+        const char *text = cc2_json_val_str(c);
+        if (text) {
             int k = spoolman_slot_label_in(labels, text);
             if (k >= 0) offered[k] = 1;
         }
-        c = json_skip_space(c_end, ce);
-        if (c < ce && *c == ',') c = json_skip_space(c + 1, ce);
     }
     return 1;
 }
@@ -1090,23 +1070,23 @@ static int spoolman_field_choices(const char *f, const char *f_end, const void *
 static int spoolman_slot_field_check(const char *host, int port, const char *base, const char *auth, const char *key,
                                      const void *labels, const char *key2, int *key2_exists,
                                      char missing[SPOOLMAN_SLOT_TEXT_MAX + 1], int *code) {
-    const char *list, *list_end, *f_end;
     missing[0] = 0;
     if (key2_exists) *key2_exists = 1;
-    char *reply = spoolman_fields_get(host, port, base, auth, code, &list, &list_end);
-    if (!reply) return SPOOLMAN_SLOT_FAILED;
-    if (key2_exists && key2 && key2[0]) *key2_exists = spoolman_field_find(list, list_end, key2, &f_end) != NULL;
-    const char *f = spoolman_field_find(list, list_end, key, &f_end);
+    yyjson_doc *doc = spoolman_fields_get(host, port, base, auth, code);
+    if (!doc) return SPOOLMAN_SLOT_FAILED;
+    yyjson_val *list = yyjson_doc_get_root(doc);
+    if (key2_exists && key2 && key2[0]) *key2_exists = spoolman_field_find(list, key2) != NULL;
+    yyjson_val *f = spoolman_field_find(list, key);
     int result = SPOOLMAN_SLOT_FIELD_MISSING, offered[SPOOL_SLOTS];
     if (f) {
-        result = spoolman_field_choices(f, f_end, labels, offered) ? SPOOLMAN_SLOT_OK : SPOOLMAN_SLOT_FIELD_TYPE;
+        result = spoolman_field_choices(f, labels, offered) ? SPOOLMAN_SLOT_OK : SPOOLMAN_SLOT_FIELD_TYPE;
         for (int k = 0; result == SPOOLMAN_SLOT_OK && k < SPOOL_SLOTS; ++k)
             if (!offered[k]) {
                 result = SPOOLMAN_SLOT_CHOICE_MISSING;
                 snprintf(missing, SPOOLMAN_SLOT_TEXT_MAX + 1, "%s", ((const char (*)[SPOOLMAN_SLOT_TEXT_MAX + 1])labels)[k]);
             }
     }
-    free(reply);
+    yyjson_doc_free(doc);
     return result;
 }
 
@@ -1246,15 +1226,14 @@ typedef struct {
  * request with its own name, order, default and choices, and the missing labels added at the end. Spoolman only adds
  * choices (it refuses to remove one or to change the type), so nothing of the existing field is lost. */
 static int spoolman_field_make(const spoolman_field_job *job, const char *host, int port, const char *base, int *http, int *added) {
-    const char *list, *list_end, *f_end;
     *added = 0;
-    char *fields = spoolman_fields_get(host, port, base, job->auth, http, &list, &list_end);
+    yyjson_doc *fields = spoolman_fields_get(host, port, base, job->auth, http);
     if (!fields) return *http >= 400 && *http < 500 ? SPOOLMAN_FIELD_REFUSED : SPOOLMAN_FIELD_FAILED;
-    const char *f = spoolman_field_find(list, list_end, job->key, &f_end);
+    yyjson_val *f = spoolman_field_find(yyjson_doc_get_root(fields), job->key);
     int offered[SPOOL_SLOTS] = {0}, result = SPOOLMAN_FIELD_FAILED;
     char *body = malloc(SPOOLMAN_FIELD_BODY_MAX);
     size_t used = 0;
-    if (!body) { free(fields); return SPOOLMAN_FIELD_FAILED; }
+    if (!body) { yyjson_doc_free(fields); return SPOOLMAN_FIELD_FAILED; }
 #define FIELD_PUT(...) do { int w_ = snprintf(body + used, SPOOLMAN_FIELD_BODY_MAX - used, __VA_ARGS__); \
                             if (w_ < 0 || (size_t)w_ >= SPOOLMAN_FIELD_BODY_MAX - used) goto too_big; \
                             used += (size_t)w_; } while (0)
@@ -1264,24 +1243,30 @@ static int spoolman_field_make(const spoolman_field_job *job, const char *host, 
         FIELD_PUT("]}");
         *added = SPOOL_SLOTS;
     } else {
-        if (!spoolman_field_choices(f, f_end, job->labels, offered)) { result = SPOOLMAN_FIELD_TYPE; goto done; }
+        if (!spoolman_field_choices(f, job->labels, offered)) { result = SPOOLMAN_FIELD_TYPE; goto done; }
         for (int k = 0; k < SPOOL_SLOTS; ++k) if (!offered[k]) (*added)++;
         if (!*added) { result = SPOOLMAN_FIELD_ALREADY; goto done; }
-        /* Its own texts as Spoolman sent them (already valid JSON), so nothing has to be escaped again. */
-        const char *name = json_member(f, f_end, "name"), *name_end = name && *name == '"' ? json_string_end(name, f_end) : NULL;
-        const char *order = json_member(f, f_end, "order"), *def = json_member(f, f_end, "default_value");
-        const char *ce = NULL, *choices = json_member_object(f, f_end, "choices", '[', &ce);
-        if (!name_end) { result = SPOOLMAN_FIELD_FAILED; goto done; }
-        FIELD_PUT("{\"name\":%.*s,\"field_type\":\"choice\",\"multi_choice\":false", (int)(name_end - name), name);
-        if (order && (*order == '-' || isdigit((unsigned char)*order))) {
-            const char *o = order + 1; while (o < f_end && isdigit((unsigned char)*o)) ++o;
-            FIELD_PUT(",\"order\":%.*s", (int)(o - order), order);
+        yyjson_val *name = yyjson_obj_get(f, "name");
+        yyjson_val *order = yyjson_obj_get(f, "order");
+        yyjson_val *def = yyjson_obj_get(f, "default_value");
+        yyjson_val *choices = cc2_json_arr(f, "choices");
+        if (!name || !yyjson_is_str(name) || !choices) { result = SPOOLMAN_FIELD_FAILED; goto done; }
+        char *name_json = yyjson_val_write(name, YYJSON_WRITE_NOFLAG, NULL);
+        if (!name_json) { result = SPOOLMAN_FIELD_FAILED; goto done; }
+        FIELD_PUT("{\"name\":%s,\"field_type\":\"choice\",\"multi_choice\":false", name_json);
+        free(name_json);
+        long long order_val = 0;
+        if (order && cc2_json_val_i64(order, &order_val)) FIELD_PUT(",\"order\":%lld", order_val);
+        if (def && yyjson_is_str(def)) {
+            char *def_json = yyjson_val_write(def, YYJSON_WRITE_NOFLAG, NULL);
+            if (def_json) { FIELD_PUT(",\"default_value\":%s", def_json); free(def_json); }
         }
-        if (def && *def == '"') { const char *de = json_string_end(def, f_end); if (de) FIELD_PUT(",\"default_value\":%.*s", (int)(de - def), def); }
-        const char *last = ce - 1;                                   /* the closing ']' of the choices */
-        while (last > choices && isspace((unsigned char)last[-1])) --last;
-        int empty = json_skip_space(choices + 1, ce) >= last;
-        FIELD_PUT(",\"choices\":%.*s", (int)(last - choices), choices);
+        size_t clen = 0;
+        char *choices_json = yyjson_val_write(choices, YYJSON_WRITE_NOFLAG, &clen);
+        if (!choices_json || clen < 2) { free(choices_json); result = SPOOLMAN_FIELD_FAILED; goto done; }
+        int empty = yyjson_arr_size(choices) == 0;
+        FIELD_PUT(",\"choices\":%.*s", (int)(clen - 1), choices_json);
+        free(choices_json);
         for (int k = 0, first = empty; k < SPOOL_SLOTS; ++k)
             if (!offered[k]) { FIELD_PUT("%s\"%s\"", first ? "" : ",", job->labels[k]); first = 0; }
         FIELD_PUT("]}");
@@ -1295,11 +1280,13 @@ static int spoolman_field_make(const spoolman_field_job *job, const char *host, 
                : *http >= 400 && *http < 500 ? SPOOLMAN_FIELD_REFUSED : SPOOLMAN_FIELD_FAILED;
         /* The answer is the new list of fields: it must now hold the field with every label. */
         if (result == SPOOLMAN_FIELD_UPDATED || result == SPOOLMAN_FIELD_CREATED) {
-            const char *rl = json_skip_space(reply, reply + strlen(reply)), *rle = *rl == '[' ? json_container_end(rl, reply + strlen(reply)) : NULL;
-            const char *nf = rle ? spoolman_field_find(rl, rle, job->key, &f_end) : NULL;
-            int ok = nf && spoolman_field_choices(nf, f_end, job->labels, offered);
+            yyjson_doc *rdoc = reply ? cc2_json_parse(reply, strlen(reply)) : NULL;
+            yyjson_val *rroot = rdoc ? yyjson_doc_get_root(rdoc) : NULL;
+            yyjson_val *nf = rroot && yyjson_is_arr(rroot) ? spoolman_field_find(rroot, job->key) : NULL;
+            int ok = nf && spoolman_field_choices(nf, job->labels, offered);
             for (int k = 0; ok && k < SPOOL_SLOTS; ++k) ok = offered[k];
             if (!ok) { result = SPOOLMAN_FIELD_REFUSED; }
+            yyjson_doc_free(rdoc);
         }
         free(reply);
     }
@@ -1307,7 +1294,7 @@ static int spoolman_field_make(const spoolman_field_job *job, const char *host, 
 too_big:
     result = SPOOLMAN_FIELD_REFUSED; *http = 0;
 done:
-    free(body); free(fields);
+    free(body); yyjson_doc_free(fields);
     return result;
 }
 

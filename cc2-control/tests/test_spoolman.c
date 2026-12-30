@@ -659,7 +659,9 @@ static void test_backup_leaves_out_credentials(void) {
     assert(strstr(data[3], "\"spoolman_url\":\"http://127.0.0.1:"));
     assert(strstr(data[3], "\"spoolman_unsent\":0.0000") && strstr(data[3], "\"spoolman_inflight\":0.0000"));
     spool_store *restored = calloc(1, sizeof(*restored));
-    assert(restored && bk_spools(data[3], data[3] + lengths[3], restored));
+    yyjson_doc *sdoc = bk_json_doc(data[3], lengths[3]);
+    assert(restored && sdoc && bk_spools(yyjson_doc_get_root(sdoc), restored));
+    yyjson_doc_free(sdoc);
     assert(!restored->spoolman_enabled);
     assert(!restored->spoolman_url[0] && !restored->spoolman_basic_auth[0]);   /* a restore leaves sync off */
     assert(near(restored->spools[0].spoolman_unsent, 0) && near(restored->spools[0].spoolman_inflight, 0));
@@ -811,7 +813,8 @@ static void test_colour_with_alpha(void) {
     assert(!strcmp(e.color, "#1A2B3C"));                       /* 8 characters: RGB taken, alpha dropped */
     assert(spoolman_parse_one("{\"id\":1,\"filament\":{\"color_hex\":\"1A2B3CFF\"}}", &e) && !strcmp(e.color, "#1A2B3C"));
     assert(spoolman_parse_one("{\"id\":1,\"filament\":{\"color_hex\":\"1a2b3c\"}}", &e) && !strcmp(e.color, "#1A2B3C"));   /* 6 as before */
-    const char *bad[] = {"", "1a2b3", "1a2b3c8", "1a2b3c801", "#1a2b3c", "#1a2b3c80", "1a2b3czz", "zz2b3c80", "1a2b3c8g", "1a2b3c 80", "1a2b3z", "1a2b3c 8", "1a2b3c8 ", "\\u0031a2b3c80"};
+    assert(spoolman_parse_one("{\"id\":1,\"filament\":{\"color_hex\":\"\\u0031a2b3c80\"}}", &e) && !strcmp(e.color, "#1A2B3C"));
+    const char *bad[] = {"", "1a2b3", "1a2b3c8", "1a2b3c801", "#1a2b3c", "#1a2b3c80", "1a2b3czz", "zz2b3c80", "1a2b3c8g", "1a2b3c 80", "1a2b3z", "1a2b3c 8", "1a2b3c8 "};
     for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) {                            /* other lengths and non-hex: rejected, no colour */
         char json[160];
         snprintf(json, sizeof(json), "{\"id\":1,\"filament\":{\"material\":\"PLA\",\"color_hex\":\"%s\"}}", bad[i]);

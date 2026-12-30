@@ -19,10 +19,8 @@ def harness():
 #include <ctype.h>
 #include <math.h>
 #include <assert.h>
-#include "canvas_json.h"
-#define json_skip_space ccv_json_skip_space
-#define BK_MAX (512U*1024U)
-''' + block('backup_format.h','static const char *bk_string','\n}\n',) + '\n}\n' + block('backup_format.h','static const char *bk_value','static int bk_json') + block('backup_format.h','static int bk_json','\n}\n') + '\n}\n' + block('panda.c','static uint32_t rol32','static int send_all') + r'''
+#include "cc2_json.h"
+''' + block('panda.c','static uint32_t rol32','static int send_all') + r'''
 #define BREATH_FAKE_IO
 typedef struct { int step; size_t len; unsigned char input[4096]; } breath_io;
 static int writes,badack;
@@ -108,7 +106,9 @@ static int breath_start(const breath_config *cfg,int change,char ticket[17]){
     breath_job.config=*cfg;breath_job.ok=1;breath_job.expires=now+25000;
     breath_json j;
     assert(breath_document(change<0?panda_off:panda_on,&j));
-    return breath_state_read(j,cfg->type,&breath_job.result);
+    int ok=breath_state_read(j,cfg->type,&breath_job.result);
+    breath_json_free(&j);
+    return ok;
 }
 ''' + block('breath_display.h','static void breath_display_response','\n}\n') + '\n}\n' + r'''
 static int query(const char *s){
@@ -176,7 +176,8 @@ def test_breath_display():
         source=Path(work)/'test.c'
         source.write_text(harness(),encoding="utf-8")
         exe=source.with_suffix('')
-        subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror','-I',str(src),str(source),'-o',str(exe)],check=True)
+        yyjson_dir=src.parent/'third-party'/'yyjson'
+        subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror','-I',str(src),'-I',str(yyjson_dir),str(source),str(yyjson_dir/'yyjson.c'),'-o',str(exe),'-lm'],check=True)
         subprocess.run([str(exe)],check=True,timeout=10)
 
 if __name__=='__main__':

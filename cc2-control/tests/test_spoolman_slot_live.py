@@ -21,8 +21,8 @@ import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 URL = os.environ.get("CC2_SPOOLMAN_LIVE_URL", "").rstrip("/")
-FLAGS = ["-O2", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-D_POSIX_C_SOURCE=200809L", "-pthread"]
-BACKEND = [ROOT / f"src/{name}" for name in ("mqtt.c", "console.c", "control.c", "panda.c", "uds.c", "network_status.c")]
+FLAGS = ["-O2", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-D_POSIX_C_SOURCE=200809L", "-pthread", f"-I{ROOT / 'third-party/yyjson'}"]
+BACKEND = [*[ROOT / f"src/{name}" for name in ("mqtt.c", "console.c", "control.c", "panda.c", "uds.c", "network_status.c")], ROOT / "third-party/yyjson/yyjson.c"]
 PLACES = ["Canvas 1", "Canvas 2", "Canvas 3", "Canvas 4", "External"]
 
 

@@ -3,7 +3,8 @@
  * fault reset, mode change on Panda, or change to a drying cycle. */
 #ifndef CC2_BREATH_STATE_H
 #define CC2_BREATH_STATE_H
-#include "canvas_json.h"
+#include "cc2_json.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <stdint.h>
 typedef struct { char type, ip[16], token[65]; } breath_config;
@@ -41,33 +42,45 @@ static int breath_decode(const char *s, size_t n, breath_config *out) {
     out->type=*s;
     return 1;
 }
-typedef struct { const char *p,*end; } breath_json;
+typedef struct { yyjson_doc *doc; yyjson_val *val; } breath_json;
+static void breath_json_free(breath_json *o){
+    if(o && o->doc){yyjson_doc_free(o->doc);o->doc=NULL;o->val=NULL;}
+}
 static breath_json breath_sub(breath_json o,const char *key){
-    const char *end=NULL;
-    const char *p=o.p?ccv_json_member_object(o.p,o.end,key,'{',&end):NULL;
-    return (breath_json){p,end};
+    return (breath_json){NULL, o.val?cc2_json_obj(o.val,key):NULL};
 }
 static int breath_word(breath_json o,const char *key,const char *value){
-    const char *p=o.p?ccv_json_member(o.p,o.end,key):NULL;
+    if(!o.val)return 0;
+    yyjson_val *v=yyjson_obj_get(o.val,key);
+    if(!v)return 0;
+    if(!strcmp(value,"true"))return yyjson_is_true(v);
+    if(!strcmp(value,"false"))return yyjson_is_false(v);
     size_t n=strlen(value);
-    if(!p || (size_t)(o.end-p)<=n || memcmp(p,value,n))return 0;
-    p=ccv_json_skip_space(p+n,o.end);
-    return p<o.end && (*p==','||*p=='}');
+    if(n>=2 && value[0]=='"' && value[n-1]=='"'){
+        const char *s=cc2_json_val_str(v);
+        return s && strlen(s)==n-2 && !memcmp(s,value+1,n-2);
+    }
+    int num=0;
+    if(cc2_json_val_int(v,&num)){
+        char buf[32];snprintf(buf,sizeof(buf),"%d",num);
+        return !strcmp(buf,value);
+    }
+    return 0;
 }
 static int breath_id(breath_json o,const char *key,char *dst,size_t cap){
-    const char *p=o.p?ccv_json_member(o.p,o.end,key):NULL;
-    if(!p || *p++!='"')return 0;
+    const char *s=o.val?cc2_json_str(o.val,key):NULL;
+    if(!s)return 0;
     size_t i=0;
-    for(;p<o.end && *p!='"';p++){
-        if(i+1>=cap || !(isalnum((unsigned char)*p)||*p=='-'||*p=='_'))return 0;
-        dst[i++]=*p;
+    for(;s[i];i++){
+        if(i+1>=cap || !(isalnum((unsigned char)s[i])||s[i]=='-'||s[i]=='_'))return 0;
+        dst[i]=s[i];
     }
     dst[i]=0;
-    return i && p<o.end;
+    return i>0;
 }
 static int breath_number(breath_json o,const char *key,int low,int high,int *out){
     double d;
-    if(!o.p||!ccv_numeric(o.p,o.end,key,&d)||d<low||d>high)return 0;
+    if(!o.val||!cc2_json_num(o.val,key,&d)||d<low||d>high)return 0;
     *out=(int)d;
     return d==*out;
 }
@@ -78,7 +91,7 @@ static int breath_state_read(breath_json root, char type, breath_state *s){
     if(type=='P'){
         breath_json p=breath_sub(root,"settings");
         int mode;
-        if(!p.p || !ccv_numeric(p.p,p.end,"warehouse_temper",&current) ||
+        if(!p.val || !cc2_json_num(p.val,"warehouse_temper",&current) ||
            !breath_number(p,"work_mode",1,3,&mode) ||
            !breath_number(p,"set_temp",0,100,&s->target))return 0;
         if(breath_word(p,"work_on","true"))s->on=1;
@@ -94,7 +107,7 @@ static int breath_state_read(breath_json root, char type, breath_state *s){
            !breath_id(root,"boot_id",s->boot,sizeof(s->boot)) ||
            !breath_number(root,"state_revision",0,2147483647,&revision) ||
            !breath_word(chamber,"status","\"ok\"") ||
-           !ccv_numeric(chamber.p,chamber.end,"temperature_c",&current) ||
+           !chamber.val || !cc2_json_num(chamber.val,"temperature_c",&current) ||
            !breath_number(params,"auto_target_c",0,100,&s->target) ||
            !breath_number(target,"maximum_c",1,100,&max))return 0;
         s->revision=(unsigned)revision;
@@ -112,17 +125,16 @@ static int breath_state_read(breath_json root, char type, breath_state *s){
     s->editable=s->editable && s->target>=40 && s->target<=s->max;
     return 1;
 }
-/* Shared strict parser in backup_format.h. Refuse duplicates and partial JSON
- * before extracting fields from either accessory. */
-static int bk_json(const char *,size_t);
+/* Strict RFC 8259 + duplicate-key rejection before extracting accessory fields. */
 static int breath_document(const char *s,breath_json *o){
-    const char *end=s+strlen(s);
-    if(!bk_json(s,(size_t)(end-s)))return 0;
-    s=ccv_json_skip_space(s,end);
-    if(s>=end || *s!='{')return 0;
-    const char *last=ccv_json_container_end(s,end);
-    if(!last || ccv_json_skip_space(last,end)!=end)return 0;
-    *o=(breath_json){s,last};
+    *o=(breath_json){NULL,NULL};
+    yyjson_doc *doc=cc2_json_parse(s,strlen(s));
+    yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
+    if(!root||!yyjson_is_obj(root)||!cc2_json_no_dup_keys(root)){
+        yyjson_doc_free(doc);
+        return 0;
+    }
+    *o=(breath_json){doc,root};
     return 1;
 }
 static int breath_change_ok(const breath_state *seen,const breath_state *now,int change){

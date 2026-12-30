@@ -33,8 +33,8 @@ static int no_rpc(const char *query,char **reply,size_t *length) {
     return -1;
 }
 static void checksum(char *text) {
-    const char *end=text+strlen(text),*de,*data=json_member_object(text,end,"data",'{',&de);
-    assert(data);
+    const char *data=NULL,*de=NULL;
+    assert(bk_data_span(text,strlen(text),&data,&de));
     char hex[9];
     snprintf(hex,sizeof(hex),"%08x",bk_crc(data,(size_t)(de-data)));
     char *where=strstr(text,"\"crc32\":\"");
@@ -321,16 +321,20 @@ int main(void) {
     {
         bk_material_context context={{{0}},0};
         const char *high="{\"name\":\"PPS-CF10\",\"nozzle\":350,\"bed\":100,\"min\":330,\"max\":350}";
-        assert(bk_material_item(high,high+strlen(high),&context));
+        yyjson_doc *d1=bk_json_doc(high,strlen(high)); assert(d1);
+        assert(bk_material_item(yyjson_doc_get_root(d1),&context));
+        yyjson_doc_free(d1);
         const char *too_high="{\"name\":\"BAD\",\"nozzle\":351,\"bed\":100,\"min\":330,\"max\":350}";
-        assert(!bk_material_item(too_high,too_high+strlen(too_high),&context));
+        yyjson_doc *d2=bk_json_doc(too_high,strlen(too_high)); assert(d2);
+        assert(!bk_material_item(yyjson_doc_get_root(d2),&context));
+        yyjson_doc_free(d2);
     }
     char directory[]="./backup-XXXXXX";
     assert(mkdtemp(directory)&&!chdir(directory));
     assert(bk_crc("123456789",9)==0xcbf43926U);
-    const char *bad_json[]={"{\"a\":1,\"a\":2}","{\"a\":01}","{\"a\":NaN}","{\"a\":1e999}","{\"a\":1,}","[1,]","{\"a\":]}","{\"a\":\"\\ud800\"}","{\"\\u0061\":1}","{} trailing"};
-    for(size_t i=0;i<sizeof(bad_json)/sizeof(bad_json[0]);i++)assert(!bk_json(bad_json[i],strlen(bad_json[i])));
-    assert(bk_json("{\"a\":\"\\ud83d\\ude00\"}",20));
+    const char *bad_json[]={"{\"a\":1,\"a\":2}","{\"a\":01}","{\"a\":NaN}","{\"a\":1e999}","{\"a\":1,}","[1,]","{\"a\":]}","{\"a\":\"\\ud800\"}","{\"a\":1,\"\\u0061\":2}","{} trailing"};
+    for(size_t i=0;i<sizeof(bad_json)/sizeof(bad_json[0]);i++){yyjson_doc *d=bk_json_doc(bad_json[i],strlen(bad_json[i])); assert(!d);}
+    {yyjson_doc *d=bk_json_doc("{\"a\":\"\\ud83d\\ude00\"}",20); assert(d); yyjson_doc_free(d);}
     seed();
     plates_uds=no_rpc;
     size_t length;
@@ -360,14 +364,17 @@ int main(void) {
             "\"uncalibrated\":[],\"measures\":[{\"id\":\"4444444444444444\",\"plate\":\"3333333333333333\",\"temp\":60,"
             "\"nozzle\":\"2222222222222222\",\"measured\":10,\"mesh\":%s,\"prior\":null}]}",mesh);
         plate_store rejected;
-        assert(!bk_plates(text,text+strlen(text),&rejected));
+        yyjson_doc *d=bk_json_doc(text,strlen(text)); assert(d);
+        assert(!bk_plates(yyjson_doc_get_root(d),&rejected));
+        yyjson_doc_free(d);
     }
     {
         const char *plates_text="{\"version\":2,\"current\":\"\",\"pending\":\"\",\"nozzle\":\"\",\"nozzles\":[],\"plates\":[],\"uncalibrated\":[],\"measures\":[]";
         char probe[256]; plate_store *store=calloc(1,sizeof(*store)); assert(store);
-        snprintf(probe,sizeof(probe),"%s}",plates_text); assert(bk_plates(probe,probe+strlen(probe),store)&&!store->match);
-        snprintf(probe,sizeof(probe),"%s,\"match_temperature\":false}",plates_text); assert(bk_plates(probe,probe+strlen(probe),store)&&!store->match);
-        snprintf(probe,sizeof(probe),"%s,\"match_temperature\":1}",plates_text); assert(!bk_plates(probe,probe+strlen(probe),store));
+        yyjson_doc *d;
+        snprintf(probe,sizeof(probe),"%s}",plates_text); d=bk_json_doc(probe,strlen(probe)); assert(d&&bk_plates(yyjson_doc_get_root(d),store)&&!store->match); yyjson_doc_free(d);
+        snprintf(probe,sizeof(probe),"%s,\"match_temperature\":false}",plates_text); d=bk_json_doc(probe,strlen(probe)); assert(d&&bk_plates(yyjson_doc_get_root(d),store)&&!store->match); yyjson_doc_free(d);
+        snprintf(probe,sizeof(probe),"%s,\"match_temperature\":1}",plates_text); d=bk_json_doc(probe,strlen(probe)); assert(d&&!bk_plates(yyjson_doc_get_root(d),store)); yyjson_doc_free(d);
         free(store);
     }
     assert(!strcmp(data->spool_data.spools[0].optical,"transparent"));

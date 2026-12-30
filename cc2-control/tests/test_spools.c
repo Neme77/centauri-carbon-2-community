@@ -495,24 +495,30 @@ static void test_damaged_file(void) {
 }
 
 /* The active job and the newest history row have independent lifetimes. */
-static void expect_uuid(const char *obj, const char *end, const char *expected) {
-    char value[SPOOL_UUID_SIZE];
-    assert(obj && end);
-    if (!expected) assert(!json_member(obj, end, "job_uuid"));
-    else assert(spools_raw_member(obj, end, "job_uuid", value, sizeof(value)) && !strcmp(value, expected));
+static void expect_uuid(yyjson_val *obj, const char *expected) {
+    assert(obj && yyjson_is_obj(obj));
+    if (!expected) assert(!yyjson_obj_get(obj, "job_uuid"));
+    else {
+        const char *value = cc2_json_str(obj, "job_uuid");
+        assert(value && !strcmp(value, expected));
+    }
 }
 
 static void check_spool_api(const char *active, const char *latest) {
     assert(call("get", NULL) == 200);
-    const char *body = body_of(), *end = body + strlen(body), *je, *le;
-    const char *job = json_member_object(body, end, "job", '{', &je);
+    const char *body = body_of();
+    yyjson_doc *doc = cc2_json_parse(body, strlen(body));
+    assert(doc);
+    yyjson_val *root = yyjson_doc_get_root(doc);
+    yyjson_val *job = cc2_json_obj(root, "job");
     assert(job);
-    expect_uuid(job, je, active);
-    const char *log = json_member_object(body, end, "log", '[', &le);
+    expect_uuid(job, active);
+    yyjson_val *log = cc2_json_arr(root, "log");
     assert(log);
-    const char *event = json_next_element(log, le);
+    yyjson_val *event = yyjson_arr_get_first(log);
     assert(event);
-    expect_uuid(event, json_container_end(event, le), latest);
+    expect_uuid(event, latest);
+    yyjson_doc_free(doc);
 }
 
 static void test_job_uuid(void) {
@@ -544,13 +550,17 @@ static void test_job_uuid(void) {
     size_t len;
     static spool_store restored;
     char *data = spools_encode_ex(&spools, &len, 1);
-    assert(data && bk_spools(data, data + len, &restored));
+    yyjson_doc *d1 = data ? bk_json_doc(data, len) : NULL;
+    assert(d1 && bk_spools(yyjson_doc_get_root(d1), &restored));
+    yyjson_doc_free(d1);
     assert(restored.log_count == 4 && !strcmp(restored.log[1].job_uuid, first));
     assert(!strcmp(restored.log[3].job_uuid, "second"));
     char *bad = strstr(data, "\"job_uuid\":\"second\"");
     assert(bad);
     memcpy(bad + strlen("\"job_uuid\":"), "false   ", 8);
-    assert(!bk_spools(data, data + len, &restored));
+    yyjson_doc *d2 = bk_json_doc(data, len);
+    assert(!d2 || !bk_spools(yyjson_doc_get_root(d2), &restored));
+    yyjson_doc_free(d2);
     free(data);
     reset();
     printer("printing", "same.gcode", 0);
@@ -562,7 +572,9 @@ static void test_job_uuid(void) {
     check_spool_api(NULL, NULL);
     data = spools_encode_ex(&spools, &len, 1);
     assert(data && !strstr(data, "job_uuid") && !strstr(data, "question_uuid"));
-    assert(bk_spools(data, data + len, &restored) && restored.log_count == 1);
+    yyjson_doc *d3 = bk_json_doc(data, len);
+    assert(d3 && bk_spools(yyjson_doc_get_root(d3), &restored) && restored.log_count == 1);
+    yyjson_doc_free(d3);
     assert(!restored.log[0].job_uuid[0] && near(restored.log[0].mm, 100));
     free(data);
     puts("PASS: backup import with and without UUID fields");
@@ -576,7 +588,9 @@ static void test_job_uuid(void) {
     spools_charge(0, 90);
     spools_job_finish("complete");
     data = spools_encode_ex(&spools, &len, 1);
-    assert(data && bk_spools(data, data + len, &restored));
+    yyjson_doc *d4 = data ? bk_json_doc(data, len) : NULL;
+    assert(d4 && bk_spools(yyjson_doc_get_root(d4), &restored));
+    yyjson_doc_free(d4);
     assert(!strcmp(restored.slots[0].question_uuid, "delayed"));
     free(data);
     assert(!spools_save());

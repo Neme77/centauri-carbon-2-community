@@ -1,4 +1,5 @@
 #include "panda.h"
+#include "cc2_json.h"
 
 #include <arpa/inet.h>
 #include <ctype.h>
@@ -88,22 +89,11 @@ static int local_printer_json(int port,char *body,size_t cap){
     char *start=strstr(body,"\r\n\r\n");if(!start)return -1;start+=4;memmove(body,start,strlen(start)+1);return 0;
 }
 
-static void json_value(const char *json,const char *section,const char *key,const char *fallback,char *out,size_t cap){
-    const char *p=strstr(json,section);if(!p){snprintf(out,cap,"%s",fallback);return;}p=strstr(p,key);if(!p){snprintf(out,cap,"%s",fallback);return;}p=strchr(p,':');if(!p){snprintf(out,cap,"%s",fallback);return;}p++;while(*p==' '||*p=='\t')p++;
-    size_t n=0;if(*p=='\"'){p++;while(p[n]&&p[n]!='\"'&&n+1<cap)n++;}else while(p[n]&&strchr(",}\r\n",p[n])==NULL&&n+1<cap)n++;
-    memcpy(out,p,n);out[n]='\0';
-}
-
-/* The JSON string after `key`, still escaped, or empty when it is missing or longer than `cap`. */
-static void json_string_raw(const char *json,const char *key,char *out,size_t cap){
-    out[0]='\0';const char *p=json?strstr(json,key):NULL;if(!p)return;p=strchr(p+strlen(key),':');if(!p)return;p++;while(*p==' '||*p=='\t')p++;if(*p++!='"')return;
-    size_t n=0;while(p[n]&&p[n]!='"'){if(p[n]=='\\'&&p[n+1])n++;n++;}if(p[n]!='"'||n+1>cap)return;
-    memcpy(out,p,n);out[n]='\0';
-}
-
-/* Undo JSON escaping for a file name; \u escapes are refused rather than decoded. */
-static int json_unescape(const char *in,char *out,size_t cap){
-    size_t o=0;for(;*in;in++){char c=*in;if(c=='\\'){c=*++in;if(c!='"'&&c!='\\'&&c!='/')return -1;}if(o+1>=cap)return -1;out[o++]=c;}out[o]='\0';return 0;
+static void json_num_str(yyjson_val *v,const char *fallback,char *out,size_t cap){
+    if(yyjson_is_sint(v))snprintf(out,cap,"%lld",(long long)yyjson_get_sint(v));
+    else if(yyjson_is_uint(v))snprintf(out,cap,"%llu",(unsigned long long)yyjson_get_uint(v));
+    else if(yyjson_is_real(v)&&isfinite(yyjson_get_real(v)))snprintf(out,cap,"%.15g",yyjson_get_real(v));
+    else snprintf(out,cap,"%s",fallback);
 }
 
 static void json_escape_into(const char *in,char *out,size_t cap){
@@ -111,14 +101,29 @@ static void json_escape_into(const char *in,char *out,size_t cap){
 }
 
 static int moonraker_status(int control_port,char *out,size_t cap,int notification,int id){
-    char source[PANDA_BODY_MAX],et[32],eg[32],bt[32],bg[32],progress[32],state[64],filename[PANDA_FILENAME_MAX*2],objects[PANDA_FILENAME_MAX*2+512];
-    if(local_printer_json(control_port,source,sizeof(source))<0)snprintf(source,sizeof(source),"{}");
-    json_value(source,"\"extruder\"","\"temperature\"","0",et,sizeof(et));json_value(source,"\"extruder\"","\"target\"","0",eg,sizeof(eg));
-    json_value(source,"\"heater_bed\"","\"temperature\"","0",bt,sizeof(bt));json_value(source,"\"heater_bed\"","\"target\"","0",bg,sizeof(bg));
-    json_value(source,"\"machine\"","\"progress\"","0",progress,sizeof(progress));json_value(source,"\"print\"","\"state\"","standby",state,sizeof(state));
-    if (!state[0]) snprintf(state,sizeof(state),"standby");
-    /* The file name lets clients ask server.files.metadata for its filament types. CC2 Control already escaped it. */
-    json_string_raw(strstr(source,"\"print\""),"\"filename\"",filename,sizeof(filename));
+    char source[PANDA_BODY_MAX],et[32]="0",eg[32]="0",bt[32]="0",bg[32]="0",progress[32]="0",state[64]="standby",filename[PANDA_FILENAME_MAX*2]="",objects[PANDA_FILENAME_MAX*2+512];
+    if(local_printer_json(control_port,source,sizeof(source))==0){
+        char pool[16384];
+        yyjson_doc *doc=cc2_json_parse_pool(source,strlen(source),pool,sizeof(pool));
+        if(!doc)doc=cc2_json_parse(source,strlen(source));
+        if(doc){
+            yyjson_val *root=yyjson_doc_get_root(doc);
+            yyjson_val *ext=cc2_json_obj(root,"extruder");
+            yyjson_val *bed=cc2_json_obj(root,"heater_bed");
+            yyjson_val *mach=cc2_json_obj(root,"machine");
+            yyjson_val *pr=cc2_json_obj(root,"print");
+            if(ext){json_num_str(yyjson_obj_get(ext,"temperature"),"0",et,sizeof(et));json_num_str(yyjson_obj_get(ext,"target"),"0",eg,sizeof(eg));}
+            if(bed){json_num_str(yyjson_obj_get(bed,"temperature"),"0",bt,sizeof(bt));json_num_str(yyjson_obj_get(bed,"target"),"0",bg,sizeof(bg));}
+            if(mach)json_num_str(yyjson_obj_get(mach,"progress"),"0",progress,sizeof(progress));
+            if(pr){
+                const char *st=cc2_json_str(pr,"state");
+                if(st&&st[0])snprintf(state,sizeof(state),"%s",st);
+                const char *fn=cc2_json_str(pr,"filename");
+                if(fn&&fn[0])json_escape_into(fn,filename,sizeof(filename));
+            }
+            yyjson_doc_free(doc);
+        }
+    }
     double fraction=strtod(progress,NULL)/100.0;
     /* A single-nozzle printer: toolhead.extruder is always the first extruder. */
     snprintf(objects,sizeof(objects),"\"webhooks\":{\"state\":\"ready\"},\"virtual_sdcard\":{\"progress\":%.5f},\"print_stats\":{\"state\":\"%s\",\"filename\":\"%s\"},\"toolhead\":{\"extruder\":\"extruder\"},\"extruder\":{\"temperature\":%s,\"target\":%s},\"heater_bed\":{\"temperature\":%s,\"target\":%s},\"gcode_macro _KNOMI_STATUS\":{}",fraction,state,filename,et,eg,bt,bg);
@@ -190,16 +195,25 @@ static int gcode_file_metadata(const char *root,const char *name,char *out,size_
  * its name: DragonBreath keeps 63 bytes of print_stats.filename, and ElegooSlicer's
  * names ("ECC2_0.6_<model>_<filament>_<layer>_<time>.gcode") are often longer. */
 static int current_print_filename(const char *source,char *name,size_t cap){
-    char connected[16],age[32],machine[16],state[32],raw[PANDA_FILENAME_MAX*2];
-    json_value(source,"","\"connected\"","false",connected,sizeof(connected));
-    json_value(source,"","\"last_message_age\"","-1",age,sizeof(age));
-    json_value(source,"\"machine\"","\"status\"","0",machine,sizeof(machine));
-    json_value(source,"\"print\"","\"state\"","",state,sizeof(state));
-    char *end;errno=0;double seconds=strtod(age,&end);
-    if(strcmp(connected,"true")||end==age||*end||errno==ERANGE||!isfinite(seconds)||seconds<0||seconds>15||
-       strcmp(machine,"2")||(strcmp(state,"printing")&&strcmp(state,"paused")))return -1;
-    json_string_raw(strstr(source,"\"print\""),"\"filename\"",raw,sizeof(raw));
-    return raw[0]&&json_unescape(raw,name,cap)==0?0:-1;
+    char pool[16384];
+    yyjson_doc *doc=cc2_json_parse_pool(source,strlen(source),pool,sizeof(pool));
+    if(!doc)doc=cc2_json_parse(source,strlen(source));
+    if(!doc)return -1;
+    int ok=-1,connected=0,status=0;double seconds=-1;
+    yyjson_val *root=yyjson_doc_get_root(doc);
+    yyjson_val *mach=cc2_json_obj(root,"machine");
+    yyjson_val *pr=cc2_json_obj(root,"print");
+    const char *state=pr?cc2_json_str(pr,"state"):NULL;
+    const char *fn=pr?cc2_json_str(pr,"filename"):NULL;
+    if(cc2_json_bool(root,"connected",&connected)&&connected&&
+       cc2_json_num(root,"last_message_age",&seconds)&&seconds>=0&&seconds<=15&&
+       mach&&cc2_json_int(mach,"status",&status)&&status==2&&
+       state&&(!strcmp(state,"printing")||!strcmp(state,"paused"))&&
+       fn&&fn[0]&&strlen(fn)<cap){
+        strcpy(name,fn);ok=0;
+    }
+    yyjson_doc_free(doc);
+    return ok;
 }
 
 static int print_file_metadata(int control_port,const char *root,const char *name,char *out,size_t cap){
@@ -244,13 +258,21 @@ static void *handle_client(void *arg){
     }
     const char *key=header_value(req,"Sec-WebSocket-Key:");if(!key){close(fd);return NULL;}char joined[256],accept[64],response[512];unsigned char digest[20];snprintf(joined,sizeof(joined),"%s258EAFA5-E914-47DA-95CA-C5AB0DC85B11",key);sha1((unsigned char*)joined,strlen(joined),digest);base64(digest,sizeof(digest),accept,sizeof(accept));int rn=snprintf(response,sizeof(response),"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n",accept);if(send_all(fd,response,(size_t)rn)<0){close(fd);return NULL;}
     tv.tv_sec=1;setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&tv,sizeof(tv));int subscribed=0;
-    while(1){char message[4096];int opcode=0;int got=ws_read(fd,message,sizeof(message),&opcode);if(got>0&&opcode==1){int id=1001;char *ip=strstr(message,"\"id\"");if(ip){ip=strchr(ip,':');if(ip)id=atoi(ip+1);}char method[64];json_string_raw(message,"\"method\"",method,sizeof(method));
-            if(!strcmp(method,"server.files.metadata")){char raw[PANDA_FILENAME_MAX*2],name[PANDA_FILENAME_MAX],meta[2048],body[2200];int len;
-                json_string_raw(strstr(message,"\"params\""),"\"filename\"",raw,sizeof(raw));
-                if(raw[0]&&json_unescape(raw,name,sizeof(name))==0&&print_file_metadata(control_port,gcode_root,name,meta,sizeof(meta))==0)len=snprintf(body,sizeof(body),"{\"jsonrpc\":\"2.0\",\"id\":%d,\"result\":%s}",id,meta);
+    while(1){char message[4096];int opcode=0;int got=ws_read(fd,message,sizeof(message),&opcode);if(got>0&&opcode==1){int id=1001;
+            char pool[16384];
+            yyjson_doc *doc=cc2_json_parse_pool(message,(size_t)got,pool,sizeof(pool));
+            if(!doc)doc=cc2_json_parse(message,(size_t)got);
+            yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
+            if(root)cc2_json_int(root,"id",&id);
+            const char *method=root?cc2_json_str(root,"method"):NULL;
+            if(method&&!strcmp(method,"server.files.metadata")){char name[PANDA_FILENAME_MAX],meta[2048],body[2200];int len;
+                yyjson_val *params=cc2_json_obj(root,"params");
+                const char *fn=params?cc2_json_str(params,"filename"):NULL;
+                if(fn&&fn[0]&&strlen(fn)<sizeof(name)&&strcpy(name,fn)&&print_file_metadata(control_port,gcode_root,name,meta,sizeof(meta))==0)len=snprintf(body,sizeof(body),"{\"jsonrpc\":\"2.0\",\"id\":%d,\"result\":%s}",id,meta);
                 else len=snprintf(body,sizeof(body),"{\"jsonrpc\":\"2.0\",\"id\":%d,\"error\":{\"code\":404,\"message\":\"Metadata not available\"}}",id);
+                yyjson_doc_free(doc);
                 if(ws_send(fd,1,body,(size_t)len)<0)break;}
-            else if(strstr(message,"printer.objects.query")||strstr(message,"printer.objects.subscribe")){char body[4096];moonraker_status(control_port,body,sizeof(body),0,id);if(ws_send(fd,1,body,strlen(body))<0)break;subscribed=1;}else{char body[256];int len=snprintf(body,sizeof(body),"{\"jsonrpc\":\"2.0\",\"id\":%d,\"error\":{\"code\":-32601,\"message\":\"Read-only Panda compatibility endpoint\"}}",id);if(ws_send(fd,1,body,(size_t)len)<0)break;}}else if(got>=0&&opcode==8)break;else if(got>=0&&opcode==9){/* Pings are often empty (ESP-IDF clients); answer those too. */if(ws_send(fd,10,message,(size_t)got)<0)break;}else if(got<0&&errno!=EAGAIN&&errno!=EWOULDBLOCK)break;
+            else if(method&&(!strcmp(method,"printer.objects.query")||!strcmp(method,"printer.objects.subscribe"))){char body[4096];yyjson_doc_free(doc);moonraker_status(control_port,body,sizeof(body),0,id);if(ws_send(fd,1,body,strlen(body))<0)break;subscribed=1;}else{char body[256];yyjson_doc_free(doc);int len=snprintf(body,sizeof(body),"{\"jsonrpc\":\"2.0\",\"id\":%d,\"error\":{\"code\":-32601,\"message\":\"Read-only Panda compatibility endpoint\"}}",id);if(ws_send(fd,1,body,(size_t)len)<0)break;}}else if(got>=0&&opcode==8)break;else if(got>=0&&opcode==9){/* Pings are often empty (ESP-IDF clients); answer those too. */if(ws_send(fd,10,message,(size_t)got)<0)break;}else if(got<0&&errno!=EAGAIN&&errno!=EWOULDBLOCK)break;
         if(subscribed){char body[4096];moonraker_status(control_port,body,sizeof(body),1,0);if(ws_send(fd,1,body,strlen(body))<0)break;}
     }
     close(fd);return NULL;

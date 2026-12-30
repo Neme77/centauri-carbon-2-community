@@ -101,7 +101,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as work:
         unit, exe = Path(work)/'manual.c', Path(work)/'manual'
         unit.write_text(HARNESS, encoding='ascii')
-        subprocess.run(['cc', '-std=gnu11', '-O2', '-I',root/'src', unit,
-                        root/'src/control.c', '-lm', '-o',exe],check=True)
+        subprocess.run(['cc', '-std=gnu11', '-O2', '-I',root/'src', '-I',root/'third-party/yyjson', unit,
+                        root/'src/control.c', root/'third-party/yyjson/yyjson.c', '-lm', '-o',exe],check=True)
         subprocess.run([exe],check=True)
     print('PASS manual Z steps and travel checks')

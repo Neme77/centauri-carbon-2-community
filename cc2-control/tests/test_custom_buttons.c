@@ -84,7 +84,7 @@ static void invalid_custom_buttons_keep_preferences(const char *prefs) {
 }
 
 static void custom_button_size_limits(void) {
-    char list[REQUEST_MAX], label[101]={0}, gcode[1027]={0};
+    char list[REQUEST_MAX], compact[REQUEST_MAX], label[101]={0}, gcode[1027]={0};
     for (int i=0;i<48;i++) memcpy(label+2*i,"\\\"",2);
     for (int i=0;i<511;i++) memcpy(gcode+2*i,"\\\\",2);
     char *p=list;
@@ -95,28 +95,31 @@ static void custom_button_size_limits(void) {
         p+=n;
     }
     assert(p-list<9500);
+    *p=']'; p[1]=0;
+    strcpy(compact,list);
     memset(p,' ',(size_t)(list+9499-p));
     list[9499]=']';
     list[9500]=0;
     write_list("[]",list,"200 OK");
-    request(NULL,list,0);
+    request(NULL,compact,0);
 
-    char too_big[9502];
+    char too_big[9600];
     memcpy(too_big,list,9499);
-    memcpy(too_big+9499," ]",3);
-    write_list(list,too_big,"400 Bad Request");
+    memset(too_big+9499,' ',80);
+    memcpy(too_big+9579,"]",2);
+    write_list(compact,too_big,"400 Bad Request");
     snprintf(too_big,sizeof(too_big),"[{\"label\":\"%sA\",\"gcode\":\"M105\"}]",label);
-    write_list(list,too_big,"400 Bad Request");
+    write_list(compact,too_big,"400 Bad Request");
     snprintf(too_big,sizeof(too_big),"[{\"label\":\"A\",\"gcode\":\"%sA\"}]",gcode);
-    write_list(list,too_big,"400 Bad Request");
+    write_list(compact,too_big,"400 Bad Request");
     snprintf(too_big,sizeof(too_big),"[%s]",
         "{\"label\":\"A\",\"gcode\":\"M105\"},{\"label\":\"A\",\"gcode\":\"M105\"},"
         "{\"label\":\"A\",\"gcode\":\"M105\"},{\"label\":\"A\",\"gcode\":\"M105\"},"
         "{\"label\":\"A\",\"gcode\":\"M105\"},{\"label\":\"A\",\"gcode\":\"M105\"},"
         "{\"label\":\"A\",\"gcode\":\"M105\"},{\"label\":\"A\",\"gcode\":\"M105\"},"
         "{\"label\":\"A\",\"gcode\":\"M105\"}");
-    write_list(list,too_big,"400 Bad Request");
-    write_list(list,"[]","200 OK");
+    write_list(compact,too_big,"400 Bad Request");
+    write_list(compact,"[]","200 OK");
 
     char request_text[REQUEST_MAX+1];
     int header=snprintf(request_text,sizeof(request_text),

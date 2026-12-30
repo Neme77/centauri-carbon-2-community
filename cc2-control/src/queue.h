@@ -401,12 +401,8 @@ static int queue_valid_result(const char *text) {
            !strcmp(text, "auto_material") || !strcmp(text, "not_opened");
 }
 
-static int queue_json_bool(const char *obj, const char *end, const char *key, int *out) {
-    const char *value = json_member(obj, end, key);
-    if (!value) return 0;
-    if (end - value >= 4 && !strncmp(value, "true", 4)) { *out = 1; return 1; }
-    if (end - value >= 5 && !strncmp(value, "false", 5)) { *out = 0; return 1; }
-    return 0;
+static int queue_json_bool(yyjson_val *obj, const char *key, int *out) {
+    return cc2_json_bool(obj, key, out);
 }
 
 static int queue_plain_text(const char *text) {
@@ -441,65 +437,66 @@ static int queue_filament_read(queue_filament *f, const char *type, const char *
 
 /* One filament of a stored job, as queue_item_json wrote it: the filament of a tool of the mapping, or a tool
  * added for that filament alone. */
-static int queue_load_filament(const char *obj, const char *end, void *context) {
+static int queue_load_filament(yyjson_val *obj, void *context) {
     queue_item *item = context;
     queue_tool fresh, *known;
     char type[sizeof(fresh.filament.type)], name[sizeof(fresh.filament.name)], color[16];
     memset(&fresh, 0, sizeof(fresh));
     fresh.slot = -1;
-    if (!json_member_int(obj, end, "tool", &fresh.tool) || fresh.tool < 0 || fresh.tool >= GCODE_TOOLS_MAX) return 0;
-    if (!spools_raw_member(obj, end, "type", type, sizeof(type)) || !spools_raw_member(obj, end, "name", name, sizeof(name)) ||
-        !spools_raw_member(obj, end, "color", color, sizeof(color)) || !queue_filament_read(&fresh.filament, type, name, color)) return 0;
+    if (!cc2_json_int(obj, "tool", &fresh.tool) || fresh.tool < 0 || fresh.tool >= GCODE_TOOLS_MAX) return 0;
+    if (!spools_raw_member(obj, "type", type, sizeof(type)) || !spools_raw_member(obj, "name", name, sizeof(name)) ||
+        !spools_raw_member(obj, "color", color, sizeof(color)) || !queue_filament_read(&fresh.filament, type, name, color)) return 0;
     if (!(known = queue_tool_of(item, fresh.tool))) return queue_tool_add(item, &fresh);
     if (queue_filament_known(&known->filament)) return 0; /* listed twice */
     known->filament = fresh.filament;
     return 1;
 }
 
-static int queue_load_item(const char *obj, const char *end, void *context) {
+static int queue_load_item(yyjson_val *obj, void *context) {
     (void)context;
     if (queue.count >= QUEUE_MAX) return 0;
     queue_item *item = &queue.items[queue.count];
     memset(item, 0, sizeof(*item));
-    const char *text; int length; double number;
-    if (!json_member_int(obj, end, "id", &item->id) || item->id <= 0 || queue_find(item->id)) return 0;
-    if (!spools_raw_member(obj, end, "storage", item->storage, sizeof(item->storage)) ||
+    double number;
+    if (!cc2_json_int(obj, "id", &item->id) || item->id <= 0 || queue_find(item->id)) return 0;
+    if (!spools_raw_member(obj, "storage", item->storage, sizeof(item->storage)) ||
         (strcmp(item->storage, "internal") && strcmp(item->storage, "usb"))) return 0;
-    if (!spools_raw_member(obj, end, "path", item->path, sizeof(item->path)) || !safe_relative_path(item->path) ||
+    if (!spools_raw_member(obj, "path", item->path, sizeof(item->path)) || !safe_relative_path(item->path) ||
         !is_gcode_filename(item->path)) return 0;
     char mapping[QUEUE_MAPPING_MAX];
-    if (!spools_raw_member(obj, end, "mapping", mapping, sizeof(mapping)) || !queue_mapping_tools(item, mapping)) return 0;
-    if (!json_member_raw_string(obj, end, "side", &text, &length) || length != 1 || (text[0] != 'A' && text[0] != 'B')) return 0;
-    item->side = text[0];
-    if (!spools_raw_member(obj, end, "leveling", item->leveling, sizeof(item->leveling)) || !queue_valid_leveling(item->leveling)) return 0;
-    if (!queue_json_bool(obj, end, "timelapse", &item->timelapse)) return 0;
-    if (!spools_raw_member(obj, end, "measure", item->measure, sizeof(item->measure)) || !queue_valid_ref(item->measure) ||
-        !spools_raw_member(obj, end, "nozzle", item->nozzle, sizeof(item->nozzle)) || !queue_valid_ref(item->nozzle)) return 0;
-    if (!json_member_int(obj, end, "copies", &item->copies) || item->copies < 1 || item->copies > QUEUE_COPIES_MAX ||
-        !json_member_int(obj, end, "done", &item->done) || item->done < 0 || item->done > item->copies) return 0;
-    if (!plates_member_double(obj, end, "estimated_seconds", &number)) return 0;
+    if (!spools_raw_member(obj, "mapping", mapping, sizeof(mapping)) || !queue_mapping_tools(item, mapping)) return 0;
+    const char *side = cc2_json_str(obj, "side");
+    if (!side || strlen(side) != 1 || (side[0] != 'A' && side[0] != 'B')) return 0;
+    item->side = side[0];
+    if (!spools_raw_member(obj, "leveling", item->leveling, sizeof(item->leveling)) || !queue_valid_leveling(item->leveling)) return 0;
+    if (!queue_json_bool(obj, "timelapse", &item->timelapse)) return 0;
+    if (!spools_raw_member(obj, "measure", item->measure, sizeof(item->measure)) || !queue_valid_ref(item->measure) ||
+        !spools_raw_member(obj, "nozzle", item->nozzle, sizeof(item->nozzle)) || !queue_valid_ref(item->nozzle)) return 0;
+    if (!cc2_json_int(obj, "copies", &item->copies) || item->copies < 1 || item->copies > QUEUE_COPIES_MAX ||
+        !cc2_json_int(obj, "done", &item->done) || item->done < 0 || item->done > item->copies) return 0;
+    if (!plates_member_double(obj, "estimated_seconds", &number)) return 0;
     item->estimated_seconds = number < 0 || number > 1e9 ? -1 : (long)number;
-    if (!plates_member_double(obj, end, "filament_grams", &number)) return 0;
+    if (!plates_member_double(obj, "filament_grams", &number)) return 0;
     item->filament_grams = number < 0 || number > 1e7 ? -1 : number;
-    if (!plates_member_double(obj, end, "added", &number) || number < 0) return 0;
+    if (!plates_member_double(obj, "added", &number) || number < 0) return 0;
     item->added = (long long)number;
-    if (!spools_raw_member(obj, end, "state", item->state, sizeof(item->state)) ||
+    if (!spools_raw_member(obj, "state", item->state, sizeof(item->state)) ||
         (strcmp(item->state, "pending") && strcmp(item->state, "starting") && strcmp(item->state, "printing") &&
          strcmp(item->state, "done"))) return 0;
-    if (!spools_raw_member(obj, end, "last_result", item->last_result, sizeof(item->last_result)) ||
+    if (!spools_raw_member(obj, "last_result", item->last_result, sizeof(item->last_result)) ||
         !queue_valid_result(item->last_result)) return 0;
-    if (!spools_raw_member(obj, end, "print_name", item->print_name, sizeof(item->print_name)) ||
+    if (!spools_raw_member(obj, "print_name", item->print_name, sizeof(item->print_name)) ||
         (item->print_name[0] && (!safe_relative_path(item->print_name) || !is_gcode_filename(item->print_name)))) return 0;
-    if (!queue_json_bool(obj, end, "native_seen", &item->native_seen)) return 0;
+    if (!queue_json_bool(obj, "native_seen", &item->native_seen)) return 0;
     /* Absent in files written before it was stored: no confirmation, so such a file of 2 GiB or more never starts. */
-    if (json_member(obj, end, "large_ok") && !queue_json_bool(obj, end, "large_ok", &item->large_ok)) return 0;
-    if (!spools_raw_member(obj, end, "job_uuid", item->job_uuid, sizeof(item->job_uuid)) || !queue_plain_text(item->job_uuid)) return 0;
-    if (json_member(obj, end, "request_uuid")) { /* absent in files written before it was stored */
-        if (!spools_raw_member(obj, end, "request_uuid", item->request_uuid, sizeof(item->request_uuid)) ||
+    if (yyjson_obj_get(obj, "large_ok") && !queue_json_bool(obj, "large_ok", &item->large_ok)) return 0;
+    if (!spools_raw_member(obj, "job_uuid", item->job_uuid, sizeof(item->job_uuid)) || !queue_plain_text(item->job_uuid)) return 0;
+    if (yyjson_obj_get(obj, "request_uuid")) { /* absent in files written before it was stored */
+        if (!spools_raw_member(obj, "request_uuid", item->request_uuid, sizeof(item->request_uuid)) ||
             !queue_plain_text(item->request_uuid)) return 0;
     }
     /* Absent in files written before filaments were recorded: the first Canvas report fills them in. */
-    if (json_member(obj, end, "filaments") && !plates_parse_list(obj, end, "filaments", queue_load_filament, item)) return 0;
+    if (yyjson_obj_get(obj, "filaments") && !plates_parse_list(obj, "filaments", queue_load_filament, item)) return 0;
     if ((strcmp(item->state, "done") == 0) != (item->done >= item->copies)) {
         /* Keep the counts, let the state follow them. */
         snprintf(item->state, sizeof(item->state), "%s", item->done >= item->copies ? "done" : "pending");
@@ -526,22 +523,24 @@ static void queue_load(void) {
         return;
     }
     queue_error = "The print queue file is unreadable";
-    const char *end = text + length, *root = json_skip_space(text, end), *root_end, *policy_end;
+    yyjson_doc *doc = cc2_json_parse(text, length);
+    free(text);
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
     int version = 0, ok = 0, remove = 1;
-    if (root < end && *root == '{' && (root_end = json_container_end(root, end)) &&
-        json_member_int(root, root_end, "version", &version) && (version == 1 || version == 2) &&
-        json_member_int(root, root_end, "next_id", &queue.next_id) && queue.next_id >= 1) {
-        const char *policy = json_member_object(root, root_end, "policy", '{', &policy_end);
-        ok = policy && spools_raw_member(policy, policy_end, "after", queue.after, sizeof(queue.after)) &&
+    if (root && yyjson_is_obj(root) &&
+        cc2_json_int(root, "version", &version) && (version == 1 || version == 2) &&
+        cc2_json_int(root, "next_id", &queue.next_id) && queue.next_id >= 1) {
+        yyjson_val *policy = cc2_json_obj(root, "policy");
+        ok = policy && spools_raw_member(policy, "after", queue.after, sizeof(queue.after)) &&
              (!strcmp(queue.after, "wait") || !strcmp(queue.after, "auto")) &&
-             json_member_int(policy, policy_end, "delay", &queue.delay) &&
+             cc2_json_int(policy, "delay", &queue.delay) &&
              queue.delay >= QUEUE_DELAY_MIN && queue.delay <= QUEUE_DELAY_MAX &&
-             queue_json_bool(policy, policy_end, "remove_done", &remove) &&
-             plates_parse_list(root, root_end, "items", queue_load_item, NULL);
+             queue_json_bool(policy, "remove_done", &remove) &&
+             plates_parse_list(root, "items", queue_load_item, NULL);
         if (ok) queue.remove_done = remove;
         for (int i = 0; ok && i < queue.count; ++i) if (queue.items[i].id >= queue.next_id) ok = 0;
     }
-    free(text);
+    yyjson_doc_free(doc);
     if (!ok) { queue_defaults(); return; }
     queue_available = 1; queue_error = "";
 }

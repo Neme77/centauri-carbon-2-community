@@ -71,23 +71,22 @@ int main(void) {
     assert(!strstr(received, "null") && !strstr(received, "profiles"));
     /* the reply keeps the printer's active mesh and gains the three shown profiles from the file */
     const char *body = strstr(response, "\r\n\r\n"); assert(body); body += 4;
-    const char *end = body + strlen(body);
-    assert(json_container_end(body, end) == end);
+    yyjson_doc *doc = cc2_json_parse(body, strlen(body)); assert(doc);
     assert(strstr(body, "\"profile_name\":\"cc2b_7d29710cf494c5ff_105\"") && strstr(body, "\"probed_matrix\":[[-1.0,-1.1,-1.2]"));
-    const char *e1, *e2, *e3, *e4, *e5, *e6;
-    const char *result = json_member_object(body, end, "result", '{', &e1);
-    const char *status = json_member_object(result, e1, "status", '{', &e2);
-    const char *bed = json_member_object(status, e2, "bed_mesh", '{', &e3);
-    const char *profiles = json_member_object(bed, e3, "profiles", '{', &e4);
+    yyjson_val *result = cc2_json_obj(yyjson_doc_get_root(doc), "result");
+    yyjson_val *status = cc2_json_obj(result, "status");
+    yyjson_val *bed = cc2_json_obj(status, "bed_mesh");
+    yyjson_val *profiles = cc2_json_obj(bed, "profiles");
     assert(profiles);
     for (int i = 0; i < 3; ++i) {
-        const char *p = json_member_object(profiles, e4, names[i], '{', &e5); assert(p);
-        const char *params = json_member_object(p, e5, "mesh_params", '{', &e6); assert(params);
+        yyjson_val *p = cc2_json_obj(profiles, names[i]); assert(p);
+        yyjson_val *params = cc2_json_obj(p, "mesh_params"); assert(params);
         plate_mesh got; memset(&got, 0, sizeof(got)); got.x_count = meshes[i].x_count; got.y_count = meshes[i].y_count;
-        assert(plates_json_points(json_member(p, e5, "points"), e5, &got) && plates_json_params(params, e6, &got));
+        assert(plates_json_points(cc2_json_arr(p, "points"), &got) && plates_json_params(params, &got));
         assert(plate_mesh_equal(&got, &meshes[i], 0));
     }
-    assert(!json_member(profiles, e4, "cc2_90d2969e8a3df2b8") && !json_member(profiles, e4, "cc2b_7d29710cf494c5ff_105"));
+    assert(!yyjson_obj_get(profiles, "cc2_90d2969e8a3df2b8") && !yyjson_obj_get(profiles, "cc2b_7d29710cf494c5ff_105"));
+    yyjson_doc_free(doc);
     assert(strlen(body) < 12000);                       /* a few KB, however many profiles are stored */
 
     /* a printer that is down or answers nonsense is reported, not guessed */

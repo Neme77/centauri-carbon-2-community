@@ -85,25 +85,33 @@ static int rotation_save(double value){
 typedef struct {int valid;double value;} tools_rotation_reading;
 static tools_rotation_reading tools_rotation_report(const char *reports,size_t length){
     tools_rotation_reading result={0,0};
-    const char *p=reports,*end=p+length;int found=0;
+    if(!reports||!length)return result;
+    char *wrapped=malloc(length+3);
+    if(!wrapped)return result;
+    wrapped[0]='[';memcpy(wrapped+1,reports,length);wrapped[length+1]=']';wrapped[length+2]=0;
+    yyjson_doc *doc=cc2_json_parse(wrapped,length+2);
+    free(wrapped);
+    yyjson_val *arr=doc?yyjson_doc_get_root(doc):NULL;
+    if(!arr||!yyjson_is_arr(arr)){yyjson_doc_free(doc);return result;}
+    int found=0;
     const char prefix[]="Extruder 'extruder' rotation distance set to ";
     const char empty_prefix[]="Extruder '' rotation distance set to ";
-    while(p<end){
-        if(*p==',')p++;
-        if(p==end||*p!='"')return (tools_rotation_reading){0,0};
-        const char *se=ccv_json_string_end(p,end);if(!se)return (tools_rotation_reading){0,0};
-        const char *text=p+1,*stop=se-1;
+    size_t idx,max;yyjson_val *item;
+    yyjson_arr_foreach(arr,idx,max,item){
+        const char *text=cc2_json_val_str(item);
+        if(!text){yyjson_doc_free(doc);return (tools_rotation_reading){0,0};}
+        const char *stop=text+strlen(text);
         if(stop-text>=3&&!memcmp(text,"// ",3))text+=3;
         size_t prefix_length=0;
         if((size_t)(stop-text)>=sizeof(prefix)-1&&!memcmp(text,prefix,sizeof(prefix)-1))prefix_length=sizeof(prefix)-1;
         else if((size_t)(stop-text)>=sizeof(empty_prefix)-1&&!memcmp(text,empty_prefix,sizeof(empty_prefix)-1))prefix_length=sizeof(empty_prefix)-1;
         if(prefix_length){
             text+=prefix_length;double v=0;
-            if(found++||!rd_decimal(text,stop,&v))return (tools_rotation_reading){0,0};
+            if(found++||!rd_decimal(text,stop,&v)){yyjson_doc_free(doc);return (tools_rotation_reading){0,0};}
             result.value=v;
         }
-        p=se;
     }
+    yyjson_doc_free(doc);
     if(found!=1)return (tools_rotation_reading){0,0};
     result.valid=1;return result;
 }

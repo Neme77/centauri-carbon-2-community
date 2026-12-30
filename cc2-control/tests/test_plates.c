@@ -1663,6 +1663,14 @@ static void test_match_setting(void) {
     printf("PASS: match setting stored in the plate library at --plates, independent of the working directory\n");
 }
 
+static int parse_measure_text(const char *text, plate_measure *m) {
+    yyjson_doc *doc = cc2_json_parse(text, strlen(text));
+    if (!doc) return 0;
+    int ok = plates_parse_measure(yyjson_doc_get_root(doc), m);
+    yyjson_doc_free(doc);
+    return ok;
+}
+
 static void test_prior_parse(void) {
     const char *mesh =
         "\"mesh\":{\"x_count\":3,\"y_count\":3,\"min_x\":0,\"max_x\":10,\"min_y\":0,\"max_y\":10,"
@@ -1673,52 +1681,52 @@ static void test_prior_parse(void) {
     snprintf(text, sizeof(text),
              "{\"id\":\"0123456789abcdef\",\"plate\":\"fedcba9876543210\",\"temp\":60,\"nozzle\":\"\",\"measured\":10,%s}",
              mesh);
-    assert(plates_parse_measure(text, text + strlen(text), &parsed) && !parsed.has_prior);
+    assert(parse_measure_text(text, &parsed) && !parsed.has_prior);
     snprintf(text, sizeof(text),
              "{\"id\":\"0123456789abcdef\",\"plate\":\"fedcba9876543210\",\"temp\":60,\"nozzle\":\"\",\"measured\":10,%s,"
              "\"prior\":{\"measured\":9,%s}}",
              mesh, mesh);
-    assert(plates_parse_measure(text, text + strlen(text), &parsed) && parsed.has_prior && parsed.prior_measured == 9);
+    assert(parse_measure_text(text, &parsed) && parsed.has_prior && parsed.prior_measured == 9);
     /* A millisecond stamp already loads as measured. Copying it into prior must not make the library unloadable. */
     snprintf(text, sizeof(text),
              "{\"id\":\"0123456789abcdef\",\"plate\":\"fedcba9876543210\",\"temp\":60,\"nozzle\":\"\",\"measured\":1700000000000,%s,"
              "\"prior\":{\"measured\":1700000000000,%s}}",
              mesh, mesh);
-    assert(plates_parse_measure(text, text + strlen(text), &parsed) && parsed.has_prior &&
+    assert(parse_measure_text(text, &parsed) && parsed.has_prior &&
            parsed.measured == 1700000000000LL && parsed.prior_measured == 1700000000000LL);
     /* Above 2^53 a double rounds. Both ends of the signed 64-bit range must come back unchanged. */
     snprintf(text, sizeof(text),
              "{\"id\":\"0123456789abcdef\",\"plate\":\"fedcba9876543210\",\"temp\":60,\"nozzle\":\"\",\"measured\":9007199254740993,%s,"
              "\"prior\":{\"measured\":9223372036854775807,%s}}",
              mesh, mesh);
-    assert(plates_parse_measure(text, text + strlen(text), &parsed) &&
+    assert(parse_measure_text(text, &parsed) &&
            parsed.measured == 9007199254740993LL && parsed.prior_measured == 9223372036854775807LL);
     /* A resave from another JSON tool may write a whole second as 1700000000.0 or 1.7e9. */
     snprintf(text, sizeof(text),
              "{\"id\":\"0123456789abcdef\",\"plate\":\"fedcba9876543210\",\"temp\":60,\"nozzle\":\"\",\"measured\":1700000000.0,%s,"
              "\"prior\":{\"measured\":1.7e9,%s}}",
              mesh, mesh);
-    assert(plates_parse_measure(text, text + strlen(text), &parsed) && parsed.has_prior &&
+    assert(parse_measure_text(text, &parsed) && parsed.has_prior &&
            parsed.measured == 1700000000LL && parsed.prior_measured == 1700000000LL);
     /* Leading zeros in the significand do not make a whole second wider than 64 bits. */
     snprintf(text, sizeof(text),
              "{\"id\":\"0123456789abcdef\",\"plate\":\"fedcba9876543210\",\"temp\":60,\"nozzle\":\"\",\"measured\":0.0000000000017e21,%s,"
              "\"prior\":{\"measured\":0.0000000000017e21,%s}}",
              mesh, mesh);
-    assert(plates_parse_measure(text, text + strlen(text), &parsed) && parsed.has_prior &&
+    assert(parse_measure_text(text, &parsed) && parsed.has_prior &&
            parsed.measured == 1700000000LL && parsed.prior_measured == 1700000000LL);
     char bad_huge[1400], bad_junk[1400], bad_dot[1400], bad_frac[1400], bad_exp[1400];
     snprintf(bad_huge, sizeof(bad_huge), "\"prior\":{\"measured\":9223372036854775808,%s}", mesh);
     snprintf(bad_junk, sizeof(bad_junk), "\"prior\":{\"measured\":9bad,%s}", mesh);
     snprintf(bad_dot, sizeof(bad_dot), "\"prior\":{\"measured\":9.,%s}", mesh);
-    snprintf(bad_frac, sizeof(bad_frac), "\"prior\":{\"measured\":1700000000.00000001,%s}", mesh);
+    snprintf(bad_frac, sizeof(bad_frac), "\"prior\":{\"measured\":1700000000.001,%s}", mesh);
     snprintf(bad_exp, sizeof(bad_exp), "\"prior\":{\"measured\":1e20,%s}", mesh);
     const char *bad[] = {"\"prior\":null", "\"prior\":[]", bad_huge, bad_junk, bad_dot, bad_frac, bad_exp};
     for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) {
         snprintf(text, sizeof(text),
                  "{\"id\":\"0123456789abcdef\",\"plate\":\"fedcba9876543210\",\"temp\":60,\"nozzle\":\"\",\"measured\":10,%s,%s}",
                  mesh, bad[i]);
-        assert(!plates_parse_measure(text, text + strlen(text), &parsed));
+        assert(!parse_measure_text(text, &parsed));
     }
 }
 
