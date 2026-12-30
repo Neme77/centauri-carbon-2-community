@@ -200,6 +200,7 @@ typedef struct {
     _Atomic int get_delay_ms;
     _Atomic int use_count, get_count, list_count;
     _Atomic double last_use;
+    _Atomic(const char *) single_body;       /* override for the individual GET fixture */
     _Atomic(const char *) list_body;         /* the whole list as one reply, whatever limit/offset say */
     _Atomic(const char *const *) list_items; /* a list the server pages: each element is one spool's JSON */
     _Atomic int list_n;
@@ -361,7 +362,10 @@ static void *fake_server(void *unused) {
                 fake_send(fd, head, (size_t)h, 0);
                 for (size_t k = 0; k < strlen(body) && !fake.stop; ++k) { if (send(fd, body + k, 1, MSG_NOSIGNAL) <= 0) break; sleep_ms(fake.drip_ms); }
             } else if (is_list && fake.list_items) reply_list(fd, req);
-            else reply_body(fd, is_list ? fake.list_body : body, fake.get_mode);
+            else {
+                const char *single = fake.single_body;
+                reply_body(fd, is_list ? fake.list_body : single ? single : body, fake.get_mode);
+            }
         }
         close(fd);
     }
@@ -1055,14 +1059,14 @@ static void test_weights_come_from_the_spoolman_fields(void) {
     spoolman_spool e;
     /* remaining_weight is Spoolman's own: max(initial_weight - used, 0), else max(filament.weight - used, 0), else absent. */
     assert(spoolman_parse_one("{\"id\":1,\"initial_weight\":750,\"used_weight\":50,\"filament\":{\"weight\":1000}}", &e));
-    assert(e.have_remaining && near(e.remaining, 700) && near(e.net, 1000));
+    assert(e.have_remaining && near(e.remaining, 700) && e.have_nominal && near(e.net, 750));
     assert(spoolman_parse_one("{\"id\":1,\"used_weight\":250,\"filament\":{\"weight\":1000}}", &e) && e.have_remaining && near(e.remaining, 750));
     assert(spoolman_parse_one("{\"id\":1,\"initial_weight\":300,\"used_weight\":400,\"filament\":{\"weight\":1000}}", &e) && e.have_remaining && near(e.remaining, 0));
     assert(spoolman_parse_one("{\"id\":1,\"used_weight\":5,\"filament\":{\"material\":\"PLA\"}}", &e) && !e.have_remaining);   /* nothing to compute from */
     assert(spoolman_parse_one("{\"id\":1,\"remaining_weight\":400,\"used_weight\":100,\"initial_weight\":900,\"filament\":{}}", &e) && near(e.remaining, 400));   /* given: kept */
     /* The full spool's weight when the filament has none: the spool's own start weight, else what is left plus what was used. */
     assert(spoolman_parse_one("{\"id\":1,\"initial_weight\":750,\"used_weight\":50,\"filament\":{}}", &e) && near(e.net, 750));
-    assert(spoolman_parse_one("{\"id\":1,\"remaining_weight\":400,\"used_weight\":100,\"filament\":{}}", &e) && near(e.net, 500));
+    assert(spoolman_parse_one("{\"id\":1,\"remaining_weight\":400,\"used_weight\":100,\"filament\":{}}", &e) && !e.have_nominal && near(e.net, 500));
     assert(spoolman_parse_one("{\"id\":1,\"remaining_weight\":400,\"filament\":{}}", &e) && near(e.net, 0));             /* cannot tell: the caller's default */
     /* The empty spool: the spool's own weight, else the filament's, else the maker's. */
     assert(spoolman_parse_one("{\"id\":1,\"spool_weight\":250,\"filament\":{\"spool_weight\":200,\"vendor\":{\"name\":\"V\",\"empty_spool_weight\":140}}}", &e) && near(e.tare, 250));
@@ -1110,7 +1114,7 @@ static void test_colours_makers_and_escapes(void) {
 }
 
 static void test_import_takes_what_spoolman_knows(void) {
-    static char list[] = "[{\"id\":1,\"initial_weight\":800,\"used_weight\":200,\"spool_weight\":250,\"filament\":{\"material\":\"PLA\",\"name\":\"Gr\\u00fcn\","
+    static char list[] = "[{\"id\":1,\"initial_weight\":800,\"used_weight\":200,\"spool_weight\":250,\"filament\":{\"weight\":1000,\"material\":\"PLA\",\"name\":\"Gr\\u00fcn\","
                          "\"multi_color_hexes\":\"ff0000,00ff00\",\"vendor\":{\"id\":3,\"name\":\"Polymaker\"}}},"
                          "{\"id\":2,\"remaining_weight\":300,\"used_weight\":100,\"filament\":{\"material\":\"PETG\"}}]";
     fake_start(0, 0); fake.list_body = list; fake_launch();
@@ -1151,6 +1155,165 @@ static void test_linked_spool_is_refreshed_from_the_list(void) {
     assert(spools.count == 2 && spool_find_by_spoolman_id("9"));
     fake_finish(); teardown_file();
     puts("PASS: a linked spool that only needs a refresh is refreshed from the list, without a request of its own");
+}
+
+static void test_linked_spool_nominal_capacity(void) {
+    const char *cases[] = {
+        "{\"id\":7,\"remaining_weight\":87.473,\"used_weight\":162.527,\"filament\":{\"weight\":250}}",
+        "{\"id\":7,\"remaining_weight\":294.128,\"initial_weight\":500}",
+        "{\"id\":7,\"remaining_weight\":90.125,\"initial_weight\":750,\"filament\":{\"weight\":1000}}",
+        "{\"id\":7,\"remaining_weight\":87.473,\"initial_weight\":250,\"filament\":{\"weight\":1000}}",
+        "{\"id\":7,\"remaining_weight\":98,\"initial_weight\":20001,\"filament\":{\"weight\":500}}",
+        "{\"id\":7,\"remaining_weight\":578.224,\"filament\":{\"weight\":1000}}",
+        "{\"id\":7,\"remaining_weight\":87.473,\"used_weight\":162.527,\"filament\":{}}",
+        "{\"id\":7,\"remaining_weight\":87.473,\"initial_weight\":0,\"filament\":{\"weight\":25000}}",
+    };
+    const double nominal[] = {250, 500, 750, 250, 500, 1000, 1000, 1000};
+    const double remaining[] = {87.473, 294.128, 90.125, 87.473, 98, 578.224, 87.473, 87.473};
+    for (size_t i = 0; i < sizeof(cases) / sizeof(*cases); ++i) {
+        fake_start(0, 0);
+        fake.list_items = &cases[i];
+        fake.list_n = 1;
+        fake_launch();
+        spool_entry *sp = setup_linked(0, 500);
+        cycle();
+        assert(sp->net == nominal[i]);
+        assert(fabs(sp->remaining - remaining[i]) < 1e-9);
+        assert(fake.use_count == 0 && fake.list_count == 1);
+        assert(spools_save() == 0);
+        spools_load();
+        sp = spool_find_by_spoolman_id("7");
+        assert(sp && sp->net == nominal[i] && fabs(sp->remaining - remaining[i]) < 1e-9);
+        fake_finish();
+        teardown_file();
+    }
+    puts("PASS: linked nominal capacities 250/500/750/1000 g, precise partial balances, missing/invalid metadata, persistence and no debits");
+}
+
+static void test_nominal_refresh_pending_and_missing_metadata(void) {
+    const char *snapshots[] = {
+        "{\"id\":7,\"remaining_weight\":290.123,\"filament\":{\"weight\":250}}",
+        "{\"id\":7,\"remaining_weight\":290.123,\"initial_weight\":null,\"filament\":{\"weight\":null}}",
+        "{\"id\":7,\"remaining_weight\":290.123,\"initial_weight\":-2,\"filament\":{\"weight\":-1}}",
+        "{\"id\":7,\"remaining_weight\":290.123,\"initial_weight\":\"750\",\"filament\":{\"weight\":\"250\"}}",
+        "{\"id\":7,\"remaining_weight\":290.123,\"initial_weight\":20001,\"filament\":{\"weight\":25000}}",
+        "{\"id\":7,\"remaining_weight\":290.123,\"initial_weight\":1000,\"filament\":{\"weight\":false}}",
+    };
+    fake_start(0, 0);
+    fake.list_items = &snapshots[0];
+    fake.list_n = 1;
+    fake_launch();
+    spool_entry *sp = setup_linked(0, 500);
+    spool_entry *local = &spools.spools[spools.count++];
+    *local = *sp;
+    strcpy(local->id, "2222222222222222");
+    local->spoolman_id[0] = 0;
+    local->net = 750;
+    local->remaining = 456.789;
+
+    virtual_now += SPOOLMAN_TICK_MS;
+    spoolman_tick(virtual_now);
+    assert(worker_running());
+    sp->spoolman_unsent = 1.234;
+    sp->spoolman_inflight = 2.345;
+    sp->spoolman_base = 15;
+    wait_worker();
+    spoolman_tick(virtual_now + 1);
+    assert(sp->net == 250 && fabs(sp->remaining - 286.544) < 1e-9);
+    assert(sp->spoolman_unsent == 1.234 && sp->spoolman_inflight == 2.345 && sp->spoolman_base == 15);
+    assert(fake.use_count == 0);
+    fake_finish();
+
+    /* Begin a new refresh sequence without queued usage. */
+    sp->spoolman_unsent = sp->spoolman_inflight = 0;
+    sp->spoolman_base = -1;
+    for (size_t i = 0; i < sizeof(snapshots) / sizeof(*snapshots); ++i) {
+        fake_start(0, 0);
+        fake.list_items = &snapshots[i];
+        fake.list_n = 1;
+        fake_launch();
+        snprintf(spools.spoolman_url, sizeof(spools.spoolman_url), "http://127.0.0.1:%d", fake.port);
+        cycle();
+        cycle();
+        assert(sp->net == (i == 5 ? 1000 : 250));
+        assert(fabs(sp->remaining - 290.123) < 1e-9 && fake.use_count == 0);
+        assert(local->net == 750 && local->remaining == 456.789 && !local->spoolman_id[0]);
+        fake_finish();
+    }
+    teardown_file();
+    puts("PASS: bidirectional capacity, pending usage, over-capacity balance, invalid metadata, idempotent refresh and unlinked spool");
+}
+
+static void test_individual_nominal_refresh(void) {
+    fake_start(0, 0);
+    /* Archived linked spools are absent from the catalog, but available by ID. */
+    fake.single_body = "{\"id\":7,\"archived\":true,\"remaining_weight\":87.473,"
+                       "\"used_weight\":162.527,\"initial_weight\":250,\"filament\":{\"weight\":1000}}";
+    fake_launch();
+    spool_entry *sp = setup_linked(0, 87.473);
+    cycle();
+    assert(fake.get_count == 1 && fake.list_count == 1 && fake.use_count == 0);
+    assert(sp->net == 250 && fabs(sp->remaining - 87.473) < 1e-9);
+    assert(spools.log_count == 0 && sp->spoolman_unsent == 0 && sp->spoolman_inflight == 0);
+    fake.single_body = "{\"id\":7,\"archived\":true,\"remaining_weight\":87.473,"
+                       "\"filament\":{\"weight\":null}}";
+    cycle();
+    assert(fake.get_count == 2 && fake.use_count == 0 && sp->net == 250);
+    fake.single_body = "{\"id\":7,\"archived\":true,\"remaining_weight\":87.473,"
+                       "\"initial_weight\":1000,\"filament\":{\"weight\":null}}";
+    cycle();
+    assert(fake.get_count == 3 && fake.use_count == 0 && sp->net == 1000);
+    assert(fabs(sp->remaining - 87.473) < 1e-9 && spools.log_count == 0);
+    fake_finish();
+    teardown_file();
+    puts("PASS: individual GET refresh, missing capacity, initial capacity fallback and no debits");
+}
+
+static void test_four_canvas_spools_nominal_refresh(void) {
+    const char *items[] = {
+        "{\"id\":7,\"remaining_weight\":578.224,\"filament\":{\"weight\":1000}}",
+        "{\"id\":51,\"remaining_weight\":87.473,\"filament\":{\"weight\":250}}",
+        "{\"id\":52,\"remaining_weight\":129,\"initial_weight\":250,\"filament\":{\"weight\":1000}}",
+        "{\"id\":53,\"remaining_weight\":179,\"filament\":{\"weight\":250}}"
+    };
+    const double balances[] = {578.224, 87.473, 129, 179};
+    fake_start(0, 0);
+    fake.list_items = items;
+    fake.list_n = 4;
+    fake_launch();
+    spool_entry *first = setup_linked(0, balances[0]);
+    spool_copy_id(spools.slots[0].spool, first->id);
+    for (int i = 1; i < 4; ++i) {
+        spool_entry *sp = &spools.spools[spools.count++];
+        *sp = *first;
+        snprintf(sp->id, sizeof(sp->id), "%016x", (unsigned)i);
+        snprintf(sp->spoolman_id, sizeof(sp->spoolman_id), "%d", 50 + i);
+        sp->remaining = balances[i];
+        spool_copy_id(spools.slots[i].spool, sp->id);
+    }
+    cycle();
+    cycle();
+    assert(fake.list_count == 2 && fake.get_count == 0 && fake.use_count == 0);
+    assert(spools.log_count == 0 && spools.held_count == 0);
+    assert(spools_save() == 0);
+    spools_load();
+    for (int i = 0; i < 4; ++i) {
+        spool_entry *sp = spool_find(spools.slots[i].spool);
+        assert(sp && sp->net == (i == 0 ? 1000 : 250));
+        assert(fabs(sp->remaining - balances[i]) < 1e-9);
+        assert(sp->spoolman_unsent == 0 && sp->spoolman_inflight == 0);
+        char text[1024] = {0};
+        json_builder b = {text, 0, sizeof(text), 0};
+        spools_entry_json(&b, sp, 0);
+        assert(!b.failed);
+        double net, remaining;
+        const char *end = text + b.length;
+        assert(plates_member_double(text, end, "net", &net) && near(net, sp->net));
+        assert(plates_member_double(text, end, "remaining", &remaining) && near(remaining, balances[i]));
+    }
+    fake_finish();
+    teardown_file();
+    puts("PASS: four linked Canvas spools, balances, assignments and ledger unchanged");
 }
 
 static void test_archived_linked_spool_is_counted_not_left_silent(void) {
@@ -2674,6 +2837,10 @@ int main(void) {
     test_import_takes_what_spoolman_knows();
     test_linked_spool_without_weight_still_syncs();
     test_linked_spool_is_refreshed_from_the_list();
+    test_linked_spool_nominal_capacity();
+    test_nominal_refresh_pending_and_missing_metadata();
+    test_individual_nominal_refresh();
+    test_four_canvas_spools_nominal_refresh();
     test_archived_linked_spool_is_counted_not_left_silent();
     test_hostnames_are_refused();
     test_status_and_log_only_on_change();
