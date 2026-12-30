@@ -8,7 +8,7 @@ import { errText, notify } from '@/lib/api'
 import { experimental, refreshExperiments, type ExperimentState } from '@/lib/experiments'
 import { t } from '@/lib/i18n'
 import { usePoll } from '@/lib/poll'
-import { openPage } from '@/lib/state'
+import { openCalibration, openPage } from '@/lib/state'
 
 export const Experiments = () => {
   usePoll(refreshExperiments, 5000)
@@ -200,7 +200,7 @@ export const Experiments = () => {
             >
               {t(data?.nozzle_expansion ? 'experiments.disable' : 'experiments.enable')}
             </Button>
-            {data?.nozzle_expansion && <Button onClick={() => openPage('bed', 'nozzle')}>{t('nozzle.tab')}</Button>}
+            {data?.nozzle_expansion && <Button onClick={() => openCalibration('nozzle')}>{t('nozzle.tab')}</Button>}
           </div>
         </div>
         <div class="flex min-w-0 flex-col items-start rounded-md border border-edge p-3">

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'preact/hooks'
+import { AutoLight } from '@/components/auto-light'
 import { Card, CardHead } from '@/components/ui/card'
 import { Switch } from '@/components/ui/field'
 import { errText, notify } from '@/lib/api'
@@ -34,5 +35,6 @@ export const PrinterOptions = () => (
   <Card class="mt-3.5" data-printer-options>
     <CardHead icon="settings" title="settings.printer_options" />
     <AdaptiveLeveling />
+    <AutoLight />
   </Card>
 )

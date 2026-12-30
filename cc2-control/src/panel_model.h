@@ -29,8 +29,8 @@ static const char *app_panel_model_at(const char *path, int fresh) {
     close(fd);
     if (!ok) return "";
     saved = s;
-    model = !strcmp(digest, "6006edf0ebc7500ae4d13e2d5329098d36b888850b4ca6c354b523964dff5b21") ? "cc2" :
-            !strcmp(digest, "ca555a7cd884f3c8c73c05636d65eb916d3330bbb664573a6fdcd34d991f6ac0") ? "cc2l" : "";
+    model = !strcmp(digest, "014b90fef397c3ffc904cee593e30478d13328afa301192aa61b6d74c011c648") ? "cc2" :
+            !strcmp(digest, "ad30a9436d3f6cc270506f48e085f896d49811edacce58e2ed8b06e75258d067") ? "cc2l" : "";
     return model;
 }
 #endif

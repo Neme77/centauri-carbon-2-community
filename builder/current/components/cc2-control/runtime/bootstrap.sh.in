@@ -274,9 +274,9 @@ hu_target(){
  local d
  d="$1/cc2-rfid"
  hu_dir "$d" && hu_dir "$d/payload" &&
- hu_file "$d/recovery-profile" 3b251f9d6b5b5583718eb756feaa3a2177e96503e78ff014e7014c45b6d215ea -rw------- &&
- hu_file "$d/transfer-worker" ad58b16c8e27d41ec38ced750ea512214c8f806a5888bca20c49246772d3b369 -rwx------ &&
- hu_file "$d/libcc2-rfid.so" 2c66dbcb2c343575ea638733aa29283bb35437cae1a484cecddd620e5dbb5fad -rw------- &&
+ hu_file "$d/recovery-profile" d20dfc5434fc34c598d6c48b12f408b7272a326af912d0845b9f82f4200590c1 -rw------- &&
+ hu_file "$d/transfer-worker" 0ba01d6b235c7d40cf0ba1b2ad6650b0df1a1c7297bcfbb8cfc7f6706db81c12 -rwx------ &&
+ hu_file "$d/libcc2-rfid.so" 30ae007f95a6e4d68260ef94594c146cccfeac02e7b3c8a0cecc346cca4c976e -rw------- &&
  { ! exists "$STAGE/paths.current" || private "$STAGE/paths.current"; } &&
  verify_group "$1" cc2-rfid
 }
@@ -353,9 +353,9 @@ r413_prepare(){
     if [ "$code" != 0 ];then isolate hu_review;fi
     return 0
  fi
- # Previous 4.5 software may be paired to the pre-Stable native receiver.
+ # Admit the two reviewed host groups only, with full checks in stable-host.
  # Only the optional host group is involved. Keep both trees on review.
- if private "$r/recovery-profile" && [ "$(hash "$r/recovery-profile")" = 'dcbfa9261d69bd25ec0367bdf15ab6adf57670709ea0b5f7d7d8d9b34b930534' ];then
+ if private "$r/recovery-profile" && { [ "$(hash "$r/recovery-profile")" = 'dcbfa9261d69bd25ec0367bdf15ab6adf57670709ea0b5f7d7d8d9b34b930534' ] || [ "$(hash "$r/recovery-profile")" = '3b251f9d6b5b5583718eb756feaa3a2177e96503e78ff014e7014c45b6d215ea' ]; };then
   stable_worker="$ROOT/rom/opt/inst/cc2-rfid-base-migration/stable-host"
   if ! (set -e
     data_mount_state || exit 125
@@ -363,7 +363,7 @@ r413_prepare(){
     ! exists "$ROOT/tmp/cc2-r4-native-ready" || exit 125
     ! exists "$ROOT/tmp/cc2-control-install.lock" || exit 125
     safe "$stable_worker" && [ -f "$stable_worker" ] &&
-      [ "$(hash "$stable_worker")" = '1b5f6e153373633084bab7b02ac1e032682d907c50e789eddaf9d8a596f643be' ] || exit 125
+      [ "$(hash "$stable_worker")" = '5abe83f4e3ea7abfc090a6f69065fe31becf1a82064022ea9ace6596c3a3204e' ] || exit 125
     ct_paths='/opt/usr/cc2-rfid'
     . "$SOURCE/refs.sh"
     ct_no_users || exit 125

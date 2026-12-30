@@ -9,13 +9,13 @@
 #define RCN_ROM "/rom/opt/inst/cc2-rfid-base-migration"
 #define RCN_HELD "/tmp/cc2-r413-isolated"
 #endif
-#define RCN_TARGET "3b251f9d6b5b5583718eb756feaa3a2177e96503e78ff014e7014c45b6d215ea"
+#define RCN_TARGET "d20dfc5434fc34c598d6c48b12f408b7272a326af912d0845b9f82f4200590c1"
 #define RCN_STOCK "f1267ee3219dcad73efffa8dc38e30ff0f17c02c0a1674cbead48a99bdff3228"
-#define RCN_LIB "2c66dbcb2c343575ea638733aa29283bb35437cae1a484cecddd620e5dbb5fad"
+#define RCN_LIB "30ae007f95a6e4d68260ef94594c146cccfeac02e7b3c8a0cecc346cca4c976e"
 #define RCN_MARK "994bd35c57c8ed9f10ca1e2f847c47315846e9b644562e1ad36d2336076556c8"
 /* Only the immutable launcher whose stock route rejects a retained marker
  * before the coordinator can observe CL_HOST_REMOVE_INTENT on a new boot. */
-#define RCN_LAUNCHER "980bcbac7e082f8d4a1997295bb0f00b58219f47323c5a521327154fd62ad42c"
+#define RCN_LAUNCHER "a2acfc18b0bc27ea2626a905fb2ab8016124a0d69d610804021faad4d62dbfe8"
 #define RCN_DIR (O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW)
 #define RCN_FILE (O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_NOFOLLOW)
 struct rcn_plan {
@@ -109,7 +109,7 @@ static int rcn_migration_idle(int parent,dev_t device){
  * No generation, flash result or boot evidence is reconstructed. */
 static int rcn_migrated_removal(int parent,struct cl_store *view,const struct cl_record *record,
                                 const char *source,struct rcn_plan *plan){
-    int direct=!strcmp(source,RCN_FROM_R426);
+    int direct=!strcmp(source,RCN_FROM_R426)||!strcmp(source,"3b251f9d6b5b5583718eb756feaa3a2177e96503e78ff014e7014c45b6d215ea");
     struct stat live;
     if((!direct&&strcmp(source,RCN_FROM_EARLY45)&&strcmp(source,RCN_FROM_444))||
        fstat(view->directory,&live)||live.st_gid||!rcn_migration_idle(parent,live.st_dev))return 0;
@@ -119,7 +119,7 @@ static int rcn_migrated_removal(int parent,struct cl_store *view,const struct cl
         int hand=openat(parent,".cc2-rfid-handoff45",RCN_DIR);
         struct stat done;
         int valid=rcn_rootdir(hand,live.st_dev,&plan->handoff_dir)&&
-            rcn_digest(hand,"done",65,"079f8a32037ad090c991a10735b5130c61b61095e0e251a0c7b335fe5995c7af",&done)&&
+            rcn_digest(hand,"done",65,"d3f4277bbd2a0341c712a5179c58ffdf31fef933203aec1f46a0fed0a20324a6",&done)&&
             !done.st_gid&&done.st_dev==live.st_dev&&rcn_absent(hand,"done.next");
         if(hand>=0)close(hand);
         if(!valid)return 0;

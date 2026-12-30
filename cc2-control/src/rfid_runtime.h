@@ -1,7 +1,8 @@
 /* Native runtime metadata is installed privately with signed application
  * payloads. No paths or hashes come from an HTTP action. It breaks the build
  * dependency cycle: app -> coordinator(app SHA) -> capture(coordinator SHA).
- * Cheap status is cached; scan/apply force a fresh journal observation. */
+ * Cheap status is cached for 1 s. force 1 observes the journal and the installed
+ * files now; force 2, for actions, also hashes the running program again. */
 #ifndef CC2_RFID_RUNTIME_H
 #define CC2_RFID_RUNTIME_H
 #ifndef CC2_BASE_API_ROOT
@@ -24,6 +25,7 @@ static int rr_api_metadata(void){
 #ifndef CC2_RFID_PANEL_ABI_SELF
 #include "panel_api_self.h"
 #define CC2_RFID_PANEL_ABI_SELF panel_api_self
+#define CC2_RFID_PANEL_ABI_FORGET panel_self_forget
 #endif
 #endif
 #ifndef CC2_RFID_NATIVE_ROOT
@@ -191,6 +193,9 @@ static rfid_runtime rfid_runtime_get(int force){
     struct timespec stamp;double now=0;
     if(!clock_gettime(CLOCK_MONOTONIC,&stamp))now=stamp.tv_sec+stamp.tv_nsec/1e9;
     if(!force&&now>=rfid_runtime_checked&&now-rfid_runtime_checked<1)return rfid_runtime_cache;
+#ifdef CC2_RFID_PANEL_ABI_FORGET
+    if(force>1)CC2_RFID_PANEL_ABI_FORGET();
+#endif
     rfid_runtime out;memset(&out,0,sizeof(out));out.phase=-1;rfid_runtime_checked=now;
     struct stat quarantined;
     if(lstat("/tmp/cc2-r413-isolated",&quarantined)==0||errno!=ENOENT){
@@ -201,7 +206,7 @@ static rfid_runtime rfid_runtime_get(int force){
 #include "rfid_channel.h"
 static int rfid_runtime_allowed(int force){rfid_runtime mode=rfid_runtime_get(force);return !r418_down(mode.phase)&&(mode.mode==0||(mode.mode==1&&mode.active));}
 static int rfid_runtime_helper(char *path,size_t size,char digest[65],int require_active){
-    rfid_runtime mode=rfid_runtime_get(1);
+    rfid_runtime mode=rfid_runtime_get(require_active?2:1);
     if(r418_down(mode.phase)||mode.mode<0||(mode.mode==1&&require_active&&!mode.active))return 0;
     int n=snprintf(path,size,mode.mode==1?"%s/capture":"%s",mode.mode==1?CC2_BASE_API_ROOT:CC2_RFID_HELPER);
     if(n<1||(size_t)n>=size)return 0;

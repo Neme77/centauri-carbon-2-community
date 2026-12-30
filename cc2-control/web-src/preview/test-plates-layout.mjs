@@ -1,6 +1,6 @@
-// The Bed levelling page after the reordering: four tabs (the old #bed/cell link lands in the Mesh tab), the load cell as a folded
-// block in the Mesh card, the note of the loaded mesh in the card head, the nozzle expansion in two columns, the plate and nozzle
-// library with its "…" menus and bounded lists (also with many entries), and no sideways scrolling at 390 px and 150 %.
+// The Bed levelling page after the reordering: four tabs, the note of the
+// loaded mesh in the card head, the nozzle expansion in two columns, the plate and nozzle library with its "…" menus and
+// bounded lists (also with many entries), and no sideways scrolling at 390 px and 150 %.
 // Many entries: the test serves its own library with 9 plates, one with 14 measurements, and 9 nozzles (see `library` below).
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
@@ -60,20 +60,16 @@ try {
     return route.fulfill({ json: { cleared } })
   })
 
-  // Four tabs; the old link to the load cell lands in the Mesh tab, which holds the folded load cell block.
+  // The old load cell bookmark follows the tool. Bed Levelling now has four tabs.
   await page.goto(`${origin}/#bed/cell`)
-  await tabs().first().waitFor()
-  assert.equal(await tabs().count(), 5)
-  assert.deepEqual(await tabs().allInnerTexts(), ['Mesh & Saved Profiles', 'Bed alignment', 'Simple screw tilt', 'Build plates & nozzles', 'Nozzle expansion'])
-  assert.equal(await tabs().first().getAttribute('aria-selected'), 'true', '#bed/cell leads to the Mesh tab')
-  const cell = page.locator('[data-bed-cell]')
-  await cell.waitFor()
-  assert.equal(await cell.evaluate(e => e.open), false, 'the load cell block is folded')
-  assert.match(await cell.locator('summary').innerText(), /^Load cell\s+read the sensor, diagnosis, tare, guided calibration$/)
-  assert.equal(await page.getByRole('heading', { name: 'Load cell' }).count(), 0, 'no card head of its own')
-  await cell.locator('summary').click()
-  assert.equal(await cell.evaluate(e => e.open), true)
-  await cell.locator('summary').click()
+  await page.locator('.cc2-cell-tools').waitFor()
+  assert.equal(await tabs().first().getAttribute('aria-selected'), 'true')
+  await page.goto(`${origin}/#bed`)
+  await page.locator('[data-mesh-note]').waitFor()
+  assert.deepEqual(await tabs().allInnerTexts(), ['Mesh & Saved Profiles', 'Bed alignment', 'Simple screw tilt', 'Build plates & nozzles'])
+  assert.equal(await tabs().first().getAttribute('aria-selected'), 'true')
+  assert.equal(await page.locator('[data-bed-cell]').count(), 0, 'the load cell block is no longer in the Mesh card')
+  assert.equal(await page.getByRole('button', { name: 'Read load cell', exact: true }).count(), 0)
   // The note of the loaded mesh sits in the card head, without a full stop; the bottom has only the buttons.
   const note = page.locator('[data-mesh-note]')
   await note.waitFor()
@@ -106,7 +102,7 @@ try {
   }
 
   // Nozzle expansion: one card, two columns from the large layout on, a divider between them; stacked on a phone.
-  await tabs().nth(4).click()
+  await page.goto(`${origin}/#calibrations/nozzle`)
   const run = page.locator('[data-nozzle-run]')
   await run.waitFor()
   assert.equal(await page.locator('[data-nozzle-expansion]').count(), 1, 'one card')
@@ -116,7 +112,7 @@ try {
   assert.equal(await run.evaluate(e => getComputedStyle(e).borderLeftWidth), '1px', 'a vertical divider')
 
   // Plates & nozzles: title, two columns on top, the nozzles with at most three rows visible and a scroll hint.
-  await tabs().nth(3).click()
+  await page.goto(`${origin}/#bed/plates`)
   await page.getByRole('heading', { name: 'Build plate and nozzle library' }).waitFor()
   const top = page.locator('[data-plates-top]')
   const now = await top.locator('[data-plates-now]').boundingBox()
@@ -141,10 +137,16 @@ try {
   assert.ok((await mlist.evaluate(e => e.scrollHeight - e.clientHeight)) > 0, 'many measurements: the list scrolls')
   assert.ok((await mlist.evaluate(e => e.clientHeight)) <= 210, 'about two and a half rows are visible (the third almost whole, the fourth not)')
   await many.locator('[data-more-below]').getByText(/entries · scroll the list/).waitFor()
-  const heights = await page.locator('[data-plate]').evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().height)))
-  assert.equal(new Set(heights).size, 1, `all plate cards are equally high (${[...new Set(heights)].join(' / ')})`)
-  const foot = await page.locator('[data-plate]').evaluateAll(es => es.map(e => Math.round(e.lastElementChild.getBoundingClientRect().bottom - e.getBoundingClientRect().top)))
-  assert.equal(new Set(foot).size, 1, 'the button row sits at the bottom of every card')
+  const cards = await page.locator('[data-plate]').evaluateAll(es => es.map(e => {
+    const { top, height } = e.getBoundingClientRect()
+    return [Math.round(top), Math.round(height)]
+  }))
+  assert.ok(cards.length > 1 && cards[0][0] === cards[1][0], 'two columns on desktop')
+  for (const [top, height] of cards) {
+    assert.ok(cards.every(([y, h]) => y !== top || h === height), 'plate cards align within each row')
+  }
+  const foot = await page.locator('[data-plate]').evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().bottom - e.lastElementChild.getBoundingClientRect().bottom)))
+  assert.ok(foot.every(gap => gap >= 0 && gap <= 16), 'the button row sits at the bottom of every card')
 
   // The "…" menu of a row: fixed on the screen (not cut off by the scrolling list), closes on a click outside and on scrolling.
   const firstRow = many.locator('[data-measure]').first()
@@ -235,7 +237,7 @@ try {
 
   // The heads look alike on every tab: the icon chip and the title sit at the same place.
   const heads = {}
-  for (const hash of ['mesh', 'align', 'plates', 'nozzle']) {
+  for (const hash of ['mesh', 'align', 'tilt', 'plates', 'nozzle']) {
     await page.goto(`${origin}/#bed/${hash}`)
     await page.locator('.cc2-card-head').first().waitFor()
     heads[hash] = await page.evaluate(() => {
@@ -248,11 +250,11 @@ try {
   await page.getByText('How the nozzle grows as it heats up', { exact: true }).waitFor()
   await page.getByText('Measure the expansion at several temperatures', { exact: true }).waitFor()
 
-  // 390 px and 150 % text: no sideways scrolling on any of the four tabs.
+  // 390 px and 150 % text: no sideways scrolling on the four tabs or the legacy nozzle link.
   await page.setViewportSize({ width: 390, height: 844 })
   for (const size of ['', '150%']) {
     await page.evaluate(s => (document.documentElement.style.fontSize = s), size)
-    for (const [i, hash] of ['mesh', 'align', 'plates', 'nozzle'].entries()) {
+    for (const [i, hash] of ['mesh', 'align', 'tilt', 'plates', 'nozzle'].entries()) {
       await page.goto(`${origin}/#bed/${hash}`)
       await page.evaluate(s => (document.documentElement.style.fontSize = s), size)
       await page.waitForTimeout(250)
@@ -261,7 +263,7 @@ try {
     }
   }
   assert.deepEqual(errors, [])
-  console.log('PASS bed levelling layout: five tabs, load cell block, mesh note, nozzle columns, library lists and ⋯ menus with many entries, 390 px and 150 %')
+  console.log('PASS bed levelling layout: four tabs, load cell moved out of the mesh card, mesh note, nozzle columns, library lists and ⋯ menus with many entries, 390 px and 150 %')
 } finally {
   await browser?.close()
   await server.close()

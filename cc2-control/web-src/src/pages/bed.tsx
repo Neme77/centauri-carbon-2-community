@@ -1,4 +1,3 @@
-import { CalibrationTools } from './calibration-tools'
 import { SimpleTilt } from './bed-simple-tilt'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { ask, type ConfirmText } from '@/lib/confirm'
@@ -120,7 +119,6 @@ import {
   turnsConfigured,
 } from '@/lib/mesh-align'
 import { NozzleSelect, Plates } from '@/pages/bed-plates'
-import { NozzleExpansion } from '@/pages/nozzle-expansion'
 import { type TempRow, TempValues } from '@/components/temp-values'
 import { StatusMark } from '@/components/screw-verdict'
 import { NumMark } from '@/components/num-mark'
@@ -582,7 +580,6 @@ const MeshCard = () => {
           <span>{scale.toFixed(1)}×</span>
         </label>
       </div>
-      <CalibrationTools panel="cell" inline />
       {meshBeforeScrews && (
         <div class="mb-2" data-mesh-before-screws>
           <Warn>{tpl('bed.mesh_before_screws', { time: new Date(lastScrewTime * 1000).toLocaleString() })}</Warn>
@@ -2764,23 +2761,11 @@ export const Bed = () => {
           { id: 'align', label: t('bed.level_tab'), icon: <Icon n="target" /> },
           { id: 'tilt', label: t('tilt.tab'), icon: <Icon n="z" /> },
           { id: 'plates', label: t('bed.build_plates'), icon: <Icon n="layers" /> },
-          { id: 'nozzle', label: t('nozzle.tab'), icon: <Icon n="temp" /> },
         ]}
         value={bed}
         onChange={id => openPage('bed', id as BedTab)}
       />
-      {bed === 'align' ? (
-        <Levelling />
-      ) : bed === 'tilt' ? (
-        <SimpleTilt />
-      ) : bed === 'plates' ? (
-        <Plates />
-      ) : bed === 'nozzle' ? (
-        <NozzleExpansion />
-      ) : (
-        // Mesh tab; the load cell (the sensor that measures the mesh) sits at the bottom of its card. Old #bed/cell links land here.
-        <MeshCard />
-      )}
+      {bed === 'align' ? <Levelling /> : bed === 'tilt' ? <SimpleTilt /> : bed === 'plates' ? <Plates /> : <MeshCard />}
     </Page>
   )
 }

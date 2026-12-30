@@ -206,7 +206,7 @@ static void rfid_action_response(int fd,mqtt_client *mqtt,console_state *console
     if(length>=sizeof(input)||memchr(body,0,length)){plates_fail(fd,400,"Invalid RFID action");return;}
     memcpy(input,body,length);input[length]=0;
     if(sscanf(input,"apply:%u:%d%n",&generation,&slot,&end)!=2||end<0||input[end]||slot<0||slot>3){plates_fail(fd,400,"Invalid RFID action");return;}
-    if(rfid.child||!rfid.valid||generation!=rfid.generation||rfid_now()>rfid.expires||!rfid_runtime_allowed(1)||!rfid_idle(mqtt,console)||!rfid_same_identity()){
+    if(rfid.child||!rfid.valid||generation!=rfid.generation||rfid_now()>rfid.expires||!rfid_runtime_allowed(2)||!rfid_idle(mqtt,console)||!rfid_same_identity()){
         plates_fail(fd,409,"RFID preview expired or printer state changed; scan again");return;
     }
     char action[160];rfid_preview *p=&rfid.preview;

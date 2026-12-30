@@ -46,6 +46,8 @@ typedef struct {
  char homed_axes[4];
  int have_homed_axes;
  int have_light, light;
+ int light_binary;
+ unsigned long light_changes;
  int have_head_filament,head_filament;
  char filename[512];
  int have_filename;
