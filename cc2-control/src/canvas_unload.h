@@ -44,7 +44,7 @@ static const char *canvas_unload_extended_sha256 = "15ea20771b1424560bfa0c6e4170
 static const char canvas_unload_extended_stock13_sha256[] =
     "768a9e8c307d2398dc486be3a3ca8dfa6e9265677627d133f03b6914a1a34e59";
 static const char canvas_unload_extended_stock2203_sha256[] =
-    "4d54ee7c0a408a16894d3bb6236a7966b4f73adbfbe115e7679a497ec6d14d35";
+    "1f1a0259ac812b106e2a616fef262a4f4532a895cbacdcc237d285cb7825a37f";
 static const char *canvas_unload_program = NULL; /* tests: this file instead of the running printer */
 static void (*canvas_unload_after_hash)(void) = NULL; /* tests: runs between hashing and storing the result */
 static pthread_mutex_t canvas_unload_check_lock = PTHREAD_MUTEX_INITIALIZER;

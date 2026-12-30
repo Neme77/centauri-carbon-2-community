@@ -93,7 +93,8 @@ if 'real-kdf' in exe:
     print('ARM_KDF_600000_OK');sys.exit(0)
 
 with serve(0,False):
-    assert json.loads(call('/api/health',secure=False)[0])['version']=='1.2.46'
+    expected = (Path(__file__).resolve().parents[1] / 'VERSION').read_text(encoding='ascii').strip()
+    assert json.loads(call('/api/health',secure=False)[0])['version'] == expected
     assert b'mock' in call('/api/ha-mqtt',secure=False)[0]
     call('/api/access/login',403,secure=False,method='POST',body=b'not-a-password')
     account('verify',secure=False)

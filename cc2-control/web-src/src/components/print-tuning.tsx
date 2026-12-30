@@ -170,13 +170,17 @@ const TuningForm = ({
                   {t(pa ? 'tuning.disable_pa' : 'tuning.reset')}
                 </Button>
               </form>
-              {!compact && !pa && <small class="mt-1 block text-muted">{tpl('tuning.range', { min, max })}</small>}
+              {(!compact || (pressureAdvance && sliders)) && !pa && (
+                <small class="mt-1 block text-muted">{tpl('tuning.range', { min, max })}</small>
+              )}
             </div>
           )
         })}
       </div>
       {pressureAdvance && <p class="mt-2 text-xs text-muted">{t('tuning.pa_note')}</p>}
-      {!compact && <div class="mt-3 text-sm">{tpl('tuning.live_velocity', { value: display(live) })}</div>}
+      {(!compact || (pressureAdvance && sliders)) && (
+        <div class="mt-3 text-sm">{tpl('tuning.live_velocity', { value: display(live) })}</div>
+      )}
       {children}
       {!sliders && <p class="mt-2 text-xs text-muted">{t(ready ? 'tuning.manual_note' : 'tuning.unavailable')}</p>}
     </Card>

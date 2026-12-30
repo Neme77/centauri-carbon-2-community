@@ -2,7 +2,6 @@ import { ExternalFilament } from './external-filament'
 import { BedDrying } from './bed-drying'
 import { ExhaustGrille } from './exhaust-grille'
 import { CavityFanFloor } from './cavity-fan-floor'
-import { CalibrationTools } from './calibration-tools'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { ArrowBigDown, ArrowBigLeft, ArrowBigRight, ArrowBigUp, RefreshCw } from 'lucide-preact'
 import { Card, CardHead, Page } from '@/components/ui/card'
@@ -16,11 +15,10 @@ import { control, errText, notify, post, request } from '@/lib/api'
 import { PrintTuning } from '@/components/print-tuning'
 import { ask } from '@/lib/confirm'
 import { t, tpl } from '@/lib/i18n'
-import { store } from '@/lib/store'
 import { stateText } from '@/lib/machine'
 import { num } from '@/lib/format'
 import { NOZZLE_TARGET_MAX } from '@/lib/thermal-limits'
-import { calibrationFocus, controlFocus } from '@/lib/quick'
+import { controlFocus } from '@/lib/quick'
 import { usePoll } from '@/lib/poll'
 import { presets, printer, refreshPrinter, savePresets, view, zoffset } from '@/lib/state'
 
@@ -65,138 +63,146 @@ const Movement = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
   }
   const pad = 'min-h-11 text-xl'
   return (
-    <Card class="cc2-movement">
-      <CardHead icon="control" title="control.movement" />
-      <label class="mb-2 grid gap-1 text-xs">
-        <span class="text-muted">{t('control.home_order')}</span>
-        <Select
-          value={homeOrder}
-          disabled={homeDisabled}
-          onChange={e => setHomeOrder(e.currentTarget.value === 'YXZ' ? 'YXZ' : 'ALL')}
-        >
-          <option value="ALL">{t('control.home_default')}</option>
-          <option value="YXZ">Y → X → Z</option>
-        </Select>
-      </label>
-      <p class="mb-2 text-xs text-muted">{t('control.home_order_hint')}</p>
-      <Button wide class="min-h-12" disabled={homeDisabled} onClick={() => home(homeOrder)}>
-        <Icon n="home" />
-        {t('common.home_all')}
-      </Button>
-      <div class="mt-3 grid grid-cols-3 gap-2.5">
-        {['X', 'Y', 'Z'].map(a => (
-          <Button key={a} class="min-h-16 flex-col gap-1" disabled={homeDisabled} onClick={() => home(a)}>
-            <Icon n="home" class="text-cyan" />
-            {t(a === 'X' ? 'common.home_x' : a === 'Y' ? 'common.home_y' : 'common.home_z')}
-          </Button>
-        ))}
-      </div>
-      <div class="cc2-motion-pad my-4 grid grid-cols-[1.4fr_.65fr] gap-5 border-t border-edge pt-4">
+    <div class="cc2-movement grid min-w-0 gap-3.5">
+      <Card class="cc2-homing flex flex-col">
+        <CardHead icon="home" title="state.manual_homing" />
         <div>
-          <div class="mb-2 text-[13px]">{t('control.xy_move')}</div>
-          <div class="grid grid-cols-3 gap-1.5">
-            <span />
-            <Button
-              class={pad}
-              aria-label={t('control.move_y_positive')}
-              disabled={!can('y')}
-              onClick={() => move('Y', 1)}
+          <label class="mb-2 grid gap-1 text-xs">
+            <span class="text-muted">{t('control.home_order')}</span>
+            <Select
+              value={homeOrder}
+              disabled={homeDisabled}
+              onChange={e => setHomeOrder(e.currentTarget.value === 'YXZ' ? 'YXZ' : 'ALL')}
             >
-              <ArrowBigUp {...B} />
-            </Button>
-            <span />
-            <Button
-              class={pad}
-              aria-label={t('control.move_x_negative')}
-              disabled={!can('x')}
-              onClick={() => move('X', -1)}
-            >
-              <ArrowBigLeft {...B} />
-            </Button>
-            <span />
-            <Button
-              class={pad}
-              aria-label={t('control.move_x_positive')}
-              disabled={!can('x')}
-              onClick={() => move('X', 1)}
-            >
-              <ArrowBigRight {...B} />
-            </Button>
-            <span />
-            <Button
-              class={pad}
-              aria-label={t('control.move_y_negative')}
-              disabled={!can('y')}
-              onClick={() => move('Y', -1)}
-            >
-              <ArrowBigDown {...B} />
-            </Button>
+              <option value="ALL">{t('control.home_default')}</option>
+              <option value="YXZ">Y → X → Z</option>
+            </Select>
+          </label>
+          <p class="mb-2 text-xs text-muted">{t('control.home_order_hint')}</p>
+        </div>
+        <div class="mt-auto pt-2">
+          <Button wide class="min-h-12" disabled={homeDisabled} onClick={() => home(homeOrder)}>
+            <Icon n="home" />
+            {t('common.home_all')}
+          </Button>
+          <div class="mt-3 grid grid-cols-3 gap-2.5">
+            {['X', 'Y', 'Z'].map(a => (
+              <Button key={a} class="min-h-16 flex-col gap-1" disabled={homeDisabled} onClick={() => home(a)}>
+                <Icon n="home" class="text-cyan" />
+                {t(a === 'X' ? 'common.home_x' : a === 'Y' ? 'common.home_y' : 'common.home_z')}
+              </Button>
+            ))}
           </div>
         </div>
-        <div class="border-l border-edge pl-5">
-          <div class="mb-2 text-[13px]">{t('control.z_move')}</div>
-          <div class="grid gap-1.5">
-            <Button
-              class={pad}
-              aria-label={t('control.move_z_negative')}
-              disabled={!canZ(-1)}
-              onClick={() => move('Z', -1)}
-            >
-              <ArrowBigUp {...B} />
-            </Button>
-            <Button
-              class={pad}
-              aria-label={t('control.move_z_positive')}
-              disabled={!canZ(1)}
-              onClick={() => move('Z', 1)}
-            >
-              <ArrowBigDown {...B} />
-            </Button>
-          </div>
-        </div>
-      </div>
-      <div class="cc2-movement-step">
-        <small class="text-muted">{t('control.step_size')}</small>
-        <div class="my-2 flex gap-2">
-          {STEPS.map(s => (
-            <Button
-              key={s}
-              variant={s === step ? 'active' : 'default'}
-              class="min-w-0 flex-1 whitespace-nowrap px-1 text-xs"
-              onClick={() => setStep(s)}
-            >
-              {s} mm
-            </Button>
-          ))}
-        </div>
-      </div>
-      {!(v.idle && ['x', 'y', 'z'].every(a => v.homed.includes(a))) && (
-        <Notice>{t('control.motion_requires_homing_commands')}</Notice>
-      )}
-      <div class="mt-4 border-t border-edge pt-3">
-        <small class="text-muted">{t('control.current_position')}</small>
-        <div class="my-2 grid grid-cols-3">
-          {(['x', 'y', 'z'] as const).map(a => (
-            <div key={a}>
-              <small class="text-muted">{a.toUpperCase()}</small>
-              <strong class="mt-1 block text-[15px]">{v.pos(a)}</strong>
+      </Card>
+      <Card class="cc2-manual-axes flex flex-col">
+        <CardHead icon="control" title="control.movement" />
+        <div class="cc2-motion-pad my-4 grid grid-cols-[1.4fr_.65fr] gap-5">
+          <div>
+            <div class="mb-2 text-[13px]">{t('control.xy_move')}</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <span />
+              <Button
+                class={pad}
+                aria-label={t('control.move_y_positive')}
+                disabled={!can('y')}
+                onClick={() => move('Y', 1)}
+              >
+                <ArrowBigUp {...B} />
+              </Button>
+              <span />
+              <Button
+                class={pad}
+                aria-label={t('control.move_x_negative')}
+                disabled={!can('x')}
+                onClick={() => move('X', -1)}
+              >
+                <ArrowBigLeft {...B} />
+              </Button>
+              <span />
+              <Button
+                class={pad}
+                aria-label={t('control.move_x_positive')}
+                disabled={!can('x')}
+                onClick={() => move('X', 1)}
+              >
+                <ArrowBigRight {...B} />
+              </Button>
+              <span />
+              <Button
+                class={pad}
+                aria-label={t('control.move_y_negative')}
+                disabled={!can('y')}
+                onClick={() => move('Y', -1)}
+              >
+                <ArrowBigDown {...B} />
+              </Button>
             </div>
-          ))}
+          </div>
+          <div class="border-l border-edge pl-5">
+            <div class="mb-2 text-[13px]">{t('control.z_move')}</div>
+            <div class="grid gap-1.5">
+              <Button
+                class={pad}
+                aria-label={t('control.move_z_negative')}
+                disabled={!canZ(-1)}
+                onClick={() => move('Z', -1)}
+              >
+                <ArrowBigUp {...B} />
+              </Button>
+              <Button
+                class={pad}
+                aria-label={t('control.move_z_positive')}
+                disabled={!canZ(1)}
+                onClick={() => move('Z', 1)}
+              >
+                <ArrowBigDown {...B} />
+              </Button>
+            </div>
+          </div>
         </div>
-        <small class="text-muted">{t('control.homed_status')}</small>
-        <div class="mt-2 grid grid-cols-3">
-          {(['x', 'y', 'z'] as const).map(a => {
-            const ok = v.homed.includes(a)
-            return (
-              <small key={a} class={ok ? 'text-cyan' : 'text-muted'}>
-                <Pip hollow={!ok} /> {a.toUpperCase()} {t(ok ? 'control.homed' : 'control.not_homed')}
-              </small>
-            )
-          })}
+        <div class="cc2-movement-step">
+          <small class="text-muted">{t('control.step_size')}</small>
+          <div class="my-2 flex gap-2">
+            {STEPS.map(s => (
+              <Button
+                key={s}
+                variant={s === step ? 'active' : 'default'}
+                class="min-w-0 flex-1 whitespace-nowrap px-1 text-xs"
+                onClick={() => setStep(s)}
+              >
+                {s} mm
+              </Button>
+            ))}
+          </div>
         </div>
-      </div>
-      <InputShaper d={d} v={v} embedded />
-    </Card>
+        {!(v.idle && ['x', 'y', 'z'].every(a => v.homed.includes(a))) && (
+          <Notice>{t('control.motion_requires_homing_commands')}</Notice>
+        )}
+        <div class="mt-4 border-t border-edge pt-3">
+          <small class="text-muted">{t('control.current_position')}</small>
+          <div class="my-2 grid grid-cols-3">
+            {(['x', 'y', 'z'] as const).map(a => (
+              <div key={a}>
+                <small class="text-muted">{a.toUpperCase()}</small>
+                <strong class="mt-1 block text-[15px]">{v.pos(a)}</strong>
+              </div>
+            ))}
+          </div>
+          <small class="text-muted">{t('control.homed_status')}</small>
+          <div class="mt-2 grid grid-cols-3">
+            {(['x', 'y', 'z'] as const).map(a => {
+              const ok = v.homed.includes(a)
+              return (
+                <small key={a} class={ok ? 'text-cyan' : 'text-muted'}>
+                  <Pip hollow={!ok} /> {a.toUpperCase()} {t(ok ? 'control.homed' : 'control.not_homed')}
+                </small>
+              )
+            })}
+          </div>
+        </div>
+      </Card>
+    </div>
   )
 }
 
@@ -250,7 +256,7 @@ const Temperatures = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
           ['blue', 'common.heated_bed', d?.heater_bed, bed, setBed, 120],
         ] as const
       ).map(([dot, label, heater, val, set, max]) => (
-        <div key={label} class="my-4 flex items-center gap-2.5">
+        <div key={label} class="cc2-temperature-row my-4 flex items-center gap-2.5">
           <Dot c={dot} />
           <span>{t(label)}</span>
           <strong class="ml-auto text-[15px]">
@@ -310,200 +316,6 @@ const Temperatures = ({ d, v }: { d: any; v: ReturnType<typeof view> }) => {
           </Select>
         </div>
       </div>
-    </Card>
-  )
-}
-
-const InputShaper = ({ d, v, embedded = false }: { d: any; v: ReturnType<typeof view>; embedded?: boolean }) => {
-  const [status, setStatus] = useState<any>(null)
-  const [sending, setSending] = useState(false)
-  const lock = useRef(false)
-  const refresh = async () => {
-    try {
-      setStatus(await request('/api/console'))
-    } catch {
-      setStatus(null)
-    }
-  }
-  usePoll(refresh, 3000)
-  const idle =
-    printer.use().ok &&
-    d?.connected &&
-    d?.machine?.status === 1 &&
-    d?.last_message_age >= 0 &&
-    d?.last_message_age <= 15
-  const homed = ['x', 'y', 'z'].every(a => v.homed.includes(a))
-  const can = idle && homed && status && !status.busy && !sending
-  const start = async () => {
-    if (!can || lock.current) return
-    lock.current = true
-    setSending(true)
-    try {
-      if (!(await ask(t('control.shaper_confirm')))) return
-      await post('/api/console/command', 'SHAPER_CALIBRATE')
-      await refresh()
-      notify(t('common.command_accepted'))
-    } catch (e) {
-      notify(errText(e), 'error')
-    } finally {
-      lock.current = false
-      setSending(false)
-    }
-  }
-  const own = status?.command === 'SHAPER_CALIBRATE'
-  const content = (
-    <>
-      <CardHead icon="settings" title="control.shaper_title" />
-      <p class="mb-3 text-xs text-muted">{t('control.shaper_help')}</p>
-      <Button wide disabled={!can} onClick={start}>
-        {t('control.shaper_start')}
-      </Button>
-      {!idle && <Notice>{t('common.available_when_idle')}</Notice>}
-      {idle && !homed && !embedded && <Notice>{t('control.motion_requires_homing_commands')}</Notice>}
-      {own && (
-        <p role="status" class="mt-3 text-xs text-muted">
-          {t(
-            status.busy
-              ? 'control.shaper_running'
-              : status.completed && status.success
-                ? 'control.shaper_completed'
-                : 'control.shaper_check_output'
-          )}
-        </p>
-      )}
-      {own && status.output && (
-        <pre class="mt-3 max-h-40 overflow-auto whitespace-pre-wrap break-words text-xs">{status.output}</pre>
-      )}
-    </>
-  )
-  return embedded ? (
-    <div class="cc2-shaper mt-3 border-t border-edge pt-3">{content}</div>
-  ) : (
-    <Card class="cc2-shaper">{content}</Card>
-  )
-}
-
-type PidStatus = {
-  busy: boolean
-  heater: string
-  ready: boolean
-  failed: boolean
-  kp: number | null
-  ki: number | null
-  kd: number | null
-}
-const pidStatus = store({ data: null as PidStatus | null, ok: false })
-const refreshPid = async () => {
-  try {
-    pidStatus.set({ data: await request('/api/pid'), ok: true })
-  } catch {
-    pidStatus.set({ ok: false })
-  }
-}
-const PidCalibration = ({ d }: { d: any }) => {
-  usePoll(refreshPid, 3000)
-  const { data: status, ok } = pidStatus.use()
-  const connected = printer.use().ok
-  const [hotend, setHotend] = useState('200'),
-    [bed, setBed] = useState('60')
-  const [sending, setSending] = useState(false)
-  const lock = useRef(false)
-  const idle =
-    connected && d?.connected && d?.machine?.status === 1 && d?.last_message_age >= 0 && d?.last_message_age <= 15
-  const can = idle && ok && !status?.busy && !sending
-  const send = async (heater: string, target: string) => {
-    if (lock.current || !can) return
-    const value = Number(target),
-      isHotend = heater === 'extruder'
-    if (!target.trim() || !Number.isFinite(value) || value < (isHotend ? 150 : 40) || value > (isHotend ? 300 : 120))
-      return notify(t('control.pid_invalid_target'), 'error')
-    lock.current = true
-    setSending(true)
-    try {
-      if (
-        await control(
-          `pid:${heater}:${value}`,
-          tpl('control.pid_confirm', { heater: t(isHotend ? 'common.nozzle' : 'common.heated_bed'), target: value })
-        )
-      )
-        await refreshPid()
-    } finally {
-      lock.current = false
-      setSending(false)
-    }
-  }
-  const save = async () => {
-    if (lock.current || !can || !status?.ready) return
-    lock.current = true
-    setSending(true)
-    try {
-      if (await control('pid:save', t('control.pid_save_confirm'))) await refreshPid()
-    } finally {
-      lock.current = false
-      setSending(false)
-    }
-  }
-  return (
-    <Card class="cc2-pid">
-      <CardHead icon="temp" title="control.pid_title" />
-      {(
-        [
-          ['extruder', 'common.nozzle', hotend, setHotend, 150, 300],
-          ['heater_bed', 'common.heated_bed', bed, setBed, 40, 120],
-        ] as const
-      ).map(([heater, label, value, set, min, max]) => (
-        <div key={heater} class="my-3 grid grid-cols-[minmax(0,1fr)_6rem_auto] items-center gap-2">
-          <span>{t(label)}</span>
-          <label class="flex items-center gap-1">
-            <Input
-              type="number"
-              min={min}
-              max={max}
-              value={value}
-              disabled={!can}
-              aria-label={tpl('control.pid_target', { heater: t(label) })}
-              onInput={e => set(e.currentTarget.value)}
-            />
-            <small>°C</small>
-          </label>
-          <Button
-            disabled={!can}
-            onClick={() => send(heater, value)}
-            aria-label={tpl('control.pid_start', { heater: t(label) })}
-          >
-            {t('control.pid_calibrate')}
-          </Button>
-        </div>
-      ))}
-      <p role="status" class="text-xs text-muted">
-        {t(
-          !ok
-            ? 'control.pid_unavailable'
-            : status?.busy
-              ? 'control.pid_running'
-              : status?.ready
-                ? 'control.pid_completed'
-                : status?.failed
-                  ? 'control.pid_failed'
-                  : 'control.pid_help'
-        )}
-      </p>
-      {ok && status?.ready && (
-        <div class="mt-3 rounded border border-edge p-2 text-xs">
-          <strong>{t(status.heater === 'extruder' ? 'common.nozzle' : 'common.heated_bed')}</strong>
-          <div class="mt-1 grid grid-cols-3 gap-2">
-            {(['kp', 'ki', 'kd'] as const).map(k => (
-              <span key={k}>
-                {k.toUpperCase()} <strong>{status[k] === null ? '—' : status[k].toFixed(3)}</strong>
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-      <Button wide class="mt-3" disabled={!can || !status?.ready} onClick={save}>
-        {t('control.pid_save')}
-      </Button>
-      {!idle && <Notice>{t('common.available_when_idle')}</Notice>}
     </Card>
   )
 }
@@ -931,16 +743,6 @@ export const Control = () => {
     target?.focus({ preventScroll: true })
     controlFocus.set(s => ({ target: '', revision: s.revision }))
   }, [shortcut.target, shortcut.revision])
-  const focus = calibrationFocus.use()
-  useEffect(() => {
-    if (!focus.target) return
-    const card = document.querySelector(focus.target === 'shaper' ? '.cc2-shaper' : '.cc2-pid')
-    card?.scrollIntoView({ block: 'center' })
-    if (focus.target !== 'shaper') {
-      const inputs = card?.querySelectorAll<HTMLInputElement>('input')
-      inputs?.[focus.target === 'hotend' ? 0 : 1]?.focus({ preventScroll: true })
-    }
-  }, [focus.target, focus.revision])
   const tag = (s: string) => (
     <Tag tone="warning">
       <Pip /> {s}
@@ -963,7 +765,7 @@ export const Control = () => {
         </div>
         <div class="grid content-start gap-3.5 ">
           <Temperatures d={d} v={v} />
-          <Card class="cc2-fans flex flex-col ">
+          <Card class="cc2-fans flex flex-col">
             <CardHead icon="fan" title="common.fans" />
             <div class="cc2-fan-controls flex flex-1 flex-col">
               <div class="grid gap-5">
@@ -991,19 +793,16 @@ export const Control = () => {
             </div>
           </Card>
         </div>
-        <div class="grid content-start gap-3.5 cc2-lg:col-span-2 cc2-lg:grid-cols-2 cc2-xl:col-span-1 cc2-xl:grid-cols-1 ">
+        <div class="grid content-start gap-3.5 cc2-lg:col-span-2 cc2-lg:grid-cols-2 cc2-xl:col-span-1 cc2-xl:grid-cols-1">
           <ZOffset />
-          <PrintTuning compact sliders pressureAdvance>
-            <CalibrationTools panel="rotation" />
-          </PrintTuning>
+          <PrintTuning compact sliders pressureAdvance />
         </div>
       </div>
-      <div class="cc2-control-calibrations mt-3.5 grid items-stretch gap-3.5 cc2-xl:grid-cols-3">
+      <div class="cc2-control-calibrations mt-3.5 grid items-stretch gap-3.5 cc2-xl:grid-cols-2">
         <Extruder d={d} v={v} link={link} />
-        <PidCalibration d={d} />
-        <Card class="cc2-machine">
+        <Card class="cc2-machine flex flex-col">
           <CardHead icon="settings" title="control.machine" />
-          <div class="grid auto-rows-fr grid-cols-2 gap-2.5">
+          <div class="grid flex-1 auto-rows-fr grid-cols-2 gap-2.5">
             <Button
               class="min-h-11 gap-2"
               variant={v.lightOn ? 'active' : 'default'}

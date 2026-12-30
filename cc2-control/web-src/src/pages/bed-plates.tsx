@@ -994,7 +994,6 @@ const NativeGroups = ({ locked, act }: { locked: boolean; act: (fn: () => Promis
       }}
     >
       <summary class="cursor-pointer font-semibold">{t('plates.native_title')}</summary>
-      <p class="my-2 text-muted">{t('plates.native_help')}</p>
       <Warn>{t('plates.native_warning')}</Warn>
       {!done && (
         <>
@@ -1140,11 +1139,54 @@ const ResetLibrary = ({
   )
 }
 
+// These two screens are mutually exclusive. Both need the same plate and calibration status.
+const usePlateLibrary = () => {
+  const state = plates.use()
+  const { data, rebooting } = state
+  const active = rebooting || data?.pending || (data?.available && data.print_mesh?.state !== 'off')
+  usePoll(refreshPlates, active ? 4000 : 20000)
+  return state
+}
+
+export const NativePanel = () => {
+  const { data: lib, ok, rebooting } = usePlateLibrary()
+  const connection = printer.use()
+  const v = view(connection.data)
+  const { busy, act } = useAct()
+  const mounted = lib?.available && lib.plates?.find(p => p.id === lib.current)
+  return (
+    <Card>
+      <CardHead title="calibrations.reset" icon="shield" />
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="max-w-3xl text-sm text-muted">{t('plates.native_help')}</p>
+        <Button onClick={() => openPage('bed', 'plates')}>{t('bed.build_plates')}</Button>
+      </div>
+      {mounted && (
+        <Notice icon="lock">
+          {t('plates.mounted_plate')} · {mounted.name}
+        </Notice>
+      )}
+      <NativeGroups
+        locked={
+          busy ||
+          rebooting ||
+          !connection.ok ||
+          !v.idle ||
+          !ok ||
+          !lib?.available ||
+          Boolean(lib.current || lib.pending) ||
+          lib.calibration?.stage !== 'off'
+        }
+        act={act}
+      />
+    </Card>
+  )
+}
+
 export const Plates = () => {
-  const { data: lib, ok, rebooting } = plates.use()
+  const { data: lib, ok, rebooting } = usePlateLibrary()
   const v = view(printer.use().data)
   const { busy, act } = useAct()
-  usePoll(refreshPlates, rebooting || lib?.pending || (lib && lib.print_mesh.state !== 'off') ? 4000 : 20000)
   const current = lib?.pending ? undefined : lib?.plates.find(p => p.id === lib.current)
   const waiting = lib?.plates.find(p => p.id === lib.pending)
   const installed = lib?.nozzles.find(n => n.id === lib.nozzle)
@@ -1234,7 +1276,7 @@ export const Plates = () => {
             {adding && (
               <SaveForm lib={lib} idle={v.idle && ok} busy={busy} act={act} onSaved={() => setAdding(false)} />
             )}
-            <div class="mt-3 grid auto-rows-fr gap-2.5 cc2-lg:grid-cols-2" data-plate-grid>
+            <div class="mt-3 grid gap-2.5 cc2-lg:grid-cols-2" data-plate-grid>
               {lib.plates.map(p => (
                 <PlateCard key={p.id} p={p} lib={lib} idle={v.idle && ok} busy={busy} act={act} />
               ))}
@@ -1255,18 +1297,6 @@ export const Plates = () => {
             {t('plates.adaptive_note')}
           </p>
         </details>
-        <NativeGroups
-          locked={
-            busy ||
-            rebooting ||
-            !v.idle ||
-            !ok ||
-            !lib?.available ||
-            Boolean(lib.current || lib.pending) ||
-            lib.calibration.stage !== 'off'
-          }
-          act={act}
-        />
         <ResetLibrary
           locked={
             busy ||

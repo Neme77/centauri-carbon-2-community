@@ -26,7 +26,7 @@ const browser=await chromium.launch(launchOptions)
 try{
  const page=await browser.newPage({viewport:{width:1440,height:1200}}),errors=[]
  page.on('pageerror',e=>errors.push(e.message))
- await page.goto(demo.url+'#control')
+ await page.goto(demo.url+'#calibrations')
  const card=page.locator('.cc2-native-tools'),button=name=>card.getByRole('button',{name,exact:true})
  const actions=()=>page.evaluate(()=>window.__ACTIONS)
  await button('Restore configured value').waitFor()

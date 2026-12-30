@@ -44,12 +44,17 @@ try {
     assert.equal(await page.evaluate(() => window.__CC2_PREVIEW.preferences.language), code)
     await page.reload()
     await page.waitForFunction(c => document.documentElement.lang === c, code)
-    for (const tab of ['control', 'canvas', 'settings']) {
+    for (const tab of ['control', 'calibrations', 'canvas', 'settings']) {
       await page.evaluate(t => { location.hash = '#' + t }, tab)
       await page.waitForTimeout(300)
       if (tab === 'control') {
         assert.equal(await page.getByRole('heading', { name: labels['common.control'], exact: true }).count(), 1)
         assert.equal(await page.locator('.cc2-fans input[type=number]').count(), 3)
+      }
+      if (tab === 'calibrations') {
+        const heading = page.locator('.cc2-rotation-tools').getByRole('heading', { name: labels['calibrations.rotation'], exact: true })
+        await heading.waitFor()
+        assert.equal(await heading.textContent(), 'Egy fordulatra jutó elmozdulás')
       }
       if (tab === 'canvas') {
         const reset = page.getByRole('button', { name: labels['canvas.reset_all'], exact: true })

@@ -347,16 +347,22 @@ int mqtt_prepare_timelapse(mqtt_client *c,int enabled) {
 
 /* Native 1029 runs SET_PIN and synchronizes led_state with the printer UI.
  * Direct G-code changes the physical light without that UI notification. */
-int mqtt_set_light(mqtt_client *c,int enabled) {
+unsigned long mqtt_begin_light(mqtt_client *c,int enabled) {
     char topic[256],payload[192];
-    if(!c||(enabled!=0&&enabled!=1)||c->fd<0||!c->connected||!c->registered||!c->serial[0])return -1;
+    if(!c||(enabled!=0&&enabled!=1)||c->fd<0||!c->connected||!c->registered||!c->serial[0])return 0;
     if(++c->light_request_id>1000000000UL)c->light_request_id=1;
     unsigned long id=30000UL+c->light_request_id;
     c->light_reply_id=0;c->light_error=-1;
     int n=snprintf(topic,sizeof(topic),"elegoo/%s/%s/api_request",c->serial,c->client_id);
-    if(n<0||(size_t)n>=sizeof(topic))return -1;
+    if(n<0||(size_t)n>=sizeof(topic))return 0;
     n=snprintf(payload,sizeof(payload),"{\"method\":1029,\"id\":%lu,\"params\":{\"power\":%d}}",id,enabled);
-    if(n<0||(size_t)n>=sizeof(payload)||mqtt_publish(c,topic,payload))return -1;
+    if(n<0||(size_t)n>=sizeof(payload)||mqtt_publish(c,topic,payload))return 0;
+    return id;
+}
+
+int mqtt_set_light(mqtt_client *c,int enabled) {
+    unsigned long id=mqtt_begin_light(c,enabled);
+    if(!id)return -1;
     struct timespec ts;clock_gettime(CLOCK_MONOTONIC,&ts);
     long long deadline=(long long)ts.tv_sec*1000+ts.tv_nsec/1000000+1500;
     while(c->fd>=0){

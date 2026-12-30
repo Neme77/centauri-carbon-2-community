@@ -46,19 +46,18 @@ try {
   assert.ok(twice.x >= mode.x + mode.width && twice.y < mode.y + mode.height, 'the probing choice is right of the ways, on their row')
   assert.ok(start.y >= mode.y + mode.height, 'the start button is below them')
 
-  // The tabs of Bed levelling: mesh, bed alignment, simple screw tilt, build plates and nozzles, nozzle expansion (the load cell lives in the mesh tab).
+  // The tabs of Bed levelling: mesh, bed alignment, simple screw tilt, build plates and nozzles.
   const tabs = await page.locator('[role="tab"]').allInnerTexts()
-  assert.equal(tabs.length, 5)
+  assert.equal(tabs.length, 4)
   assert.deepEqual(
     await page.locator('[role="tab"]').evaluateAll(es => es.map(e => e.getAttribute('aria-selected'))),
-    ['false', 'true', 'false', 'false', 'false'],
+    ['false', 'true', 'false', 'false'],
     'the second tab, Bed alignment, is the open one for #bed/align'
   )
   assert.match(tabs[0], /Mesh/)
   assert.match(tabs[1], /Bed alignment/)
   assert.match(tabs[2], /Simple screw tilt/)
   assert.match(tabs[3], /Build plates & nozzles/)
-  assert.match(tabs[4], /Nozzle expansion/)
 
   // Hover opens and leaving closes.
   assert.equal(await text.count(), 0, 'closed at first')

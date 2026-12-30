@@ -16,7 +16,7 @@ BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE / 'core'))
 import assemble_stock2203 as assembly
 
-PANEL_VERSION = '1.2.46'
+PANEL_VERSION = '1.2.47'
 
 
 def sha(data):

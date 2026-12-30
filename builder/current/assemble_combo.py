@@ -25,13 +25,13 @@ class Member(NamedTuple):
 
 # Pins cover the entire signed files, including all ELEG headers and signatures.
 MEMBERS = (
-    Member('cc2', 'CC2_4_5_Stable_Edition_SSH_Control_1_2_46.zip', 111821858,
-           '3b9efa9a5f15a6281bd76e1645a0c306eb97719ec30627e5485e5ccd019a9bb5'),
-    Member('cc2l', 'cc2l_4_5_Stable_Edition_SSH_Control_1_2_46.zip', 129161258,
-           'e615215b05128f5530e1e0db0b6213c96594dc07f82e7c957c9e835eff0ad78e'),
+    Member('cc2', 'CC2_4_5_Stable_Edition_Rev2_SSH_Control_1_2_47.zip', 111858732,
+           '5376141bec23163bdd27f8cc259e5dd80f16bba41366ea121a224f3d62ed33af'),
+    Member('cc2l', 'cc2l_4_5_Stable_Edition_Rev2_SSH_Control_1_2_47.zip', 129198148,
+           'e778b469bd89200f241dcc40f7ab00e7e1577d5824aebcd5979a31407d9ef96f'),
 )
-OUTPUT_NAME = 'cc2_02.02.00.03_Community_4_5_Stable_Edition_1_2_46_LAN.combo.zip.sig'
-COMBO_SHA256 = 'cb6b65806cd3a71ad7a7cd72e610c8b6788a02f581f70999de649ed70a1c8b94'
+OUTPUT_NAME = 'cc2_02.02.00.03_Community_4_5_Stable_Edition_Rev2_1_2_47.combo.zip.sig'
+COMBO_SHA256 = '04296720d6a2de16816f608b3443bdfa6c3e7281d56dd7cf95752a5db41d5f10'
 HEADER = struct.Struct('<4sBB32s12sBII5x')
 
 

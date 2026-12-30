@@ -22,7 +22,7 @@ from final_bindings import verify_runtime_bindings
 BASE = Path(__file__).resolve().parents[1]
 PROFILE = BASE / 'profiles/stock2203.json'
 CC2L_PROFILE = BASE / 'profiles/stock2203_cc2l.json'
-CC2L_PROFILE_SHA256 = '8cc37f85665f92d6b7eb18e5eb40cf291f508ce76e7d73e7d9a4fa246ad27696'
+CC2L_PROFILE_SHA256 = '862ca3098832ae9c240537a01a41673e9560056ec924912f4c7b262d69cb536a'
 
 
 def load_profile(variant):
@@ -100,7 +100,7 @@ class Inputs:
 # The frozen Combo contains the original panel. Later standalone Panel Updates
 # must never change the signed Combo inputs or its source of record.
 COMBO_SOURCE = BASE / 'components/cc2-control/source/combo.zip'
-COMBO_SOURCE_SHA256 = '7af060d629abf60ceeb6c8b16cb7b9f39130ec99d6b37787c5f7a78ac8daf07c'
+COMBO_SOURCE_SHA256 = '5eb15d3ff7c61b3304655ca1b4b1ad2520cdfd707d2209f5642321ad6a1406ba'
 
 
 def combo_source():
