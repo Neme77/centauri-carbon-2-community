@@ -15,7 +15,8 @@ else:
         flags=['-O2','-UNDEBUG','-std=c11','-Wall','-Wextra','-Wpedantic','-Werror','-D_POSIX_C_SOURCE=200809L','-pthread',
                '-DCC2_RFID_OWNER_UID=geteuid()',f'-DCC2_RFID_HELPER={json.dumps(str(helper))}',
                f'-DCC2_RFID_HELPER_SHA={json.dumps(digest)}',f'-DCC2_RFID_READY={json.dumps(str(root/"ready"))}']
-        sources=[ROOT/'src'/n for n in ['mqtt.c','console.c','control.c','panda.c','uds.c','network_status.c']]
+        flags.append('-I'+str(ROOT/'third-party/yyjson'))
+        sources=[*[ROOT/'src'/n for n in ['mqtt.c','console.c','control.c','panda.c','uds.c','network_status.c']],ROOT/'third-party/yyjson/yyjson.c']
         builds=[('cc',[],[])]
         if os.environ.get('CC2_TEST_ARM')=='1':builds.append(('arm-linux-gnueabihf-gcc',['-static'],['qemu-arm']))
         if os.environ.get('CC2_TEST_SANITIZERS')=='1':builds.append(('cc',['-fsanitize=address,undefined','-fno-sanitize-recover=all'],[]))

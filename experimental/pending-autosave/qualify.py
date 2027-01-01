@@ -35,6 +35,8 @@ with tempfile.TemporaryDirectory(prefix='cc2-save-config-') as temporary:
         ('gcc', 'sanitized', ['-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all'], []),
     ):
         output = base / name
-        run([compiler, *flags, *extra, test, *[app / 'src' / file for file in backend], '-lm', '-o', output])
+        run([compiler, *flags, *extra, f'-I{app / "third-party/yyjson"}', test,
+             *[app / 'src' / file for file in backend],
+             app / 'third-party/yyjson/yyjson.c', '-lm', '-o', output])
         run([*runner, output], env=dict(os.environ, ASAN_OPTIONS='detect_leaks=1'))
 print('ISSUE #267 QUALIFICATION PASSED: host, ARM and address/undefined sanitizers. No printer accessed.', flush=True)
