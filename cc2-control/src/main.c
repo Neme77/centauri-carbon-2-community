@@ -270,7 +270,7 @@ static atomic_ulong analysis_paused, analysis_resumed, thumbnail_alloc_failed;
 static void layer_path_health_json(char *out, size_t cap);
 static int clock_sync_clock_valid(void);
 static void health_response(int fd, const mqtt_client *mqtt) {
-    char body[1792], layer_path[512];
+    char body[2048], layer_path[512];
     layer_path_health_json(layer_path, sizeof(layer_path));
     char load[96] = "unknown";
     long uptime = read_first_long("/proc/uptime");
@@ -287,9 +287,11 @@ static void health_response(int fd, const mqtt_client *mqtt) {
         "\"mode\":\"protected-control\",\"clock_valid\":%s,\"uptime_seconds\":%ld,"
         "\"mem_total_kb\":%ld,\"mem_available_kb\":%ld,"
         "\"loadavg\":\"%s\",\"mqtt_connected\":%s,\"mqtt_registered\":%s,"
-        "\"snapshot_received\":%s,\"mqtt_received_publishes\":%lu,\"mqtt_skipped_requests\":%lu,\"mqtt_skipped_request_bytes\":%lu,\"mqtt_oversized_packets\":%lu,\"mqtt_oversized_snapshots\":%lu,\"mqtt_oversized_replies\":%lu,\"analysis_paused\":%lu,\"analysis_resumed\":%lu,\"thumbnail_alloc_failed\":%lu,%s}\n",
+        "\"snapshot_received\":%s,\"mqtt_machine_status_seen\":%s,\"mqtt_discovery_snapshot_attempts\":%u,\"mqtt_standby_attempts\":%u,\"mqtt_registration_recoveries\":%lu,\"mqtt_received_publishes\":%lu,\"mqtt_skipped_requests\":%lu,\"mqtt_skipped_request_bytes\":%lu,\"mqtt_oversized_packets\":%lu,\"mqtt_oversized_snapshots\":%lu,\"mqtt_oversized_replies\":%lu,\"analysis_paused\":%lu,\"analysis_resumed\":%lu,\"thumbnail_alloc_failed\":%lu,%s}\n",
         clock_sync_clock_valid() ? "true" : "false", uptime, mem_total, mem_available, load, mqtt->connected ? "true" : "false",
         mqtt->registered ? "true" : "false", mqtt->snapshot_len ? "true" : "false",
+        mqtt->have_machine_status?"true":"false",mqtt->automatic_snapshot_attempts,
+        mqtt->standby_attempts,mqtt->registration_recoveries,
         mqtt->received_publishes,mqtt->skipped_requests,mqtt->skipped_request_bytes,mqtt->oversized_packets,mqtt->oversized_snapshots,mqtt->oversized_replies,
         atomic_load(&analysis_paused), atomic_load(&analysis_resumed), atomic_load(&thumbnail_alloc_failed), layer_path);
     if (length < 0 || (size_t)length >= sizeof(body)) return;
@@ -7510,6 +7512,28 @@ static int motion_wait_finished(long long deadline,mqtt_client *mqtt,console_sta
         monotonic_ms()>=deadline||(mqtt_motion_fresh(mqtt)&&!telemetry_backlogged(mqtt));
 }
 
+/* UDS is a reason to ask for status, never a substitute for an MQTT reply.
+ * No intervention during a latched emergency, recovery, update or pending job. */
+static int standby_snapshot_allowed(const mqtt_client *m) {
+    if(recovery_available() || reboot_pending ||
+       first_run_restart_requested || dump_blocks_motion() || maintenance_barrier_active() ||
+       atomic_load(&app_update_busy) || app_update_child>0 || rfid.child || rn_blocks() ||
+       usb_start_active() || atomic_load(&upload_busy) || print_watch.state==PRINT_WATCH_WATCHING ||
+       queue.active_id || queue.complete_ms || queue.check_id || telemetry.used ||
+       telemetry.stop_report.status==CC2_STATUS_STOPPING)return 0;
+    const char *state=uds_print_state(&telemetry);
+    double sub,speed,nozzle,bed;
+    return state && !strcmp(state,"standby") &&
+       uds_value(&telemetry,U_MACHINE_SUB_STATUS,&sub) && cc2_stop_settled(sub) &&
+       uds_value(&telemetry,U_LIVE_SPEED,&speed) && speed==0 &&
+       uds_value(&telemetry,U_EG,&nozzle) && nozzle==0 &&
+       uds_value(&telemetry,U_BG,&bed) && bed==0 && !telemetry_backlogged(m);
+}
+
+#if defined(CC2_PANEL_ABI2) && defined(PC_ROOT)
+#include "prepare_auto.h"
+#endif
+
 int main(int argc, char **argv) {
     if(argc>=2&&(!strcmp(argv[1],"--installer-native-idle")||!strcmp(argv[1],"--installer-native-canvas"))){
         if(argc==4&&!strcmp(argv[2],"--uds-socket"))object_query_path=argv[3];
@@ -7667,6 +7691,7 @@ int main(int argc, char **argv) {
         rfid_tick(&mqtt,&console);
         rfid_native_tick(&console);
         if (!dump_blocks_motion()) runout_tick(&mqtt);
+        else if (runout_wait.until && runout_same_event(runout_wait.event)) runout_finish_auto("runout_changed");
         fd_set read_set;
         FD_ZERO(&read_set); FD_SET(server,&read_set);
         int max_fd=server;
@@ -7691,6 +7716,7 @@ int main(int argc, char **argv) {
         if(telemetry.fd>=0&&FD_ISSET(telemetry.fd,&read_set))uds_process(&telemetry);
         uds_motion_light(&telemetry,&mqtt);
         recovery_tick();
+        mqtt_probe_standby(&mqtt,standby_snapshot_allowed);
         if (!reboot_pending && reboot_guard==idle_restart_guard) reboot_guard=NULL;
         quiet_disable_tick(&console);
         if (!dump_blocks_motion()) idle_motors_tick(&mqtt,&console);
@@ -7803,6 +7829,9 @@ int main(int argc, char **argv) {
         }
         if(first_run_restart_requested){running=0;continue;}
         if(running)auto_light_tick(&mqtt,&console);
+#if defined(CC2_PANEL_ABI2) && defined(PC_ROOT)
+        if(running)prepare_auto_tick(&mqtt,&console);
+#endif
         int client;
 #if CC2_PANEL_ACCESS
         struct pa_link link={0};

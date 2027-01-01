@@ -1,5 +1,72 @@
 # Panel enhancements under validation
 
+## Touchscreen Prepare tab
+
+After a successful update, Control waits for a connected, cold, idle printer
+with heating targets at zero. On the verified classic CC2 Community display
+it then changes only the working copy of the Prepare mask. Motion stays
+locked during printing. The temperature keypad and navigation are unchanged.
+No browser session or setting is needed. A cached image may remain until
+the next normal cold start. CC2L and stock-style displays are excluded.
+
+The update supervisor must commit the selected slot before the image can
+change. If startup fails or is interrupted, automatic rollback retains the
+previous graphic, including an already dimmed one. The firmware original
+is preserved. A later manual downgrade is separate from startup rollback.
+
+## Automatic chamber light
+
+Open **Settings → Integrations**. In the lightbulb card, choose **Enable**,
+select one or more actions and choose **Save** with your LAN code. Existing
+settings open automatically. To clear all actions, choose **Disable** and
+save. Opening the card or cancelling sends no light command.
+
+The timer counts verified idle time. If only MQTT reports are delayed, the
+lamp stays as it is and the timer pauses. It resumes from the remaining time
+when fresh reports confirm idle again. A five-minute timer can therefore take
+longer than five minutes on the clock. A manual light change starts a new
+interval once the light is on and the printer is idle again.
+
+Read `GET /api/auto-light` to see the timer. No browser tab needs to stay open.
+
+| Field | Meaning |
+| --- | --- |
+| `state` | `waiting` preserves elapsed time. `unavailable` means Control lacks a valid observation. |
+| `elapsed_s`, `remaining_s` | Whole seconds earned and rounded-up seconds left in the current interval. |
+| `reason`, `last_hold` | Current reason and latest pause cause. `mqtt_job_stale` means job telemetry is late. `mqtt_message_stale` means recent MQTT status is missing. |
+| `hold_s`, `holds` | Seconds currently excluded and the number of distinct pauses. |
+| `resets`, `last_reset` | Intervals discarded and most recent reset reason. A past reason can remain visible during a healthy countdown. |
+
+Control still discards the interval on a lost connection, a changed session,
+stale local readings, a changed lamp pin, activity or a failed guard. A
+`sample_gap` means more than five seconds passed without continuous checks.
+The counters are in memory and clear when settings are saved or Control restarts.
+
+## Canvas automatic refill
+
+An **Off** reading means the printer confirmed that automatic refill is disabled.
+An unreported value keeps the switch locked until Control receives a valid reading.
+Changing the setting requires an explicit user action. Control waits for the
+printer to report the new value before enabling **Match material only**.
+
+Enable **Auto refill** on the printer and **Match material only** in the Canvas
+controls to let Control consider another loaded slot after a confirmed runout.
+Control compares the material types reported by Canvas. Colour, brand and the
+Spoolman library do not determine the match. Use compatible spools and settings.
+
+If no match is ready on the first reading, Control waits up to ten seconds
+for updated Canvas data. The MQTT path schedules one read. The optional UDS
+path watches its own updates. A change of session, print, original material
+or mapping cancels the pending decision. A manual selection takes precedence.
+Once a load has been requested, Control never retries it automatically for the
+same event. If the time expires, check the slots and choose manually.
+
+During the pause, read `GET /api/runout` for `reason`, `job.auto_waiting`,
+`job.auto_wait_ms` and `job.auto_note`. The time is the remaining decision window
+in milliseconds. The note records the last obstacle for this event, for example
+`slot_not_loaded`, `source_material_unknown`, `slot_data_incomplete` or
+`no_matching_slot`. A later snapshot may show a manual choice even after expiry.
+
 ## Storage and lists
 
 The file endpoint reports filesystem capacity, available bytes and free bytes for internal storage. USB space is unavailable when the configured USB path is absent or is an ordinary directory on the internal filesystem. Values are read during the existing file-list request; page navigation does not query the printer.

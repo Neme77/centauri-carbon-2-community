@@ -90,12 +90,150 @@ static size_t drain(void) { /* what the printer has received so far */
     char buffer[2048]; ssize_t n = recv(peer, buffer, sizeof(buffer), MSG_DONTWAIT); return n > 0 ? (size_t)n : 0;
 }
 
-int main(void) {
+/* #566. Use the existing HTTP endpoints and a synthetic monotonic deadline. Native
+ * requests end in fake_rpc. No sleeps, printer service, physical filament or heating. */
+static void refresh_case(void) {
+    reset_job(); sends = 0;
+    machine.canvas_uds_ready = machine.canvas_head_loaded = machine.canvas_refresh_due = 0;
+    machine.connected = machine.registered = machine.canvas_direct_known = 1;
+    machine.have_auto_refill = machine.auto_refill = runout_match_material = 1;
+    telemetry.values[U_EG] = 270;
+    strcpy(telemetry.print_state, "paused");
+    canvas(0, 0, 0, 0); machine.canvas_revision++;
+    fresh(); event(1211, 1);
+}
+static long long check_wait(const char *note) {
+    runout_tick(&machine);
+    assert(!sends && runout.stage == RO_IDLE && runout_wait.until > 0);
+    assert(!strcmp(runout.auto_note, note));
+    assert(machine.canvas_refresh_due == !machine.canvas_uds_ready);
+    assert(call(0, NULL) == 200 && strstr(response, "\"auto_waiting\":true"));
+    machine.canvas_refresh_due = 0; /* simulate the MQTT scheduler taking that one request */
+    return runout_wait.until;
+}
+static void check_sent(void) {
+    assert(runout.stage == RO_RUNNING && runout.automatic && runout.slot == 1 && !runout_wait.until);
+    assert(!sends && !runout.auto_note[0] && !machine.canvas_refresh_due);
+    runout_tick(&machine);
+    assert(runout.stage == RO_DONE && sends == 1 && strstr(sent, "CHANNEL=1,1"));
+    assert(call(1, "slot=1") == 409 && strstr(response, "already_sent"));
+    for (int i = 0; i < 4; ++i) { machine.canvas_revision++; runout_tick(&machine); }
+    assert(sends == 1 && !runout_wait.until);
+}
+static void late_material(int source) {
+    refresh_case(); canvas(0, 1, 0, 0);
+    char *type = strstr(machine.canvas_snapshot, "\"ASA\""); assert(type);
+    if (source) type = strstr(type + 5, "\"ASA\"");
+    assert(type);
+    memmove(type + 1, type + 4, strlen(type + 4) + 1);
+    machine.canvas_snapshot_len -= 3;
+    check_wait(source ? "source_material_unknown" : "slot_data_incomplete");
+    canvas(0, 1, 0, 0); machine.canvas_revision++;
+    runout_tick(&machine); check_sent();
+}
+static void runout_refresh_tests(const char *current) {
+    write_file(current, THIS_PRINT, "w");
+    plates_uds = fake_rpc; uds_init(&telemetry);
+    int pair[2]; assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
+    telemetry.fd = pair[0]; telemetry.ready = telemetry.have_print_state = 1;
+    telemetry.connections = 1; telemetry.present = 1u << U_EG;
+    refresh_case(); canvas(0, 1, 0, 0);
+    runout_tick(&machine); check_sent(); /* already ready, no extra delay */
+    refresh_case();
+    long long end = check_wait("slot_not_loaded");
+    canvas(0, 1, 0, 0);
+    runout_tick(&machine); assert(!sends && !machine.canvas_refresh_due && runout_wait.until == end);
+    machine.canvas_revision++; runout_auto_tick(&machine, end - 1); check_sent();
+    late_material(0); late_material(1);
+    refresh_case(); machine.canvas_snapshot_len = 0;
+    check_wait("canvas_unavailable");
+    canvas(0, 1, 0, 0); machine.canvas_revision++; runout_tick(&machine); check_sent();
+
+    refresh_case(); canvas(1, 0, 0, 1);
+    end = check_wait("no_matching_slot");
+    for (int i = 0; i < 3; ++i) {
+        machine.canvas_revision++; runout_auto_tick(&machine, end - 500 + i);
+        assert(runout_wait.until == end && !machine.canvas_refresh_due && !sends);
+    }
+    canvas(0, 1, 0, 0); machine.canvas_revision++;
+    runout_auto_tick(&machine, end); runout_tick(&machine);
+    assert(!sends && !runout_wait.until && runout.stage == RO_IDLE && available());
+    assert(strstr(response, "\"auto_waiting\":false") && strstr(response, "\"auto_note\":\"no_matching_slot\""));
+    event(1211, 1); assert(available() && strstr(response, "\"auto_note\":\"\""));
+    runout_tick(&machine); check_sent();
+
+    refresh_case(); machine.canvas_uds_ready = 1; telemetry.canvas.auto_refill = 1;
+    assert(machine.canvas_snapshot_len < sizeof(machine.canvas_uds_snapshot));
+    strcpy(machine.canvas_uds_snapshot, machine.canvas_snapshot);
+    machine.canvas_uds_snapshot_len = machine.canvas_snapshot_len;
+    check_wait("slot_not_loaded");
+    canvas(0, 1, 0, 0); machine.canvas_revision++;
+    runout_tick(&machine); assert(!sends && runout_wait.until);
+    strcpy(machine.canvas_uds_snapshot, machine.canvas_snapshot);
+    machine.canvas_uds_snapshot_len = machine.canvas_snapshot_len; telemetry.canvas.revision++;
+    runout_tick(&machine); check_sent();
+
+    refresh_case(); check_wait("slot_not_loaded");
+    canvas(0, 1, 0, 0); machine.canvas_revision++;
+    assert(call(1, "slot=1") == 202 && !runout.automatic && !runout_wait.until);
+    runout_tick(&machine); runout_tick(&machine); assert(sends == 1 && !runout.automatic);
+
+    for (int i = 0; i < 10; ++i) {
+        refresh_case(); check_wait("slot_not_loaded");
+        canvas(0, 1, 0, 0); machine.canvas_revision++;
+        switch (i) {
+        case 0: assert(call(2, "off") == 200); break;
+        case 1: machine.auto_refill = 0; break;
+        case 2: machine.mqtt_connections++; break;
+        case 3: telemetry.connections++; break;
+        case 4: strcpy(telemetry.print_state, "printing"); break;
+        case 5: telemetry.last_rx.tv_sec -= 90; break;
+        case 6: machine.canvas_head_loaded = 1; break;
+        case 7: canvas(0, 1, 1, 0); break;
+        case 8: canvas(0, 1, 0, 2); break;
+        case 9: write_file(current, L("canvas check filament break, enter secondary confirmation!  channel 2"), "a"); break;
+        }
+        runout_tick(&machine); assert(!runout_wait.until && !sends && runout.stage == RO_IDLE);
+        fresh(); strcpy(telemetry.print_state, "paused");
+        machine.canvas_head_loaded = 0; runout_match_material = machine.auto_refill = 1;
+        canvas(0, 1, 0, 0); machine.canvas_revision++;
+        runout_tick(&machine); assert(!sends && runout.stage == RO_IDLE && !runout_wait.until);
+    }
+    refresh_case(); check_wait("slot_not_loaded"); event(1211, 3);
+    runout_tick(&machine); assert(!runout_wait.until && !sends && reason("not_runout"));
+    for (int i = 0; i < 4; ++i) {
+        refresh_case(); canvas(0, 1, 0, 0); runout_tick(&machine); assert(runout.stage == RO_RUNNING);
+        char *type = strstr(machine.canvas_snapshot, "\"ASA\""); assert(type);
+        switch (i) {
+        case 0: memcpy(type + 1, "PLA", 3); break;
+        case 1: telemetry.values[U_EG] = 230; break;
+        case 2: machine.auto_refill = 0; break;
+        case 3: machine.mqtt_connections++; break;
+        }
+        runout_tick(&machine); runout_tick(&machine);
+        assert(!sends && runout.stage == RO_FAILED && strstr(runout.message, "Not sent"));
+    }
+    refresh_case(); canvas(0, 1, 0, 0);
+    reply_text = "{\"id\":204,\"error\":{\"message\":\"no\"}}";
+    runout_tick(&machine); runout_tick(&machine); machine.canvas_revision++; runout_tick(&machine);
+    assert(sends == 1 && runout.stage == RO_FAILED);
+    reply_text = "{\"id\":204,\"result\":{}}";
+    close(pair[0]); close(pair[1]); reset_job(); sends = 0; runout_match_material = -1;
+    memset(&machine, 0, sizeof(machine)); memset(&runout_reader, 0, sizeof(runout_reader));
+    unlink(current); unlink(runout_settings_path);
+    puts("CANVAS_566_OK: bounded late status and material, MQTT and UDS, manual takeover, expiry, context and no duplicate send");
+}
+
+
+int main(int argc, char **argv) {
     char dir[] = "/tmp/cc2-runout-XXXXXX", older[300], current[300], settings[300];
     assert(mkdtemp(dir));
     snprintf(older, sizeof(older), "%s/elegoo.1.log", dir); snprintf(current, sizeof(current), "%s/elegoo.log", dir);
     snprintf(settings, sizeof(settings), "%s/runout.conf", dir);
     runout_log_paths[0] = older; runout_log_paths[1] = current; runout_settings_path = settings;
+
+    runout_refresh_tests(current);
+    if (argc == 2 && !strcmp(argv[1], "--refresh-only")) { rmdir(dir); return 0; }
 
     /* ---- parsing, fed in uneven pieces: the map is this print's, with the refill applied */
     {

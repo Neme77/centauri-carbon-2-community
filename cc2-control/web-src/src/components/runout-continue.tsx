@@ -19,11 +19,29 @@ type Runout = {
     automatic: boolean
     message: string
     auto_note: string
+    auto_waiting?: boolean
   }
   slot?: number
   tools?: number[]
   material?: string
   slots?: Slot[]
+}
+
+function refillNote(reason: string) {
+  switch (reason) {
+    case 'no_matching_slot':
+    case 'slot_not_loaded':
+      return t('runout.no_match_auto')
+    case 'source_material_unknown':
+      return t('runout.source_unknown')
+    case 'canvas_unavailable':
+    case 'slot_data_incomplete':
+      return t('runout.slots_incomplete')
+    case 'temperature_unknown':
+      return t('control.extrusion_temperature_unavailable')
+    default:
+      return reason ? t('runout.auto_stopped') : ''
+  }
 }
 
 // A Canvas runout pause (issue #284): the firmware's own retry of the empty slot has failed. Shown on every
@@ -43,8 +61,10 @@ export const RunoutContinue = () => {
     return poll(read, 3000)
   }, [paused])
   const job = state?.job
-  const running = job?.state === 'running'
-  const show = Boolean(paused && state && (state.available || running || job?.state === 'failed'))
+  const running = job?.state === 'running' || (job?.state === 'done' && job.automatic)
+  const waiting = job?.auto_waiting
+  const note = job && !waiting && !running ? refillNote(job.auto_note) : ''
+  const show = Boolean(paused && state && (state.available || waiting || running || note || job?.state === 'failed'))
   useEffect(() => {
     if (show && state?.available && !announced.current) notify(tpl('runout.title', { slot: (state.slot ?? 0) + 1 }))
     announced.current = Boolean(show && state?.available)
@@ -79,7 +99,11 @@ export const RunoutContinue = () => {
       class="fixed right-3 bottom-3 z-40 w-[min(440px,calc(100vw-24px))] shadow-2xl"
     >
       <CardHead icon="canvas" title="runout.heading" />
-      {running ? (
+      {waiting ? (
+        <p role="status" class="text-muted">
+          {t('runout.checking_slots')}
+        </p>
+      ) : running ? (
         <p class="text-muted">{tpl('runout.loading', { slot: (job?.slot ?? 0) + 1 })}</p>
       ) : (
         <>
@@ -95,8 +119,14 @@ export const RunoutContinue = () => {
           {job?.state === 'failed' && (
             <p class="mt-2 text-red">{tpl('runout.failed', { error: job.message || '?' })}</p>
           )}
-          {job?.auto_note === 'no_matching_slot' && <p class="mt-2 text-xs text-muted">{t('runout.no_match_auto')}</p>}
-          {state.available && !choices.length && <p class="mt-2 text-muted">{t('runout.none_loaded')}</p>}
+          {note && (
+            <p role="status" class="mt-2 text-xs text-muted">
+              {note}
+            </p>
+          )}
+          {state.available && !choices.length && job?.auto_note !== 'slot_data_incomplete' && (
+            <p class="mt-2 text-muted">{t('runout.none_loaded')}</p>
+          )}
           {state.available && choices.length > 0 && (
             <div class="mt-3 grid gap-2">
               {choices.map(s => (

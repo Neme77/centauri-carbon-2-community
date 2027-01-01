@@ -38,6 +38,7 @@
 #define RUNOUT_TOOLS_MAX 32
 #define RUNOUT_SCRIPT_MAX 500           /* plates_exchange request[512], with the JSON around it */
 #define RUNOUT_REPLY_MS (10 * 60 * 1000) /* heat-up, the Canvas load and the purge */
+#define RUNOUT_CANVAS_WAIT_MS 10000     /* one bounded read window, never a command retry */
 #define RUNOUT_TEMP_MIN 170
 #define RUNOUT_TEMP_MAX 320
 #define RUNOUT_START_WINDOW_MS 10000    /* a print start's own table precedes its start line by ~30 ms */
@@ -246,14 +247,19 @@ static int runout_slots(const mqtt_client *m, runout_slot slots[4]) {
             if (++modules != 1) return 0;
             const char *te, *trays = ccv_json_member_object(p, me, "tray_list", '[', &te);
             if (!trays) return 0;
+            unsigned seen = 0;
             for (const char *t = trays + 1; t < te;) {
                 t = ccv_json_skip_space(t, te); if (t >= te || *t == ']') break;
                 if (*t != '{') return 0;
                 const char *se = ccv_json_container_end(t, te); if (!se) return 0;
                 double id, status, low = 0, high = 0;
                 char type[32], color[16];
-                if (ccv_numeric(t, se, "tray_id", &id) && id >= 0 && id <= 3 && id == floor(id) &&
-                    ccv_numeric(t, se, "status", &status) && runout_text(t, se, "filament_type", type, sizeof(type)) &&
+                if (!ccv_numeric(t, se, "tray_id", &id) || !(id >= 0 && id <= 3 && id == floor(id))) return 0;
+                unsigned bit = 1u << (unsigned)id;
+                if (seen & bit) return 0;
+                seen |= bit;
+                if (ccv_numeric(t, se, "status", &status) && status >= 0 && status <= 2 && status == floor(status) &&
+                    runout_text(t, se, "filament_type", type, sizeof(type)) &&
                     runout_text(t, se, "filament_color", color, sizeof(color))) {
                     runout_slot *s = &slots[(int)id];
                     s->known = 1; s->status = (int)status;
@@ -285,7 +291,31 @@ static struct {
     int reply_deadline_set;         /* the absolute reply deadline was fixed once the request was written */
     struct timespec auto_event;     /* the 1211 event an automatic continue already handled */
     char auto_note[96];
+    char auto_type[32];             /* material authorized at automatic selection */
+    int auto_temp;
+    unsigned long mqtt_session, uds_session;
+    int use_uds;
 } runout = {.x = {.fd = -1}};
+/* Separate from the exchange: a late snapshot is allowed to change eligibility, never
+ * the print, map, runout channel, data source, original material or deadline. */
+static struct {
+    long long until;
+    struct timespec event;
+    unsigned long revision;
+    int channel;
+    long start_line, runout_line;
+    runout_table table;
+    char type[32];
+} runout_wait;
+
+static int runout_same_event(struct timespec id) {
+    return id.tv_sec == telemetry.report_identity.tv_sec && id.tv_nsec == telemetry.report_identity.tv_nsec;
+}
+static void runout_finish_auto(const char *note) {
+    runout_wait.until = 0;
+    runout.auto_event = telemetry.report_identity;
+    snprintf(runout.auto_note, sizeof(runout.auto_note), "%s", note ? note : "");
+}
 static int runout_match_material = -1;  /* setting, read on first use */
 
 static int runout_setting(void) {
@@ -296,6 +326,14 @@ static int runout_setting(void) {
     }
     return runout_match_material;
 }
+static int runout_auto_enabled(const mqtt_client *m) {
+    return runout_setting() && (m->canvas_uds_ready ? telemetry.canvas.auto_refill :
+                               m->have_auto_refill && m->auto_refill);
+}
+static int runout_same_session(const mqtt_client *m) {
+    return m->connected && m->registered && m->mqtt_connections == runout.mqtt_session &&
+           telemetry.connections == runout.uds_session && m->canvas_uds_ready == runout.use_uds;
+}
 static int runout_save_setting(int on) {
     char temp[256]; snprintf(temp, sizeof(temp), "%s.tmp", runout_settings_path);
     FILE *f = fopen(temp, "w");
@@ -304,6 +342,7 @@ static int runout_save_setting(int on) {
     ok = !fclose(f) && ok;
     if (!ok || rename(temp, runout_settings_path) != 0) { unlink(temp); return -1; }
     runout_match_material = on ? 1 : 0;
+    if (!on && runout_wait.until && runout_same_event(runout_wait.event)) runout_finish_auto("disabled");
     return 0;
 }
 
@@ -364,11 +403,25 @@ static int runout_temperature(const runout_slot *s) {
     return -1;
 }
 
+static int runout_same_context(const runout_table *table, int channel) {
+    return channel == runout_wait.channel && runout_reader.log.start_last == runout_wait.start_line &&
+           runout_reader.log.channel_line == runout_wait.runout_line && runout_table_equal(table, &runout_wait.table);
+}
+static int runout_auto_clear(const mqtt_client *m, const runout_slot slots[4], int channel) {
+    if (m->canvas_head_loaded || !slots[channel].known || slots[channel].status != 0) return 0;
+    for (int i = 0; i < 4; ++i) if (slots[i].known && slots[i].status == 2) return 0;
+    return 1;
+}
+
 static const char *runout_start(const mqtt_client *m, int slot, int automatic) {
     runout_table table; runout_slot slots[4]; int channel = -1;
     const char *why = runout_blocked(m, &table, &channel, slots);
     if (why) return why;
+    if (runout.stage == RO_DONE && runout.automatic && runout_same_event(runout.event)) return "already_sent";
     if (!runout_slot_eligible(slots, channel, slot)) return "slot_not_loaded";
+    if (automatic && (!runout_auto_enabled(m) || !runout_same_session(m) ||
+                      !runout_same_context(&table, channel) || !runout_auto_clear(m, slots, channel) ||
+                      !runout_same_material(&slots[channel], &slots[slot]))) return "runout_changed";
     int temp = runout_temperature(&slots[slot]);
     if (temp < 0) return "temperature_unknown";
     char script[RUNOUT_SCRIPT_MAX];
@@ -377,6 +430,12 @@ static const char *runout_start(const mqtt_client *m, int slot, int automatic) {
                      "{\"id\":204,\"method\":\"gcode/script\",\"params\":{\"script\":\"%s\"}}\003", script);
     if (n < 0 || (size_t)n >= sizeof(runout.x.request)) return "map_too_large";
     plates_exchange_close(&runout.x);
+    /* A manual choice also closes the automatic window, even if the request later fails. */
+    runout_finish_auto(NULL);
+    if (automatic) {
+        snprintf(runout.auto_type, sizeof(runout.auto_type), "%s", slots[channel].type);
+        runout.auto_temp = temp;
+    }
     runout.stage = RO_RUNNING; runout.slot = slot; runout.from = channel; runout.automatic = automatic;
     runout.event = telemetry.report_identity; runout.table = table; runout.reply_deadline_set = 0;
     runout.start_line = runout_reader.log.start_last; runout.runout_line = runout_reader.log.channel_line;
@@ -393,10 +452,97 @@ static const char *runout_still_current(const mqtt_client *m) {
         runout_reader.log.start_last != runout.start_line || runout_reader.log.channel_line != runout.runout_line ||
         channel != runout.from || !runout_table_equal(&table, &runout.table)) return "runout_changed";
     if (!runout_slot_eligible(slots, channel, runout.slot)) return "slot_not_loaded";
+    if (runout.automatic) {
+        if (!runout_auto_enabled(m) || !runout_same_session(m) || !runout_auto_clear(m, slots, channel))
+            return "refill_changed";
+        if (!runout_same_material(&slots[channel], &slots[runout.slot]) ||
+            strcasecmp(slots[channel].type, runout.auto_type)) return "material_changed";
+        if (runout_temperature(&slots[runout.slot]) != runout.auto_temp) return "temperature_changed";
+    }
     return NULL;
 }
 
-static void runout_tick(const mqtt_client *m) {
+/* Called by the HTTP loop. A repeated tick can only inspect a newer Canvas reading.
+ * Request one read via the existing MQTT scheduler. The opt-in UDS stream is passive. */
+static void runout_auto_tick(mqtt_client *m, long long now) {
+    if (runout_wait.until && !runout_same_event(runout_wait.event)) runout_wait.until = 0;
+    if (!telemetry.report_sequence || telemetry.report_code != 1211 || telemetry.report_level != 1 ||
+        runout_same_event(runout.auto_event)) return;
+    if (!runout_auto_enabled(m)) {
+        if (runout_wait.until) runout_finish_auto("disabled");
+        return;
+    }
+    unsigned long revision = m->canvas_uds_ready ? telemetry.canvas.revision : m->canvas_revision;
+    if (runout_wait.until) {
+        const char *state = uds_print_state(&telemetry);
+        if (!runout_same_session(m) || !state || strcmp(state, "paused") || m->canvas_head_loaded) {
+            runout_finish_auto("runout_changed");
+            return;
+        }
+        if (now <= 0 || now >= runout_wait.until) {
+            runout.auto_event = telemetry.report_identity; /* keep the last reason for diagnostics */
+            runout_wait.until = 0;
+            return;
+        }
+        if (revision == runout_wait.revision) return;
+    }
+    runout_table table; runout_slot slots[4]; int channel = -1;
+    const char *why = runout_blocked(m, &table, &channel, slots);
+    /* A missing job map has its own existing readiness checks. Never infer a slot. */
+    if (why && strcmp(why, "canvas_unavailable")) {
+        if (runout_wait.until) runout_finish_auto(why);
+        return;
+    }
+    if (!runout_wait.until) {
+        if (now <= 0 || !m->connected || !m->registered) return;
+        runout.mqtt_session = m->mqtt_connections; runout.uds_session = telemetry.connections;
+        runout.use_uds = m->canvas_uds_ready;
+        runout_wait.event = telemetry.report_identity;
+        runout_wait.channel = channel; runout_wait.table = table;
+        runout_wait.start_line = runout_reader.log.start_last;
+        runout_wait.runout_line = runout_reader.log.channel_line;
+        runout_wait.type[0] = 0;
+    } else if (!runout_same_context(&table, channel)) {
+        runout_finish_auto("runout_changed");
+        return;
+    }
+    if (!why && !slots[channel].known) why = "source_material_unknown";
+    if (!why) {
+        if (!runout_auto_clear(m, slots, channel)) {
+            runout_finish_auto("runout_changed");
+            return;
+        }
+        const char *type = slots[channel].type;
+        if (*type && *runout_wait.type && strcasecmp(type, runout_wait.type)) {
+            runout_finish_auto("material_changed");
+            return;
+        }
+        if (*type) snprintf(runout_wait.type, sizeof(runout_wait.type), "%s", type);
+        int missing = 0, loaded = 0;
+        for (int i = 0; i < 4; ++i) {
+            if (i == channel) continue;
+            if (!slots[i].known) missing = 1;
+            if (!runout_slot_eligible(slots, channel, i)) continue;
+            loaded = 1;
+            if (!slots[i].type[0]) missing = 1;
+            if (runout_same_material(&slots[channel], &slots[i])) {
+                why = runout_start(m, i, 1);
+                if (why) runout_finish_auto(why);
+                return;
+            }
+        }
+        why = !*type ? "source_material_unknown" : missing ? "slot_data_incomplete" :
+              !loaded ? "slot_not_loaded" : "no_matching_slot";
+    }
+    if (!runout_wait.until) {
+        runout_wait.until = now + RUNOUT_CANVAS_WAIT_MS;
+        if (!m->canvas_uds_ready) m->canvas_refresh_due = 1;
+    }
+    runout_wait.revision = revision;
+    snprintf(runout.auto_note, sizeof(runout.auto_note), "%s", why);
+}
+
+static void runout_tick(mqtt_client *m) {
     if (runout.stage == RO_RUNNING) {
         if (!runout.x.sent) { /* nothing written yet: drop the job if its runout is no longer current */
             const char *why = runout_still_current(m);
@@ -425,23 +571,8 @@ static void runout_tick(const mqtt_client *m) {
         free(reply);
         return;
     }
-    /* Automatic: once per runout event, only when the firmware's own auto refill is on and gave up. */
-    if (!runout_setting()) return;
-    int refill = m->canvas_uds_ready ? telemetry.canvas.auto_refill : m->have_auto_refill && m->auto_refill;
-    if (!refill || !telemetry.report_sequence || telemetry.report_code != 1211 || telemetry.report_level != 1) return;
-    if (runout.auto_event.tv_sec == telemetry.report_identity.tv_sec &&
-        runout.auto_event.tv_nsec == telemetry.report_identity.tv_nsec) return;
-    runout_table table; runout_slot slots[4]; int channel = -1;
-    const char *why = runout_blocked(m, &table, &channel, slots);
-    if (why) return;  /* not yet settled, or no map: the page offers the choice */
-    runout.auto_event = telemetry.report_identity;
-    for (int i = 0; i < 4; ++i)
-        if (runout_slot_eligible(slots, channel, i) && runout_same_material(&slots[channel], &slots[i])) {
-            why = runout_start(m, i, 1);
-            snprintf(runout.auto_note, sizeof(runout.auto_note), "%s", why ? why : "");
-            return;
-        }
-    snprintf(runout.auto_note, sizeof(runout.auto_note), "%s", "no_matching_slot");
+    if (telemetry.report_code == 1211 && telemetry.report_level == 1) runout_auto_tick(m, monotonic_ms());
+    else runout_wait.until = 0;
 }
 
 static void runout_response(int fd, const mqtt_client *m) {
@@ -450,12 +581,17 @@ static void runout_response(int fd, const mqtt_client *m) {
     char body[4096];
     json_builder b = {body, 0, sizeof(body), 0};
     static const char *const stages[] = {"idle", "running", "done", "failed"};
+    int stage = runout.stage == RO_RUNNING || runout_same_event(runout.event) ? runout.stage : RO_IDLE;
     json_builder_printf(&b, "{\"available\":%s,\"reason\":\"%s\",\"match_material\":%s,\"job\":{\"state\":\"%s\",\"slot\":%d,\"from\":%d,\"automatic\":%s,\"message\":",
-        why ? "false" : "true", why ? why : "none", runout_setting() ? "true" : "false", stages[runout.stage],
-        runout.stage == RO_IDLE ? -1 : runout.slot, runout.stage == RO_IDLE ? -1 : runout.from, runout.automatic ? "true" : "false");
-    json_builder_string(&b, runout.message);
+        why ? "false" : "true", why ? why : "none", runout_setting() ? "true" : "false", stages[stage],
+        stage == RO_IDLE ? -1 : runout.slot, stage == RO_IDLE ? -1 : runout.from, stage != RO_IDLE && runout.automatic ? "true" : "false");
+    json_builder_string(&b, stage == RO_IDLE ? "" : runout.message);
     json_builder_printf(&b, ",\"auto_note\":");
-    json_builder_string(&b, runout.auto_note);
+    int waiting = runout_wait.until && runout_same_event(runout_wait.event);
+    int current = waiting || runout_same_event(runout.auto_event);
+    json_builder_string(&b, current ? runout.auto_note : "");
+    long long left = waiting ? runout_wait.until - monotonic_ms() : 0;
+    json_builder_printf(&b, ",\"auto_waiting\":%s,\"auto_wait_ms\":%lld", waiting ? "true" : "false", left > 0 ? left : 0);
     json_builder_printf(&b, "}");
     if (!why) {
         json_builder_printf(&b, ",\"slot\":%d,\"tools\":[", channel);
