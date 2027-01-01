@@ -571,8 +571,12 @@ static int spoolman_hex4_u(const char *p) {
     }
     return v;
 }
-/* Parse a Spoolman JSON reply; if strict UTF-8 fails only because of a lone UTF-16
- * surrogate escape (\uD800-\uDFFF), replace lone surrogates with U+FFFD and retry. */
+/* Manual JSON pre-patch (runs ONLY after strict yyjson parsing fails):
+ * Preserves legacy per-field tolerance in Spoolman replies (test_spoolman.c):
+ *   - lone UTF-16 surrogate escapes (\uD800-\uDFFF) -> \ufffd (U+FFFD)
+ *   - invalid escapes (e.g. \q, malformed \u...) -> \t, which spool_text_valid()
+ *     rejects so only that field is dropped instead of failing the whole reply.
+ * Worth reviewing whether to tighten this to strict RFC 8259. */
 static yyjson_doc *spoolman_parse_json(const char *json) {
     if (!json) return NULL;
     size_t len = strlen(json);

@@ -346,8 +346,12 @@ static int bk_materials(yyjson_val *arr,char out[8193]) {
     return 1;
 }
 
-/* Locate the exact raw byte span of top-level `"data":{...}` in a validated
- * backup document so CRC-32 matches the original bytes verbatim. */
+/* Manual JSON scan (runs only alongside bk_json_doc() validation):
+ * Existing exported backups store a CRC-32 computed over the exact raw bytes of
+ * top-level `"data":{...}`. Re-serializing through yyjson would alter whitespace
+ * or key formatting and break checksum verification on existing backups. Safe
+ * because bk_json_doc() strictly validates the document first (including
+ * [A-Za-z0-9_] keys and duplicate-key rejection). */
 static int bk_data_span(const char *text,size_t length,const char **start_out,const char **end_out) {
     const char *p=text,*end=text+length;
     while(p<end&&isspace((unsigned char)*p))p++;

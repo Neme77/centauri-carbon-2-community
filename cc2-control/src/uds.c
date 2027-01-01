@@ -246,36 +246,51 @@ static void uds_forget_job(uds_client *c){
 static int uds_idle_state(const char *state){
  return !strcmp(state,"standby")||!strcmp(state,"complete")||!strcmp(state,"cancelled")||!strcmp(state,"error");
 }
+/* Bounded substring search inside [hay, hay + hay_len) so non-NUL-terminated
+ * buffers can never be read past their length. */
+static const char *uds_find_bytes(const char *hay,size_t hay_len,const char *needle,size_t needle_len){
+ if(!hay||!needle||!needle_len||needle_len>hay_len)return NULL;
+ for(size_t i=0;i<=hay_len-needle_len;i++)
+  if(hay[i]==needle[0]&&memcmp(hay+i,needle,needle_len)==0)return hay+i;
+ return NULL;
+}
+/* Manual JSON pre-patch (runs ONLY after strict yyjson parsing fails):
+ * Vendor printer notifications can carry invalid JSON escapes (e.g. \q) inside
+ * report.message. Replacing just that string value with `null` and re-parsing
+ * with yyjson preserves error_code/error_level alerts instead of silently
+ * dropping hardware faults (see test_uds.c). */
 static yyjson_doc *uds_parse_report_fallback(const char *json,size_t length,void *pool,size_t pool_len){
- const char *msg=strstr(json,"\"message\"");
- if(!msg||!strstr(json,"\"report\""))return NULL;
- const char *colon=strchr(msg+9,':');if(!colon)return NULL;
- const char *q=colon+1;while(q<json+length&&isspace((unsigned char)*q))q++;
- if(q>=json+length||*q!='"')return NULL;
+ const char *end=json+length;
+ const char *report=uds_find_bytes(json,length,"\"report\"",8);
+ if(!report)return NULL;
+ const char *after_report=report+8;
+ const char *msg=uds_find_bytes(after_report,(size_t)(end-after_report),"\"message\"",9);
+ if(!msg)return NULL;
+ const char *colon=memchr(msg+9,':',(size_t)(end-(msg+9)));if(!colon)return NULL;
+ const char *q=colon+1;while(q<end&&isspace((unsigned char)*q))q++;
+ if(q>=end||*q!='"')return NULL;
  const char *p=q+1;
- while(p<json+length){
-  if(*p=='\\'){if(++p>=json+length)return NULL;}
+ while(p<end){
+  if(*p=='\\'){if(++p>=end)return NULL;}
   else if(*p=='"')break;
   p++;
  }
- if(p>=json+length||*p!='"')return NULL;
- size_t pre=(size_t)(q-json),post=(size_t)((json+length)-(p+1));
+ if(p>=end||*p!='"')return NULL;
+ size_t pre=(size_t)(q-json),post=(size_t)(end-(p+1));
  char *clean=malloc(pre+4+post+1);
  if(!clean)return NULL;
  memcpy(clean,json,pre);
  memcpy(clean+pre,"null",4);
  memcpy(clean+pre+4,p+1,post);
  clean[pre+4+post]=0;
- yyjson_doc *doc=cc2_json_parse_pool(clean,pre+4+post,pool,pool_len);
- if(!doc)doc=cc2_json_parse(clean,pre+4+post);
+ yyjson_doc *doc=cc2_json_parse_pool_or_heap(clean,pre+4+post,pool,pool_len);
  free(clean);
  return doc;
 }
 int uds_message(uds_client *c,const char *json,size_t length){
  c->parse_error="invalid_json";
  char pool[16384];
- yyjson_doc *doc=cc2_json_parse_pool(json,length,pool,sizeof(pool));
- if(!doc)doc=cc2_json_parse(json,length);
+ yyjson_doc *doc=cc2_json_parse_pool_or_heap(json,length,pool,sizeof(pool));
  if(!doc)doc=uds_parse_report_fallback(json,length,pool,sizeof(pool));
  yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
  if(!root||!yyjson_is_obj(root)){yyjson_doc_free(doc);return 0;}

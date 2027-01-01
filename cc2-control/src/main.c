@@ -4241,8 +4241,7 @@ static void canvas_response(int fd, const mqtt_client *mqtt) {
 static void lane_data_build(const mqtt_client *mqtt,json_builder *builder){
     size_t snapshot_length;const char *snapshot=mqtt_canvas_snapshot(mqtt,&snapshot_length);
     char pool[16384];
-    yyjson_doc *doc=cc2_json_parse_pool(snapshot,snapshot_length,pool,sizeof(pool));
-    if(!doc)doc=cc2_json_parse(snapshot,snapshot_length);
+    yyjson_doc *doc=cc2_json_parse_pool_or_heap(snapshot,snapshot_length,pool,sizeof(pool));
     yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
     yyjson_val *result=root?cc2_json_obj(root,"result"):NULL;
     yyjson_val *info=result?cc2_json_obj(result,"canvas_info"):NULL;
@@ -5600,8 +5599,7 @@ static int extract_json_string(const char *input, const char *key, char *out, si
     if (!input || !key || !out || out_cap == 0) return 0;
     size_t len = strlen(input);
     char pool[8192];
-    yyjson_doc *doc = cc2_json_parse_pool(input, len, pool, sizeof(pool));
-    if (!doc) doc = cc2_json_parse(input, len);
+    yyjson_doc *doc = cc2_json_parse_pool_or_heap(input, len, pool, sizeof(pool));
     yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
     int ok = 0;
     if (root && yyjson_is_obj(root)) {
@@ -5695,6 +5693,8 @@ static const char *preferences_quick_action(int slot) {
     return actions[slot];
 }
 
+/* Legacy manual boolean scan (kept as-is for minimal diff; candidate for yyjson
+ * migration in a follow-up cleanup if desired). */
 static int preferences_camera_value(const char *body) {
     const char *value = strstr(body, "\"camera_persistent\":");
     if (!value) return -1;
@@ -5708,6 +5708,8 @@ static int preferences_camera_value(const char *body) {
     return (*value == ',' || *value == '}') ? enabled : -1;
 }
 
+/* Legacy manual boolean scan (kept as-is for minimal diff; candidate for yyjson
+ * migration in a follow-up cleanup if desired). */
 static int preferences_adaptive_value(const char *body) {
     const char *value = strstr(body, "\"adaptive_leveling\":");
     if (!value) return -1;

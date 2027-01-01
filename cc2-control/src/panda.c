@@ -104,8 +104,7 @@ static int moonraker_status(int control_port,char *out,size_t cap,int notificati
     char source[PANDA_BODY_MAX],et[32]="0",eg[32]="0",bt[32]="0",bg[32]="0",progress[32]="0",state[64]="standby",filename[PANDA_FILENAME_MAX*2]="",objects[PANDA_FILENAME_MAX*2+512];
     if(local_printer_json(control_port,source,sizeof(source))==0){
         char pool[16384];
-        yyjson_doc *doc=cc2_json_parse_pool(source,strlen(source),pool,sizeof(pool));
-        if(!doc)doc=cc2_json_parse(source,strlen(source));
+        yyjson_doc *doc=cc2_json_parse_pool_or_heap(source,strlen(source),pool,sizeof(pool));
         if(doc){
             yyjson_val *root=yyjson_doc_get_root(doc);
             yyjson_val *ext=cc2_json_obj(root,"extruder");
@@ -196,8 +195,7 @@ static int gcode_file_metadata(const char *root,const char *name,char *out,size_
  * names ("ECC2_0.6_<model>_<filament>_<layer>_<time>.gcode") are often longer. */
 static int current_print_filename(const char *source,char *name,size_t cap){
     char pool[16384];
-    yyjson_doc *doc=cc2_json_parse_pool(source,strlen(source),pool,sizeof(pool));
-    if(!doc)doc=cc2_json_parse(source,strlen(source));
+    yyjson_doc *doc=cc2_json_parse_pool_or_heap(source,strlen(source),pool,sizeof(pool));
     if(!doc)return -1;
     int ok=-1,connected=0,status=0;double seconds=-1;
     yyjson_val *root=yyjson_doc_get_root(doc);
@@ -260,8 +258,7 @@ static void *handle_client(void *arg){
     tv.tv_sec=1;setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&tv,sizeof(tv));int subscribed=0;
     while(1){char message[4096];int opcode=0;int got=ws_read(fd,message,sizeof(message),&opcode);if(got>0&&opcode==1){int id=1001;
             char pool[16384];
-            yyjson_doc *doc=cc2_json_parse_pool(message,(size_t)got,pool,sizeof(pool));
-            if(!doc)doc=cc2_json_parse(message,(size_t)got);
+            yyjson_doc *doc=cc2_json_parse_pool_or_heap(message,(size_t)got,pool,sizeof(pool));
             yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
             if(root)cc2_json_int(root,"id",&id);
             const char *method=root?cc2_json_str(root,"method"):NULL;

@@ -47,6 +47,18 @@ int main(void){
     yyjson_doc *nodup=cc2_json_parse("{\"a\":1,\"b\":{\"c\":2,\"d\":3}}",25);assert(nodup);
     assert(cc2_json_no_dup_keys(yyjson_doc_get_root(nodup)));
     yyjson_doc_free(nodup);
+    /* Oversized object (> CC2_JSON_MAX_OBJ_KEYS) is rejected to bound O(n^2) dup-key check */
+    {
+        char big[4096]; size_t pos=0;
+        big[pos++]='{';
+        for(int i=0;i<=CC2_JSON_MAX_OBJ_KEYS;i++){
+            pos+=(size_t)snprintf(big+pos,sizeof(big)-pos,"%s\"k%d\":%d",i?",":"",i,i);
+        }
+        big[pos++]='}'; big[pos]=0;
+        yyjson_doc *bdoc=cc2_json_parse(big,pos); assert(bdoc);
+        assert(!cc2_json_no_dup_keys(yyjson_doc_get_root(bdoc)));
+        yyjson_doc_free(bdoc);
+    }
     /* extract_json_string handles whitespace around colon and standard escapes */
     char sbuf[64];
     assert(extract_json_string("{\"name\" : \"hello\\nworld\"}","name",sbuf,sizeof(sbuf))==1);

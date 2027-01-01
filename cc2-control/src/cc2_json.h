@@ -13,10 +13,21 @@
  * Rejects empty input or embedded NUL bytes. */
 static inline yyjson_doc *cc2_json_parse_pool(const char *data, size_t len,
                                               void *pool, size_t pool_len) {
+ * Rejects empty input or embedded NUL bytes. Optional `err` receives the yyjson error. */
+static inline yyjson_doc *cc2_json_parse_pool_err(const char *data, size_t len,
+                                                  void *pool, size_t pool_len,
+                                                  yyjson_read_err *err) {
+    if (err) { err->code = YYJSON_READ_ERROR_INVALID_PARAMETER; err->msg = NULL; err->pos = 0; }
     if (!data || !len || memchr(data, '\0', len)) return NULL;
     yyjson_alc alc;
     if (!yyjson_alc_pool_init(&alc, pool, pool_len)) return NULL;
     return yyjson_read_opts((char *)data, len, YYJSON_READ_NOFLAG, &alc, NULL);
+    return yyjson_read_opts((char *)data, len, YYJSON_READ_NOFLAG, &alc, err);
+}
+
+static inline yyjson_doc *cc2_json_parse_pool(const char *data, size_t len,
+                                              void *pool, size_t pool_len) {
+    return cc2_json_parse_pool_err(data, len, pool, pool_len, NULL);
 }
 
 /* Parse strict RFC 8259 JSON using the default heap allocator.
@@ -24,6 +35,17 @@ static inline yyjson_doc *cc2_json_parse_pool(const char *data, size_t len,
 static inline yyjson_doc *cc2_json_parse(const char *data, size_t len) {
     if (!data || !len || memchr(data, '\0', len)) return NULL;
     return yyjson_read_opts((char *)data, len, YYJSON_READ_NOFLAG, NULL, NULL);
+}
+
+/* Parse using the fixed pool first, falling back to the heap ONLY when the pool
+ * was too small (avoiding double-parsing syntax errors). */
+static inline yyjson_doc *cc2_json_parse_pool_or_heap(const char *data, size_t len,
+                                                      void *pool, size_t pool_len) {
+    yyjson_read_err err;
+    yyjson_doc *doc = cc2_json_parse_pool_err(data, len, pool, pool_len, &err);
+    if (!doc && err.code == YYJSON_READ_ERROR_MEMORY_ALLOCATION)
+        doc = cc2_json_parse(data, len);
+    return doc;
 }
 
 /* Return a C string if `val` is a JSON string with no embedded NUL bytes. */
@@ -125,7 +147,15 @@ static inline int cc2_json_bool(yyjson_val *obj, const char *key, int *out) {
 /* Recursively verify no JSON object contains duplicate keys (and cap nesting depth). */
 static inline int cc2_json_no_dup_keys_depth(yyjson_val *v, int depth) {
     if (!v || depth > 32) return 0;
+/* Recursively verify no JSON object contains duplicate keys.
+ * Caps nesting depth, keys per object, and total nodes so the O(n^2) per-object
+ * scan cannot stall a thread on maliciously large input. */
+enum { CC2_JSON_MAX_DEPTH = 32, CC2_JSON_MAX_OBJ_KEYS = 256, CC2_JSON_MAX_NODES = 16384 };
+
+static inline int cc2_json_no_dup_keys_depth(yyjson_val *v, int depth, size_t *nodes) {
+    if (!v || depth > CC2_JSON_MAX_DEPTH || ++(*nodes) > CC2_JSON_MAX_NODES) return 0;
     if (yyjson_is_obj(v)) {
+        if (yyjson_obj_size(v) > CC2_JSON_MAX_OBJ_KEYS) return 0;
         size_t idx, max;
         yyjson_val *k, *val;
         yyjson_obj_foreach(v, idx, max, k, val) {
@@ -140,12 +170,14 @@ static inline int cc2_json_no_dup_keys_depth(yyjson_val *v, int depth) {
                     return 0;
             }
             if (!cc2_json_no_dup_keys_depth(val, depth + 1)) return 0;
+            if (!cc2_json_no_dup_keys_depth(val, depth + 1, nodes)) return 0;
         }
     } else if (yyjson_is_arr(v)) {
         size_t idx, max;
         yyjson_val *item;
         yyjson_arr_foreach(v, idx, max, item) {
             if (!cc2_json_no_dup_keys_depth(item, depth + 1)) return 0;
+            if (!cc2_json_no_dup_keys_depth(item, depth + 1, nodes)) return 0;
         }
     }
     return 1;
@@ -153,6 +185,8 @@ static inline int cc2_json_no_dup_keys_depth(yyjson_val *v, int depth) {
 
 static inline int cc2_json_no_dup_keys(yyjson_val *v) {
     return cc2_json_no_dup_keys_depth(v, 0);
+    size_t nodes = 0;
+    return cc2_json_no_dup_keys_depth(v, 0, &nodes);
 }
 
 #endif
