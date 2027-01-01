@@ -16,7 +16,7 @@ ELEGOO 02.02.00.03 · SSH · [Italiano](#italiano) · [English](#english) · [SH
 
 ## Italiano
 
-**Scegli il Combo Rev2_1_2_47.** Il collegamento locale di ElegooSlicer via IP e codice LAN con account ELEGOO attivo richiede la nuova base. Per le operazioni SSH usa Assist 7.5.0 Rev2. Confronta le impronte del Combo, di Assist e dell’eventuale kit display con quelle in fondo a questa guida. Anche la prima build di prova indica 1.2.47. I file possono avere lo stesso nome.
+**Scegli il Combo Rev2_1_2_47.** Il collegamento locale di ElegooSlicer via IP e codice LAN con account ELEGOO attivo richiede la nuova base. Per le operazioni SSH usa Assist 7.5.0 Rev2. Le impronte in fondo alla guida valgono solo per i pacchetti originali della .47. Per i pacchetti aggiornati di Assist e del display usa lo SHA-256 accanto al rispettivo download. Anche la prima build di prova indica 1.2.47. I file possono avere lo stesso nome.
 
 **Verifica lo SHA-256 prima di installare.** Metti sulla chiavetta solo il file .combo.zip.sig integro. L’aggiornatore seleziona l’immagine firmata per il modello rilevato. La classica usa la grafica Community. La CC2L con il nuovo schermo ST7102 mantiene l’interfaccia originale ELEGOO.
 
@@ -44,13 +44,19 @@ Il normale aggiornamento a Community 4.5 non richiede il ripristino del Canvas. 
 
 ### Display semioriginale
 
+[Kit originale per la sola 1.2.47](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip.sha256.txt) · [Kit aggiornato per 1.2.48 e 1.2.47](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-SemiOriginal-Display-4.5-Rev2-1.2.47-1.2.48.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-SemiOriginal-Display-4.5-Rev2-1.2.47-1.2.48.zip.sha256.txt)
+
+**Hai già installato il kit originale della Revision 2 sulla 1.2.47?** Lascia lo stile semioriginale installato per il Panel Update. Conserva la cartella originale con `printer-stage.json` e il backup sulla stampante. Per tornare allo stile Community dopo il passaggio alla 1.2.48, estrai il nuovo kit in una cartella separata. Copiaci solo `printer-stage.json` dal vecchio kit. Verifica che l’IP sia ancora quello della stessa stampante. A macchina fredda e inattiva usa **solo Restore.cmd**. Con la vecchia ricevuta evita Check e Install. Se manca la ricevuta o il backup, fermati.
+
+**Nuova installazione dello stile**
+
 Solo per la CC2 classica. Verifica prima il funzionamento della grafica Community sulla Stable Edition. Il kit richiede anche il programma di stampa e Control della versione indicata. Non riutilizzare un installatore precedente. Estrai lo ZIP separato sul PC e leggi `README-FIRST.txt`. Conserva la cartella e la ricevuta per il ripristino.
 
 Esegui prima `Check.cmd`. Procedi con `Install.cmd` solo se il controllo è superato e riconosci la stampante. Per tornare allo stile Community usa `Restore.cmd` dalla stessa cartella. In caso di STOP conserva il rapporto e fermati.
 
 ### Aggiornamenti del pannello e Assist
 
-La campanella segnala gli aggiornamenti di Control compatibili con il modello e la base della stampante. Download e installazione richiedono conferma. Non serve installare un altro pannello dopo il Combo.
+Il Combo include Control 1.2.47. La campanella segnala il [Panel Update 1.2.48](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.48-45SE) compatibile con il modello. Download e installazione richiedono conferma. Per la .48 scarica il [nuovo Assist 7.5.0 per .47 e .48](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Assist-7.5.0-Rev2-1.2.48). Le impronte del Combo in fondo a questa guida riguardano il set originale .47.
 
 **CC2 Assist 7.5.0 per Windows x64** è separato dal Combo. Verifica lo ZIP, estrailo in una nuova cartella e leggi `READ-FIRST-IT-EN.txt`. Controlla l’impronta dell’eseguibile. Scegli il modello fisico e una cartella privata per i backup della stampante. Fermati se cambia la chiave SSH.
 
@@ -74,7 +80,7 @@ Se il controllo mostra il codice 125, fermati e conserva il rapporto. Lascia inv
 
 ## English
 
-**Choose the Rev2_1_2_47 Combo.** Connecting ElegooSlicer by IP and LAN code while signed in to ELEGOO requires the updated firmware base for this fix. Use Assist 7.5.0 Rev2 for Stable SSH operations. Compare the Combo, Assist and optional display kit checksums with the list below. The earlier test build also reports 1.2.47 and may use identical filenames.
+**Choose the Rev2_1_2_47 Combo.** Connecting ElegooSlicer by IP and LAN code while signed in to ELEGOO requires the updated firmware base for this fix. Use Assist 7.5.0 Rev2 for Stable SSH operations. The checksums below cover the original .47 packages only. Verify updated Assist and display kits against the SHA-256 linked next to each download. The earlier test build also reports 1.2.47 and may use identical filenames.
 
 **Verify the SHA-256 before installation.** Put only the intact .combo.zip.sig file on the USB drive. The updater selects the signed image for your printer. Classic CC2 uses the Community display. CC2L with the newer ST7102 keeps the original ELEGOO interface.
 
@@ -102,13 +108,19 @@ Normal Community 4.5 upgrades do not require a Canvas restore. Neither the host 
 
 ### Optional semi-original display
 
-Classic CC2 only. First confirm that the Community display works on Stable Edition. The installer checks the printer software and Control build as well as the graphics. Use the matching kit above. Extract it on the PC and read `README-FIRST.txt`. Keep the folder and receipt for restoration.
+[Original kit for 1.2.47 only](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip.sha256.txt) · [Updated kit for 1.2.48 and 1.2.47](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-SemiOriginal-Display-4.5-Rev2-1.2.47-1.2.48.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-SemiOriginal-Display-4.5-Rev2-1.2.47-1.2.48.zip.sha256.txt)
+
+**Already using the original Revision 2 kit on 1.2.47?** Leave the semi-original style installed for the Panel Update. Keep the original kit folder, its `printer-stage.json` and the backup on the printer. To return to Community style after updating to 1.2.48, extract the new kit into a fresh folder. Copy only `printer-stage.json` from the old kit into that folder. Confirm the IP still belongs to the same printer. With the printer cool and idle, use **Restore.cmd only**. Never run Check or Install with the old receipt. Stop if the receipt or backup is missing.
+
+**Fresh style installation**
+
+Classic CC2 only. First confirm that the Community display works on Stable Edition. The installer checks the printer software and Control build as well as the graphics. Choose the kit for the installed Control version. Extract it on the PC and read `README-FIRST.txt`. Keep the folder and receipt for restoration.
 
 Run `Check.cmd` first. Use `Install.cmd` only after the check passes and you confirm the printer identity. To return to Community style run `Restore.cmd` from the same folder. On STOP, keep the report and halt.
 
 ### Panel updates and Assist
 
-The bell announces Control updates compatible with your printer model and firmware base. You choose when to download and install them. The Combo already contains Control.
+The Combo includes Control 1.2.47. The bell announces the [1.2.48 Panel Update](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.48-45SE) for your model. You confirm download and installation. For .48 use the [updated Assist 7.5.0 for .47 and .48](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Assist-7.5.0-Rev2-1.2.48). The Combo checksums at the end of this guide cover the original .47 set.
 
 **CC2 Assist 7.5.0 for Windows x64** is separate from the Combo. Verify the ZIP, extract it to a new folder and read `READ-FIRST-IT-EN.txt`. Check the executable checksum. Select the physical model and a private backup folder for this printer. Stop if the SSH host key changes.
 
@@ -131,6 +143,12 @@ If the check returns code 125, stop and keep the report. Leave permissions uncha
 4. If the connection drops or the outcome is uncertain, do not repeat the transfer or reboot. Use **Read Canvas status** only, or reopen the same operation with **Open Canvas operation**.
 
 ## SHA-256
+
+**Original Revision 2 files (1.2.47) only · Solo file originali della Revision 2 (1.2.47)**
+
+[Assist 7.5.0 · 1.2.47 + 1.2.48](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Assist-7.5.0-Rev2-1.2.48/CC2-Assist-V7.5.0-Rev2-1.2.47-1.2.48-Windows-x64.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Assist-7.5.0-Rev2-1.2.48/CC2-Assist-V7.5.0-Rev2-1.2.47-1.2.48-Windows-x64.zip.sha256.txt) · [Display · CC2 · 1.2.47 + 1.2.48](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-SemiOriginal-Display-4.5-Rev2-1.2.47-1.2.48.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-SemiOriginal-Display-4.5-Rev2-1.2.47-1.2.48.zip.sha256.txt)
+
+---
 
 `CC2-Assist-V7.5.0.exe` · SHA-256 · `de6a022a59763666f5d962d4bde5b8dbd1ab58cf5c5164d1113be91e61c527ad`
 
