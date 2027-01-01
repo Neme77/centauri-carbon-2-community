@@ -5549,8 +5549,7 @@ static int preset_json_safe(const char *body,size_t len) {
         return 0;
     }
     char pool[16384];
-    yyjson_doc *doc=cc2_json_parse_pool(body,len,pool,sizeof(pool));
-    if(!doc)doc=cc2_json_parse(body,len);
+    yyjson_doc *doc=cc2_json_parse_pool_or_heap(body,len,pool,sizeof(pool));
     yyjson_val *root=doc?yyjson_doc_get_root(doc):NULL;
     int ok=0;
     if(root&&yyjson_is_arr(root)){
