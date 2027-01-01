@@ -10,9 +10,6 @@
 #include "yyjson.h"
 
 /* Parse strict RFC 8259 JSON using a caller-provided fixed memory pool (no heap).
- * Rejects empty input or embedded NUL bytes. */
-static inline yyjson_doc *cc2_json_parse_pool(const char *data, size_t len,
-                                              void *pool, size_t pool_len) {
  * Rejects empty input or embedded NUL bytes. Optional `err` receives the yyjson error. */
 static inline yyjson_doc *cc2_json_parse_pool_err(const char *data, size_t len,
                                                   void *pool, size_t pool_len,
@@ -21,7 +18,6 @@ static inline yyjson_doc *cc2_json_parse_pool_err(const char *data, size_t len,
     if (!data || !len || memchr(data, '\0', len)) return NULL;
     yyjson_alc alc;
     if (!yyjson_alc_pool_init(&alc, pool, pool_len)) return NULL;
-    return yyjson_read_opts((char *)data, len, YYJSON_READ_NOFLAG, &alc, NULL);
     return yyjson_read_opts((char *)data, len, YYJSON_READ_NOFLAG, &alc, err);
 }
 
@@ -144,9 +140,6 @@ static inline int cc2_json_bool(yyjson_val *obj, const char *key, int *out) {
     return cc2_json_val_bool(yyjson_obj_get(obj, key), out);
 }
 
-/* Recursively verify no JSON object contains duplicate keys (and cap nesting depth). */
-static inline int cc2_json_no_dup_keys_depth(yyjson_val *v, int depth) {
-    if (!v || depth > 32) return 0;
 /* Recursively verify no JSON object contains duplicate keys.
  * Caps nesting depth, keys per object, and total nodes so the O(n^2) per-object
  * scan cannot stall a thread on maliciously large input. */
@@ -169,14 +162,12 @@ static inline int cc2_json_no_dup_keys_depth(yyjson_val *v, int depth, size_t *n
                 if (yyjson_get_len(k2) == kl && memcmp(yyjson_get_str(k2), ks, kl) == 0)
                     return 0;
             }
-            if (!cc2_json_no_dup_keys_depth(val, depth + 1)) return 0;
             if (!cc2_json_no_dup_keys_depth(val, depth + 1, nodes)) return 0;
         }
     } else if (yyjson_is_arr(v)) {
         size_t idx, max;
         yyjson_val *item;
         yyjson_arr_foreach(v, idx, max, item) {
-            if (!cc2_json_no_dup_keys_depth(item, depth + 1)) return 0;
             if (!cc2_json_no_dup_keys_depth(item, depth + 1, nodes)) return 0;
         }
     }
@@ -184,7 +175,6 @@ static inline int cc2_json_no_dup_keys_depth(yyjson_val *v, int depth, size_t *n
 }
 
 static inline int cc2_json_no_dup_keys(yyjson_val *v) {
-    return cc2_json_no_dup_keys_depth(v, 0);
     size_t nodes = 0;
     return cc2_json_no_dup_keys_depth(v, 0, &nodes);
 }
