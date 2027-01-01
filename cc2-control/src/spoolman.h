@@ -82,7 +82,7 @@ typedef struct {
     char spoolman_id[SPOOLMAN_ID_MAX + 1];
     char name[SPOOL_TEXT_MAX + 1], brand[SPOOL_TEXT_MAX + 1], material[SPOOL_MATERIAL_MAX + 1], color[8];
     double remaining, used, net, density, tare;
-    int have_remaining, have_used;
+    int have_remaining, have_used, have_nominal; /* net may be inferred on import only */
     int archived;       /* Spoolman's own flag; the list never contains archived spools, a single spool can be one */
     /* The slot extra field (spoolman_slot_parse_key), when the sync writes it: slot_read once the spool's `extra` object
      * was there; `slot` is the decoded choice ("" = no value); slot_other = a value that is not a short plain string. */
@@ -596,10 +596,15 @@ static int spoolman_parse_spool(const char *obj, const char *end, spoolman_spool
         if (have_initial) { e->remaining = initial - e->used > 0 ? initial - e->used : 0; e->have_remaining = 1; }
         else if (have_filament_weight) { e->remaining = filament_weight - e->used > 0 ? filament_weight - e->used : 0; e->have_remaining = 1; }
     }
-    /* The full spool's weight: the filament's, else the spool's own start weight, else what was left plus used. */
-    double net = have_filament_weight ? filament_weight : have_initial ? initial :
-                 e->have_remaining && e->have_used ? e->remaining + e->used : 0;
-    e->net = net >= 1 && net <= 20000 ? net : 0;
+    /* A spool can override the filament's default. Only explicit weights can replace a linked
+     * spool's capacity. A balance plus usage is an estimate for a new import only. */
+    if (have_initial && initial >= 1 && initial <= 20000) e->net = initial;
+    else if (have_filament_weight && filament_weight >= 1 && filament_weight <= 20000) e->net = filament_weight;
+    e->have_nominal = e->net > 0;
+    if (!e->have_nominal && e->have_remaining && e->have_used) {
+        double estimate = e->remaining + e->used;
+        if (estimate >= 1 && estimate <= 20000) e->net = estimate;
+    }
     /* The empty spool's weight, as Spoolman resolves it: the spool's, else the filament's, else the maker's. */
     e->tare = have_spool_tare ? spool_tare : have_filament_tare ? filament_tare : have_vendor_tare ? vendor_tare : 0;
     if (spoolman_slot_parse_key) spoolman_parse_slot(obj, end, e);
@@ -1802,6 +1807,7 @@ static int spoolman_tick_ex(long long now, int force) {
             if (p->name[0]) snprintf(sp->name, sizeof(sp->name), "%s", p->name);
             if (p->brand[0]) snprintf(sp->brand, sizeof(sp->brand), "%s", p->brand);
             if (p->color[0]) snprintf(sp->color, sizeof(sp->color), "%s", p->color);
+            if (p->have_nominal) sp->net = p->net;
             /* Spoolman's figure, less what it has not been told about: usage charged while the request was out,
              * and grams still in flight. Never the bare reply, which would undo them. A spool Spoolman has no
              * weight for (neither the spool nor its filament has a start weight) keeps the weight it has here. */

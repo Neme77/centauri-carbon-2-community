@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Automatic chamber light** now has its own lightbulb card at the top of **Settings → Integrations**. Enable opens the options. Save applies them. Existing timers stay visible (#556, **k69sknk** and **Neme77**).
+
+### Fixed
+
+- **Auto refill** now reads the printer’s confirmed on/off value from the Canvas reply. An explicit off value leaves the switch available, and missing data still shows as unreported (#566, **Neme77**).
+- With **Match material only** enabled, Control now waits up to 10 seconds for late Canvas slot data and explains why a refill was skipped. It never retries an automatic load for the same runout (#566, reported by **DooshPastesh**, implemented by **Neme77**).
+
+- The idle light timer retains elapsed time through delayed MQTT reports while local idle checks continue. Diagnostics distinguish a pause from a timer reset (#556, **k69sknk** and **Neme77**).
+
+- When Control stays on **Initializing** after the normal MQTT reads run out, it can request printer status again during native standby with the browser closed. Emergency recovery still requires confirmation. Reported by **Jiří Heider (@HeiderakCZ)**, investigated by **Neme77**.
+
+- On verified classic CC2 Community displays, Prepare automatically shows locked movement controls dimmed during printing after the panel update commits. Failed starts leave the old image intact. Reported by **Mr. Deshmukh** and **BlackRose67**, implemented by **Neme77**.
+- Linked Spoolman spools now refresh their capacity so the Spools and Canvas gauges show the correct percentage after a weight change (#564, **Foddix**).
+
 ## [Community 4.5 Stable Edition Revision 2 / CC2 Control 1.2.47] - 2026-12-29
 
 ### Added

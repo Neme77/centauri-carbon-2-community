@@ -52,11 +52,11 @@ static void intervals(void) {
     assert(light_decide(&p,opt,s,302000)==-1 && p.idle_since==302000);
     s.waiting=1; s.idle=0;
     assert(light_hold(&p,s,303000) && light_hold(&p,s,306000) && p.holds==1);
-    assert(!light_hold(&p,s,307001));
+    assert(light_hold(&p,s,307001) && p.holds==1);
     ++s.registration;
-    assert(!light_hold(&p,s,307000));
+    assert(!light_hold(&p,s,307002));
     s.waiting=0; s.idle=1;
-    assert(light_decide(&p,opt,s,307000)==-1 && p.idle_since==307000 && !p.holding);
+    assert(light_decide(&p,opt,s,307003)==-1 && p.idle_since==307003 && !p.holding);
     s.native=PE_PRINTING; s.reported=PE_PRINTING; s.idle=0; s.active=1; s.status=2;
     assert(light_decide(&p,opt,s,308000)==-1 && !p.idle_since);
     s.native=PE_DONE; s.reported=PE_DONE; s.idle=1; s.active=0; s.status=1;
@@ -75,7 +75,8 @@ static mqtt_client fixture;
 static console_state panel;
 static void step(void) {
     assert(!clock_gettime(CLOCK_MONOTONIC,&telemetry.last_rx));
-    if (light_state.observed) light_state.observed -= 250;
+    if (light_state.holding) light_state.hold_seen -= 250;
+    else if (light_state.observed) light_state.observed -= 250;
     auto_light_tick(&fixture,&panel);
 }
 static void status_contains(const char *text) {

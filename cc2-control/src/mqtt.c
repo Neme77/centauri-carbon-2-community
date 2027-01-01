@@ -136,6 +136,7 @@ void mqtt_close(mqtt_client *c) {
     c->canvas_discovery_complete=0; c->canvas_request_attempts=0;
     c->last_canvas_request=0;
     c->last_app_ping=0;
+    c->standby_pong_at=0;
     c->app_ping_pending_since=0;
     /* Replies to requests sent on this session can no longer arrive. */
     free(c->large); c->large=NULL; c->large_len=0; c->large_need=0;
@@ -168,7 +169,15 @@ static int send_registration(mqtt_client *c) {
     return 0;
 }
 
+static time_t snapshot_clock(void) {
+    struct timespec now;
+    return clock_gettime(CLOCK_MONOTONIC,&now)==0 ? now.tv_sec : 0;
+}
+
 static int send_snapshot_request(mqtt_client *c) {
+    /* Browser reads, discovery and the fallback share a quiet period, even on failure. */
+    c->last_snapshot_attempt_mono=snapshot_clock();
+    c->standby_pong_at=0;
     char topic[256],payload[96];
     snprintf(topic,sizeof(topic),"elegoo/%s/%s/api_request",c->serial,c->client_id);
     snprintf(payload,sizeof(payload),"{\"method\":1002,\"id\":1002}");
@@ -191,6 +200,29 @@ int mqtt_refresh_motion_snapshot(mqtt_client *c) {
         if(send_snapshot_request(c)<0)return 0;
     }
     return 1;
+}
+
+/* Neither a broker connection nor a PONG is a machine status. If the normal
+ * attempts ran out, permit at most three additional 1002 reads per process.
+ * Do not reset discovery, registration, stop reports, or command state. */
+void mqtt_probe_standby(mqtt_client *c, int (*allow)(const mqtt_client *)) {
+    static const time_t delay[]={60,300,900};
+    if(!c->standby_pong_at)return;
+    time_t pong=c->standby_pong_at;
+    c->standby_pong_at=0; /* Consider each solicited heartbeat only once. */
+    if(c->fd<0 || !c->connected || !c->registered || !c->serial[0] || c->snapshot_len ||
+       c->automatic_snapshot_attempts!=DISCOVERY_LIMIT ||
+       c->standby_attempts>=sizeof(delay)/sizeof(delay[0]) ||
+       c->input_len || c->large || c->discard_remaining || mqtt_stopping(c) ||
+       (c->have_machine_status && c->machine_status!=0) || c->job_status_active ||
+       c->job_state_active || c->print_enabled || !cc2_stop_settled(mqtt_effective_sub_status(c)))return;
+    time_t now=snapshot_clock();
+    if(!c->last_snapshot_attempt_mono || now<c->last_snapshot_attempt_mono ||
+       now-c->last_snapshot_attempt_mono<delay[c->standby_attempts] ||
+       now<pong || now-pong>15 || time(NULL)<c->discovery_ready_at ||
+       !allow || !allow(c))return;
+    c->standby_attempts++;
+    (void)send_snapshot_request(c);
 }
 
 int mqtt_request_canvas(mqtt_client *c) {
@@ -234,6 +266,7 @@ static void recover_registration(mqtt_client *c) {
     c->snapshot_len=0;c->snapshot[0]='\0';
     c->have_auto_refill=0;c->auto_refill_probed=0;
     c->last_app_ping=0;c->app_ping_pending_since=0;
+    c->standby_pong_at=0;
     c->discovery_ready_at=time(NULL)+DISCOVERY_SETTLE_SECONDS;
     c->registration_recoveries++;
 }
@@ -723,6 +756,32 @@ static void capture_snapshot(mqtt_client *c,const char *json,size_t len) {
     c->info_responses++;
 }
 
+/* A missing field in a status delta preserves the last explicit setting for
+ * this session. A false boolean is a complete, usable answer. */
+static void canvas_refill_report(mqtt_client *c,const ng_json *doc,int canvas) {
+    int refill;
+    if(ng_bool(doc,canvas,"auto_refill",&refill)){
+        c->auto_refill=refill;
+        c->have_auto_refill=1;
+    }
+}
+
+/* Only our live, successful get-channel-info reply can supply the setting
+ * outside a normal state frame. Never mark motion, job state or the general
+ * snapshot fresh on method 2005. A 2004 acknowledgement is not a readback. */
+static void canvas_refill_readback(mqtt_client *c,const ng_json *doc) {
+    int method,id,error;
+    if(!c->connected||!c->registered||!c->serial[0]||
+       !state_int(doc,0,"method",&method)||method!=2005||
+       !state_int(doc,0,"id",&id)||id!=2005)return;
+    int result=ng_member(doc,0,"result");
+    if(ng_member(doc,0,"canvas_info")>=0||ng_member(doc,0,"error")>=0||ng_member(doc,result,"error")>=0||
+       (ng_member(doc,0,"error_code")>=0&&(!state_int(doc,0,"error_code",&error)||error))||
+       !state_int(doc,result,"error_code",&error)||error)return;
+    int canvas=ng_member(doc,result,"canvas_info"),list=ng_member(doc,canvas,"canvas_list");
+    if(list>=0&&doc->v[list].type=='[')canvas_refill_report(c,doc,canvas);
+}
+
 /* A positive result allows diagnostic Canvas capture. Motion state and
  * general discovery are only updated here after checking the envelope. */
 static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json *doc,int envelope_method,int retained) {
@@ -905,11 +964,11 @@ static int update_state(mqtt_client *c,const char *json,size_t len,const ng_json
     o=object_for(json,len,"canvas_info",&n);
     if(o){
         if(number_in(o,n,"active_tray_id",&v)){c->canvas_active_tray_id=(int)v;c->have_canvas_active_tray=1;}
-        int refill;if(boolean_in(o,n,"auto_refill",&refill)){c->auto_refill=refill;c->have_auto_refill=1;}
     }
+    int canvas=ng_member(doc,scope,"canvas_info");
+    canvas_refill_report(c,doc,canvas);
     if(c->events){
         int tray=-2;
-        int canvas=ng_member(doc,scope,"canvas_info");
         if(canvas>=0&&doc->v[canvas].type=='{'&&ng_member(doc,canvas,"active_tray_id")>=0&&
            (!state_int(doc,canvas,"active_tray_id",&tray)||tray<0||tray>3))tray=-1;
         const char *observed=state;
@@ -1058,8 +1117,17 @@ static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned cha
     capture_diagnostic(c,raw_payload,raw_length);
     if(own_reply&&state_valid){
         char type[16];
-        if(string_in(payload,payload_len,"type",type,sizeof(type))&&!strcmp(type,"PONG"))
+        if(string_in(payload,payload_len,"type",type,sizeof(type))&&!strcmp(type,"PONG")){
+            /* Require a live top-level answer to our pending heartbeat in this session. */
+            const char *kind=ng_string(&doc,0,"type");
+            if(!c->snapshot_len && c->automatic_snapshot_attempts==DISCOVERY_LIMIT &&
+               c->registered && c->app_ping_pending_since && !(flags&1) &&
+               kind && !strcmp(kind,"PONG") && ng_member(&doc,0,"method")<0 &&
+               ng_member(&doc,0,"result")<0 && ng_member(&doc,0,"error_code")<0 &&
+               ng_member(&doc,0,"error")<0)
+                c->standby_pong_at=snapshot_clock();
             c->app_ping_pending_since=0;
+        }
     }
     if(contains_text(payload,payload_len,"\"canvas_info\"")&&
        contains_text(payload,payload_len,"\"canvas_list\"")) {
@@ -1068,6 +1136,7 @@ static void handle_publish(mqtt_client *c,unsigned char flags,const unsigned cha
             memcpy(c->canvas_snapshot,payload,payload_len);
             c->canvas_snapshot[payload_len]='\0';c->canvas_snapshot_len=payload_len;
             c->canvas_discovery_complete=1;c->canvas_revision++;
+            if(own_reply&&!(flags&1))canvas_refill_readback(c,&doc);
         }
     }
     if(!(flags&1)&&contains_text(topic,topic_len,"/register_response")) {
