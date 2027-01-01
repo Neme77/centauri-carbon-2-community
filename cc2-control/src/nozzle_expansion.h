@@ -293,7 +293,7 @@ static int nx_reply_ok(const char *text, size_t length) {
     yyjson_doc *doc = cc2_json_parse_pool_or_heap(text, length, pool, sizeof(pool));
     yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
     int id = -1;
-    int ok = root && yyjson_is_obj(root) && !yyjson_obj_get(root, "error") &&
+    int ok = root && yyjson_is_obj(root) && cc2_json_no_dup_keys(root) && !yyjson_obj_get(root, "error") &&
              cc2_json_int(root, "id", &id) && id == 204 && yyjson_obj_get(root, "result") != NULL;
     yyjson_doc_free(doc);
     return ok;

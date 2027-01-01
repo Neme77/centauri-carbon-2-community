@@ -279,6 +279,15 @@ int main(void) {
           assert(strstr(response, "HTTP/1.1 409") && strstr(response, "nozzle expansion change needs a restart"));
       }
       assert(saves == s); pthread_mutex_destroy(&c.lock); }
+    /* Correlated reply check rejects escaped duplicate keys in either order. */
+    {
+        const char *ok_reply = "{\"id\":204,\"result\":{}}";
+        const char *dup1 = "{\"id\":204,\"\\u0069d\":205,\"result\":{}}";
+        const char *dup2 = "{\"\\u0069d\":205,\"id\":204,\"result\":{}}";
+        assert(nx_reply_ok(ok_reply, strlen(ok_reply)));
+        assert(!nx_reply_ok(dup1, strlen(dup1)));
+        assert(!nx_reply_ok(dup2, strlen(dup2)));
+    }
     puts("nozzle expansion tests passed");
     return 0;
 }
