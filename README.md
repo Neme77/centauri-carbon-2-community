@@ -1,6 +1,6 @@
 # Centauri Carbon 2 Community Firmware
 
-**Community 4.5 Stable Edition Revision 2 · CC2 Control 1.2.47 · ELEGOO 02.02.00.03 · SSH**
+**Community 4.5 Stable Edition Revision 2 · CC2 Control 1.2.48 Panel Update · ELEGOO 02.02.00.03 · SSH**
 
 [English installation guide](docs/INSTALL_COMBO.md#english) · [Guida italiana](README.it.md) · [What changed](#whats-new-in-community-45) · [Credits and testing](#built-with-the-community)
 
@@ -18,7 +18,16 @@
 > [!IMPORTANT]
 > **Carbon models only.** Centauri 2 and Centauri 2 L without Carbon are excluded. Check the filename and SHA-256 against the [installation guide](docs/INSTALL_COMBO.md).
 
-**Already on Community 4.5 RC R4.26 or Stable 1.2.45 / 1.2.46?** Install this full Combo directly on either model. Skip Clean and any intermediate Panel Update. Back up first. On a classic CC2 with the optional semi-original kit, restore the Community display before upgrading. Resolve any pending Canvas operation first.
+**Already running public Control 1.2.47 on Revision 2?** Update just the panel to **1.2.48**. The bell finds the package for your printer. You confirm the download and installation under **Settings → Updates**. [Release notes and instructions](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/CC2-Control-1.2.48-45SE)
+
+**Semi-original display already installed on .47?** Leave it installed for the Panel Update. Keep the kit folder, `printer-stage.json` and the backup on the printer.
+
+| Manual Panel Update from public 1.2.47 | Signed file for your model |
+| --- | --- |
+| **CC2** · classic | [CC2 Control 1.2.48](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2_Control_1.2.48_45SE_Panel_Update.cc2update) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2_Control_1.2.48_45SE_Panel_Update.cc2update.sha256.txt) |
+| **CC2L** · ST7102 | [CC2L Control 1.2.48](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2L_Control_1.2.48_45SE_Panel_Update.cc2update) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2L_Control_1.2.48_45SE_Panel_Update.cc2update.sha256.txt) |
+
+**Already on Community 4.5 RC R4.26 or Stable 1.2.45 / 1.2.46?** Install the full Revision 2 Combo below first. It includes 1.2.47. Then update the panel to 1.2.48. Skip Clean and any intermediate Panel Update. Back up first. On a classic CC2 with the optional semi-original kit, restore the Community display before installing the full Combo. Resolve any pending Canvas operation first.
 
 <table>
 <tr>
@@ -28,7 +37,7 @@
 
 <a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/cc2_02.02.00.03_Community_4_5_Stable_Edition_Rev2_1_2_47.combo.zip.sig"><img src="docs/images/downloads/combo.svg" alt="Download cc2_02.02.00.03_Community_4_5_Stable_Edition_Rev2_1_2_47.combo.zip.sig" width="340"></a>
 
-**Start here for either printer.** Copy the intact `.combo.zip.sig` to a FAT32 USB drive. Choose **Offline Update** on the printer. Control 1.2.47 is included. Even with the 1.2.47 trial panel, the ElegooSlicer fix requires this full Combo. [Release notes](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-Stable-Rev2-1.2.47) [English](docs/INSTALL_COMBO.md#english) · [Italiano](docs/INSTALL_COMBO.md#italiano)
+**Full firmware for either printer.** Copy the intact `.combo.zip.sig` to a FAT32 USB drive. Choose **Offline Update** on the printer. Control 1.2.47 is included. Even with the 1.2.47 trial panel, the ElegooSlicer fix requires this full Combo. [Release notes](https://github.com/Neme77/centauri-carbon-2-community/releases/tag/V4.5-Stable-Rev2-1.2.47) [English](docs/INSTALL_COMBO.md#english) · [Italiano](docs/INSTALL_COMBO.md#italiano)
 
 `cc2_02.02.00.03_Community_4_5_Stable_Edition_Rev2_1_2_47.combo.zip.sig`
 
@@ -39,13 +48,14 @@
 
 ### Semi-original display
 
-<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip"><img src="docs/images/downloads/display.svg" alt="Download CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip" width="340"></a>
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-SemiOriginal-Display-4.5-Rev2-1.2.47-1.2.48.zip"><img src="docs/images/downloads/display.svg" alt="Semi-original display kit for CC2 Control 1.2.47 and 1.2.48" width="340"></a>
 
-**Optional, classic CC2 only.** Keep the Community controls in a familiar ELEGOO layout. Use the matching PC kit after the Combo works. Keep the folder and receipt for Restore. [Instructions](docs/INSTALL_COMBO.md#optional-semi-original-display)
+**Optional · classic CC2 only.** Choose by the installed Control version. CC2L keeps its original ST7102 display.
 
-`CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip`
+- [Original kit · 1.2.47 only](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip.sha256.txt)
+- [Updated kit · 1.2.48 and 1.2.47](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-SemiOriginal-Display-4.5-Rev2-1.2.47-1.2.48.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-SemiOriginal-Display-4.5-Rev2-1.2.47-1.2.48.zip.sha256.txt)
 
-[Download](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-SemiOriginal-Display-4.5-Stable-Rev2-1.2.47.zip.sha256.txt)
+If the style is already active, skip installation. To restore Community after the Panel Update, use the updated kit and your original receipt. [Instructions](docs/INSTALL_COMBO.md#optional-semi-original-display)
 
 </td>
 </tr>
@@ -54,37 +64,41 @@
 
 ### CC2 Assist for Windows
 
-<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Assist-7.5.0-Rev2/CC2-Assist-V7.5.0-Rev2-1.2.47-Windows-x64.zip"><img src="docs/images/downloads/assist.svg" alt="Download CC2-Assist-V7.5.0-Rev2-1.2.47-Windows-x64.zip" width="340"></a>
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Assist-7.5.0-Rev2-1.2.48/CC2-Assist-V7.5.0-Rev2-1.2.47-1.2.48-Windows-x64.zip"><img src="docs/images/downloads/assist.svg" alt="Download CC2-Assist-V7.5.0-Rev2-1.2.47-1.2.48-Windows-x64.zip" width="340"></a>
 
-**7.5.0 Rev2 · Windows x64.** Check the installed firmware and panel separately. Back up eligible archives and review exclusions before confirming any cleanup. [Assist instructions](docs/INSTALL_COMBO.md#panel-updates-and-assist)
+**7.5.0 Rev2 · Windows x64 · Control 1.2.47 / 1.2.48.** Extract the updated ZIP into a new folder. It checks the firmware and active panel separately. Back up eligible archives and review exclusions before confirming any cleanup. [Assist instructions](docs/INSTALL_COMBO.md#panel-updates-and-assist)
 
-`CC2-Assist-V7.5.0-Rev2-1.2.47-Windows-x64.zip`
+`CC2-Assist-V7.5.0-Rev2-1.2.47-1.2.48-Windows-x64.zip`
 
-[Download](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Assist-7.5.0-Rev2/CC2-Assist-V7.5.0-Rev2-1.2.47-Windows-x64.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Assist-7.5.0-Rev2/CC2-Assist-V7.5.0-Rev2-1.2.47-Windows-x64.zip.sha256.txt)
+[Download](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Assist-7.5.0-Rev2-1.2.48/CC2-Assist-V7.5.0-Rev2-1.2.47-1.2.48-Windows-x64.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Assist-7.5.0-Rev2-1.2.48/CC2-Assist-V7.5.0-Rev2-1.2.47-1.2.48-Windows-x64.zip.sha256.txt)
 
 </td>
 <td width="50%" valign="top">
 
 ### Control source
 
-<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-Control-1.2.47-Rev2-source.zip"><img src="docs/images/downloads/sources.svg" alt="Download CC2-Control-1.2.47-Rev2-source.zip" width="340"></a>
+<a href="https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-Control-1.2.48-Rev2-source.zip"><img src="docs/images/downloads/sources.svg" alt="Download CC2-Control-1.2.48-Rev2-source.zip" width="340"></a>
 
-**For developers.** The Control source archive is separate from the firmware. [Firmware builder](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-Community-4.5-Stable-Rev2-1.2.47-builder.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-Community-4.5-Stable-Rev2-1.2.47-builder.zip.sha256.txt) · [Build documentation](docs/BUILD.md) · [Source and licensing](docs/SOURCE.md)
+**For developers.** Control 1.2.48 sources. For the unchanged Combo, use the [1.2.47 sources](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-Control-1.2.47-Rev2-source.zip) and [1.2.47 firmware builder](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-Community-4.5-Stable-Rev2-1.2.47-builder.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-Community-4.5-Stable-Rev2-1.2.47-builder.zip.sha256.txt) · [Build documentation](docs/BUILD.md) · [Source and licensing](docs/SOURCE.md)
 
-`CC2-Control-1.2.47-Rev2-source.zip`
+`CC2-Control-1.2.48-Rev2-source.zip`
 
-[Download](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-Control-1.2.47-Rev2-source.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/V4.5-Stable-Rev2-1.2.47/CC2-Control-1.2.47-Rev2-source.zip.sha256.txt)
+[Download](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-Control-1.2.48-Rev2-source.zip) · [SHA-256](https://github.com/Neme77/centauri-carbon-2-community/releases/download/CC2-Control-1.2.48-45SE/CC2-Control-1.2.48-Rev2-source.zip.sha256.txt)
 
 </td>
 </tr>
 </table>
 
 > [!WARNING]
-> Restore any optional display style to Community with its own kit and receipt before upgrading. Keep your backups. If a Canvas operation is pending or uncertain, stop and retain the journal.
+> **Full Combo only.** Before installing a complete firmware image, restore Community style with the matching kit and receipt. For the 1.2.47 → 1.2.48 Panel Update, keep your current display. If a Canvas operation is pending or uncertain, stop and retain the journal.
 
-### Future Panel Updates
+### Panel Update 1.2.48
 
-Control chooses the catalog for this model and firmware base. The bell announces compatible releases. You decide when to download, verify and install. The full firmware Combo belongs in **Offline Update** on the touchscreen.
+1. Confirm **Community 4.5 Stable Edition Revision 2** with its public **Control 1.2.47**. Save a recent backup. Wait until the printer is cool and idle, heater targets are zero, live video is paused and no Canvas, recovery or update operation is pending.
+2. Open **Settings → Updates** from the bell or choose **Check for updates**. Select **Download and verify**. For a manual update, select the matching `.cc2update` in the download table above and use **Verify local package** instead. Enter the LAN code only in Control.
+3. Once verification succeeds and Control shows **1.2.48**, select **Install verified update** once. Leave the printer powered and follow Control’s prompts. Reopen Control and check the version. If verification or installation fails, stop and save the message without sharing your access code.
+
+Use **Offline Update** on the touchscreen only for the full Combo. The first Stable (1.2.46) needs Revision 2 first. Private test builds and same-version transitions are excluded.
 
 ### Return to the ELEGOO interface
 
@@ -122,6 +136,17 @@ For the **Centauri Carbon 2 L with the ST7102 display**. Use only the dedicated 
 </table>
 
 ## What’s new in Community 4.5
+
+### Control 1.2.48 · Panel Update
+
+- **Canvas.** Auto refill now shows an explicit **Off** when the printer reports it. Missing data stays unreported. With **Match material only** enabled, Control waits up to 10 seconds for delayed slot data and explains skipped changes. It never retries an automatic load for the same runout.
+- **Chamber light.** Open **Settings → Integrations** and look for the lightbulb. Enable the card to see the timer and print actions, then save. The timer keeps the idle time already counted if MQTT reports arrive late and local checks still confirm idle.
+- **Printer status.** If Control stays on **Initializing**, it can request a fresh MQTT status while the printer is in standby, even with the browser closed. This cannot clear an emergency stop or resume a print.
+- **Spoolman.** Linked spools use the explicit starting weight of the individual spool before the filament default. An estimate no longer overwrites saved capacity.
+- **Prepare.** On the classic Community touchscreen, locked movement controls stay visible but dimmed during printing. They remain locked. The semi-original style and CC2L ST7102 graphics stay unchanged.
+- **Russian.** Shorter text keeps all 2,423 translation keys within the existing size limit.
+
+Thanks to **Foddix** for [Spoolman #564](https://github.com/Neme77/centauri-carbon-2-community/pull/564), **DooshPastesh** for [Canvas #566](https://github.com/Neme77/centauri-carbon-2-community/issues/566), **k69sknk** for [lighting #556](https://github.com/Neme77/centauri-carbon-2-community/issues/556), **Jiří Heider (HeiderakCZ)** for the MQTT report, and **Mr. Deshmukh** and **BlackRose67** for documenting Prepare. **Neme77** implemented and integrated the panel changes in [#567](https://github.com/Neme77/centauri-carbon-2-community/pull/567).
 
 ### Revision 2 · Control 1.2.47
 
@@ -265,6 +290,8 @@ Use **Settings → Integrations** to opt in. Review the material, colour and tem
 | [#559](https://github.com/Neme77/centauri-carbon-2-community/pull/559) | [pezso92](https://github.com/pezso92) | Clarified Hungarian messages for calibration, heating and safety. |
 | [#560](https://github.com/Neme77/centauri-carbon-2-community/pull/560) | [Neme77](https://github.com/Neme77) | Added automatic chamber lighting following the request from k69sknk in #556. |
 | [#563](https://github.com/Neme77/centauri-carbon-2-community/pull/563) | [Neme77](https://github.com/Neme77) | Integrated the full Revision 2 Combo, local ElegooSlicer access with WAN active, matching Assist profiles and the classic display kit. |
+| [#564](https://github.com/Neme77/centauri-carbon-2-community/pull/564) | Foddix | Refreshed linked Spoolman capacities and respected per-spool weights. |
+| [#567](https://github.com/Neme77/centauri-carbon-2-community/pull/567) | [Neme77](https://github.com/Neme77) | Integrated Canvas refill, idle lighting, MQTT recovery, Prepare and the two 1.2.48 Panel Updates. |
 
 </details>
 

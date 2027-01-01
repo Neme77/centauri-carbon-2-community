@@ -6,7 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [CC2 Control 1.2.48 / Community 4.5 Stable Edition Revision 2] - 2027-01-01
+
 ### Changed
+
+- Signed Panel Updates target public 1.2.47 on CC2 and CC2L. Assist 7.5.0 and the optional classic display kit support both panel versions. Shorter Russian text preserves all translation keys (#567, **Neme77**).
 
 - **Automatic chamber light** now has its own lightbulb card at the top of **Settings → Integrations**. Enable opens the options. Save applies them. Existing timers stay visible (#556, **k69sknk** and **Neme77**).
 
