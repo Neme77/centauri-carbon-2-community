@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Clarify Hungarian Canvas refill prompts and use consistent slot terminology (#571, **pezso92**).
+
 ## [CC2 Control 1.2.48 / Community 4.5 Stable Edition Revision 2] - 2027-01-01
 
 ### Changed
