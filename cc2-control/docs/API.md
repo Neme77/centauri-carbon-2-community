@@ -1602,7 +1602,7 @@ Requires printer validation.
 An optional bridge between the local spool library above and a self-hosted
 [Spoolman](https://github.com/Donkie/Spoolman) server on the LAN. Spoolman is the inventory source of truth
 for any spool you link to it: CC2 Control periodically reports the grams this printer has measured for it
-(`PUT /api/v1/spool/{id}/use`) and pulls Spoolman's own material, colour, name and remaining weight back
+(`PUT /api/v1/spool/{id}/use`) and pulls Spoolman's own material, colour, name, capacity and remaining weight back
 into the local entry — the same way a refill or an edit made in Spoolman's own web UI would otherwise never
 reach the printer.
 
@@ -1659,6 +1659,9 @@ reach the printer.
   other way or the baseline is gone (a restart in the middle of a request), so the grams are never sent again (rather
   than risk charging them twice); they go on the list of unsent usage as `unsure`, and the pull brings the spool to
   Spoolman's own figure.
+- Import and sync use a valid spool-level `initial_weight` for `net`, falling back to `filament.weight`.
+  Only numeric capacities from 1 to 20,000 g are valid. Without either value a linked spool keeps its
+  capacity. Only import can infer a capacity from remaining plus used grams.
 - A pull sets the remaining weight to Spoolman's figure minus what Spoolman has not been told about yet
   (`unsent` + `inflight`), so usage charged while a request was in flight is kept.
 - Replies are read whole or rejected: headers and `Content-Length` or chunked framing are checked, a reply that
@@ -1677,9 +1680,9 @@ reach the printer.
   creates a local spool, once, for every non-archived Spoolman spool without a link, up to the room left in the
   library. It takes the filament's name, material, colour, the maker (`filament.vendor.name`) as the brand, the
   weight and the tare (`spool_weight` of the spool, the filament, or the maker). A linked spool is refreshed from the same
-  list when it is in it. Spoolman is the source of truth for a linked spool: its name, material, colour, brand and
-  remaining weight overwrite local edits at the next sync. A Spoolman spool with no start weight is not imported;
-  a linked one keeps its weight and still takes the other fields.
+  list when it is in it. At each sync, the linked spool’s name, material, colour, brand, valid capacity and
+  remaining weight overwrite local edits. A Spoolman spool without a known balance is skipped during import.
+  A linked spool keeps its previous balance in that case and still takes the other fields.
 - `GET /api/spoolman` reports the last cycle: `{enabled, configured, last_sync, result, http, unsent_spools,
   unsent_grams, inflight_spools, held_entries, held_grams, list:{pages, read, new, unreadable, no_weight, library_full, too_large,
   no_material, no_colour}, archived_linked, linked_no_weight, orphaned:[ids], orphaned_count, slot:{enabled, key, name,

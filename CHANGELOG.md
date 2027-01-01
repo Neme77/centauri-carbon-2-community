@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Linked Spoolman spools now refresh their capacity so the Spools and Canvas gauges show the correct percentage after a weight change (#564, **Foddix**).
+
 ## [Community 4.5 Stable Edition Revision 2 / CC2 Control 1.2.47] - 2026-12-29
 
 ### Added
