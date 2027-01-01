@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Button } from '@/components/ui/button'
+import { Card, CardHead } from '@/components/ui/card'
 import { PasswordInput, Select, Switch } from '@/components/ui/field'
 import { errText, notify, request } from '@/lib/api'
 import { t } from '@/lib/i18n'
@@ -20,7 +21,11 @@ function settings(value: Options): Options {
   return { idle: value.idle, start: value.start, finish: value.finish }
 }
 
-function LightEditor() {
+const disabled: Options = { idle: 0, start: false, finish: 'keep' }
+const enabled = (v: Options) => !!v.idle || v.start || v.finish !== 'keep'
+
+export function AutoLight() {
+  const [expanded, setExpanded] = useState(false)
   const [saved, setSaved] = useState<Options>()
   const [draft, setDraft] = useState<Options>()
   const [code, setCode, clear] = useLanCode()
@@ -35,6 +40,7 @@ function LightEditor() {
         const current = settings(data)
         setSaved(current)
         setDraft(current)
+        setExpanded(enabled(current))
       })
       .catch(e => {
         if (!controller.signal.aborted) setError(errText(e))
@@ -45,6 +51,22 @@ function LightEditor() {
   const changed =
     saved && draft && (draft.start !== saved.start || draft.finish !== saved.finish || draft.idle !== saved.idle)
   const canSave = changed && code.trim() && !busy
+  const cancel = () => {
+    if (!saved || lock.current) return
+    setExpanded(enabled(saved))
+    setDraft(saved)
+    setError('')
+    clear()
+  }
+  const toggle = () => {
+    if (!saved || lock.current) return
+    if (expanded && !enabled(saved)) return cancel()
+    if (expanded) setDraft(disabled)
+    else setDraft(saved)
+    setExpanded(!expanded)
+    setError('')
+    clear()
+  }
   const save = async () => {
     if (!canSave || lock.current) return
     lock.current = true
@@ -59,6 +81,7 @@ function LightEditor() {
       )
       setSaved(current)
       setDraft(current)
+      setExpanded(enabled(current))
       notify(t('appearance.saved'))
     } catch (e) {
       setError(errText(e))
@@ -70,46 +93,72 @@ function LightEditor() {
   }
 
   return (
-    <div class="mt-3 grid gap-3">
-      {draft ? (
-        <fieldset class="grid min-w-0 gap-3" disabled={busy}>
-          <div class="grid items-end gap-3 cc2-md:grid-cols-2">
-            <label class="grid min-w-0 gap-1">
-              {t('light.idle')}
-              <Select
-                aria-label={t('light.idle')}
-                value={String(draft.idle)}
-                onChange={e => setDraft({ ...draft, idle: Number(e.currentTarget.value) })}
-              >
-                {timers.map(minutes => (
-                  <option key={minutes} value={minutes}>
-                    {minutes || t('light.none')}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label class="grid min-w-0 gap-1">
-              {t('light.end')}
-              <Select
-                aria-label={t('light.end')}
-                value={draft.finish}
-                onChange={e => setDraft({ ...draft, finish: e.currentTarget.value as Options['finish'] })}
-              >
-                <option value="keep">{t('light.keep')}</option>
-                <option value="off">{t('control.off')}</option>
-                <option value="blink">{t('light.blink')}</option>
-              </Select>
-            </label>
-          </div>
-          <div class="flex items-center justify-between gap-3">
-            <span>{t('light.start')}</span>
-            <Switch
-              label={t('light.start')}
-              on={draft.start}
-              onClick={() => setDraft({ ...draft, start: !draft.start })}
-            />
-          </div>
-          <p class="text-xs text-muted">{t('light.hint')}</p>
+    <Card data-auto-light class="mb-3.5">
+      <CardHead
+        icon="light"
+        title="light.auto"
+        end={
+          saved && (
+            <Button
+              variant={expanded ? 'default' : 'primary'}
+              disabled={busy}
+              aria-expanded={expanded}
+              aria-controls="auto-light-options"
+              onClick={toggle}
+            >
+              {expanded ? (enabled(saved) ? t('experiments.disable') : t('common.cancel')) : t('experiments.enable')}
+            </Button>
+          )
+        }
+      />
+      <p class="text-sm text-muted">{t('light.summary')}</p>
+      <div id="auto-light-options" hidden={!expanded}>
+        {draft && expanded && (
+          <fieldset class="mt-3 grid min-w-0 gap-3" disabled={busy}>
+            <div class="grid items-end gap-3 cc2-md:grid-cols-2">
+              <label class="grid min-w-0 gap-1">
+                {t('light.idle')}
+                <Select
+                  aria-label={t('light.idle')}
+                  value={String(draft.idle)}
+                  onChange={e => setDraft({ ...draft, idle: Number(e.currentTarget.value) })}
+                >
+                  {timers.map(minutes => (
+                    <option key={minutes} value={minutes}>
+                      {minutes || t('light.none')}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label class="grid min-w-0 gap-1">
+                {t('light.end')}
+                <Select
+                  aria-label={t('light.end')}
+                  value={draft.finish}
+                  onChange={e => setDraft({ ...draft, finish: e.currentTarget.value as Options['finish'] })}
+                >
+                  <option value="keep">{t('light.keep')}</option>
+                  <option value="off">{t('control.off')}</option>
+                  <option value="blink">{t('light.blink')}</option>
+                </Select>
+              </label>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <span>{t('light.start')}</span>
+              <Switch
+                label={t('light.start')}
+                on={draft.start}
+                onClick={() => setDraft({ ...draft, start: !draft.start })}
+              />
+            </div>
+            <p class="text-xs text-muted">{t('light.hint')}</p>
+          </fieldset>
+        )}
+      </div>
+      {!saved && !error && <span role="status">{t('history.loading')}</span>}
+      {saved && draft && (expanded || changed) && (
+        <fieldset class="mt-3 grid min-w-0 gap-2" disabled={busy}>
+          {!enabled(draft) && enabled(saved) && <p class="text-sm text-amber">{t('light.stop_hint')}</p>}
           <div class="flex flex-wrap items-center gap-2">
             <label htmlFor="auto-light-code">{t('settings.lan_access_code')}</label>
             <PasswordInput
@@ -120,29 +169,18 @@ function LightEditor() {
               value={code}
               onInput={e => setCode(e.currentTarget.value)}
             />
-            <Button disabled={!canSave} onClick={save}>
+            <Button variant="primary" disabled={!canSave} onClick={save}>
               {t('plates.save')}
             </Button>
+            {changed && enabled(saved) && <Button onClick={cancel}>{t('common.cancel')}</Button>}
           </div>
         </fieldset>
-      ) : (
-        !error && <span role="status">{t('history.loading')}</span>
       )}
       {error && (
-        <p role="alert" class="text-amber">
+        <p role="alert" class="mt-2 text-amber">
           {error}
         </p>
       )}
-    </div>
-  )
-}
-
-export function AutoLight() {
-  const [open, setOpen] = useState(false)
-  return (
-    <details class="mt-3 border-t border-edge pt-3" data-auto-light onToggle={e => setOpen(e.currentTarget.open)}>
-      <summary class="cursor-pointer font-semibold">{t('light.auto')}</summary>
-      {open && <LightEditor />}
-    </details>
+    </Card>
   )
 }

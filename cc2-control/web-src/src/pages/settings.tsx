@@ -62,6 +62,7 @@ import { forgetLanCode, rememberedLan, lanRequest, useLanCode } from '@/lib/lan-
 import { Updates } from './Updates'
 import { Backup } from './Backup'
 import { Experiments } from './Experiments'
+import { AutoLight } from '@/components/auto-light'
 import { PrinterOptions } from '@/components/printer-options'
 import { Network } from './Network'
 import { ElegooSlicerGuide } from './elegooslicer-guide'
@@ -1012,6 +1013,7 @@ export const Settings = () => {
           )}
           {tab === 1 && (
             <>
+              <AutoLight />
               <Integrations />
               <PrinterOptions />
               <Experiments />

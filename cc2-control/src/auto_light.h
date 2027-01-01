@@ -15,6 +15,7 @@ struct light_sample {
     unsigned long changes, mqtt_session, registration, native_session;
     unsigned long reply;
     int error;
+    const char *reason; /* Stable diagnostic code, never external text. */
 };
 struct light_policy {
     struct light_sample last;
@@ -22,7 +23,8 @@ struct light_policy {
     int spent, printing, edges, target;
     unsigned long pending, holds, resets;
     int holding, idle_due;
-    const char *last_reset;
+    long long hold_seen;
+    const char *last_reset, *last_hold, *reason;
 };
 
 static inline void light_cancel(struct light_policy *p) {
@@ -32,10 +34,14 @@ static inline void light_cancel(struct light_policy *p) {
 }
 
 static inline void light_reset_timer(struct light_policy *p, const char *reason) {
-    if (p->idle_since) ++p->resets;
+    if (p->idle_since) {
+        ++p->resets;
+        p->last_reset = reason;
+    }
     p->idle_since = 0;
     p->holding = p->idle_due = 0;
-    p->last_reset = reason;
+    p->hold_seen = 0;
+    p->reason = reason;
 }
 
 /* Cancel the old sequence, including a queued finish. Only a confirmed
@@ -48,27 +54,52 @@ static inline void light_override(struct light_policy *p) {
 }
 
 /* Do not retry an uncertain OFF just because a connection was lost. */
-static inline void light_gap(struct light_policy *p) {
-    if (p->idle_since) light_reset_timer(p, "gap");
+static inline void light_invalidate(struct light_policy *p, const char *reason) {
+    if (p->idle_since) light_reset_timer(p, reason);
     *p = (struct light_policy){.spent = p->spent, .holds = p->holds,
-        .resets = p->resets, .last_reset = p->last_reset, .last = p->last};
+        .resets = p->resets, .last_reset = p->last_reset, .last = p->last,
+        .last_hold = p->last_hold, .reason = reason};
 }
 
-static inline int light_continuous(const struct light_policy *p, struct light_sample s, long long now) {
-    return p->observed && now >= p->observed && now - p->observed <= 5000 &&
-        p->last.mqtt_session == s.mqtt_session && p->last.registration == s.registration &&
-        p->last.native_session == s.native_session;
+static inline void light_gap(struct light_policy *p) {
+    light_invalidate(p, "sample_gap");
 }
 
-/* A short MQTT freshness delay is not itself activity. Only hold an
- * existing steady idle interval with a live native source. The observed
- * timestamp stays frozen: repeated calls cannot extend the 5 s limit. */
+/* observed anchors earned idle time. hold_seen only proves that the local
+ * checks kept running during a delay. A real gap still breaks continuity. */
+static inline const char *light_break_reason(const struct light_policy *p,
+                                             struct light_sample s, long long now) {
+    long long last = p->holding ? p->hold_seen : p->observed;
+    if (!p->observed || !last) return "no_baseline";
+    if (now < last) return "clock";
+    if (p->last.mqtt_session != s.mqtt_session) return "mqtt_session";
+    if (p->last.registration != s.registration) return "mqtt_registration";
+    if (p->last.native_session != s.native_session) return "uds_session";
+    return now - last > 5000 ? "sample_gap" : NULL;
+}
+
+/* A delay in MQTT status may pause an existing lit interval only. The caller
+ * rechecks fresh native standby, targets, speed, pin and all local guards
+ * every pass. Never extend a pending command or a blink across this pause. */
 static inline int light_hold(struct light_policy *p, struct light_sample s, long long now) {
     if (!s.waiting || !p->idle_since || p->spent || p->edges || p->pending ||
-        !s.on || s.changes != p->last.changes || !light_continuous(p, s, now)) return 0;
+        !s.on || s.changes != p->last.changes || light_break_reason(p, s, now)) return 0;
     if (!p->holding) ++p->holds;
     p->holding = 1;
+    p->hold_seen = now;
+    p->reason = p->last_hold = s.reason ? s.reason : "mqtt_stale";
     return 1;
+}
+
+static inline void light_missing(struct light_policy *p, struct light_sample s, long long now) {
+    if (light_hold(p, s, now)) return;
+    const char *reason = s.reason ? s.reason : "unavailable";
+    if (s.waiting && p->idle_since) {
+        const char *broken = light_break_reason(p, s, now);
+        if (broken) reason = broken;
+        else if (!s.on || s.changes != p->last.changes) reason = "pin_changed";
+    }
+    light_invalidate(p, reason);
 }
 
 /* The first observed state is a baseline. No startup or reconnect replay.
@@ -77,13 +108,15 @@ static inline int light_decide(struct light_policy *p, struct light_options opt,
                                struct light_sample s, long long now) {
     struct light_sample prev = p->last;
     p->idle_due = 0;
-    if (!light_continuous(p, s, now)) {
-        light_gap(p);
+    const char *broken = light_break_reason(p, s, now);
+    if (broken) {
+        light_invalidate(p, broken);
         if (!prev.on || !s.on || prev.changes != s.changes) p->spent = 0;
         prev = s;
     } else if (p->holding) {
         p->idle_since += now - p->observed;
         p->holding = 0;
+        p->hold_seen = 0;
     }
     p->observed = now;
     p->last = s;
@@ -96,6 +129,7 @@ static inline int light_decide(struct light_policy *p, struct light_options opt,
     int ours = p->pending && changed == 1 && s.on == p->target && s.on != prev.on;
     if ((changed || prev.on != s.on) && !ours) light_override(p);
 
+    p->reason = s.idle ? NULL : (s.active ? "activity" : "guard");
     if (s.native == PE_PRINTING) {
         if (prev.native == PE_IDLE || prev.native == PE_DONE || prev.native == PE_CANCELLED || prev.native == PE_ERROR) {
             light_cancel(p);

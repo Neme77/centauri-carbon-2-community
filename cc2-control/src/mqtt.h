@@ -93,6 +93,9 @@ typedef struct {
     int canvas_discovery_complete;
     /* Automatic discovery budget survives transport reconnects; Sync rearms it. */
     unsigned int automatic_registration_attempts, automatic_snapshot_attempts, automatic_canvas_attempts;
+    /* A separate, finite read-only fallback for native standby. Never refill on reconnect. */
+    unsigned int standby_attempts;
+    time_t standby_pong_at, last_snapshot_attempt_mono;
     unsigned long mqtt_connections;
     time_t discovery_ready_at;
     int canvas_active_tray_id;
@@ -180,6 +183,8 @@ static inline int mqtt_recent(time_t received, time_t now) {
     return received > 0 && now >= received && now - received <= 15;
 }
 int mqtt_refresh_motion_snapshot(mqtt_client *m);
+/* Consult independent standby checks immediately before the extra read. */
+void mqtt_probe_standby(mqtt_client *c, int (*allow)(const mqtt_client *));
 static inline int mqtt_motion_fresh(const mqtt_client *m) {
     time_t now=time(NULL);
     return m->connected && m->registered && m->snapshot_len && !m->input_len &&
