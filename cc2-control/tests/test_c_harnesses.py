@@ -6,9 +6,11 @@ import subprocess
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-FLAGS = ["-O2", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-D_POSIX_C_SOURCE=200809L", "-pthread", *os.environ.get("CC2_TEST_CFLAGS", "").split()]
-BACKEND = [ROOT / "src/mqtt.c", ROOT / "src/console.c", ROOT / "src/control.c", ROOT / "src/panda.c", ROOT / "src/uds.c", ROOT / "src/network_status.c"]
+FLAGS = ["-O2", "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-D_POSIX_C_SOURCE=200809L", "-pthread", f"-I{ROOT / 'third-party/yyjson'}", *os.environ.get("CC2_TEST_CFLAGS", "").split()]
+YYJSON = ROOT / "third-party/yyjson/yyjson.c"
+BACKEND = [ROOT / "src/mqtt.c", ROOT / "src/console.c", ROOT / "src/control.c", ROOT / "src/panda.c", ROOT / "src/uds.c", ROOT / "src/network_status.c", YYJSON]
 HARNESSES = {
+    "test_cc2_json.c": [YYJSON],
     "test_firmware_versions.c": [],
     "test_panda_metadata.c": [],
     "test_maintenance_barrier.c": [],
@@ -149,8 +151,11 @@ HARNESSES = {
 }
 
 with tempfile.TemporaryDirectory(prefix="cc2-c-harness-") as temporary:
+    yyjson_obj = pathlib.Path(temporary) / "yyjson.o"
+    subprocess.run(["cc", *FLAGS, "-c", str(YYJSON), "-o", str(yyjson_obj)], check=True)
     for name, sources in HARNESSES.items():
         binary = pathlib.Path(temporary) / name[:-2]
-        subprocess.run(["cc", *FLAGS, str(ROOT / "tests" / name), *map(str, sources), "-o", str(binary), "-lm"], check=True)
+        resolved = [yyjson_obj if s == YYJSON else s for s in sources]
+        subprocess.run(["cc", *FLAGS, str(ROOT / "tests" / name), *map(str, resolved), "-o", str(binary), "-lm"], check=True)
         subprocess.run([str(binary)], cwd=temporary, check=True)
         print(f"PASS: {name}")

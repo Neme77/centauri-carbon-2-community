@@ -81,8 +81,10 @@ def backend_inputs(work):
         shutil.copy(ROOT / "access" / name, work / "access" / name)
     # The stand-in compiler needs the dependency graph but never reads a TLS library.
     archive, = (ROOT / "third-party").glob("mbedtls-*.tar.bz2")
-    (work / "third-party").mkdir()
+    (work / "third-party/yyjson").mkdir(parents=True)
     (work / "third-party" / archive.name).touch()
+    (work / "third-party/yyjson/yyjson.c").write_text("/* stand-in */\n")
+    (work / "third-party/yyjson/yyjson.h").write_text("/* stand-in */\n")
     (work / "updater").mkdir()
     (work / "updater/prepare-tls.py").write_text(
         "from pathlib import Path\n"
@@ -132,6 +134,8 @@ def bump(work, header, _unused=None):
             touch(path, NOW - 7_000 if name.startswith(("build/", "src/")) else NOW - 8_000)
     for archive in (work / "third-party").glob("mbedtls-*.tar.bz2"):
         touch(archive, NOW - 8_000)
+    for name in ("third-party/yyjson/yyjson.c", "third-party/yyjson/yyjson.h"):
+        touch(work / name, NOW - 8_000)
     touch(work / header, NOW - 100)
 
 

@@ -1,3 +1,4 @@
+#include "cc2_json.h"
 #ifndef CC2_NOZZLE_EXPANSION_H
 #define CC2_NOZZLE_EXPANSION_H
 /* Nozzle thermal-expansion calibration. HTTP-loop owned.
@@ -288,11 +289,14 @@ static void nx_command(const char *script) {
 
 /* Exact correlated success: the reply to our request id with a result and no error. */
 static int nx_reply_ok(const char *text, size_t length) {
-    const char *end = text + length, *root = json_skip_space(text, end);
-    const char *root_end = root < end && *root == '{' ? json_container_end(root, end) : NULL;
+    char pool[4096];
+    yyjson_doc *doc = cc2_json_parse_pool_or_heap(text, length, pool, sizeof(pool));
+    yyjson_val *root = doc ? yyjson_doc_get_root(doc) : NULL;
     int id = -1;
-    return root_end && json_skip_space(root_end, end) == end && !json_member(root, root_end, "error") &&
-           json_member_int(root, root_end, "id", &id) && id == 204 && json_member(root, root_end, "result");
+    int ok = root && yyjson_is_obj(root) && !yyjson_obj_get(root, "error") &&
+             cc2_json_int(root, "id", &id) && id == 204 && yyjson_obj_get(root, "result") != NULL;
+    yyjson_doc_free(doc);
+    return ok;
 }
 
 /* The nozzle heater may be switched off by us only while no print owns it. The printer's own print state

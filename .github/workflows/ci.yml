@@ -28,14 +28,14 @@ jobs:
 
       - name: Bed heating ownership and timeout regression
         run: |
-          gcc -O1 -std=c11 -Wall -Wextra -Wpedantic -Werror -D_POSIX_C_SOURCE=200809L -pthread tests/test_bed_drying.c src/mqtt.c src/console.c src/control.c src/panda.c src/uds.c src/network_status.c -o /tmp/test-bed-drying -lm
+          gcc -O1 -std=c11 -Wall -Wextra -Wpedantic -Werror -D_POSIX_C_SOURCE=200809L -Ithird-party/yyjson -pthread tests/test_bed_drying.c src/mqtt.c src/console.c src/control.c src/panda.c src/uds.c src/network_status.c third-party/yyjson/yyjson.c -o /tmp/test-bed-drying -lm
           /tmp/test-bed-drying
-          gcc -O1 -std=c11 -Wall -Wextra -Wpedantic -Werror -D_POSIX_C_SOURCE=200809L -pthread tests/test_chamber_preheat.c src/mqtt.c src/console.c src/control.c src/panda.c src/uds.c src/network_status.c -o /tmp/test-chamber-preheat -lm
+          gcc -O1 -std=c11 -Wall -Wextra -Wpedantic -Werror -D_POSIX_C_SOURCE=200809L -Ithird-party/yyjson -pthread tests/test_chamber_preheat.c src/mqtt.c src/console.c src/control.c src/panda.c src/uds.c src/network_status.c third-party/yyjson/yyjson.c -o /tmp/test-chamber-preheat -lm
           /tmp/test-chamber-preheat
 
       - name: Completed-print metadata regression
         run: |
-          gcc -O1 -std=c11 -Wall -Wextra -Wpedantic -Werror -D_POSIX_C_SOURCE=200809L -pthread tests/test_print_completion.c src/mqtt.c src/console.c src/control.c src/panda.c src/uds.c src/network_status.c -o /tmp/test-print-completion -lm
+          gcc -O1 -std=c11 -Wall -Wextra -Wpedantic -Werror -D_POSIX_C_SOURCE=200809L -Ithird-party/yyjson -pthread tests/test_print_completion.c src/mqtt.c src/console.c src/control.c src/panda.c src/uds.c src/network_status.c third-party/yyjson/yyjson.c -o /tmp/test-print-completion -lm
           /tmp/test-print-completion
 
       - name: Pending SAVE_CONFIG conflict regression on host and ARM
@@ -70,7 +70,7 @@ jobs:
       - name: ARM native maintenance regressions under qemu
         run: |
           for test in test_rotation_core test_load_cell_guide_core test_grille_api test_calibration_tools test_pressure_advance_api test_quick_preferences; do
-            arm-linux-gnueabihf-gcc -O2 -std=c11 -Wall -Wextra -Wpedantic -Werror -D_POSIX_C_SOURCE=200809L -pthread -static tests/$test.c src/mqtt.c src/console.c src/control.c src/panda.c src/uds.c src/network_status.c -lm -o /tmp/$test
+            arm-linux-gnueabihf-gcc -O2 -std=c11 -Wall -Wextra -Wpedantic -Werror -D_POSIX_C_SOURCE=200809L -Ithird-party/yyjson -pthread -static tests/$test.c src/mqtt.c src/console.c src/control.c src/panda.c src/uds.c src/network_status.c third-party/yyjson/yyjson.c -lm -o /tmp/$test
             timeout 90s qemu-arm /tmp/$test
           done
 
