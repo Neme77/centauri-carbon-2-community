@@ -2162,6 +2162,48 @@ static void spoolman_catalog_refresh_response(int fd) {
     spools_reply(fd, 202, "{\"ok\":true}\n");
 }
 
+/* Read-only projection for the small display. Never refresh the remote catalog,
+ * resolve links or account for usage from a display request. Page numbers start at 0. */
+static void spoolman_linked_response(int fd, const char *query) {
+    enum { page_size = 2 };
+    int page = 0;
+    if (query) {
+        if (strncmp(query, "page=", 5) || !query[5]) goto bad_page;
+        for (const char *p = query + 5; *p; ++p) {
+            if (*p < '0' || *p > '9') goto bad_page;
+            page = page * 10 + (*p - '0');
+            if (page * page_size >= SPOOLS_MAX) goto bad_page;
+        }
+    }
+    if (!spools.spoolman_enabled || !spools.spoolman_url[0]) {
+        spools_fail_code(fd, 409, "spoolman_catalog_off", "Spoolman integration is disabled");
+        return;
+    }
+    char body[4096];
+    json_builder b = {body, 0, sizeof(body), 0};
+    int total = 0, first = page * page_size;
+    json_builder_printf(&b, "{\"spools\":[");
+    for (int i = 0; i < spools.count; ++i) {
+        const spool_entry *s = &spools.spools[i];
+        if (s->archived || !s->spoolman_id[0] || s->spoolman_stale || s->spoolman_miss) continue;
+        int offset = total++ - first;
+        if (offset < 0 || offset >= page_size) continue;
+        json_builder_printf(&b, "%s{\"spoolman_id\":", offset ? "," : "");
+        json_builder_string(&b, s->spoolman_id);
+        json_builder_printf(&b, ",\"brand\":"); json_builder_string(&b, s->brand);
+        json_builder_printf(&b, ",\"name\":"); json_builder_string(&b, s->name);
+        json_builder_printf(&b, ",\"material\":"); json_builder_string(&b, s->material);
+        json_builder_printf(&b, ",\"color\":"); json_builder_string(&b, s->color);
+        json_builder_printf(&b, ",\"remaining_g\":%.0f}", s->remaining);
+    }
+    json_builder_printf(&b, "],\"total\":%d}", total);
+    if (b.failed) spools_fail(fd, 500, "Linked spool page too large");
+    else respond(fd, 200, "OK", "application/json; charset=utf-8", b.data, b.length);
+    return;
+bad_page:
+    spools_fail(fd, 400, "Invalid linked spool page");
+}
+
 /* GET /api/spoolman/catalog -- the cached result of the last refresh. */
 static void spoolman_catalog_response(int fd) {
     if (!spools.spoolman_enabled) { spools_fail_code(fd, 409, "spoolman_catalog_off", "Spoolman integration is disabled"); return; }

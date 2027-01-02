@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Add an optional read-only **Linked spools** view in classic CC2 Settings and a paged Control endpoint for locally linked Spoolman entries (#573, **rockmv**).
+
 ### Changed
 
 - Clarify Hungarian Canvas refill prompts and use consistent slot terminology (#571, **pezso92**).

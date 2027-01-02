@@ -7393,6 +7393,8 @@ static int dispatch_client(int fd,char *request,size_t used,const char *web_root
         spoolman_keep_old_response(fd);
     } else if (strcmp(method,"POST")==0 && strcmp(path,"/api/spoolman/catalog/refresh")==0) {
         spoolman_catalog_refresh_response(fd);
+    } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/spoolman/linked")==0) {
+        spoolman_linked_response(fd,query);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/spoolman/catalog")==0) {
         spoolman_catalog_response(fd);
     } else if (strcmp(method,"GET")==0 && strcmp(path,"/api/pid")==0) {
