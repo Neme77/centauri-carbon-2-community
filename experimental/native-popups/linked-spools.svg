@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="532" height="300" viewBox="0 0 532 300" font-family="sans-serif" xml:space="preserve">
+  <title>Linked spools - first page from the host fixture</title>
+  <rect x="0" y="0" width="532" height="300" rx="0" fill="#0b1018"/>
+  <rect x="24" y="12" width="484" height="276" rx="12" fill="#171e29" stroke="#2a3545" stroke-width="2"/>
+  <text x="46" y="48" font-size="22" fill="#7eead8">Linked spools</text>
+  <text x="46" y="70" font-size="14" fill="#9aa9b9">Control cache   Page 1 / 2</text>
+  <rect x="416" y="24" width="76" height="36" rx="8" fill="#263b46"/>
+  <text x="454" y="50" font-size="16" fill="#edf2f7" text-anchor="middle">Close</text>
+  <rect x="42" y="80" width="444" height="59" rx="8" fill="#2a3545"/>
+  <rect x="54" y="92" width="35" height="35" rx="6" fill="#2aa9dc"/>
+  <text x="102" y="102" font-size="16" fill="#edf2f7">#101  Example</text>
+  <text x="102" y="127" font-size="16" fill="#9aa9b9">Ocean PETG</text>
+  <text x="360" y="102" font-size="16" fill="#7eead8">457 g</text>
+  <rect x="42" y="145" width="444" height="59" rx="8" fill="#2a3545"/>
+  <rect x="54" y="157" width="35" height="35" rx="6" fill="#f98943"/>
+  <text x="102" y="167" font-size="16" fill="#edf2f7">#102  Sample</text>
+  <text x="102" y="192" font-size="16" fill="#9aa9b9">Apricot PLA</text>
+  <text x="360" y="167" font-size="16" fill="#7eead8">802 g</text>
+  <rect x="194" y="221" width="140" height="46" rx="8" fill="#263b46"/>
+  <text x="264" y="252" font-size="16" fill="#edf2f7" text-anchor="middle">Reload</text>
+  <rect x="346" y="221" width="140" height="46" rx="8" fill="#263b46"/>
+  <text x="416" y="252" font-size="16" fill="#edf2f7" text-anchor="middle">Next</text>
+</svg>

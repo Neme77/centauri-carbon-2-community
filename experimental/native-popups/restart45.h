@@ -37,6 +37,9 @@ static lv_obj_t *restart_list(void) {
     if (!menu || lv_obj_has_flag(menu, LV_OBJ_FLAG_HIDDEN)) return NULL;
     return live_home(menu, SETTINGS_LIST, 4);
 }
+#ifdef NUI_LINKED_SPOOLS
+#include "linked_spools45.h"
+#endif
 static void restart_open(lv_event_t *e) {
     if (pop.backdrop || !live_home(restart_list(),lv_event_get_target(e),1)) return;
     pop_shell(RESTART,"Restart printer?", "Checking CC2 Control...");
@@ -63,5 +66,10 @@ void nui_settings_show(void *a, void *b, void *c, void *d) {
     lv_obj_t *row=button(list,410,52,1);
     lv_obj_align(label(row,"Restart printer",18,TEXT),LV_ALIGN_CENTER,0,0);
     lv_obj_add_event_cb(row,restart_open,LV_EVENT_CLICKED,NULL);
+#ifdef NUI_LINKED_SPOOLS
+    row=button(list,410,52,1);
+    lv_obj_align(label(row,"Linked spools",18,TEXT),LV_ALIGN_CENTER,0,0);
+    lv_obj_add_event_cb(row,linked_open,LV_EVENT_CLICKED,NULL);
+#endif
     lv_obj_add_flag(list,LV_OBJ_FLAG_USER_4);
 }

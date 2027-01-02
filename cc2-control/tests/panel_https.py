@@ -126,6 +126,8 @@ with serve(1,True):
     call('/api/health',local=True,secure=False)
     call('/api/printer',local=True,secure=False)
     call('/api/uds',local=True,secure=False)
+    call('/api/spoolman/linked',403,local=True,secure=False)
+    call('/api/spoolman/linked?page=0',401)
     call('/api/health',403,local=True,secure=False,more={'X-Forwarded-Host':'relay.invalid'})
     call('/api/control',403,local=True,secure=False,method='POST')
     assert b'data-mode="2"' in call('/')[0]

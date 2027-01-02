@@ -1724,6 +1724,17 @@ reach the printer.
     `spoolman_stale_links` goes back to 0. `409` when there are no old connections. While `spoolman_stale_links` is set, what
     a sync reads from Spoolman is not applied to those spools (name, material, colour, brand, weight) and no usage is
     sent to Spoolman (it stays unsent and is dealt with after the choice); importing new spools goes on.
+  - `GET /api/spoolman/linked?page=0` reads up to two linked spools in local inventory order.
+    The optional zero-based page defaults to 0. Only pages 0 through 63 are valid (400 otherwise).
+    Disabled or unconfigured integration returns 409. Normal Control access rules apply even on loopback.
+    Archived, unlinked, stale and missing entries are excluded from both the page and the total.
+    An empty page still reports the total. Pages are independent reads of the local cache.
+    `spoolman_id` is the remote ID as a string and `remaining_g` is the local weight rounded to whole grams.
+    This endpoint does not fetch from Spoolman, change links or book usage.
+    Example response with one match
+    ```json
+    {"spools":[{"spoolman_id":"101","brand":"Example","name":"Ocean","material":"PETG","color":"#2AA9DC","remaining_g":457}],"total":1}
+    ```
   - `GET /api/spoolman/catalog` (the choice next to each entry) is read in the same sorted pages as the sync, at most 200 spools;
     `truncated` is `true` when Spoolman has more. It carries `gen`, the generation of the server settings the list was read
     under. A list read under another generation is never served: after a change of the address or login the answer has

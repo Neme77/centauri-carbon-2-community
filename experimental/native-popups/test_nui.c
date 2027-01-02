@@ -163,7 +163,8 @@ static void answer(void) {
         snprintf(last_body, sizeof(last_body), "%s", body);
         code = post_code; snprintf(json, sizeof(json), "%s", post_reply);
     }
-    if (raw_reply && !strcmp(method, "POST")) conn.respn = (size_t)snprintf(conn.resp, sizeof(conn.resp), "%s", raw_reply);
+    if (raw_reply && (!strcmp(method, "POST") || !strncmp(path, "/api/spoolman/linked?", 21)))
+        conn.respn = (size_t)snprintf(conn.resp, sizeof(conn.resp), "%s", raw_reply);
     else conn.respn = (size_t)snprintf(conn.resp, sizeof(conn.resp),
                                        "HTTP/1.0 %d X\r\nContent-Type: application/json\r\n\r\n%s", code, json);
     conn.answered = 1;

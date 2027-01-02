@@ -891,6 +891,53 @@ static void status_has(const char *text) {
     if (!strstr(status_json, text)) { fprintf(stderr, "status lacks %s:\n%s\n", text, status_json); abort(); }
 }
 
+static const char *linked_page(const char *query, const char *status) {
+    static char reply[8192];
+    int pair[2]; assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
+    spoolman_linked_response(pair[0], query);
+    close(pair[0]);
+    size_t used = 0; ssize_t n;
+    while ((n = recv(pair[1], reply + used, sizeof(reply) - 1 - used, 0)) > 0) used += (size_t)n;
+    reply[used] = 0; close(pair[1]);
+    assert(strstr(reply, status));
+    const char *body = strstr(reply, "\r\n\r\n");
+    assert(body); return body + 4;
+}
+
+static void test_linked_pages(void) {
+    memset(&spools, 0, sizeof(spools));
+    strcpy(spools.spoolman_url, "http://example.invalid");
+    linked_page(NULL, " 409 ");
+    spools.spoolman_enabled = 1;
+    assert(!strcmp(linked_page(NULL, " 200 "), "{\"spools\":[],\"total\":0}"));
+    const char *bad[] = {"", "page=", "page=-1", "page=64", "page=0&sync=1", "page=99999999999", "other=1"};
+    for (size_t i = 0; i < sizeof(bad)/sizeof(*bad); ++i) linked_page(bad[i], " 400 ");
+    spools.count = 7;
+    for (int i = 0; i < spools.count; ++i) {
+        spool_entry *s = &spools.spools[i];
+        snprintf(s->spoolman_id, sizeof(s->spoolman_id), "%d", i + 101);
+        strcpy(s->id, "aaaabbbbccccddd1");
+        strcpy(s->brand, "Example"); strcpy(s->name, "Silk \"A\"");
+        strcpy(s->color, "#ab1245"); strcpy(s->material, "PLA"); strcpy(s->note, "private");
+        s->remaining = 456.7; s->spoolman_unsent = 3;
+    }
+    spools.spools[0].spoolman_id[0] = 0;
+    spools.spools[2].archived = 1;
+    spools.spools[3].spoolman_stale = 1;
+    spools.spools[5].spoolman_miss = 1;
+    unsigned char *before = malloc(sizeof(spools)); assert(before);
+    memcpy(before, &spools, sizeof(spools));
+    const char *p = linked_page("page=0", " 200 ");
+    assert(strstr(p, "\"total\":3") && strstr(p, "\"spoolman_id\":\"102\"") && strstr(p, "\"105\""));
+    assert(strstr(p, "\"brand\":\"Example\",\"name\":\"Silk \\\"A\\\"\",\"material\":\"PLA\",\"color\":\"#ab1245\",\"remaining_g\":457"));
+    assert(!strstr(p, "107") && !strstr(p, "private") && !strstr(p, "aaaabbbb") && !strstr(p, "example.invalid"));
+    p = linked_page("page=1", " 200 ");
+    assert(strstr(p, "\"107\"") && !strstr(p, "\"105\""));
+    assert(!strcmp(linked_page("page=2", " 200 "), "{\"spools\":[],\"total\":3}"));
+    assert(!memcmp(before, &spools, sizeof(spools)));
+    free(before);
+}
+
 static void test_list_is_read_in_pages(void) {
     /* 100 spools of about 1.8 KB: 180 KB in all -- more than the old single 128 KiB reply could carry, so it used to fail whole. */
     int n = 100; char **items = make_items(n, 1500, 1);
@@ -2822,6 +2869,7 @@ int main(void) {
     test_colour_with_alpha();
     test_auto_import();
     test_auto_import_colour_with_alpha();
+    test_linked_pages();
     test_list_is_read_in_pages();
     test_page_too_big_is_halved();
     test_unreadable_spool_does_not_stop_the_import();
